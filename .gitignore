@@ -55,3 +55,6 @@ NexusWindows/**/obj/
 NexusWindows/dist/
 NexusWindows/engine/
 Shared/engine.log
+
+# What Cloudflare's tool leaves where it is started
+.wrangler/

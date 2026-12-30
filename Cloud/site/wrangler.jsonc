@@ -1,0 +1,11 @@
+{
+  // The website (Website/build.py puts it together first). Nothing here is deployed by a push: see docs/cloudflare.md.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "nexus-site", "main": "../src/site.js", "compatibility_date": "2026-12-01", "workers_dev": false, "preview_urls": false,
+  "env": {
+    // Behind a password (DEV_KEY, a secret), so every request goes through the Worker first.
+    "dev": { "name": "nexus-site-dev", "workers_dev": true, "vars": { "STAGE": "dev" }, "assets": { "directory": "../../Website/site", "binding": "ASSETS", "run_worker_first": true } },
+    // Open: files are handed out without the Worker, which costs none of the day's requests. An address comes with the owner's yes.
+    "production": { "name": "nexus-site", "vars": { "STAGE": "production" }, "assets": { "directory": "../../Website/site", "binding": "ASSETS", "run_worker_first": false } }
+  }
+}

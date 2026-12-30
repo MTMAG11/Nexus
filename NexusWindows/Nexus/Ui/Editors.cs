@@ -67,11 +67,12 @@ static partial class Editors
 
     // MARK: Appearance
 
-    public static Task Try(Look t)
+    public static async Task Try(Look t, J? from = null)
     {
         var art = t.Art; var show = new Border { Height = 230, CornerRadius = L.Corner, ClipToBounds = true, BorderBrush = L.Line, BorderThickness = new Thickness(1) }; var g = new Grid(); g.Children.Add(Shell.Ground(t, true)); if (art != null) g.Children.Add(new Border { Height = 96, VerticalAlignment = VerticalAlignment.Top, Child = new Art(art, moves: true) });
         TextBlock T(string s, double z, IBrush i, bool h = false) => new() { Text = s, FontSize = z, Foreground = i, FontFamily = h ? t.HeadFont : t.Font, FontWeight = h ? t.Head : t.Body }; var p = new Border { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18), Background = t.Panel, CornerRadius = t.Panels == "rule" ? default : t.Corner, BorderBrush = t.Panels == "window" ? t.Ink : t.Line, BorderThickness = new Thickness(1), Padding = new Thickness(14, 10), Child = Down(3, T(t.Title("Today"), 18, t.Ink, true), T("Cell respiration lab report", 14, t.Ink), T("Biology · Tonight", 13, t.Quiet), T("Overdue", 13, t.Danger)) }; g.Children.Add(p); show.Child = g;
-        return Shell.Question(t.Name, show, L.Chosen == t.Id ? "Wearing it" : "Use this theme", async () => await Shell.Act("wear", ("theme", t.Id)) != null, width: 480);
+        var own = from == null && (await Shell.Ask("service")).Flag("open") && (await Shell.Ask("themes")).List("own").Any(x => x.Text("id") == t.Id);
+        await Shell.Question(t.Name, Down(12, show, from == null ? null : By(from)), from == null && L.Chosen == t.Id ? "Wearing it" : "Use this theme", async () => await (from == null ? Shell.Act("wear", ("theme", t.Id)) : Shell.Act("community.take", ("id", from.Text("id")))) != null, width: 480, also: own ? "Publish…" : null, alsoGo: () => _ = Publish(t), calm: true);
     }
     public static async Task Place(J a)
     {

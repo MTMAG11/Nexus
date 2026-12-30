@@ -27,6 +27,8 @@ struct SyncState {
     }
     /// A server of the student's own, in the folder's place.
     static func server(_ id: UUID) -> SyncServer? { Secrets.read(.server, id).flatMap(SyncServer.init(kept:)) }
+    /// The optional Nexus account. It stands in the folder's place too: its server and key are kept as if they were the student's own.
+    static func account(_ id: UUID) -> NexusAccount? { Secrets.read(.account, id).flatMap(NexusAccount.init(kept:)) }
     static func hasPlace(_ id: UUID) -> Bool { server(id) != nil || folder(id) != nil }
     static func folder(_ id: UUID) -> URL? {
         guard let b = UserDefaults.standard.data(forKey: bookmarkKey(id)) else { return nil }
@@ -62,13 +64,21 @@ extension MobileModel {
             sync.folderName = name; sync.usesServer = SyncState.server(id) != nil; sync.problem = nil; watchJoining(); return true
         } catch { sync.problem = "The folder could not be kept. \(error.localizedDescription)"; return false }
     }
+    var nexusAccount: NexusAccount? { book.currentID.flatMap(SyncState.account) }
+    /// Shares through the account from now on. What the devices used before is left; nothing here is lost.
+    func enter(_ a: NexusAccount) async throws {
+        guard let id = book.currentID, let school = data.syncLink?.account else { throw StoreError("Sign in to Schoology first, so Nexus knows whose work this is.") }
+        let place = try a.place(for: school); try await a.schools(adding: school); if sync.isOn { await stopSync() }
+        try Secrets.write(a.kept, .account, id); try Secrets.write(place.key.text, .pairing, id)
+        do { try await startSync(server: place.server) } catch { try? Secrets.write(nil, .account, id); try? Secrets.write(nil, .pairing, id); throw error }
+    }
     /// Stops here only, at once, and returns when an exchange that was running has really ended. What this phone put in the folder stays sealed
     /// there, for the student to delete.
     func stopSync() async {
         guard let id = book.currentID else { return }
         SyncState.forget(id); sync.folderName = nil; introductions.clear(); watchFolder(nil)
         await exchange.stop()
-        do { try Secrets.write(nil, .pairing, id); try Secrets.write(nil, .join, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
+        do { try Secrets.write(nil, .pairing, id); try Secrets.write(nil, .join, id); try Secrets.write(nil, .account, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
         if book.currentID == id, !sync.isOn { sync = SyncState() }
     }
 

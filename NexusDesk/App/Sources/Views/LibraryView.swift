@@ -5,7 +5,7 @@ import NexusArt
 
 /// Themes, artwork and the student's own, to look through. A theme is worn by the whole app while it is tried; nothing is saved until Apply.
 struct LibraryView: View {
-    enum Part: String, CaseIterable { case themes = "Themes", artwork = "Artwork", icons = "Icons", mine = "My Library" }
+    enum Part: String, CaseIterable { case themes = "Themes", artwork = "Artwork", icons = "Icons", mine = "My Library", others = "Community" }
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     @AppStorage("libraryPart") private var part = Part.themes
@@ -27,26 +27,28 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
-                    Picker("Library", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                    TextField("Search", text: $query, prompt: Text(part == .artwork ? "Rain, flowers, city…" : part == .icons ? "Pixel, retro, moon…" : "Space, cozy, dark…")).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                    Picker("Library", selection: $part) { ForEach(Part.allCases.filter { $0 != .others || ServicePlace.service != nil }, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    if part != .others { TextField("Search", text: $query, prompt: Text(part == .artwork ? "Rain, flowers, city…" : part == .icons ? "Pixel, retro, moon…" : "Space, cozy, dark…")).textFieldStyle(.roundedBorder).frame(maxWidth: 260) }
                     Spacer()
-                    Button { surprise() } label: { Label("Surprise Me", systemImage: "shuffle") }
+                    if part != .others { Button { surprise() } label: { Label("Surprise Me", systemImage: "shuffle") }.labelStyle(.iconOnly).help("Surprise Me") }
                     Button { tuning = true } label: { Label("Fine-tune", systemImage: "slider.horizontal.3") }
                 }
                 if part == .themes || part == .artwork { chips }
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
-            ScrollView {
+            if part == .others { CommunityThemes(picture: { Sample(spec: $0) }) { t in do { var d = model.data; try d.take(t); model.edit { _ = try? $0.take(t) }; model.statusMessage = "Wearing “\(t.name)”. It is in My Library." } catch { model.errorMessage = error.localizedDescription } } } else { ScrollView {
                 switch part {
                 case .themes: grid(themes) { t in ThemeCell(id: t) }.padding(20)
                 case .artwork: artwork.padding(20)
                 case .icons: IconGallery(query: query).padding(20)
                 case .mine: mine.padding(20)
+                case .others: EmptyView()
                 }
-            }
+            } }
             if let t = model.tryingTheme { bar(t) }
         }
         .background(desk.bg).foregroundStyle(desk.text)
+        .onAppear { if part == .others, ServicePlace.service == nil { part = .themes } }
         .onChange(of: query) { if !query.isEmpty, part == .mine { part = .artwork } }
         .sheet(item: $stage) { ArtStage(piece: $0).deskThemedSheet() }
         .sheet(isPresented: $tuning) { VStack(spacing: 0) { Form { AppearanceSettings() }.formStyle(.grouped); HStack { Spacer(); Button("Done") { tuning = false }.keyboardShortcut(.defaultAction) }.padding(14) }.frame(width: 560, height: 520) }
@@ -155,6 +157,27 @@ extension AppModel {
 
 private extension View { func deskThemedSheet() -> some View { modifier(DeskThemed()) } }
 
+/// A theme seen small: its picture, and a page in its colors.
+private struct Sample: View {
+    var spec: ThemeSpec, following = false
+    var body: some View {
+        let t = DeskTheme(spec, following: following)
+        ZStack(alignment: .bottomTrailing) {
+            if let a = spec.art { ArtPicture(a, plays: AppActivity.shared.active) } else { t.bg }
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 5) { ForEach(0..<3, id: \.self) { i in Capsule().fill(i == 0 ? t.accent : t.sidebarText.opacity(0.5)).frame(width: 14, height: 4) } }.padding(7).frame(maxHeight: .infinity, alignment: .top).background(t.sidebar)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Today").font(t.make(12, .semibold, heading: true, boosted: false)).fontDesign(nil).foregroundStyle(t.text)
+                    RoundedRectangle(cornerRadius: min(4, t.cardRadius)).fill(t.surface).overlay(alignment: .leading) { Capsule().fill(t.text.opacity(0.7)).frame(width: 58, height: 4).padding(.leading, 6) }.frame(height: 16)
+                    // Without a picture to show, the page itself is the picture.
+                    if spec.art == nil { HStack(spacing: 6) { ForEach(["#2F7D5B", "#C2410C", "#4338CA"], id: \.self) { c in VStack(spacing: 0) { Color(hex: c).frame(height: 18); t.surface }.frame(height: 34).clipShape(RoundedRectangle(cornerRadius: min(5, t.cardRadius))).overlay { RoundedRectangle(cornerRadius: min(5, t.cardRadius)).strokeBorder(t.border, lineWidth: 1) } } } }
+                    HStack { Spacer(); Capsule().fill(t.accent).frame(width: 24, height: 8) }
+                }.padding(8)
+            }
+            .frame(maxWidth: spec.art == nil ? .infinity : 134).frame(height: spec.art == nil ? 118 : 74).background(t.bg).clipShape(UnevenRoundedRectangle(topLeadingRadius: spec.art == nil ? 0 : 7))
+        }
+    }
+}
 private struct StarButton: View {
     @Environment(AppModel.self) private var model
     var key: String, shown: Bool
@@ -172,23 +195,10 @@ private struct ThemeCell: View {
     @State private var hover = false
     var body: some View {
         let spec = Themes.resolve(look: { var l = model.data.preferences.look ?? LookState(); l.theme = id; if model.tryingTheme != id { l.accent = nil }; return l }(), presets: model.data.presets, systemIsDark: MacLook.shared.isDark)
-        let t = DeskTheme(spec, following: id == "system"), worn = (model.data.preferences.look?.theme ?? "system") == id, chosen = model.tryingTheme.map { $0 == id } ?? worn
+        let worn = (model.data.preferences.look?.theme ?? "system") == id, chosen = model.tryingTheme.map { $0 == id } ?? worn
         VStack(alignment: .leading, spacing: 6) {
             Button { model.tryingTheme = worn ? nil : id } label: {
-                ZStack(alignment: .bottomTrailing) {
-                    if let a = spec.art { ArtPicture(a, plays: AppActivity.shared.active) } else { t.bg }
-                    HStack(spacing: 0) {
-                        VStack(alignment: .leading, spacing: 5) { ForEach(0..<3, id: \.self) { i in Capsule().fill(i == 0 ? t.accent : t.sidebarText.opacity(0.5)).frame(width: 14, height: 4) } }.padding(7).frame(maxHeight: .infinity, alignment: .top).background(t.sidebar)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Today").font(t.make(12, .semibold, heading: true, boosted: false)).fontDesign(nil).foregroundStyle(t.text)
-                            RoundedRectangle(cornerRadius: min(4, t.cardRadius)).fill(t.surface).overlay(alignment: .leading) { Capsule().fill(t.text.opacity(0.7)).frame(width: 58, height: 4).padding(.leading, 6) }.frame(height: 16)
-                            // Without a picture to show, the page itself is the picture.
-                            if spec.art == nil { HStack(spacing: 6) { ForEach(["#2F7D5B", "#C2410C", "#4338CA"], id: \.self) { c in VStack(spacing: 0) { Color(hex: c).frame(height: 18); t.surface }.frame(height: 34).clipShape(RoundedRectangle(cornerRadius: min(5, t.cardRadius))).overlay { RoundedRectangle(cornerRadius: min(5, t.cardRadius)).strokeBorder(t.border, lineWidth: 1) } } } }
-                            HStack { Spacer(); Capsule().fill(t.accent).frame(width: 24, height: 8) }
-                        }.padding(8)
-                    }
-                    .frame(maxWidth: spec.art == nil ? .infinity : 134).frame(height: spec.art == nil ? 118 : 74).background(t.bg).clipShape(UnevenRoundedRectangle(topLeadingRadius: spec.art == nil ? 0 : 7))
-                }
+                Sample(spec: spec, following: id == "system")
                 .frame(height: 118).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(chosen ? desk.accent : desk.border, lineWidth: chosen ? 3 : 1) }.contentShape(Rectangle())
             }

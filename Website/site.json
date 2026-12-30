@@ -1,0 +1,6 @@
+{
+  "_": "What changes when the site opens. Empty means: not there, and no page speaks of it. address: https://… of the site itself. service: https://…/ of the Nexus service (Cloud/). turnstile: Cloudflare's public site key for the feedback form.",
+  "address": "",
+  "service": "",
+  "turnstile": ""
+}

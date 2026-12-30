@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// Choose how Nexus Desk looks. The choices are the shared theme data, so while Nexus Extension is linked they apply there too.
 struct AppearanceSettings: View {
@@ -16,6 +17,7 @@ struct AppearanceSettings: View {
     @State private var naming: Naming?
     @State private var nameText = ""
     @State private var confirmDelete: ThemePreset?
+    @State private var publishing: ThemePreset?
     private enum Naming: Identifiable { case save, rename(String), duplicate(String)
         var id: String { switch self { case .save: return "save"; case .rename(let i): return "r" + i; case .duplicate(let i): return "d" + i } } }
     private var look: LookState { model.data.preferences.look ?? LookState() }
@@ -50,12 +52,13 @@ struct AppearanceSettings: View {
                                 Button("Rename…") { nameText = p.name; naming = .rename(p.presetID) }
                                 Button("Duplicate") { nameText = p.name; naming = .duplicate(p.presetID) }
                                 Button("Export…") { model.exportPreset(p) }
+                                if ServicePlace.service != nil { Button("Publish…") { publishing = p } }
                                 Divider()
                                 Button("Delete…", role: .destructive) { confirmDelete = p }
                             }
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 4).sheet(item: $publishing) { ShareThemeForm($0, account: model.devices.account) }
                 HStack {
                     Button("Save Current Look as Theme…") { nameText = ""; naming = .save }
                     Button("Import Theme…") { model.importPreset() }

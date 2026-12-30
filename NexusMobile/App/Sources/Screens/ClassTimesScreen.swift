@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 extension MobileModel {
     /// The timetable in force today, or else the next one, with everything it takes from the period around it.
@@ -18,6 +19,7 @@ private func span(_ b: TimetableBlock) -> String { func t(_ m: Int) -> String { 
 
 struct ClassTimesScreen: View {
     @Environment(MobileModel.self) private var model
+    @State private var sharing = false
     @Environment(\.look) private var look
     var body: some View {
         if let t = model.timetable {
@@ -32,9 +34,9 @@ struct ClassTimesScreen: View {
                 }
                 Section("Classes") { ForEach(t.classes) { c in NavigationLink { ClassEditor(table: t.id, base: c) } label: { HStack { Circle().fill(look.course(c.colorHex)).frame(width: 9, height: 9); Text(c.name); Spacer(); Text(c.room).foregroundStyle(look.quiet) } }.accessibilityIdentifier("class-row-\(c.name)") }
                     NavigationLink("Add a class") { ClassEditor(table: t.id, base: SchoolClass(name: "", colorHex: Palette.colors[t.classes.count % Palette.colors.count])) }.foregroundStyle(look.accent).accessibilityIdentifier("add-class") }
-                Section { NavigationLink("Days off and special days") { SchoolDaysScreen() }.accessibilityIdentifier("days-off") }
+                Section { NavigationLink("Days off and special days") { SchoolDaysScreen() }.accessibilityIdentifier("days-off"); if ServicePlace.service != nil { Button("Share your school’s schedule") { sharing = true }.accessibilityIdentifier("share-school") } }
             }
-            .formScreen(look).navigationTitle("Class times")
+            .formScreen(look).navigationTitle("Class times").sheet(isPresented: $sharing) { ShareSchoolForm(t, account: model.nexusAccount) }
         } else { NewTimes() }
     }
 }
@@ -49,10 +51,11 @@ private struct NewTimes: View {
     @State private var first = 8 * 60
     @State private var length = 50
     @State private var gap = 5
+    @State private var finding = false
     @State private var offers: [(id: String, name: String)] = []
     var body: some View {
         Form {
-            if !offers.isEmpty { Section("Your school") { ForEach(offers, id: \.id) { o in Button(o.name) { if var t = schools.make(o.id, today: model.today) { t.createdAt = model.now; model.save(t, "Class times added") } }.accessibilityIdentifier("school-\(o.id)") } } }
+            if !offers.isEmpty || ServicePlace.service != nil { Section("Your school") { if ServicePlace.service != nil { Button("Find your school") { finding = true }.accessibilityIdentifier("find-school") }; ForEach(offers, id: \.id) { o in Button(o.name) { if var t = schools.make(o.id, today: model.today) { t.createdAt = model.now; model.save(t, "Class times added") } }.accessibilityIdentifier("school-\(o.id)") } } }
             Section {
                 Picker("Classes", selection: $kind) { Text("Same every day").tag(Timetable.Starter.fixedDaily); Text("A and B days").tag(Timetable.Starter.alternatingDays); Text("Longer rotation").tag(Timetable.Starter.rotation); Text("By weekday").tag(Timetable.Starter.weekly) }
                 if kind == .rotation { Stepper("\(cycle) days in the rotation", value: $cycle, in: 3...10) }
@@ -65,6 +68,7 @@ private struct NewTimes: View {
             Section { Button("Continue") { make() }.accessibilityIdentifier("make-times") } footer: { Text("Is your timetable on your Mac already? It comes with Other Devices, in Settings.") }
         }
         .formScreen(look).navigationTitle("Class times").onAppear { offers = schools.all }
+        .sheet(isPresented: $finding) { SchoolFinder { p in var t = p.timetable(today: model.today); t.name = "Class times"; t.createdAt = model.now; model.save(t, "Class times added") } }
     }
     private func make() {
         var t = Timetable.starter(kind, name: "Class times", start: model.today, rotationLength: cycle, periods: count, firstStartMinute: first, periodMinutes: length, gapMinutes: gap)

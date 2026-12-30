@@ -13,17 +13,18 @@ static partial class Pages
     static string part = "themes", group = "", wanted = "";
     static async Task<Control> AppearancePage()
     {
-        void Again() => _ = Shell.Here!.Render(); var themes = part == "themes"; var a = await Shell.Ask(themes ? "themes" : "art", ("text", wanted), ("collection", group == "" ? null : group));
+        void Again() => _ = Shell.Here!.Render(); var themes = part == "themes"; var open = (await Shell.Ask("service")).Flag("open"); if (!open && part == "others") part = "themes"; themes |= part == "others"; var a = await Shell.Ask(themes ? "themes" : "art", ("text", wanted), ("collection", group == "" ? null : group));
         var q = Field(wanted, themes ? "Search themes" : "Search artwork"); q.Width = 220; q.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { wanted = q.Text ?? ""; Again(); } }; q.LostFocus += (_, _) => { if (wanted != (q.Text ?? "")) { wanted = q.Text ?? ""; Again(); } };
-        var all = Down(0, Title("Appearance", null, q, themes ? null : Button("Add a picture", () => _ = AddPicture(), icon: Ic.Plus), Button("Adjust", () => _ = Editors.Tune(), icon: Ic.Settings)), Cols("Auto,24,*", Chips([("themes", "Themes"), ("art", "Artwork")], part, p => { part = p; group = ""; Again(); })), Chips([("", "All"), .. a.List("collections").Select(c => (c.Text("id"), c.Text("name")))], group, g => { group = g; Again(); }).At(0, 2, 0, 8));
+        var all = Down(0, Title("Appearance", null, q, themes ? null : Button("Add a picture", () => _ = AddPicture(), icon: Ic.Plus), Button("Adjust", () => _ = Editors.Tune(), icon: Ic.Settings)), Cols("Auto,24,*", Chips([("themes", "Themes"), .. open ? new[] { ("others", "From the community") } : [], ("art", "Artwork")], part, p => { part = p; group = ""; Again(); })), part == "others" ? null : Chips([("", "All"), .. a.List("collections").Select(c => (c.Text("id"), c.Text("name")))], group, g => { group = g; Again(); }).At(0, 2, 0, 8));
         var n = Math.Max(2, (int)((Room + 14) / 214)); var tiles = new List<Control>();
-        if (themes)
+        if (part == "others") await Others(tiles, all);
+        else if (themes)
         {
             if (wanted == "" && group == "") { var two = Cols("*,*", new Border { Background = Look.Brush("#f2f2ef"), Height = 122 }, new Border { Background = Look.Brush("#161719"), Height = 122 }); tiles.Add(Choice("Automatic", L.Chosen == "system", two, () => _ = Shell.Act("wear", ("theme", "system")))); }
             foreach (var t in a.List("own").Concat(a.List("themes"))) { var k = new Look(t); tiles.Add(Choice(k.Name, L.Chosen == k.Id, new Border { Height = 122, Child = Miniature(k) }, () => _ = Editors.Try(k))); }
         }
         else foreach (var p in a.List("art")) tiles.Add(Choice(p.Text("title"), false, new Border { Height = 96, Child = new Art(p, width: 420) }, () => _ = Editors.Place(p)));
-        if (tiles.Count == 0) { all.Children.Add(Nothing("Nothing by that name")); return all; }
+        if (tiles.Count == 0 && part == "others" && all.Children.OfType<Border>().Any()) return all; if (tiles.Count == 0) { all.Children.Add(Nothing("Nothing by that name")); return all; }
         var g2 = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", n))), RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (tiles.Count + n - 1) / n))), ColumnSpacing = 14, RowSpacing = 12 }; for (var i = 0; i < tiles.Count; i++) { Grid.SetColumn(tiles[i], i % n); Grid.SetRow(tiles[i], i / n); g2.Children.Add(tiles[i]); } all.Children.Add(g2); return all;
     }
     static Control Choice(string name, bool on, Control picture, Action go) => new Tap(L, Down(5, new Border { CornerRadius = L.Corner, ClipToBounds = true, BorderBrush = on ? L.Accent : L.Line, BorderThickness = new Thickness(on ? 3 : 1), Child = picture }, Text(name, 13, on ? L.Accent : null, on ? FontWeight.SemiBold : null).At(4, 0, 0, 2)), go, on ? name + ", in use" : name) { CornerRadius = L.Corner };
@@ -41,17 +42,14 @@ static partial class Pages
         }
         g.Children.Add(new StackPanel { Margin = new Thickness(12, 10), Spacing = 7, Children = { new TextBlock { Text = t.Title("Today"), FontFamily = t.HeadFont, FontWeight = t.Head, FontSize = 15, Foreground = t.Ink }, p } }); return g;
     }
-    static async Task AddPicture()
+    /// <summary>Small enough to be shared, and without what the camera noted: it is drawn again, not copied.</summary>
+    static async Task<(string Data, string Name)?> Picture()
     {
-        var f = await Shell.Here!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a picture", FileTypeFilter = [FilePickerFileTypes.ImageAll] }); if (f.Count == 0) return;
-        try
-        {
-            // Small enough to be shared, and without what the camera noted: it is drawn again, not copied.
-            await using var s = await f[0].OpenReadAsync(); var m = new MemoryStream(); await s.CopyToAsync(m); var d = await Task.Run(() => { using var b = SkiaSharp.SKBitmap.Decode(m.ToArray()) ?? throw new InvalidDataException(); var k = Math.Min(1, 1600.0 / Math.Max(b.Width, b.Height)); using var r = b.Resize(new SkiaSharp.SKImageInfo((int)(b.Width * k), (int)(b.Height * k)), new SkiaSharp.SKSamplingOptions(SkiaSharp.SKCubicResampler.Mitchell)); using var i = SkiaSharp.SKImage.FromBitmap(r); return Convert.ToBase64String(i.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 82).ToArray()); });
-            if (await Shell.Act("picture.keep", ("data", d), ("name", Path.GetFileNameWithoutExtension(f[0].Name))) != null) { group = "mine"; await Shell.Refresh(); }
-        }
-        catch (Exception e) when (e is IOException or InvalidDataException) { Shell.Say("That picture cannot be used.", bad: true); }
+        var f = await Shell.Here!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a picture", FileTypeFilter = [FilePickerFileTypes.ImageAll] }); if (f.Count == 0) return null;
+        try { await using var s = await f[0].OpenReadAsync(); var m = new MemoryStream(); await s.CopyToAsync(m); return (await Task.Run(() => { using var b = SkiaSharp.SKBitmap.Decode(m.ToArray()) ?? throw new InvalidDataException(); var k = Math.Min(1, 1600.0 / Math.Max(b.Width, b.Height)); using var r = b.Resize(new SkiaSharp.SKImageInfo((int)(b.Width * k), (int)(b.Height * k)), new SkiaSharp.SKSamplingOptions(SkiaSharp.SKCubicResampler.Mitchell)); using var i = SkiaSharp.SKImage.FromBitmap(r); return Convert.ToBase64String(i.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 82).ToArray()); }), Path.GetFileNameWithoutExtension(f[0].Name)); }
+        catch (Exception e) when (e is IOException or InvalidDataException) { Shell.Say("That picture cannot be used.", bad: true); return null; }
     }
+    static async Task AddPicture() { if (await Picture() is { } p && await Shell.Act("picture.keep", ("data", p.Data), ("name", p.Name)) != null) { group = "mine"; await Shell.Refresh(); } }
 
     // MARK: Settings
 
@@ -66,7 +64,7 @@ static partial class Pages
             Head("Devices and backup"), Panel(Down(0, Row("Devices", null, Ic.Devices, () => Shell.Into(Devices)), Row("Save a backup", null, Ic.File, () => _ = Editors.Backup()), Row("Restore a backup", null, Ic.Repeat, () => _ = Editors.Restore()))),
             Head("Accounts"), Panel(Down(0, [.. s.List("accounts").Select(x => Row(x.Text("name"), x.Text("kind") == "sample" ? "Invented, to look around" : x.Maybe("school"), Ic.Person, () => { if (!x.Flag("current")) _ = Use(x); }, x.Flag("current") ? Ic.Check.Draw(17, L.Accent) : null)), Row("Add an account", null, Ic.Plus, () => _ = Shell.Act("account.local")), s.List("accounts").Any(x => x.Text("kind") == "sample") ? new Panel() : Row("Look around with a sample student", null, Ic.Search, () => _ = Shell.Act("account.sample")),
                 .. s.List("accounts").Where(x => x.Flag("current")).Select(x => Row("Remove this account from this computer", null, Ic.Trash, () => _ = Shell.Sure($"Remove “{x.Text("name")}”?", "Its tasks, notes and settings on this computer are deleted. This cannot be undone.", "Remove", () => Forget(x.Text("id"))), ink: L.Danger))])) };
-        return Down(0, Title("Settings"), Beside(left, right), Across(16, Small($"Nexus for Windows {App.Version}"), Button("Report a problem", () => Shell.Into(Report))).At(4, 20));
+        return Down(0, Title("Settings"), Beside(left, right), Across(16, Small($"Nexus for Windows {App.Version}"), Button((await Shell.Ask("service")).Flag("open") ? "Send feedback" : "Report a problem", () => Shell.Into(Report))).At(4, 20));
     }
     static async Task Forget(string id) { if (await Shell.Act("account.remove", ("id", id)) != null) HomeServer.Drop(id); }
     static async Task Use(J x) { Shell.Shown = null; await Shell.Act("account.use", ("id", x.Text("id"))); }
@@ -77,9 +75,9 @@ static partial class Pages
     /// <summary>One's own words, and what Nexus can say about itself, all of it to be read before it goes anywhere.</summary>
     static async Task<Control> ReportPage()
     {
-        var facts = await Trouble.Text(); var t = Field(said, "What happened, and what did you expect?", true); t.MinHeight = 120; t.TextChanged += (_, _) => said = t.Text ?? ""; var shown = new SelectableTextBlock { Text = facts, TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 13 * L.Scale, Foreground = L.Quiet, IsVisible = along }.At(12, 0, 12, 12); string All() => string.Join("\n\n", new[] { said.Trim(), along ? facts : "" }.Where(x => x != ""));
+        var here = await Shell.Ask("service"); if (here.Flag("open")) return await FeedbackPage(); var facts = await Trouble.Text(); var t = Field(said, "What happened, and what did you expect?", true); t.MinHeight = 120; t.TextChanged += (_, _) => said = t.Text ?? ""; var shown = new SelectableTextBlock { Text = facts, TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 13 * L.Scale, Foreground = L.Quiet, IsVisible = along }.At(12, 0, 12, 12); string All() => string.Join("\n\n", new[] { said.Trim(), along ? facts : "" }.Where(x => x != ""));
         return Short(Down(0, Title("Report a problem"), t, Across(8, Button("Copy the report", async () => { if (Shell.Here!.Clipboard is { } c) { await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(c, All()); Shell.Say("Copied. Paste it into a message."); } }, true, Ic.File)).At(0, 12, 0, 14),
-            Panel(Down(0, Switch("Add this", along, v => { along = v; shown.IsVisible = v; }, "Numbers and versions. No names, schoolwork or grades."), shown))), 720);
+            Panel(Down(0, Switch("Add this", along, v => { along = v; shown.IsVisible = v; }, "Numbers and versions. No names, schoolwork or grades."), shown)), await Tested()), 720);
     }
 
     // MARK: The browser
@@ -100,12 +98,12 @@ static partial class Pages
 
     static async Task<Control> DevicesPage()
     {
-        var s = await Shell.Ask("sharing"); bool on = s.Flag("on"), joining = s.Flag("joining"), school = s.Flag("linked"); var state = Down(0); var id = Shell.Account?.Text("id") ?? ""; var home = on && HomeServer.IsHome(id); if (home && HomeServer.Problem is { } hp) state.Children.Add(Text(hp, 13, L.Danger, wrap: true).At(12, 4, 12, 8));
+        var s = await Shell.Ask("sharing"); var nexus = await Shell.Ask("service"); var mine = nexus.Flag("account"); bool on = s.Flag("on"), joining = s.Flag("joining"), school = s.Flag("linked"); var state = Down(0); var id = Shell.Account?.Text("id") ?? ""; var home = on && HomeServer.IsHome(id); if (home && HomeServer.Problem is { } hp) state.Children.Add(Text(hp, 13, L.Danger, wrap: true).At(12, 4, 12, 8));
         if (on) state.Children.Add(Row(home ? "Kept on this computer" : s.Text("folder", "Folder"), s.Has("last") ? "Last exchange " + s.Text("last") : joining ? "Waiting for the other device" : "Nothing exchanged yet", home ? Ic.Devices : Ic.Folder, end: Button("Now", () => _ = Shell.Act("sharing.now"))));
         else if (school || s.Flag("wantsFolder")) { if (!joining && school) state.Children.Add(Row("Keep it on this computer", "Your phone finds it on the same Wi-Fi. Nothing goes to the internet.", Ic.Devices, () => _ = Home())); state.Children.Add(Row("Choose a folder", s.Flag("wantsFolder") && s.Has("folder") ? $"The one your other device calls “{s.Text("folder")}”" : "In OneDrive, Google Drive, Dropbox or a shared drive", Ic.Folder, () => _ = Folder(joining))); state.Children.Add(Row("Use a server of mine", "WebDAV: Nextcloud, a NAS or a computer at home", Ic.Link, () => _ = Editors.Server())); }
         if (s.Maybe("problem") is { } p) state.Children.Add(Text(p, 13, L.Danger, wrap: true).At(12, 4, 12, 8)); foreach (var d in s.Texts("devices")) state.Children.Add(Row(d == "" ? "A device" : d, null, Ic.Devices));
         if (on && joining) _ = Editors.Rounds(() => Shell.At == "devices");
-        return Short(Down(0, Title("Devices"), state.Children.Count > 0 ? Panel(state) : null, Panel(Down(0, Row("Enter a setup code", "From Nexus on your phone or another computer", Ic.Link, () => _ = Editors.Code()), on && !joining ? Row("Add a device", null, Ic.Plus, () => _ = Editors.Show()) : null)).At(0, 14, 0, 0),
+        return Short(Down(0, Title("Devices"), nexus.Flag("open") || mine ? Panel(Row("Nexus account", mine ? "On" : "Keeps your devices the same, anywhere", Ic.Person, () => Shell.Into(Account))).At(0, 0, 0, 14) : null, state.Children.Count > 0 ? Panel(state) : null, mine ? null : Panel(Down(0, Row("Enter a setup code", "From Nexus on your phone or another computer", Ic.Link, () => _ = Editors.Code()), on && !joining ? Row("Add a device", null, Ic.Plus, () => _ = Editors.Show()) : null)).At(0, 14, 0, 0),
             on ? Down(0, Head("Grades"), Panel(Down(0, Switch("Show grades from my other devices", s.Flag("takes"), v => _ = Shell.Act("sharing.grades", ("take", v))), Switch("Give grades to my other devices", s.Flag("gives"), v => _ = Shell.Act("sharing.grades", ("give", v))))),
                 Panel(Down(0, Row("Remove all other devices", null, Ic.Shield, () => _ = Shell.Sure("Remove all other devices?", "They keep what they have and hear nothing new. To connect one again, add it here.", "Remove", () => Shell.Act("sharing.alone")), ink: L.Danger), Row("Stop sharing", null, Ic.Close, () => _ = Shell.Sure("Stop sharing?", "What is here stays here. The other devices keep what they have.", "Stop", async () => { if (await Shell.Act("sharing.stop") != null) HomeServer.Drop(id); }), ink: L.Danger))).At(0, 14, 0, 0)) : null,
             home ? Text("If your phone does not find this computer, allow Nexus for private networks in Windows Security, Firewall. Both have to be on the same Wi-Fi, and this computer awake.", 13, L.Quiet, wrap: true).At(4, 14, 4, 0) : null,

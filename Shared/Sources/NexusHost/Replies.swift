@@ -73,7 +73,7 @@ extension Engine {
         case "sharing.grades": guard let home else { break }; if let g = q.flag("give") { try DeviceExchange.shareGrades(g, home: home) }; if let t = q.flag("take") { try DeviceExchange.acceptGrades(t, home: home) }; reload()
         case "sharing.alone": try await shutOut()
         case "inbox": return try takeInbox()
-        default: throw StoreError("Nexus does not know “\(what.prefix(40))”.")
+        default: if let a = try await serviceAnswer(what, q) { return a }; throw StoreError("Nexus does not know “\(what.prefix(40))”.")
         }
         return [:]
     }

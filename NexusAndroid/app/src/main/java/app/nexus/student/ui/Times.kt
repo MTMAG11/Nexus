@@ -34,7 +34,7 @@ import java.time.LocalDate
         if (t.flag("rotates")) { item { Head("Today is") }; item { val names = t.texts("rotation"); Chips(names.mapIndexed { i, x -> "$i" to x }, "${names.indexOf(t.text("todayIs"))}") { n.act("timetable.today", "position" to it.toInt()) } } }
         item { Head("Classes", t.list("classes").size) }
         item { Panel { for (c in t.list("classes")) Line(c.text("name"), listOf(c.text("room"), c.text("teacher")).filter { it.isNotEmpty() }.joinToString(" · "), onClick = { n.sheet = Sheet.Lesson(c, a.list("courses")) }) { Box(Modifier.size(10.dp).background(hex(c.text("ink")), CircleShape)) }; Line("Add a class", icon = Ic.Plus, onClick = { n.sheet = Sheet.Lesson(null, a.list("courses")) }) } }
-        item { Panel(Modifier.padding(top = 12.dp)) { Line("Days off and special days", icon = Ic.Calendar, onClick = { n.open(Place.DaysOff) }) } }; item { Spacer(Modifier.height(48.dp)) }
+        item { Panel(Modifier.padding(top = 12.dp)) { Line("Days off and special days", icon = Ic.Calendar, onClick = { n.open(Place.DaysOff) }); if (n.answer("service")?.flag("open") == true) { Line("Find your school", icon = Ic.Search, onClick = { n.open(Place.Schools) }); Line("Share your school’s schedule", icon = Ic.School, onClick = { n.open(Place.ShareSchool) }) } } }; item { Spacer(Modifier.height(48.dp)) }
     }
     if (gone) Sure("Delete your class times?", "Classes no longer appear on Today and in the calendar.", "Delete", { gone = false }) { n.act("timetable.delete") }
     if (copy && day != null) AlertDialog({ copy = false }, { TextButton({ copy = false }) { Text("Close") } }, title = { Text("Copy the times of ${day.text("name")} to") }, text = { Column { for (d in days) if (d != day) Line(d.text("name"), onClick = { n.act("timetable.copy", "from" to day.text("id"), "day" to d.text("id")); copy = false; on = d.text("id") }) } })
@@ -43,9 +43,11 @@ import java.time.LocalDate
 /** Enough to begin: how days repeat, how many classes, when they start. Everything can be corrected afterwards. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun NewTimes(a: J, n: Nexus) {
+    val service = n.answer("service")?.flag("open") == true
     var kind by rememberSaveable("fixedDaily"); var cycle by remember { mutableIntStateOf(3) }; var count by remember { mutableIntStateOf(6) }; var first by remember { mutableStateOf<Int?>(480) }; var long by remember { mutableIntStateOf(50) }; var gap by remember { mutableIntStateOf(5) }; val l = LocalLook.current
     LazyColumn(Modifier.statusBarsPadding()) {
         item { Title("Class times") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        if (service) item { Panel(Modifier.offset(y = (-14).dp).padding(bottom = 12.dp)) { Line("Find your school", "Schedules other students shared", Ic.Search, { n.open(Place.Schools) }) } }
         val p = a.list("presets"); if (p.isNotEmpty()) { item { Head("Schools Nexus knows", modifier = Modifier.offset(y = (-14).dp)) }; item { Panel(Modifier.offset(y = (-14).dp)) { for (x in p) Line(x.text("name"), icon = Ic.School, onClick = { n.act("timetable.new", "preset" to x.text("id")) }) } } }
         item { Head("Any other school", modifier = Modifier.offset(y = (-14).dp)); Chips(a.list("kinds").map { it.text("id") to it.text("name") }, kind) { kind = it } }
         item { Panel(Modifier.padding(top = 14.dp)) { if (kind == "rotation") Count("Days in the rotation", cycle, 2..10) { cycle = it }; Count("Classes a day", count, 1..12) { count = it }; Count("Minutes each", long, 15..180, 5) { long = it }; Count("Minutes between", gap, 0..60, 5) { gap = it }; Box(Modifier.padding(16.dp, 8.dp)) { TimeField("The first starts", first) { first = it } } } }

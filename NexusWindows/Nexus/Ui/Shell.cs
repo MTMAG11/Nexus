@@ -174,12 +174,12 @@ sealed class Shell : Window
     public void Clear() => notices.Content = null;
     static Action? closed;
     /// <summary>A question in front of the page. `go` returns true when it is answered.</summary>
-    public static Task Question(string title, Control inside, string yes, Func<Task<bool>> go, bool danger = false, double width = 460, string? also = null, Action? alsoGo = null, bool no = true)
+    public static Task Question(string title, Control inside, string yes, Func<Task<bool>> go, bool danger = false, double width = 460, string? also = null, Action? alsoGo = null, bool no = true, bool calm = false)
     {
         var h = Here!; var l = Look; var done = new TaskCompletionSource(); Close_(); var busy = false;
         async void Yes() { if (busy) return; busy = true; try { if (await go()) Close_(); } finally { busy = false; } }
         var strong = Ui.Button(yes, Yes, true); if (danger) strong.With(l.Danger, Look.Fade(l.Danger, .85)); strong.IsDefault = true; if (danger) ((StackPanel)strong.Content!).Children.OfType<TextBlock>().First().Foreground = l.Ground;
-        var row = Cols("Auto,*,Auto", also == null ? null : Ui.Button(also, () => { Close_(); alsoGo!(); }, ink: l.Danger), null, Across(8, no ? Ui.Button("Cancel", Close_) : null, strong)).At(0, 20);
+        var row = Cols("Auto,*,Auto", also == null ? null : Ui.Button(also, () => { Close_(); alsoGo!(); }, ink: calm ? null : l.Danger), null, Across(8, no ? Ui.Button("Cancel", Close_) : null, strong)).At(0, 20);
         var box = new Border { Background = l.Panel, CornerRadius = l.Corner, BorderBrush = l.Panels == "window" ? l.Ink : l.Line, BorderThickness = new Thickness(1), Padding = new Thickness(24, 20, 24, 20), Width = width, MaxHeight = h.Bounds.Height - 60, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, BoxShadow = BoxShadows.Parse("0 12 40 0 #59000000"), Child = new ScrollViewer { Content = Down(14, Text(title, 20, head: true).Role(), inside, row) } }.Named(title);
         KeyboardNavigation.SetTabNavigation(box, KeyboardNavigationMode.Cycle); var dim = new Border { Background = Look.Fade(Brushes.Black, .38) }; dim.PointerPressed += (_, _) => Close_(); h.over.Children.Clear(); h.over.Children.AddRange([dim, box]); h.over.IsVisible = true; closed = () => done.TrySetResult();
         Dispatcher.UIThread.Post(() => { var f = Deep(box).OfType<TextBox>().FirstOrDefault() as Control ?? strong; f.Focus(); if (f is TextBox t) t.CaretIndex = t.Text?.Length ?? 0; }, DispatcherPriority.Loaded); return done.Task;

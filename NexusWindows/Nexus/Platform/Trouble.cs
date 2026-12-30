@@ -11,6 +11,7 @@ static class Trouble
         for (var i = 0; i < 5 && e.InnerException != null; i++) e = e.InnerException;
         var at = new StackTrace(e).GetFrames().Select(f => DiagnosticMethodInfo.Create(f)).Where(m => m != null).Select(m => $"{m!.DeclaringTypeName?.Split('.', '+').Last()}.{m.Name}").Take(6); return $"Last crash: {e.GetType().Name} at {string.Join(", ", at)}";
     }
+    public static string Words_() => Environment.OSVersion.VersionString;
     public static async Task<string> Text()
     {
         var more = new List<string>(); if (Shell.Here is { } w) more.Add($"Window: {w.Bounds.Width:0} by {w.Bounds.Height:0}, scale {w.RenderScaling:0.##}, screens {w.Screens.ScreenCount}"); using (var p = Process.GetCurrentProcess()) more.Add($"Memory: {p.PrivateMemorySize64 / 1048576} MB, running {(DateTime.Now - p.StartTime).TotalMinutes:0} min");

@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// Academic years and the periods inside them: semesters, trimesters, quarters, or whatever your school uses.
 /// Optional. A school year with one unchanged timetable never needs this.
@@ -16,6 +17,7 @@ struct AcademicPeriodsSheet: View {
     @State private var shared = true
     @State private var restartOne = false
     @State private var confirmRemove = false
+    @State private var sharing = false
     @State private var previewDate = Date()
     @State private var yearEnd = Calendar.current.date(byAdding: .month, value: 6, to: Date()) ?? Date()
 
@@ -112,6 +114,7 @@ struct AcademicPeriodsSheet: View {
                     HStack {
                         Button("Edit \(s.name)…") { model.timetableSheet = .edit(s.id) }
                             .help("Change its name, dates, classes by period, days and rotation")
+                        if ServicePlace.service != nil { Button("Share Your School’s Schedule…") { sharing = true }.sheet(isPresented: $sharing) { ShareSchoolForm(resolved, account: model.devices.account) } }
                         Button("Remove…", role: .destructive) { confirmRemove = true }
                     }
                 }

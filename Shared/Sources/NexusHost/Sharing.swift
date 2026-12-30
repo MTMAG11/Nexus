@@ -9,6 +9,7 @@ extension Engine {
 
     func transport(_ a: HostAccount) throws -> SyncTransport {
         guard let f = a.folder else { throw StoreError("Choose the folder your devices share.") }
+        if let n = nexusAccount, let s = a.school ?? data.syncLink?.account, let p = try? n.place(for: s), p.server.address == f { return try p.server.transport() }
         if f.hasPrefix("host:") { return HostTransport(host: host, folder: String(f.dropFirst(5))) }
         if f.hasPrefix("https://") || f.hasPrefix("http://") {
             let login = secret(.folder, a.id).map { $0.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init) } ?? []
@@ -34,7 +35,7 @@ extension Engine {
     func stopSharing() async throws {
         guard let id = book.currentID else { return }
         introductions.clear(); try edit(id) { $0.folder = nil; $0.folderName = nil; $0.last = nil }; await exchange.stop()
-        for s in [Secret.pairing, .join, .folder] { try keep(nil, s, id) }; report = nil; sharingProblem = nil; partner = nil
+        for s in [Secret.pairing, .join, .folder, .account] { try keep(nil, s, id) }; report = nil; sharingProblem = nil; partner = nil
     }
     func shareNow() async throws {
         guard let a = book.current, let store, let home, a.folder != nil else { return }

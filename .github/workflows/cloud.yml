@@ -2,7 +2,7 @@ name: Nexus Cloud
 on:
   push:
     branches: [main]
-    paths: ['Cloud/**', 'NexusExtension/src/core/**', '.github/workflows/cloud.yml']
+    paths: ['Cloud/**', 'NexusExtension/src/core/**', 'Website/**', '.github/workflows/cloud.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,4 +22,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       # Built the way it would be sent to Cloudflare, and sent nowhere: this job has no credentials.
+      # The site needs its files to be packed, and building it checks every page: pictures, headings, links, what the store's policy says.
+      - run: python3 -I ../Website/build.py
+      - run: python3 -I ../Website/build.py --service=https://service.example
       - run: npm run check

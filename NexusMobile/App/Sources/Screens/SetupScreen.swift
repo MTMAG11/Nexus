@@ -78,6 +78,7 @@ struct SetupScreen: View {
     }
 
     private func take(_ text: String) {
+        if NexusAccount.isLink(text) { problem = "That is the code of a Nexus account. Sign in to Schoology here first, then use it in Settings, Other devices."; return }
         do {
             let c = try model.readSetup(text); problem = nil
             // Signed in here as that account already: nothing to sign in to.
@@ -97,7 +98,8 @@ struct SetupScreen: View {
 }
 
 /// The camera, looking for one kind of square code. What it sees stays here.
-private struct Scanner: UIViewControllerRepresentable {
+struct Scanner: UIViewControllerRepresentable {
+    static var isThere: Bool { AVCaptureDevice.default(for: .video) != nil }
     var found: (String) -> Void
     func makeUIViewController(context: Context) -> Eye { let e = Eye(); e.found = found; return e }
     func updateUIViewController(_ e: Eye, context: Context) { e.found = found }

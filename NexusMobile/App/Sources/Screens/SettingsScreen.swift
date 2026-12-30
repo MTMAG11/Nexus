@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import NexusCore
+import NexusArt
 
 struct SettingsScreen: View {
     @Environment(MobileModel.self) private var model
@@ -40,8 +41,8 @@ struct SettingsScreen: View {
                     NavigationLink("Backups") { BackupScreen() }.accessibilityIdentifier("backups")
                     Button("Remove this account from the phone", role: .destructive) { removing = true }.accessibilityIdentifier("remove-account")
                 }
-                Section { NavigationLink("Report a problem") { ReportScreen() }.accessibilityIdentifier("report") }
-                Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")), in development. Nothing is sent to a Nexus server; there is none.\n\nReads calendars with [ical.js](https://github.com/kewisch/ical.js), Mozilla Public License 2.0.") }
+                Section { if ServicePlace.service != nil { NavigationLink("Send feedback") { feedback }.accessibilityIdentifier("feedback") } else { NavigationLink("Report a problem") { ReportScreen() }.accessibilityIdentifier("report") }; NavigationLink("Test service") { Form { ServiceAddressSection() }.formScreen(look).navigationTitle("Test service") }.accessibilityIdentifier("test-service") }
+                Section {} footer: { Text("Nexus \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")), in development.\(ServicePlace.service == nil ? " Nothing is sent to a Nexus server; there is none." : "")\n\nReads calendars with [ical.js](https://github.com/kewisch/ical.js), Mozilla Public License 2.0.") }
             }
             .formScreen(look).navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -55,6 +56,12 @@ struct SettingsScreen: View {
             } message: { Text("Its tasks, events, marks, recorded grades and sign-in are deleted from this phone. Export them first if you want to keep them. This cannot be undone.") }
         }
         .sheet(isPresented: $signingIn) { SignInScreen(again: model.book.current?.school) }.onChange(of: model.wantsSetup) { _, w in if w { dismiss() } }
+    }
+    @ViewBuilder private var feedback: some View {
+        if let home = model.home {
+            let f = { var f = Feedback(product: "mobile", version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""); f.platform = "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion), \(UIDevice.current.model)"; f.about = ["theme": look.name, "language": Locale.current.identifier(.bcp47)]; return f }()
+            FeedbackForm(f, home: home).formScreen(look).navigationTitle("Send feedback").navigationBarTitleDisplayMode(.inline)
+        }
     }
     private func status(_ a: PhoneAccount) -> String {
         if let p = model.school.problem { return p.title }
@@ -158,10 +165,13 @@ struct SyncScreen: View {
     @State private var removing = false
     @State private var sharesGrades = false
     @State private var takesGrades = true
+    @State private var cards = AccountCards()
     var body: some View {
         Form {
+            if model.data.syncLink != nil, model.nexusAccount == nil, ServicePlace.service != nil { AccountSections(door, cards: cards) }
             if model.data.syncLink == nil {
                 Section { Text("Connect a Schoology account first. Devices recognise each other by it.") }
+            } else if model.nexusAccount != nil { AccountSections(door, cards: cards); grades
             } else if model.sync.isOn {
                 Section {
                     LabeledContent(model.sync.usesServer ? "Server" : "Folder", value: model.sync.folderName ?? "")
@@ -172,7 +182,7 @@ struct SyncScreen: View {
                     if let p = model.sync.problem { Text(p).font(.footnote).foregroundStyle(look.warning) }
                     Button(model.sync.isRunning ? "Exchanging…" : "Exchange now") { Task { await model.syncDevices() } }.disabled(model.sync.isRunning).accessibilityIdentifier("exchange")
                 }
-                Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off erases them from your other devices.") }
+                grades
                 if model.pairingKey != nil { Section { NavigationLink("Add a device") { AddDeviceScreen() }.accessibilityIdentifier("add-device") } }
                 Section {
                     Button("Remove other devices", role: .destructive) { removing = true }.accessibilityIdentifier("remove-devices")
@@ -193,12 +203,18 @@ struct SyncScreen: View {
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
         }
-        .formScreen(look).navigationTitle("Other devices")
+        .formScreen(look).navigationTitle("Other devices").accountCards(cards)
         .sheet(isPresented: $asking) { ServerSheet { Task { await model.syncDevices() } } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); start(u); if ok { u.stopAccessingSecurityScopedResource() } } }
         .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false; takesGrades = model.home.map { DeviceExchange.takesGrades(home: $0) } ?? true }
         .onChange(of: sharesGrades) { _, on in if let h = model.home, DeviceExchange.sharesGrades(home: h) != on { model.shareGrades(on) } }
         .onChange(of: takesGrades) { _, on in if let h = model.home, DeviceExchange.takesGrades(home: h) != on { model.acceptGrades(on) } }
+    }
+    @ViewBuilder private var grades: some View { Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off erases them from your other devices.") } }
+    private var door: AccountDoor {
+        var d = AccountDoor(account: model.nexusAccount, name: UIDevice.current.model, kind: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", status: model.sync.problem ?? (model.sync.isRunning ? "Syncing…" : model.sync.last.map { "Up to date, \($0.formatted(.relative(presentation: .named)))." } ?? "Getting ready…"), isTrouble: model.sync.problem != nil, other: model.sync.isOn ? model.sync.folderName : nil, first: nil,
+                            enter: { try await model.enter($0) }, leave: { await model.stopSync() }, now: { await model.syncDevices() })
+        if Scanner.isThere { d.scanner = { found in AnyView(Scanner(found: found)) } }; return d
     }
     private func choose() { if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }
     private func start(_ u: URL) { if model.startSync(folder: u) { Task { await model.syncDevices() } } }

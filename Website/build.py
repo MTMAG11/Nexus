@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Puts the website together: python3 -I Website/build.py [--release]. Nothing is uploaded.
+"""Puts the website together: python3 -I Website/build.py [--release] [--service=http://localhost:8787]. Nothing is uploaded.
 pages/*.html are the texts; every page gets the same head, menu and foot. The result is in Website/site/ (not in Git). To look at it: python3 -m http.server 8090 --bind 127.0.0.1 -d Website/site
+site.json has the addresses. Without a service the pages that need one are not made, and what the texts say about it follows (<!--service--> … <!--without--> … <!--end-->).
 --release refuses while anything is still marked as the owner's to fill in."""
 import html, json, os, re, shutil, sys
 from html.parser import HTMLParser
 W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.dirname(W)
-NAV = [('looks', 'Worlds'), ('downloads', 'Downloads'), ('changelog', 'Changes'), ('support', 'Support')]
+SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|address|turnstile)=', a)); SERVICE = SITE['service'].rstrip('/')
+if SERVICE and not re.fullmatch(r'(https://[a-z0-9.-]+|http://(localhost|127\.0\.0\.1):\d+)(/~?[A-Za-z0-9_/-]+)?', SERVICE) or SITE['address'] and not re.fullmatch(r'https://[a-z0-9.-]+', SITE['address']) or '--release' in sys.argv and SERVICE.startswith('http:'): sys.exit('site.json: an address is not usable')
+LIVE = ['community', 'feedback', 'status']  # need the service, and a script of ours to ask it
+NAV = [('demo', 'Try it'), ('themes', 'Themes'), *([('community', 'Community')] if SERVICE else []), ('downloads', 'Downloads'), ('support', 'Support')]
+FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), ('privacy', 'Privacy'), *([('feedback', 'Feedback'), ('status', 'Service status')] if SERVICE else [])]
 MEDIA = R + '/NexusExtension/src/media/art'; ART = json.load(open(R + '/Artwork/catalog.json', encoding='utf8'))
 REEL = ['noodle-bar', 'hanami', 'galleon', 'event-horizon', 'hearth', 'mixtape']
 # The worlds the front page can be: theme, the picture around the screen, its name here. Colours, corners and type are the themes' own.
@@ -27,19 +32,36 @@ NAMES = {a[0]: a[1] for a in ART['art']}
 def moves(i, cls=''): return f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="images/art/{i}-still.avif"><img src="images/art/{i}.avif" width="{SIZE[i][0]}" height="{SIZE[i][1]}" loading="lazy" alt="{html.escape(NAMES[i])}"></picture>'
 def gallery():
     return ''.join(f'<h2>{html.escape(name)}</h2><ul class="tiles">' + ''.join(f'<li><a class="a-{a[0]}" href="images/art/{a[0]}.avif"><img src="images/art/{a[0]}-still.avif" width="{SIZE[a[0]][0]}" height="{SIZE[a[0]][1]}" loading="lazy" alt=""><span>{html.escape(a[1])}</span></a></li>' for a in ART['art'] if a[2] == c) + '</ul>' for c, name in ART['collections'])
+# The families of course pictures and which theme wears which, as the extension has them.
+_w = open(R + '/NexusExtension/src/core/worlds.js', encoding='utf8').read()
+FAMILY = {k: re.findall(r"'([\w-]+)'", v) for k, v in re.findall(r"(\w+): \{ name: '[^']*', art: \[([^\]]*)\]", _w)}; WEARS = {i: k for k, v in re.findall(r"(\w+): '([a-z0-9 -]+)'", _w[_w.index('const WEARS'):_w.index('const OF')]) for i in v.split()}
+def mini(cls): return f'<span class="mini {cls}" aria-hidden="true"><i></i><b></b><b></b><b></b><b></b></span>'
+def shown():
+    """Picture themes first, one of each family in turn; the plain ones follow."""
+    rows = {k: [t for t in THEMES.values() if t.get('covers', WEARS.get(t['id'])) == k] for k in FAMILY}; return [l[n] for n in range(max(map(len, rows.values()))) for l in rows.values() if n < len(l)]
+def themes(): return '<ul class="tiles looks">' + ''.join(f'<li><a href="demo/index.html?theme={t["id"]}">{mini("t-" + t["id"])}<span>{html.escape(t["name"])}</span></a></li>' for t in shown()) + '</ul>'
+def themes_css():
+    out = ''
+    for t in shown():
+        c = t['colors']; l = FAMILY[t.get('covers', WEARS.get(t['id']))]; l = sorted(l, key=lambda x: x != t['id'])
+        out += f"\n.t-{t['id']}{{--b:{c['bg']};--s:{c.get('sidebar') or c['surface']};--k:{c['surface']};--l:{c['border']};--a:{c['accent']};--x:{c['text']}}}" + ''.join(f".t-{t['id']} b:nth-of-type({n + 1}){{background-image:url(images/art/{l[n]}-still.avif)}}" for n in range(4))
+    return out + ''.join(f"\n.f-{k} b:nth-of-type({n + 1}){{background-image:url(images/art/{l[n]}-still.avif)}}" for k, l in FAMILY.items() for n in range(4)) + '\n'
+def chosen(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--end-->', lambda m: m.group(1) if SERVICE else m.group(2) or '', t, flags=re.S)
 def page(name):
-    t = open(f'{W}/pages/{name}.html', encoding='utf8').read(); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '')
-    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV)
+    t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
+    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; origin = '/'.join(SERVICE.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
+    foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    head = (f'<link rel="canonical" href="{SITE["address"]}/{"" if name == "index" else name + ".html"}"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(about)}"><meta property="og:image" content="{SITE["address"]}/images/icon.png">' if SITE['address'] else '') + (f'<meta name="nexus-service" content="{SERVICE}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
     return f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en"{f' data-person="{SITE["turnstile"]}"' if person else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="referrer" content="no-referrer"><title>{html.escape(title)}</title><meta name="description" content="{html.escape(about)}">
-<link rel="icon" href="images/icon.png"><link rel="stylesheet" href="style.css"></head>
+<link rel="icon" href="images/icon.png"><link rel="stylesheet" href="style.css">{head}</head>
 <body><a class="skip" href="#main">Skip to the text</a>
 <header class="wrap"><nav aria-label="Pages"><a class="name" href="index.html"><img src="images/icon.png" width="32" height="32" alt="">Nexus</a>{menu}</nav></header>
 <main id="main">
 {body}</main>
-<footer class="wrap"><nav aria-label="More"><a href="privacy.html">Privacy</a><a href="support.html">Support</a><a href="downloads.html">Downloads</a><a href="changelog.html">Changes</a></nav>
+<footer class="wrap"><nav aria-label="More">{foot}</nav>
 <p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.</p></footer></body></html>
 '''
 def size(path):
@@ -54,25 +76,56 @@ class Look(HTMLParser):
         if 'id' in a: s.ids.add(a['id'])
         if re.fullmatch('h[1-6]', tag): s.h.append(int(tag[1]))
         if tag == 'img' and ('alt' not in a or 'width' not in a): s.bad.append('picture without alt or size: ' + a.get('src', ''))
-        if tag == 'script' or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
+        if tag == 'script' and a.get('src') not in ('live.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js') or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
         for k in ('src', 'href'):
             if k in a: s.links.append((tag, a[k]))
 shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT); shutil.copytree(R + '/NexusExtension/src/media/type', OUT + '/type'); shutil.copytree(W + '/images', OUT + '/images'); os.makedirs(OUT + '/images/art')
 for a in ART['art']:
     for s in ('', '-still'): shutil.copy(f'{MEDIA}/{a[0]}{s}.avif', OUT + '/images/art')
 for _, i, _ in WORLDS: shutil.copy(f'{MEDIA}/{i}-wide.avif', OUT + '/images/art')
-open(OUT + '/style.css', 'w', encoding='utf8').write(worlds_css() + open(W + '/style.css', encoding='utf8').read() + '\n@media (prefers-reduced-motion:no-preference){' + ''.join(f'.a-{a[0]}:is(:hover,:focus-visible)::before{{background-image:url(images/art/{a[0]}.avif)}}' for a in ART['art']) + '}\n')
-seen = {}; bad = []; todo = []
+open(OUT + '/style.css', 'w', encoding='utf8').write(worlds_css() + themes_css() + open(W + '/style.css', encoding='utf8').read() + '\n@media (prefers-reduced-motion:no-preference){' + ''.join(f'.a-{a[0]}:is(:hover,:focus-visible)::before{{background-image:url(images/art/{a[0]}.avif)}}' for a in ART['art']) + '}\n')
+# The demo is the extension itself: its screens, its background in a worker, and an invented student (demo/). Only what it needs is copied.
+def demo():
+    E = R + '/NexusExtension'; D = OUT + '/demo'; os.makedirs(D)
+    for d in ('core', 'ui', 'media'): shutil.copytree(f'{E}/src/{d}', f'{D}/src/{d}')
+    for f in ('background.js', 'cloud.js', 'shared.js'): shutil.copy(f'{E}/src/{f}', D + '/src')
+    shutil.copy(E + '/src/app/app.js', D + '/src'); shutil.copy(W + '/demo/worker.js', D + '/src/demo-worker.js')
+    for f in ('clock.js', 'chrome-page.js', 'student.js', 'demo.css'): shutil.copy(f'{W}/demo/{f}', D)
+    app = open(E + '/src/app/app.html', encoding='utf8').read(); scripts = re.findall(r'<script src="([^"]+)"></script>', app); version = json.load(open(E + '/manifest.json'))['version']
+    src = ['clock.js', 'chrome-page.js'] + ['src/' + (x[3:] if x.startswith('../') else x) for x in scripts]
+    open(D + '/index.html', 'w', encoding='utf8').write(f"""<!doctype html>
+<html lang="en" data-version="{version}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nexus, with an invented student</title><meta name="robots" content="noindex"><link rel="icon" href="../images/icon.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="demo.css"></head><body><div id="root"></div>{''.join(f'<script src="{x}"></script>' for x in src)}</body></html>
+"""); return [x for x in src if not os.path.exists(f'{D}/{x}')]
+missing = demo()
+seen = {}; bad = ['demo lacks ' + x for x in missing]; todo = []
+if SERVICE: shutil.copy(W + '/live.js', OUT)
 for f in sorted(os.listdir(W + '/pages')):
+    if f[:-5] in LIVE and not SERVICE: continue
     n = f[:-5]; t = page(n); open(f'{OUT}/{f}', 'w', encoding='utf8').write(t); l = Look(); l.feed(t); seen[f] = l
     bad += [f + ': ' + b for b in l.bad]; todo += [f + ': ' + re.sub('<.*?>', '', x) for x in re.findall(r'class="todo">(.*?)</span>', t)]
     if l.h.count(1) != 1 or any(b - a > 1 for a, b in zip(l.h, l.h[1:])): bad.append(f + ': headings out of order ' + str(l.h))
 for f, l in seen.items():
     for tag, u in l.links:
-        if u.startswith(('https://', 'mailto:')) and tag == 'a': continue
-        p, _, frag = u.partition('#')
+        if u.startswith(('https://', 'mailto:')) and tag in ('a', 'script') or tag == 'link' and SITE['address'] and u.startswith(SITE['address'] + '/'): continue
+        p, _, frag = u.partition('#'); p = p.split('?')[0]
         if ':' in p or p.startswith('/') or (p and not os.path.exists(f'{OUT}/{p}')): bad.append(f'{f}: {tag} {u}')
-        elif frag and frag not in seen[p or f].ids: bad.append(f'{f}: no place called {u}')
+        elif frag and (p or f) in seen and frag not in seen[p or f].ids: bad.append(f'{f}: no place called {u}')
+# What the host sends with every page: nobody may frame the site but the site, and pictures may be kept for a week.
+open(OUT + '/_headers', 'w', encoding='utf8').write('''/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+/images/*
+  Cache-Control: public, max-age=604800
+/type/*
+  Cache-Control: public, max-age=604800
+/demo/src/media/*
+  Cache-Control: public, max-age=604800
+''')
 # What the store's policy says, the site says too.
 policy = open(R + '/NexusExtension/store/privacy-policy.md', encoding='utf8').read(); site = open(OUT + '/privacy.html', encoding='utf8').read()
 bad += ['privacy.html lacks "%s" of the store\'s policy' % h for h in re.findall(r'^## (.*)$', policy, re.M) if h not in site]

@@ -1,0 +1,6 @@
+html,body{margin:0;min-height:100%;background:var(--nx-bg,#fff)}
+#note{position:fixed;left:50%;bottom:28px;translate:-50% 20px;margin:0;padding:12px 18px;border-radius:10px;background:#16181d;color:#fff;font:15px/1.4 system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s,translate .2s;z-index:2147483647}
+#note.on{opacity:1;translate:-50% 0}
+@media(prefers-reduced-motion:reduce){#note{transition:none}}
+/* News is for those who have it already. */
+[aria-label="What is new"]{display:none!important}

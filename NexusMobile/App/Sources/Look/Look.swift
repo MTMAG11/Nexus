@@ -151,7 +151,7 @@ extension View {
     func formScreen(_ look: Look) -> some View { buttonStyle(FormAction()).screen(look) }
     /// A screen on the theme's ground, with bars that match.
     func screen(_ look: Look) -> some View {
-        scrollContentBackground(.hidden).background(Ground(look: look)).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar)
+        scrollContentBackground(.hidden).background(Ground(look: look)).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar).environment(\.onAccent, look.onAccent)
     }
 }
 

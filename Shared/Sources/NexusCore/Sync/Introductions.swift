@@ -69,7 +69,8 @@ import CoreImage.CIFilterBuiltins
 #if canImport(CoreImage)
 public extension SetupCode {
     /// The square to scan.
-    var square: CGImage? {
+    var square: CGImage? { Self.square(text) }
+    static func square(_ text: String) -> CGImage? {
         let f = CIFilter.qrCodeGenerator(); f.message = Data(text.utf8); f.correctionLevel = "M"
         return f.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
     }

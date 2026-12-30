@@ -194,11 +194,25 @@ private struct ThemeGrid: View {
                 Button { if let one = list.filter({ $0 != "system" }).randomElement() { open(.init(list: list, first: one)) } } label: { Image(systemName: "shuffle").frame(width: 44, height: 44) }.buttonStyle(SmallButton()).disabled(list.isEmpty).accessibilityLabel("Surprise me").accessibilityIdentifier("shuffle").padding(.trailing, 6)
             }
         }
+        if ServicePlace.service != nil, group == nil, query.isEmpty {
+            NavigationLink { FromOthers() }
+                label: { HStack { Label("Themes others made", systemImage: "person.2"); Spacer(); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(look.quiet) }.frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(look.ink).padding(.horizontal, 16).accessibilityIdentifier("community")
+        }
         if list.isEmpty { NothingHere(starred: group == "starred" && query.isEmpty) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 14)], spacing: 16) { ForEach(list, id: \.self) { id in ThemeCell(id: id) { open(.init(list: list, first: id)) } } }.padding(.horizontal, 16)
     }
 }
 
+/// A view of its own, so that it changes with the theme taken in it.
+private struct FromOthers: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var body: some View {
+        CommunityThemes(picture: { ThemeCell.Small(spec: $0) }) { t in
+            do { var d = model.data; try d.take(t); model.change("Wearing \(t.name)") { _ = try? $0.take(t) } } catch { model.notice = .init(text: (error as? StoreError)?.message ?? "") }
+        }.screen(look).navigationTitle("From the community").navigationBarTitleDisplayMode(.inline)
+    }
+}
 private struct ThemeCell: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
@@ -436,6 +450,7 @@ private struct MyLibrary: View {
     @Binding var stage: Piece?
     @State private var photos: [PhotosPickerItem] = []
     @State private var removing: OwnPicture?
+    @State private var publishing: ThemePreset?
     private let columns = [GridItem(.adaptive(minimum: 154), spacing: 12)]
     var body: some View {
         let stars = model.data.preferences.look?.starred ?? []
@@ -452,10 +467,11 @@ private struct MyLibrary: View {
                     ForEach(model.data.preferences.pictures ?? []) { p in ArtCell(piece: .own(p)) { stage = .own(p) }.contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { removing = p } } }
                 }
             }
-            if !themes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My themes"); LazyVGrid(columns: columns, spacing: 16) { ForEach(themes, id: \.self) { id in ThemeCell(id: id) { trying = .init(list: themes, first: id) } } } } }
+            if !themes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My themes"); LazyVGrid(columns: columns, spacing: 16) { ForEach(themes, id: \.self) { id in ThemeCell(id: id) { trying = .init(list: themes, first: id) }.contextMenu { if let p = model.data.presets.first(where: { $0.presetID == id }), ServicePlace.service != nil { Button("Publish…", systemImage: "square.and.arrow.up") { publishing = p } } } } } } }
             if !art.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Starred artwork"); LazyVGrid(columns: columns, spacing: 14) { ForEach(art) { p in ArtCell(piece: p) { stage = p } } } } }
         }
         .padding(.horizontal, 16)
+        .sheet(item: $publishing) { ShareThemeForm($0, account: model.nexusAccount) }
         .onChange(of: photos) { let list = photos; guard !list.isEmpty else { return }; photos = []; Task { for p in list { _ = await model.keep(p) } } }
         .confirmationDialog("Remove this picture?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { p in
             Button("Remove", role: .destructive) { model.change("Picture removed") { $0.preferences.pictures?.removeAll { $0.id == p.id } } }

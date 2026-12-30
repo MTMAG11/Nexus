@@ -19,5 +19,5 @@ extension Engine {
         return ["text": TroubleText.make(app: q.text("app") ?? "?", system: q.text("system") ?? "?", accounts: book.accounts.count, kind: a.map { "\($0.kind)" }, data: d, store: home?.appendingPathComponent("nexus.sqlite"), more: l)]
     }
     /// A theme somebody made has a name they gave it.
-    private var lookKind: String { let t = theme(nil); return Themes.builtin.contains { $0.id == t.id } ? t.id : "own" }
+    var lookKind: String { let t = theme(nil); return Themes.builtin.contains { $0.id == t.id } ? t.id : "own" }
 }

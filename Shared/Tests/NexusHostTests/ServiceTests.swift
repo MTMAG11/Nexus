@@ -1,0 +1,49 @@
+import XCTest
+import Foundation
+@testable import NexusCore
+@testable import NexusHost
+
+/// What Windows and Android ask about the service. The parts that need one run only against a service on this computer: `NEXUS_SERVICE=… swift test --filter ServiceTests`.
+@CoreActor final class ServiceTests: HostCase {
+    private func school(_ e: Engine) throws { let who = SyncAccount(host: "school.schoology.com", userId: "4242"); try e.store!.mutate { SharedSync.link(who, in: &$0, replica: e.store!.replica, now: self.now) }; try e.edit(e.book.currentID) { $0.school = who }; e.reload() }
+
+    func testWithoutAServiceNothingIsOffered() async throws {
+        guard ProcessInfo.processInfo.environment["NEXUS_SERVICE"] == nil else { throw XCTSkip("There is a service.") }
+        let e = try engine(Machine()); try await ask(e, "account.local")
+        let s = try await ask(e, "service"); XCTAssertEqual(s["open"] as? Bool, false); XCTAssertEqual(s["account"] as? Bool, false)
+        for c in ["nexus.make", "community.themes", "community.schools"] { try await ask(e, c, fails: true) }
+        try await ask(e, "service.try", ["address": "http://elsewhere.example"], fails: true)
+        try await ask(e, "service.try", ["address": ""]); try await ask(e, "service.nothing", fails: true)
+        // The form can be read, and shows what would go along, before anything is sent.
+        let f = try await ask(e, "feedback", ["version": "0.6.0"]); XCTAssertEqual((f["kinds"] as? [Any])?.count, Feedback.Kind.allCases.count); XCTAssertFalse("\(f["facts"] ?? "")".contains("Laptop"))
+    }
+    func testAnAccountOnTwoDevices() async throws {
+        guard ProcessInfo.processInfo.environment["NEXUS_SERVICE"] != nil else { throw XCTSkip("Needs a service on this computer.") }
+        let ma = Machine(), mb = Machine(), a = try engine(ma), b = try engine(mb, device: "Tablet")
+        for e in [a, b] { try await ask(e, "account.local"); try await ask(e, "nexus.make", fails: true); try school(e) }
+        let made = try await ask(a, "nexus.make")["code"] as? String, code = try XCTUnwrap(made)
+        XCTAssertTrue(ma.secrets.contains { $0.contains("account") }); let book = try String(contentsOf: ma.root.appendingPathComponent("accounts.json"), encoding: .utf8); XCTAssertFalse(book.contains("nx1.")); XCTAssertFalse(book.contains(code))
+        try await ask(a, "capture", ["text": "Bring the atlas"]); try await ask(a, "sharing.now")
+        let shown = try await ask(a, "nexus.link")["code"] as? String, link = try XCTUnwrap(shown)
+        try await ask(b, "nexus.enter", ["code": link]);  XCTAssertTrue(b.data.tasks.contains { $0.title == "Bring the atlas" })
+        try await ask(b, "nexus.enter", ["code": link], fails: true)
+        let v = try await ask(a, "nexus"), devices = v["devices"] as? [[String: Any]] ?? []; XCTAssertEqual(devices.count, 2); XCTAssertFalse("\(devices)".contains("Tablet"))
+        // Taken off: it says so, stops, and keeps everything.
+        try await ask(a, "nexus.remove", ["id": devices.first { $0["me"] as? Bool != true }!["id"]!])
+        let gone = try await ask(b, "nexus"); XCTAssertEqual(gone["on"] as? Bool, false); XCTAssertTrue(b.data.tasks.contains { $0.title == "Bring the atlas" }); XCTAssertTrue(mb.secrets.allSatisfy { !$0.contains("account-") })
+        // The recovery code lets it in again, and deleting the account leaves both devices' work alone.
+        try await ask(b, "nexus.enter", ["code": code]); try await ask(a, "nexus.erase"); XCTAssertTrue(a.data.tasks.contains { $0.title == "Bring the atlas" })
+        try await ask(b, "nexus.enter", ["code": code], fails: true)
+    }
+    func testFeedbackAndWhatOthersMade() async throws {
+        guard ProcessInfo.processInfo.environment["NEXUS_SERVICE"] != nil else { throw XCTSkip("Needs a service on this computer.") }
+        let e = try engine(Machine()); try await ask(e, "account.local")
+        try await ask(e, "feedback.send", ["kind": "feature", "text": "A wider week, please.", "version": "0.6.0", "system": "Test"])
+        let sent = try await ask(e, "feedback")["sent"] as? [[String: Any]] ?? []; XCTAssertEqual(sent.count, 1); try await ask(e, "feedback.back", ["id": sent[0]["id"]!])
+        let themes = try await ask(e, "community.themes")["themes"] as? [[String: Any]] ?? []
+        if let t = themes.first { try await ask(e, "community.take", ["id": t["id"]!]); let own = try await ask(e, "themes")["own"] as? [Any]; XCTAssertEqual(own?.count, 1) }
+        let schools = try await ask(e, "community.schools")["schools"] as? [[String: Any]] ?? []
+        if let s = schools.first { try await ask(e, "community.school", ["id": s["id"]!]); XCTAssertNotNil(e.timetable) }
+        try await ask(e, "community.take", ["id": "nothing"], fails: true)
+    }
+}

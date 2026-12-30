@@ -51,6 +51,8 @@ struct HostAccounts: Codable {
     var accounts: [HostAccount] = [], currentID: UUID?, usedCodes: [String] = []
     /// The schools signed in to on this device, newest first.
     var schools: [School]?
+    /// A Nexus service to try, before there is a public one.
+    var service: String?
     var current: HostAccount? { accounts.first { $0.id == currentID } }
 }
 

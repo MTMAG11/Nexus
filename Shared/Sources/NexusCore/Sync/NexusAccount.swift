@@ -117,7 +117,7 @@ public struct NexusAccount: Codable, Equatable, Sendable {
 
     // MARK: From a device that is in
 
-    private func ask(_ method: String, _ path: String, headers: [String: String] = [:], _ body: JSONValue? = nil) async throws -> JSONValue { guard let s = NexusService(base) else { throw StoreError("The Nexus account on this device is damaged. Leave it, then join again.") }; return try await s.ask(method, path, token: token, headers: headers, body: body) }
+    func ask(_ method: String, _ path: String, headers: [String: String] = [:], _ body: JSONValue? = nil) async throws -> JSONValue { guard let s = NexusService(base) else { throw StoreError("The Nexus account on this device is damaged. Leave it, then join again.") }; return try await s.ask(method, path, token: token, headers: headers, body: body) }
     public func linkCode() async throws -> (text: String, until: Date) {
         let key = PairingKey().bytes, r = try await ask("POST", "/v1/account/links", .object(["wrap": .string(Self.wrap(key, master, "link"))])); guard let l = r["link"]?.text, let s = r["secret"]?.text else { throw StoreError("The Nexus service gave no code.") }
         return (Link(account: id, link: l, secret: s, key: key, base: base).text, r["ends"]?.amount.map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date().addingTimeInterval(600))
@@ -129,6 +129,8 @@ public struct NexusAccount: Codable, Equatable, Sendable {
     public func members() async throws -> (devices: [Member], bytes: Int, limit: Int) {
         let r = try await ask("GET", "/v1/account"); return (r["devices"]?.list.compactMap { d in d["id"]?.text.map { Member(id: $0, name: d["name"]?.text ?? "", kind: d["kind"]?.text ?? "", seen: d["seen"]?.text ?? "", isMe: d["me"] == .bool(true)) } } ?? [], Int(r["bytes"]?.amount ?? 0), Int(r["limit"]?.amount ?? 0))
     }
+    /// What the others see this device as. The service can read it, so nobody's name is in the one it gets at first.
+    public func rename(_ name: String) async throws { _ = try await ask("PATCH", "/v1/account/devices/\(device)", .object(["name": .string(String(name.prefix(40)))])) }
     public func remove(_ member: String) async throws { _ = try await ask("DELETE", "/v1/account/devices/\(member)") }
     public func leave() async throws { do { try await remove(device) } catch let e as NexusService.Refused where e.code == "signed-out" || e.code == "not-there" { } }
     public func erase() async throws { _ = try await ask("DELETE", "/v1/account", headers: ["x-nexus-confirm": "delete"]) }

@@ -6,7 +6,7 @@ final class ArtChoicesTests: XCTestCase {
 
     func testEveryArtworkThemeHasItsOwnPictureInTheLibrary() {
         let made = Themes.builtin.filter { $0.background.media.hasPrefix("art-") }
-        XCTAssertEqual(made.count, 33); XCTAssertEqual(made.compactMap(\.art).count, 33); XCTAssertEqual(Set(made.compactMap { $0.art?.name }).count, 33)
+        XCTAssertEqual(made.count, 35); XCTAssertEqual(made.compactMap(\.art).count, 35); XCTAssertEqual(Set(made.compactMap { $0.art?.name }).count, 35)
         for c in ArtLibrary.collections { XCTAssertGreaterThanOrEqual(ArtLibrary.search(collection: c.id).count, 5, c.name); XCTAssertGreaterThanOrEqual(ArtLibrary.themes(collection: c.id).count, 1, c.name) }
     }
     /// Two themes got names of our own in build 66. What people saved points at the ids, which stay.

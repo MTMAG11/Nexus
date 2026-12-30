@@ -1,0 +1,1207 @@
+{
+ "about": "School schedules passed on to others (nexus-school-days). Written from NexusExtension/src/core/schoolplan.js and timetable.js; the shared core must read them the same way.",
+ "good": [
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "read": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ],
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ]
+    ]
+   },
+   "title": "Invented High School, Upper School",
+   "year": "2026-27",
+   "today": "2026-09-10",
+   "days": {
+    "2026-08-25": {
+     "state": "school",
+     "day": "Day 1",
+     "blocks": [
+      "Period 1 480-530",
+      "Lunch 530-560",
+      "Period 2 560-610"
+     ]
+    },
+    "2026-08-26": {
+     "state": "school",
+     "day": "Day 2",
+     "blocks": [
+      "Period 3 480-530",
+      "Seminar 540-590"
+     ]
+    },
+    "2026-08-29": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    },
+    "2026-10-12": {
+     "state": "closed",
+     "day": "",
+     "blocks": []
+    },
+    "2026-10-13": {
+     "state": "school",
+     "day": "Day 2",
+     "blocks": [
+      "Period 3 480-530",
+      "Seminar 540-590"
+     ]
+    },
+    "2026-12-22": {
+     "state": "closed",
+     "day": "",
+     "blocks": []
+    },
+    "2027-01-04": {
+     "state": "school",
+     "day": "Day 3",
+     "blocks": [
+      "Period 1 480-530",
+      "Assembly 535-555"
+     ]
+    },
+    "2027-01-11": {
+     "state": "school",
+     "day": "Day 1",
+     "blocks": [
+      "Period 1 480-530",
+      "Lunch 530-560",
+      "Period 2 560-610"
+     ]
+    },
+    "2027-06-04": {
+     "state": "school",
+     "day": "Day 3",
+     "blocks": [
+      "Period 1 480-530",
+      "Assembly 535-555"
+     ]
+    },
+    "2027-06-07": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    }
+   },
+   "later": {
+    "today": "2027-08-20",
+    "start": "2027-09-01",
+    "end": "2028-06-15",
+    "exceptions": 0
+   }
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": ""
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "weekly",
+    "weekdays": [
+     2,
+     4,
+     6
+    ],
+    "days": [
+     [
+      "Mon",
+      [
+       [
+        "A",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ],
+     [
+      "Wed",
+      [
+       [
+        "B",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ],
+     [
+      "Fri",
+      [
+       [
+        "A",
+        "classPeriod",
+        500,
+        550
+       ],
+       [
+        "B",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ]
+    ],
+    "anchors": [],
+    "closed": []
+   },
+   "read": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": ""
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "weekly",
+    "weekdays": [
+     2,
+     4,
+     6
+    ],
+    "days": [
+     [
+      "Mon",
+      [
+       [
+        "A",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ],
+     [
+      "Wed",
+      [
+       [
+        "B",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ],
+     [
+      "Fri",
+      [
+       [
+        "A",
+        "classPeriod",
+        500,
+        550
+       ],
+       [
+        "B",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25"
+    ],
+    "closed": []
+   },
+   "title": "Invented High School",
+   "year": "2026-27",
+   "today": "2026-09-10",
+   "days": {
+    "2026-08-25": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    },
+    "2026-08-26": {
+     "state": "school",
+     "day": "",
+     "blocks": [
+      "Period B 500-550"
+     ]
+    },
+    "2026-08-29": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    },
+    "2026-10-12": {
+     "state": "school",
+     "day": "",
+     "blocks": [
+      "Period A 500-550"
+     ]
+    },
+    "2026-10-13": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    },
+    "2026-12-22": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    },
+    "2027-01-04": {
+     "state": "school",
+     "day": "",
+     "blocks": [
+      "Period A 500-550"
+     ]
+    },
+    "2027-01-11": {
+     "state": "school",
+     "day": "",
+     "blocks": [
+      "Period A 500-550"
+     ]
+    },
+    "2027-06-04": {
+     "state": "school",
+     "day": "",
+     "blocks": [
+      "Period A 500-550",
+      "Period B 560-610"
+     ]
+    },
+    "2027-06-07": {
+     "state": "none",
+     "day": "",
+     "blocks": []
+    }
+   },
+   "later": {
+    "today": "2027-08-20",
+    "start": "2027-09-01",
+    "end": "2028-06-15",
+    "exceptions": 0
+   }
+  }
+ ],
+ "bad": [
+  {
+   "plan": {
+    "format": "x",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "This is not a school schedule from Nexus."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 2,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "This schedule was made with a newer Nexus. Update Nexus to use it."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "Add the city and the state, so that others find the right school."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2028-09-01",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "The school year needs a first and a last day."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "2",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "Day 1: 1 and 2 are at the same time."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        500,
+        480
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "Day 1 has a time that ends before it begins."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": ""
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "weekly",
+    "weekdays": [
+     2,
+     3
+    ],
+    "days": [
+     [
+      "Mon",
+      [
+       [
+        "A",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ],
+     [
+      "Wed",
+      [
+       [
+        "B",
+        "classPeriod",
+        500,
+        550
+       ]
+      ]
+     ],
+     [
+      "Fri",
+      [
+       [
+        "A",
+        "classPeriod",
+        500,
+        550
+       ],
+       [
+        "B",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ]
+    ],
+    "anchors": [],
+    "closed": []
+   },
+   "error": "A weekly schedule needs one day for each school day of the week."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "https://example.org/bells"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "The schedule has no days yet."
+  },
+  {
+   "plan": {
+    "format": "nexus-school-days",
+    "version": 1,
+    "school": {
+     "name": "Invented High School",
+     "part": "Upper School",
+     "city": "Springfield",
+     "region": "IL",
+     "country": "USA",
+     "source": "http://x.org"
+    },
+    "start": "2026-08-25",
+    "end": "2027-06-04",
+    "pattern": "rotation",
+    "weekdays": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "days": [
+     [
+      "Day 1",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Lunch",
+        "lunch",
+        530,
+        560
+       ],
+       [
+        "2",
+        "classPeriod",
+        560,
+        610
+       ]
+      ]
+     ],
+     [
+      "Day 2",
+      [
+       [
+        "3",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Seminar",
+        "classPeriod",
+        540,
+        590
+       ]
+      ]
+     ],
+     [
+      "Day 3",
+      [
+       [
+        "1",
+        "classPeriod",
+        480,
+        530
+       ],
+       [
+        "Assembly",
+        "advisory",
+        535,
+        555
+       ]
+      ]
+     ]
+    ],
+    "anchors": [
+     "2026-08-25",
+     "2027-01-11"
+    ],
+    "closed": [
+     [
+      "Winter break",
+      "2026-12-21",
+      "2027-01-03"
+     ],
+     [
+      "Founders’ day",
+      "2026-10-12",
+      "2026-10-12"
+     ]
+    ]
+   },
+   "error": "The page with the bell schedule must begin with https://."
+  }
+ ]
+}

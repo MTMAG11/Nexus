@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import NexusCore
+import NexusArt
 
 struct SettingsView: View {
     @AppStorage(AppDelegate.quietKey) private var quietLogin = true
@@ -23,6 +24,8 @@ struct SettingsView: View {
     @State private var checked: [URL: Recovery.BackupInfo] = [:]
     @AppStorage("menuBarEnabled") private var menuBarEnabled = false
 
+    @State private var cards = AccountCards()
+    private struct Cards: ViewModifier { var cards: AccountCards?; func body(content: Content) -> some View { if let cards { content.accountCards(cards) } else { content } } }
     var body: some View {
         TabView(selection: $tab) {
             ForEach(Tab.allCases, id: \.self) { t in
@@ -33,13 +36,13 @@ struct SettingsView: View {
                     case .browser: BrowserSettings()
                     case .planning: planning
                     case .schoology: schoology
-                    case .devices: Devices()
+                    case .devices: Devices(cards: cards)
                     case .apple: apple
                     case .notifications: notifications
                     case .data: data
                     }
                 }
-                .formStyle(.grouped)
+                .formStyle(.grouped).modifier(Cards(cards: t == .devices ? cards : nil))
                 .tabItem { Label(t.rawValue, systemImage: t.icon) }
                 .tag(t) }
             }
@@ -333,6 +336,7 @@ struct SettingsView: View {
             Hint("Grades arrive only if you turn sharing on in the extension. They are read only here, kept out of backups, and erased when sharing is turned off.")
             Hint("A backup is made each day and before a restore. Restoring saves a copy of your current data first and replaces it only once the backup has been read in full.")
         }
+        ServiceAddressSection()
         SwiftUI.Section("Made with") {
             Link("ical.js, Mozilla Public License 2.0", destination: URL(string: "https://github.com/kewisch/ical.js")!)
         }

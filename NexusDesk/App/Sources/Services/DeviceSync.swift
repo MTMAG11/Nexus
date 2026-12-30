@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// Sharing with the student's other devices (Nexus Mobile, another Mac) through a folder they choose. The rules are NexusCore's `DeviceExchange`;
 /// this keeps the folder and the code, and says when. The extension is not part of it: it keeps talking to Desk, and Desk passes on what it said.
@@ -10,6 +11,8 @@ import NexusCore
     private(set) var report: DeviceExchange.Report?
     private(set) var problem: String?
     let introductions = Introductions()
+    /// The optional Nexus account. It stands in the folder's place: its server and key are kept as if they were the student's own.
+    private(set) var account: NexusAccount?
     @ObservationIgnored private let runner = ExchangeRunner()
     @ObservationIgnored private let watch = ExchangeWatch()
     @ObservationIgnored private var lastTry = Date.distantPast
@@ -20,9 +23,9 @@ import NexusCore
 
     // Test data keeps its own things beside itself, away from the real ones and from the keychain.
     private static var testHome: URL? { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] == nil ? nil : AppPaths.root }
-    private enum Name: String { case key = "device-pairing", join = "device-join", server = "device-server" }
-    private static let secrets: [Name: CachedSecret] = [.key: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.key.rawValue, label: "Nexus Desk pairing code")), .join: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.join.rawValue, label: "Nexus Desk joining")), .server: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.server.rawValue, label: "Nexus Desk server"))]
-    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : n == .join ? "test-join" : "test-server") }
+    private enum Name: String { case key = "device-pairing", join = "device-join", server = "device-server", account = "nexus-account" }
+    private static let secrets: [Name: CachedSecret] = [.key: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.key.rawValue, label: "Nexus Desk pairing code")), .join: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.join.rawValue, label: "Nexus Desk joining")), .server: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.server.rawValue, label: "Nexus Desk server")), .account: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.account.rawValue, label: "Nexus account on this Mac"))]
+    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : n == .join ? "test-join" : n == .server ? "test-server" : "test-account") }
     private static func read(_ n: Name) throws -> String? { if let h = testHome { return try? String(contentsOf: file(n, h), encoding: .utf8) }; return try secrets[n]!.read() }
     private static func write(_ v: String?, _ n: Name) throws {
         guard let h = testHome else { return try secrets[n]!.write(v) }
@@ -60,6 +63,7 @@ import NexusCore
     init() {
         guard Self.place() != nil else { return }
         folderName = Self.place()?.server ?? folder()?.lastPathComponent ?? "Folder not found"
+        account = (try? Self.read(.account)).flatMap { $0 }.flatMap(NexusAccount.init(kept:))
         introductions.ask((try? Self.read(.join)).flatMap { $0 }.flatMap(JoinRequest.init(text:)))
     }
 
@@ -71,6 +75,13 @@ import NexusCore
     func start(_ url: URL, code: SetupCode? = nil, model: AppModel) throws { try begin(url.lastPathComponent, code, model) { Place(bookmark: try url.bookmarkData(), account: $0) }; try? Self.write(nil, .server) }
     /// The same through a server of the student's own. It is asked first, so a wrong password is not kept.
     func start(_ s: SyncServer, code: SetupCode? = nil, model: AppModel) async throws { try await s.check(); let was = try Self.read(.server); try Self.write(s.kept, .server); do { try begin(s.name, code, model) { Place(bookmark: Data(), account: $0, server: s.name) } } catch { try? Self.write(was, .server); throw error } }
+    /// Shares through the account from now on. What the devices used before is left; nothing here is lost.
+    func enter(_ a: NexusAccount, model: AppModel) async throws {
+        guard let school = model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first, under Schoology, so Nexus knows whose work this is.") }
+        let place = try a.place(for: school); try await a.schools(adding: school); try await place.server.check(); if isOn { try await stop() }
+        try Self.write(a.kept, .account); try Self.write(place.server.kept, .server)
+        do { try begin(place.server.name, nil, model) { Place(bookmark: Data(), account: $0, server: place.server.name) }; try Self.write(place.key.text, .key); account = a } catch { try? await stop(); throw error }
+    }
     private func begin(_ name: String, _ code: SetupCode?, _ model: AppModel, _ made: (String) throws -> Place) throws {
         guard let account = code?.account ?? model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first, or use a code from your iPhone. Devices recognise each other by the Schoology account.") }
         let place = try made(account.scope)
@@ -85,7 +96,7 @@ import NexusCore
         folderName = nil; introductions.clear()
         if FileManager.default.fileExists(atPath: Self.placeFile.path) { try FileManager.default.removeItem(at: Self.placeFile) }
         await runner.stop()
-        try Self.write(nil, .key); try Self.write(nil, .join); try Self.write(nil, .server)
+        try Self.write(nil, .key); try Self.write(nil, .join); try Self.write(nil, .server); try Self.write(nil, .account); account = nil
         report = nil; problem = nil; last = nil; UserDefaults.standard.removeObject(forKey: "devicesLast")
     }
 
@@ -176,6 +187,7 @@ extension SettingsView {
         @State private var stopping = false
         @State private var shares = DeviceExchange.sharesGrades(home: AppPaths.root)
         @State private var takes = DeviceExchange.takesGrades(home: AppPaths.root)
+        var cards: AccountCards
         private var sync: DeviceSync { model.devices }
 
         var body: some View {
@@ -183,12 +195,13 @@ extension SettingsView {
                 SwiftUI.Section("Other devices") { Hint("To set up an iPhone from this Mac, connect Nexus Extension first, under Schoology. If Nexus on your iPhone is signed in already, join it here instead.") }
                 setup
             } else {
-                SwiftUI.Section("iPhone") {
+                if sync.account != nil || ServicePlace.service != nil { AccountSections(door, cards: cards) }
+                if sync.account == nil { SwiftUI.Section("iPhone") {
                     LabeledContent("Nexus on your iPhone") { Button("Set Up an iPhone…") { settingUp = true } }
                     if !sync.isOn { Hint("Schoolwork, done marks, tasks, events, how your courses look and themes are shared. Grades only if you say so.") }
                 }
-                .sheet(isPresented: $settingUp) { IPhoneSetup() }
-                if sync.isOn { running } else { setup }
+                .sheet(isPresented: $settingUp) { IPhoneSetup() } }
+                if sync.account != nil { grades } else if sync.isOn { running } else { setup }
             }
         }
         #if DEBUG
@@ -219,6 +232,15 @@ extension SettingsView {
                         Button("Remove", role: .destructive) { Task { do { try await sync.removeOthers(model); problem = nil } catch { problem = error.localizedDescription } } }
                     } message: { Text("For a lost device, or a code someone else saw. The others stop getting changes until you set them up again with a new code. What they already have stays on them.") }
             }
+            grades
+            SwiftUI.Section {
+                Button("Stop on This Mac…", role: .destructive) { stopping = true }
+                    .confirmationDialog("Stop sharing with your other devices?", isPresented: $stopping) {
+                        Button("Stop", role: .destructive) { Task { do { try await sync.stop(); problem = nil } catch { problem = error.localizedDescription } } }
+                    } message: { Text("Everything here stays. What this Mac put in the folder stays there, sealed, until you delete it.") }
+            }
+        }
+        @ViewBuilder private var grades: some View {
             SwiftUI.Section("Grades") {
                 Toggle("Share this Mac’s grades with my devices", isOn: $shares)
                     .onChange(of: shares) { _, on in answer { if DeviceExchange.sharesGrades(home: AppPaths.root) != on { try DeviceExchange.shareGrades(on, home: AppPaths.root) } } }
@@ -226,12 +248,10 @@ extension SettingsView {
                     .onChange(of: takes) { _, on in answer { if DeviceExchange.takesGrades(home: AppPaths.root) != on { try DeviceExchange.acceptGrades(on, home: AppPaths.root) } } }
                 Hint("Turning sharing off asks your other devices to erase the grades this Mac gave them.")
             }
-            SwiftUI.Section {
-                Button("Stop on This Mac…", role: .destructive) { stopping = true }
-                    .confirmationDialog("Stop sharing with your other devices?", isPresented: $stopping) {
-                        Button("Stop", role: .destructive) { Task { do { try await sync.stop(); problem = nil } catch { problem = error.localizedDescription } } }
-                    } message: { Text("Everything here stays. What this Mac put in the folder stays there, sealed, until you delete it.") }
-            }
+        }
+        private var door: AccountDoor {
+            AccountDoor(account: sync.account, name: "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn ? sync.folderName : nil, first: nil,
+                        enter: { try await sync.enter($0, model: model) }, leave: { try await sync.stop() }, now: { await sync.exchange(model) })
         }
         private func answer(_ change: () throws -> Void) {
             do { try change(); problem = nil } catch { problem = error.localizedDescription }

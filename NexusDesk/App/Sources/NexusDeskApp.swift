@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opened by macOS at login, Desk syncs without showing itself; the Dock or the menu bar brings its window up.
@@ -84,7 +85,7 @@ struct NexusDeskApp: App {
                     Button("New Assignment") { model.newAssignment() }.keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Quick Capture") { model.showQuickCapture() }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }
-                CommandGroup(replacing: .help) { Button("Report a Problem…") { model.showReport = true } }
+                CommandGroup(replacing: .help) { Button(ServicePlace.service == nil ? "Report a Problem…" : "Send Feedback…") { model.showReport = true } }
                 CommandMenu("Go") {
                     Button("Search…") { model.showSearch = true }.keyboardShortcut("k")
                     Divider()

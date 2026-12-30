@@ -6,7 +6,7 @@ extension Engine {
     func isSchedule(_ what: String) -> Bool { what == "timetable" || what.hasPrefix("timetable.") || what == "daysoff" || what.hasPrefix("daysoff.") }
 
     /// The timetable in force today, or else the next one, with everything it takes from the period around it.
-    private var timetable: Timetable? { let all = data.timetables.filter { $0.archivedAt == nil }; return (TimetableEngine.active(on: today, in: all) ?? all.filter { $0.start > today }.min { $0.start < $1.start } ?? all.last)?.resolved(in: all) }
+    var timetable: Timetable? { let all = data.timetables.filter { $0.archivedAt == nil }; return (TimetableEngine.active(on: today, in: all) ?? all.filter { $0.start > today }.min { $0.start < $1.start } ?? all.last)?.resolved(in: all) }
     private func time(_ m: Int) -> String { clock(today.instant(minute: 0, in: .gmt).addingTimeInterval(Double(m) * 60 - Double(zone.secondsFromGMT(for: today.instant(minute: 0, in: .gmt).addingTimeInterval(Double(m) * 60))))) }
     private func edit(_ word: String?, _ body: (inout Timetable) throws -> Void) throws {
         guard var t = timetable else { throw StoreError("There is no class schedule yet.") }

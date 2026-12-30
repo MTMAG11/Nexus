@@ -21,16 +21,16 @@ async function account(request, env, path) {
   const m = request.method, k = `${m} ${path.join('/')}`;
   if (k === 'POST accounts') {
     await open(env, 'accounts'); const who = await source(request, env); await quick(env, 'QUICK', 'a' + who); const v = await readJSON(request, 4000), find = need(v.find, HEX32, 'The recovery code'), proof = need(v.proof, KEY, 'The recovery code');
-    await limit(env, 'account', who, 5); await limit(env, 'account', 'all', Number(env.ACCOUNTS_A_DAY) || 300, 'Many people joined today. Please try again tomorrow.');
+    await limit(env, 'account', who, 60); /* a whole school is often one address */ await limit(env, 'account', 'all', Number(env.ACCOUNTS_A_DAY) || 300, 'Many people joined today. Please try again tomorrow.');
     const a = id(16); if (!(await env.DB.prepare('INSERT INTO recoveries VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING find').bind(find, a, today()).first())) throw new Refuse(409, 'exists', 'This account exists already. Use its recovery code to sign in.');
     try { const d = await ask(env, a, 'create', proof, v.wrap, v.device); await count(env, 'accounts made'); return json(given(a, d), 201); } catch (e) { await env.DB.prepare('DELETE FROM recoveries WHERE find = ?').bind(find).run(); throw e; }
   }
   if (k === 'POST recover') {
-    const who = await source(request, env); await quick(env, 'QUICK', 'r' + who); await limit(env, 'recover', who, 30); const v = await readJSON(request, 4000), r = await env.DB.prepare('SELECT account FROM recoveries WHERE find = ?').bind(need(v.find, HEX32, 'The recovery code')).first();
+    const who = await source(request, env); await quick(env, 'QUICK', 'r' + who); await limit(env, 'recover', who, 120); const v = await readJSON(request, 4000), r = await env.DB.prepare('SELECT account FROM recoveries WHERE find = ?').bind(need(v.find, HEX32, 'The recovery code')).first();
     if (!r) throw new Refuse(404, 'no-account', 'No account belongs to this recovery code.'); const d = await ask(env, r.account, 'recover', need(v.proof, KEY, 'The recovery code'), v.device); return json({ ...given(r.account, d), wrap: d.wrap });
   }
   if (k === 'POST links/take') {
-    const who = await source(request, env); await quick(env, 'QUICK', 'l' + who); await limit(env, 'recover', who, 30); const v = await readJSON(request, 4000), a = need(v.account, HEX32, 'The code'), d = await ask(env, a, 'take', need(v.link, SMALL, 'The code'), need(v.secret, KEY, 'The code'), v.device); return json({ ...given(a, d), wrap: d.wrap });
+    const who = await source(request, env); await quick(env, 'QUICK', 'l' + who); await limit(env, 'recover', who, 120); const v = await readJSON(request, 4000), a = need(v.account, HEX32, 'The code'), d = await ask(env, a, 'take', need(v.link, SMALL, 'The code'), need(v.secret, KEY, 'The code'), v.device); return json({ ...given(a, d), wrap: d.wrap });
   }
   const t = token(request), call = (name, ...a) => ask(env, t.account, name, t.device, t.secret, ...a); await quick(env, 'QUICK', 't' + t.account);
   if (k === 'GET account') return json(await call('show'));

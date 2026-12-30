@@ -16,7 +16,7 @@ export async function send(request, env) {
   const receipt = /^[A-Za-z0-9_-]{43}$/.test(v.receipt) ? v.receipt : secret(), hash = await shaHex(receipt);
   // Sent twice because the answer got lost: the same report, once.
   const there = await env.DB.prepare('SELECT receipt FROM feedback WHERE id = ?').bind(key).first(); if (there) { if (await same(there.receipt, hash)) return json({ id: key, receipt }); throw new Refuse(409, 'exists', 'This was sent already.'); }
-  await limit(env, 'feedback', who, 20); await limit(env, 'feedback', 'all', Number(env.FEEDBACK_A_DAY) || 1000, 'Nexus received a lot of feedback today. Please try again tomorrow.');
+  await limit(env, 'feedback', who, 60); await limit(env, 'feedback', 'all', Number(env.FEEDBACK_A_DAY) || 1000, 'Nexus received a lot of feedback today. Please try again tomorrow.');
   const about = {}; for (const [k, n] of Object.entries(ABOUT)) { const x = words(v.about && v.about[k], n); if (x) about[k] = x; }
   const given = Array.isArray(v.pictures) ? v.pictures : []; if (given.length > PICTURES) throw new Refuse(400, 'picture', `Add at most ${PICTURES} pictures.`);
   const pictures = given.map((p) => { let b; try { b = unb64(String(p).replace(/^data:image\/(?:png|jpeg);base64,/, '')); } catch { b = new Uint8Array(0); } if (b.length > PICTURE) throw new Refuse(413, 'picture', 'That picture is too large.'); return clean(b); });

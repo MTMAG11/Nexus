@@ -157,6 +157,8 @@ final class AppModel {
     var setupStep = 0
     /// The school whose timetable the setup starts from: its days and bells are known, so only the classes are asked for.
     var setupSchool: String?
+    /// A school's days from the community, while setting up from them.
+    var setupFound: SchoolPlan?
     var timetableSheet: TimetableSheet?
     var selectedProjectID: UUID?
     var selectedCourseID: UUID?

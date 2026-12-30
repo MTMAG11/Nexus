@@ -29,11 +29,7 @@ public struct ArtFocus: Equatable, Sendable {
 
 public extension ThemeSpec {
     /// The artwork a theme is made with, if it is one of those. Whether it is also shown behind the pages is the student's choice (`background.enabled`).
-    /// One that only names the pictures its courses get is told by the one of its own name.
-    var art: ArtItem? {
-        if background.kind == "library" { return ArtLibrary.find(background.media) }
-        return covers.isEmpty ? nil : ArtLibrary.find("art-" + id)
-    }
+    var art: ArtItem? { background.kind == "library" ? ArtLibrary.find(background.media) : nil }
 }
 
 public extension ArtLibrary {
@@ -71,6 +67,13 @@ public extension AppData {
         var l = preferences.look ?? LookState()
         l.theme = theme?.id ?? "system"; if theme?.art != nil { l.accent = nil }
         preferences.look = l
+    }
+    /// A theme somebody published, now one of the student's own, and worn. The same one taken twice is still one. Its id.
+    @discardableResult mutating func take(_ t: Community.Theme) throws -> String {
+        let own = presets.filter { $0.deletedAt == nil }, id: String
+        if let there = own.first(where: { $0.theme == t.value }) { id = there.presetID }
+        else { guard own.count < PresetTools.maxPresets else { throw StoreError("No more themes can be saved.") }; id = PresetTools.newID(); presets.append(ThemePreset(presetID: id, name: PresetTools.uniqueName(t.name, among: own.map(\.name)), theme: t.value)) }
+        var s = t.spec; s.id = id; wear(s); preferences.look?.accent = nil; return id
     }
     /// The picture the extension's dashboard gives a course nobody chose one for, when it has told (stamped 0, see docs/sync.md).
     func usualCover(of c: Course) -> String? {

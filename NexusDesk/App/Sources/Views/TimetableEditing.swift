@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 // MARK: Periods and classes
 
@@ -126,6 +127,7 @@ struct TimetableSetupSheet: View {
     @State private var closure = ScheduleException(start: LocalDate(year: 2026, month: 1, day: 1), name: "", kind: .closed)
     @State private var closureFrom = Date()
     @State private var closureTo = Date()
+    @State private var finding = false
     @State private var confirmDiscard = false
 
     private var plan: Binding<SetupPlan> {
@@ -164,13 +166,14 @@ struct TimetableSetupSheet: View {
 
     private static let schools = SchoolPresets(Bundle.main.url(forResource: "timetable", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
     private static let offers = schools.all
+    private func made(_ id: String) -> Timetable? { id == "found" ? model.setupFound?.timetable(today: model.schoolToday) : Self.schools.make(id, today: model.schoolToday) }
     /// The school's own timetable: what is left to say is which class is in each period.
     private func take(_ id: String) {
-        guard let t = Self.schools.make(id, today: model.schoolToday) else { return }
+        guard let t = made(id) else { return }
         plan.wrappedValue.periods = t.periods; model.setupSchool = id; model.setupStep = 1
     }
     private func finishSchool() {
-        guard let id = model.setupSchool, var t = Self.schools.make(id, today: model.schoolToday) else { return }
+        guard let id = model.setupSchool, var t = made(id) else { return }
         t.classes = plan.wrappedValue.classes; t.periods = plan.wrappedValue.periods; t.createdAt = Date(); t.modifiedAt = Date()
         if model.data.preferences.schoolTimeZone == nil { model.setSchoolTimeZone(zoneID) }
         model.perform("Add Timetable", announce: "Timetable added") { $0.timetables.append(t) }
@@ -249,9 +252,9 @@ struct TimetableSetupSheet: View {
     private var basics: some View {
         let p = plan
         return VStack(alignment: .leading, spacing: 14) {
-            if !Self.offers.isEmpty {
+            if !Self.offers.isEmpty || ServicePlace.service != nil {
                 EditorSection(title: "Is your school here?") {
-                    HStack { ForEach(Self.offers, id: \.id) { s in Button(s.name) { take(s.id) } } }
+                    HStack { if ServicePlace.service != nil { Button("Find Your School…") { finding = true }.sheet(isPresented: $finding) { SchoolFinder { p in model.setupFound = p; take("found") } } }; ForEach(Self.offers, id: \.id) { s in Button(s.name) { take(s.id) } } }
                 }
             }
             EditorSection(title: "How do your school's days work?") {

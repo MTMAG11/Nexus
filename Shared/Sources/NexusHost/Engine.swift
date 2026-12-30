@@ -27,6 +27,8 @@ import NexusCore
     var now: Date { fixedNow ?? Date() }
     private var minute = 0
     let exchange = ExchangeRunner(), introductions = Introductions(), watch = ExchangeWatch()
+    /// What the service last showed, so that taking one asks nothing again, and feedback that is not sent yet.
+    var shown: [Community.Theme] = [], schools: [Community.School] = [], draft: Feedback?
     var report: DeviceExchange.Report?, sharingProblem: String?, partner: Device?
 
     var data: AppData { store?.data ?? AppData() }
@@ -83,7 +85,7 @@ import NexusCore
     }
     private func close() { store = nil; home = nil; AppPaths.home = nil; undoes = nil; grades = [:]; introductions.clear(); derive() }
 
-    enum Secret: String, CaseIterable { case pairing, join, folder, feed }
+    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account }
     /// Kept by the program around the engine, on every system: never in a keychain the engine finds by itself.
     private func place(_ n: Secret, _ id: UUID) -> String { "nexus.\(n.rawValue)-\(id.uuidString)" }
     func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? host.secrets.read(place(n, $0))) ?? nil } }
