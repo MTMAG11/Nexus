@@ -27,8 +27,10 @@ apply to Nexus's own panels and screens.
 Six themes (Pop-up, Nocturne, Marbled, Overprint, Observatory, Stained Glass) wear pictures drawn on a canvas, not films.
 
 - `core/live.js` is the catalog: collections, scenes, color sets. An id is `live-<collection>-<scene>`, with an optional color set. It draws nothing.
-- `ui/stage.js` is the one clock. It draws only canvases that are on the screen of a visible tab: one large picture 60 times a second, several 30 times, and 30 when the
-  computer is slow. Pause, speed, "when pointed at", "never" and Reduce Motion are answered there. Call `NexusStage.adopt(host)` after inserting canvases.
+- `ui/stage.js` is the one clock. It draws only canvases that are on the screen of a visible tab: a lively picture 16 times a second, a quiet one 8, one that
+  fills the page twice as often, half of that when the computer is slow. All move at the same moments, because putting the screen together is what costs. `LIVELY` and `CALM`
+  in that file come from a measurement of every scene (`docs/performance.md`): a new scene is measured, not guessed. `NexusStage.front(el)` names what covers the page (the
+  drawer). Pause, speed, "when pointed at", "never" and Reduce Motion are answered there. Call `NexusStage.adopt(host)` after inserting canvases.
 - `ui/art-*.js` holds one theme's drawing each. Expensive parts (blur, paper, glass) are drawn once and kept. `tests/artwork.html` shows a collection by itself.
 - `core/gallery.js` is where themes come from. A second source (a community service) would be registered there; a theme stays data, checked by the same import rules.
 - Not in `Contracts/`: Desk and the phone show Light while such a theme is worn, and keep the choice.

@@ -226,7 +226,7 @@
     return [
       h('div', { class: 'row' }, name, btn('Save as a new theme', () => add(U.uid('theme'), name.value), { kind: 'primary' }), own ? btn('Rename', rename) : null),
       own ? h('div', { class: 'row' }, btn('Save changes into this theme', save), btn('Duplicate', () => add(U.uid('theme'), own.name + ' copy')), btn('Delete theme', remove, { kind: 'danger' })) : null,
-      h('div', { class: 'row' }, btn('Export this look as a file', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme))), h('span', {}, 'Import: '), importer),
+      h('div', { class: 'row' }, btn('Export', () => download(ctx.doc, (theme.name || 'theme').replace(/[^\w-]+/g, '-') + '.nexus-theme.json', T().exportTheme(theme)), { title: 'Save this look as a file' }), h('label', { class: 'mkup', title: 'Bring in a theme file' }, 'Import', importer)),
       msg,
     ];
   }

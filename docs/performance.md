@@ -1,5 +1,82 @@
 # Performance
 
+## 2026-12-30: the living artwork of Extension 1.5.0, before and after
+
+MacBook Air (M5, 10 cores, 16 GB), Chrome 159, a window of 1470 by 800 at double density, seven invented courses, `NexusExtension/tests/perf/live.py`, one part at a time.
+"Before" is commit `662bd28`. Processor figures are the share of ONE core over 6 s, all Chrome processes together. A visible window gave the same figures as a hidden one
+(Pop-up 29.4 and 28.3 before). The Mac was a little busier during "after" (load 3 to 4) than "before" (2 to 3).
+
+| Home, all covers playing | Before | After |
+|---|---|---|
+| Plain theme, nothing playing | 0.6 | 0.4 |
+| Pop-up, still | 0.9 | 0.9 |
+| Pop-up | 28.3 | 17.2 (14.4 in a second run) |
+| Nocturne | 32.8 | 15.7 |
+| Marbled | 29.1 | 13.8 |
+| Overprint | 28.4 | 15.9 |
+| Observatory | 26.9 | 14.9 |
+| Stained glass | 30.7 | 10.6 |
+| Neon Alley (films, not drawn) | 18.3 | 17.9 |
+| Pop-up with 4, 8, 16 courses in sight | 17.7, 27.5, 39.7 | 14.8, 17.6, 27.9 |
+
+| Elsewhere | Before | After |
+|---|---|---|
+| Assignments, Grades, Calendar | 0.5 to 0.8 | 0.6 to 0.8 |
+| Drawer open on Themes | 29.6 | 20.8 |
+| Drawer open on Covers | 42.7 | 22.5 |
+| Drawer scrolling: slowest 5 % of frames, worst | 23.4, 75.9 ms | 17.5, 42.1 ms |
+| Drawer opens | 186 ms | 142 ms |
+| Settings opens | 337 to 512 ms | 38 to 70 ms |
+| Home drawn; other pages | 40 to 61 ms; 8 to 57 ms | 48 to 82 ms; 12 to 50 ms (the Mac was busier) |
+| Hidden tab, artwork on | 1.8 | 2.2 (within the noise) |
+| Open, still, untouched for 20 s | 0.4, no layout, no request | 0.4, no layout, no request |
+| Graphics process after opening the drawer's Covers | 867 MB | 484 MB |
+| Same, after 48 screens and 6 themes | 656 MB | 506 MB |
+
+Frames: 60 a second in every case before and after, also with the page slowed 4 and 6 times, without a long task. (Chrome slows a page by keeping the core busy, so its
+processor figure then says nothing.) Memory does not creep: after 56, 112 and 168 screens and up to 21 themes, script memory stayed at 5.2 to 5.7 MB, listeners at 486 to 491
+and the graphics process between 494 and 654 MB.
+
+**The targets.** Under 2 % with still covers: met. Nothing needless in the background: met. Under 10 % with moving covers: **not met**, 10.6 to 17. One single small picture
+drawn 20 times a second takes 10.6 % by itself, because Chrome puts the screen together again each time. Below 10 % means about eight updates a second for everything,
+and in the lively pictures that is a visible stutter.
+
+### Where the time went, largest first
+
+1. **Every moment at which the screen changes** costs about half a percent for each one a second, however little changes. Pictures now move at the same moments, and no frame is asked for in between.
+2. **Handing each picture over** costs almost as much as drawing it. All 48 were measured: at 10 a second most change less than 0.4 % of their pixels a step. Twelve lively ones are drawn 16 times a second, the others 8.
+3. **The drawer's gallery** played 24 films and 15 drawn pictures at once. They play under the pointer or on focus; covers wholly behind the drawer wait.
+4. **Settings** drew the pictures of all its themes before showing anything. They follow one after another.
+5. **Kept picture parts**: 48 MB instead of 110; let go after a minute in a hidden tab, the drawer's own half a minute after it closes.
+
+### Ways of showing the same moving picture
+
+The same three scenes, 484 by 264 pixels, 6 s at 20 a second, eight on the page. Size is for one picture.
+
+| Way | % of a core | Size | Remarks |
+|---|---|---|---|
+| Drawn, 30 a second (1.5.0) | 34.4 | none | sharp at any size, colors follow the theme |
+| Drawn, 20 / 12 a second, all together | 20.3 / 10.2 | none | chosen, with 16 and 8 |
+| Drawn at a quarter of the pixels, 30 a second | 33.8 | none | pixels are not the cost |
+| Eight pictures on one shared canvas, 20 a second | 12.6 | none | cheapest way to draw; needs every cover to be a hole in the page |
+| Sheet of frames moved by CSS | 9.1 | 1.0 to 2.9 MB | about 61 MB of memory for each cover: out |
+| CSS moving 12 plain layers a cover, 60 a second | 11.3 | none | only for simple shapes, not these scenes |
+| GIF | 10.6 | 5 to 10 MB | 128 colors, visible banding, far too large |
+| MP4 (H.264) | 12.8 | 370 KB | decoded by the graphics chip here; a cheap Chromebook may not |
+| AVIF, animated | 16.1 | 106 to 130 KB | **smallest by far**; no pause without swapping the file |
+| WebP, animated | 18.5 | 420 to 720 KB | no advantage over AVIF |
+| WebM (VP9) | 32.1 | 530 to 590 KB | decoded by the processor here: the worst |
+
+MP4 and WebM were made by Chrome's own recorder at 1.5 Mbit/s, not by a careful encoder. **Conclusion:** keep the drawn pictures drawn. For bought or commissioned art use AVIF
+up to cover size (as the films do now) and MP4 for one large background. WebP, GIF and WebM bring nothing.
+
+### What remains
+
+- Film themes cost 18 %: they run 15 times a second and Chrome moves each by itself. Starting them together was tried and changed nothing. A shared canvas would help and is the next step if it matters.
+- No Chromebook, no older laptop and no battery over a school day were measured. The share of the graphics chip could not be read apart from other programs.
+- The owner's daily Chrome was not measured: it holds real school data, and its figures cannot be told apart from other tabs.
+- Trying many themes in a row still takes the graphics process to about 500 MB for a while: Chrome keeps decoded pictures until it needs the room.
+
 ## 2026-12-28, evening: the real iPhone, and thousands of screens in eight tabs
 **iPhone 18 Pro Max, iOS 27.3, build 65 → 66** (Debug build, Instruments, by cable; the page left behind is the school's own)
 | | Before | After |

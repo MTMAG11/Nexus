@@ -8,6 +8,16 @@ From the owner's first use:
 
 - **The Customize drawer stands beside the side bar.** On Schoology's own page its left edge, with the Themes tab, was under the bar. The bar's width is now said once (`--nx-rail-at`) and used by both.
 - **It stays closed once closed.** The address kept asking for it, so nearly any press opened it again. It also no longer follows to another page unless something in it is not kept yet.
+- **Pointing at a theme no longer changes the page; pressing it does.** A theme with a wider side bar moved the drawer from under the pointer, the preview ended, the drawer came back, and so on: violent flicker over Stained glass.
+- **The interface is a size smaller:** text 13 px instead of 14 and spacing a tenth tighter at the standard settings, a tighter drawer with ten themes in sight instead of eight. Text size, density and page size work as before, from this new middle.
+- "Export" and "Import" instead of the browser's own "Choose File, No file chosen".
+
+Performance, measured before and after ([docs/performance.md](../docs/performance.md)):
+
+- **Living covers take half the processor time.** Each picture is drawn as often as it visibly changes (16 or 8 times a second, measured for all 48), all at the same moments, and no frame is asked for in between.
+- **Gallery pictures in the drawer play under the pointer or on focus**, instead of up to forty at once; covers wholly behind the drawer wait.
+- **Settings opens at once:** the pictures of the themes are drawn one after another once the page stands.
+- **Less memory:** finished parts of pictures are kept up to 48 MB instead of 110, dropped after a minute in a hidden tab, and the drawer's own pictures half a minute after it closes.
 
 ## 1.5.0, 2026-12-30 (manifest 1.10.0), beta package for private testing, not released
 

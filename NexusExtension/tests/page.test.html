@@ -248,6 +248,12 @@ check('the rail changes the open screen', [/Assignments/.test(shadowText('nexus-
 byText(rail(), 'Customize').click(); await wait(600);
 check('Customize opens under the screen you are on', [!!sroot('nexus-ext-workspace').querySelector('.mk'), /Assignments/.test(shadowText('nexus-ext-workspace'))], [true, true]);
 const drawer = () => sroot('nexus-ext-workspace').querySelector('.mk:not(.bye)');
+{ const worn = () => [html.getAttribute('data-nexus-theme'), drawer().getBoundingClientRect().left, JSON.stringify(sroot('nexus-ext-workspace').querySelector('.nx').getAttribute('style'))], was = worn(), other = [...drawer().querySelectorAll('.mkcard')].filter((x) => x.querySelector('[aria-pressed=false]')).slice(0, 5);
+  for (const x of other) { x.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); await wait(320); }
+  const G = NexusStage, lone = document.createElement('div'); lone.style.cssText = 'position:fixed;left:0;top:0;width:260px;height:300px;z-index:-1'; document.body.append(lone);
+  for (const id of ['live-popup-viaduct', 'live-glass-rose']) { const cv = G.picture(document, id); cv.style.cssText = 'width:242px;height:132px;display:block'; lone.append(cv); } G.adopt(lone);
+  const was2 = G.playing(); await wait(300); G.set({ motion: 'always' }); const both = G.stats(); check('a lively picture is drawn 16 times a second and a quiet one 8', [both.playing, both.draws], [2, 24]); G.set({ motion: was2 === 'on' ? 'always' : was2 === 'off' ? 'never' : was2 }); G.drop(lone); lone.remove();
+  check('pointing at a theme changes nothing: it is tried when it is pressed', [worn(), other.length], [was, 5]); }
 check('Customize stands beside the rail, not under it', drawer().getBoundingClientRect().left >= document.getElementById('nexus-ext-rail').getBoundingClientRect().right - 1, true);
 check('the address does not keep asking for it', /make/.test(decodeURIComponent(location.hash)), false);
 byText(rail(), 'Courses').click(); await wait(500);

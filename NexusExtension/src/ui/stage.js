@@ -41,7 +41,7 @@
   };
 
   // ---- instances, kept so that repainting the page costs nothing
-  const made = new Map(), LIMIT = 110e6; let weight = 0, held = 0; // bytes; pictures on screen are never let go
+  const made = new Map(), LIMIT = 48e6; let weight = 0, held = 0; // bytes; pictures on screen are never let go
   function get(set, scene, colors, seed, scale) {
     const key = [set, scene, colors.key, seed, scale].join('|'); let e = made.get(key); if (e) { e.t = last; return e.i; }
     const S = sets[set]; weight = 0; const i = S.make(scene, colors, seed, { s: scale, r: rnd(seed * 7 + 3), sprite: (...a) => sprite(scale, ...a), put, pen }); e = { i, t: last, w: weight }; made.set(key, e); held += e.w;
@@ -49,13 +49,18 @@
   }
   let swept = 0; function prune() { if (held > LIMIT) for (const [k, x] of [...made].sort((a, b) => a[1].t - b[1].t)) { if (held <= LIMIT || last - x.t < 1500) break; held -= x.w; made.delete(k); } }
   function render(cv, a, t, scale) {                // fills the canvas, cropping like object-fit: cover
-    const g = cv.getContext('2d'), i = get(a.set, a.scene, a.colors, a.seed || 0, scale), z = Math.max(cv.width / W, cv.height / H), f = cv.__at || (sets[a.set].focus || {})[a.scene] || [.5, .5];
+    const g = cv.getContext('2d', { alpha: false }), i = get(a.set, a.scene, a.colors, a.seed || 0, scale), z = Math.max(cv.width / W, cv.height / H), f = cv.__at || (sets[a.set].focus || {})[a.scene] || [.5, .5];
     if (i.gl) return i.gl(g, cv, t); g.setTransform(z, 0, 0, z, (cv.width - W * z) * f[0], (cv.height - H * z) * f[1]); i.draw(g, t);
   }
   const STEPS = [.35, .5, .75, 1, 1.5, 2, 3, 4], step = v => STEPS.find((x) => x >= v - .02) || 4;
 
   // ---- what plays
-  let live = [], motion = 'on', speed = 1, clock = 40, cost = 0, half = false, drawn = 0, running = false, page = 'daybreak'; const seen = new WeakSet(), byEl = new WeakMap();
+  // How often a picture is drawn follows from how much of it changes, measured for each of them (docs/performance.md). Drawing costs little; what costs is every
+  // moment at which the screen has to be put together again, half a percent of a processor core for each one a second. So the pictures move at the same moments:
+  // lively ones 16 times a second, the others 8, and one that fills the page twice as often, because there a step is larger.
+  const LIVELY = new Set('chart-armillary chart-sun garden-moth marble-stone popup-peaks popup-planets popup-viaduct popup-whale print-flock print-meadow print-mobile print-tiles'.split(' ')), CALM = new Set('chart-astrolabe chart-orrery chart-phases garden-foxgloves garden-moonflower garden-poppies marble-bouquet marble-chevron marble-curl marble-nonpareil marble-peacock marble-water marble-wave popup-balloons popup-harbour print-arches print-citrus print-ripple'.split(' ')), BEAT = 1000 / 32;
+  const every = (it) => { const k = it.a.set + '-' + it.a.scene, big = it.el.width * it.el.height > 1.2e6; return (it.over || (LIVELY.has(k) && it.el.clientWidth >= 200) ? 2 : big && CALM.has(k) ? 2 : 4) / (big && LIVELY.has(k) ? 2 : 1); };
+  let live = [], motion = 'on', speed = 1, clock = 40, cost = 0, half = false, beat = 0, asked = false, curtain = null, behind = new Set(), looks = 0, running = false, page = 'daybreak'; const seen = new WeakSet(), byEl = new WeakMap();
   const quiet = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener() {} };
   const looked = (doc) => !doc.hidden && !doc.documentElement.hasAttribute('data-nexus-away');
   const io = root.IntersectionObserver && new root.IntersectionObserver((l) => { l.forEach((e) => (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target))); wake(); }, { rootMargin: '20px' });
@@ -75,16 +80,21 @@
   function drop(where) { live = live.filter((i) => { if (i.el === where || (where.contains && where.contains(i.el))) { if (io) io.unobserve(i.el); if (ro) ro.unobserve(i.el); byEl.delete(i.el); return false; } return true; }); }
   /** Pointing at something wakes the pictures in it. */
   const point = (el, on) => { live.forEach((i) => { if (i.el === el || (el && el.contains && el.contains(i.el))) i.over = on; }); wake(); };
-  function wake() { if (running || !live.length || !looked(document) || !live.some((i) => plays(i) && seen.has(i.el))) return; running = true; last = root.performance.now(); root.requestAnimationFrame(tick); }
-  function tick(now) {
-    if (!looked(document)) { running = false; return; }
-    const dt = Math.min(.1, (now - last) / 1000); last = now; if (held > LIMIT && now - swept > 2000) { swept = now; prune(); }
+  const showing = () => live.filter((i) => plays(i) && seen.has(i.el) && !behind.has(i));
+  /** What lies in front of the page (the drawer): a picture wholly under it is not drawn. */
+  function front(el) { curtain = el; look(); wake(); }
+  function look() { behind = new Set(); if (!curtain || !curtain.isConnected) { curtain = null; return; } const c = curtain.getBoundingClientRect(); for (const i of live) { const r = i.el.getBoundingClientRect(); if (r.top >= c.top && r.left >= c.left - 1 && r.right <= c.right + 1 && !curtain.contains(i.el)) behind.add(i); } }
+  function wake() { if (running || !live.length || !looked(document) || (!curtain && !showing().length)) return; running = true; last = root.performance.now(); root.setTimeout(tick, 0); }
+  function tick() {      // a timer, and a frame only when there is something to draw: asking for every frame keeps the whole page awake
+    const now = root.performance.now(), dt = Math.min(.3, (now - last) / 1000); last = now; clock += dt * speed; if (!looked(document)) { running = false; return; }
+    if (held > LIMIT && now - swept > 2000) { swept = now; prune(); } if (curtain && now - looks > 400) { looks = now; look(); }
     if (live.some((i) => !i.el.isConnected)) live.filter((i) => !i.el.isConnected).forEach((i) => drop(i.el));
-    const now_ = live.filter((i) => plays(i) && seen.has(i.el)); if (!now_.length) { running = false; return; }
-    root.requestAnimationFrame(tick); clock += dt * speed; if (now - drawn < (half || now_.length > 1 ? 28 : 12)) return; drawn = now;      // one large picture 60 a second, a page of covers 30: these scenes move slowly, and it takes half the work
-    const t0 = root.performance.now(); for (const i of now_) paint(i);
-    cost = cost * .95 + (root.performance.now() - t0) * .05; half = half ? cost > 2.5 : cost > 5;      // a slower computer gets half of them; the drift is slow enough not to show it
+    const now_ = showing(); if (!now_.length) { if (curtain) root.setTimeout(tick, 400); else running = false; return; }
+    const often = now_.map((i) => every(i) * (half ? 2 : 1)), stride = Math.min(...often); beat = beat - (beat % stride) + stride; const due = now_.filter((i, n) => beat % often[n] === 0);
+    if (due.length && !asked) { asked = true; root.requestAnimationFrame(() => { asked = false; const t0 = root.performance.now(); for (const i of due) if (i.el.isConnected) paint(i); cost = cost * .95 + (root.performance.now() - t0) * .05; half = half ? cost > 2.5 : cost > 5; }); }      // a slower computer gets half of them
+    root.setTimeout(tick, Math.max(4, BEAT * stride - (root.performance.now() - now)));
   }
+  let left = 0; document.addEventListener('visibilitychange', () => { root.clearTimeout(left); if (document.hidden) left = root.setTimeout(() => { made.clear(); thumbs.clear(); held = 0; }, 60e3); });      // a tab nobody looks at keeps its last picture, not the parts it is made of
   document.addEventListener('visibilitychange', wake); if (quiet.addEventListener) quiet.addEventListener('change', wake);
   const thumbs = new Map();                          // one still of a picture, for galleries
   function thumb(a, w = 200, h = 125) { const key = [a.set, a.scene, a.colors.key, a.seed || 0, w].join('|'); let c = thumbs.get(key); if (!c) { c = canvas(w, h); render(c, a, 41, step(Math.max(w / W, h / H))); thumbs.set(key, c); if (thumbs.size > 400) thumbs.delete(thumbs.keys().next().value); } return c; }
@@ -101,6 +111,6 @@
     wake();
   }
   function set(o) { if (o.motion) motion = o.motion === 'system' ? (quiet.matches ? 'off' : 'on') : o.motion === 'always' ? 'on' : o.motion === 'never' ? 'off' : o.motion; if (o.speed) speed = o.speed; if (o.paint) page = o.paint; wake(); }
-  root.NexusStage = { add: (id, s) => { sets[id] = s; }, sets, act, mount, drop, point, thumb, still, picture, adopt, canvas, rnd, set, wake, reduced: () => quiet.matches, playing: () => motion, shows: (el) => { const i = byEl.get(el); return !!i && plays(i) && seen.has(el) && looked(document); },
-    stats: () => ({ cost: +cost.toFixed(2), half, running, playing: live.filter((i) => plays(i) && seen.has(i.el)).length, kept: made.size, mb: Math.round(held / 1e6) }) };
+  root.NexusStage = { front, add: (id, s) => { sets[id] = s; }, sets, act, mount, drop, point, thumb, still, picture, adopt, canvas, rnd, set, wake, reduced: () => quiet.matches, playing: () => motion, shows: (el) => { const i = byEl.get(el); return !!i && plays(i) && seen.has(el) && !behind.has(i) && looked(document); },
+    stats: () => ({ cost: +cost.toFixed(2), half, running, playing: showing().length, draws: Math.round(showing().reduce((n, i) => n + 32 / every(i), 0)), kept: made.size, mb: Math.round(held / 1e6) }) };
 })(globalThis);

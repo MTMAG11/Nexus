@@ -1077,3 +1077,11 @@ Prompt: "Approved. [...] begin integrating it into the actual extension. [...] D
 - **Decided:** interface words in American English. The four older arrangements became one choice, where To do stands. Native products unchanged; living themes left out of `Contracts/`.
 - **Not checked:** the owner's own Chrome and data, a real school's pages, battery over a school day, older computers.
 - Owner feedback: "pressing like anything bring up the bottom bar, the sid bar covers the bottom bar". Both fixed the same day (Customize drawer: its left edge, and the address that kept asking for it), with tests that fail on the code before.
+
+### 2026-12-30, Extension after 1.5.0: calmer drawer, smaller interface, performance, artwork research   (agent: Claude Code, Claude Opus 5.6)
+Prompt: "when i hover over stained glass, it spazzes [...] only have it preview if you actually click on it, also zoom out the ui, it feels super packed", with a brief for a performance review and artwork research. (shortened)
+- **Made:** themes are tried on press only; text 13 px and tighter spacing as the new middle; a paced stage; a gallery that plays under the pointer; Settings that opens at once; smaller caches. `tests/perf/live.py` measures all of it. `docs/artwork-sources.md`.
+- **Found by measuring:** drawing was not the cost, changing the screen was. A quarter of the pixels saved nothing. One small picture 20 times a second takes 10.6 % of a core, so "under 10 %" is out of reach for lively art in any format.
+- **Tried and dropped:** starting the films together (no change), three interleaved rhythms (more moments, more cost), GIF, WebP, WebM, a CSS sheet of frames.
+- **Learned:** Chrome's fast test clock never delivers an animation frame: tests must not wait for one.
+- **Checked:** page suites 1,770, audit 1,102 screens and 637 controls with 0 findings, eleven real-Chrome scripts. Not run: the three Desk sync scripts and the upgrades (nothing stored changed, no package made).

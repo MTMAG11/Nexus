@@ -12,8 +12,8 @@
   const fresh = (tab) => ({ tab: TABS.some((t) => t[0] === tab) ? tab : 'themes', past: [], next: [], q: '', chip: {}, from: 'nexus', course: '', role: '', n: 24 });
   const snap = (ctx) => copy(ctx.ui.studio || { themeId: ctx.settings.themeId, tweaks: null, base: ctx.settings.themeId });
   /** Remembers how things stood, so that this step can be taken back. */
-  function step(ctx) { const m = ctx.ui.make; if (!m) return; const now = m.peek || snap(ctx); if (m.peek) { ctx.ui.studio = copy(m.peek); m.peek = null; } if (JSON.stringify(m.past[m.past.length - 1]) !== JSON.stringify(now)) m.past.push(now); if (m.past.length > 60) m.past.shift(); m.next = []; }
-  function travel(ctx, from, to) { const m = ctx.ui.make; if (!m[from].length) return; unpeek(ctx, true); m[to].push(snap(ctx)); ctx.ui.studio = m[from].pop(); ctx.act.rerender(); }
+  function step(ctx) { const m = ctx.ui.make; if (!m) return; const now = snap(ctx); if (JSON.stringify(m.past[m.past.length - 1]) !== JSON.stringify(now)) m.past.push(now); if (m.past.length > 60) m.past.shift(); m.next = []; }
+  function travel(ctx, from, to) { const m = ctx.ui.make; if (!m[from].length) return; m[to].push(snap(ctx)); ctx.ui.studio = m[from].pop(); ctx.act.rerender(); }
   const touched = (ctx) => !!S().preview(ctx);
   // What a choice does to the draft. `patch` is for what is not part of a theme (layout, card detail, motion).
   const setPatch = (ctx, p) => { const st = S().state(ctx); st.patch = copy(st.patch || {}); for (const [key, v] of Object.entries(p)) st.patch[key] = U.isObject(v) && U.isObject(st.patch[key]) ? { ...st.patch[key], ...v } : v; };
@@ -22,17 +22,9 @@
   const setPick = (ctx, course, id) => { const st = S().state(ctx); st.picks = { ...st.picks, [course]: id }; };
   const doing = (f) => (ctx, ...a) => { step(ctx); f(ctx, ...a); ctx.act.rerender(); };
   const patch = doing(setPatch), tweak = doing(setTweak), world = doing(setWorld);
-  async function save(ctx) { unpeek(ctx, true); if (touched(ctx)) { await S().apply(ctx); ctx.act.toast('Saved. This is your Nexus now.'); } close(ctx); }
-  function close(ctx) { const m = ctx.ui.make; ctx.ui.make = null; if (m && m.el) { m.el.classList.add('bye'); m.el.inert = true; const el = m.el; setTimeout(() => { el.remove(); }, 260); } ctx.act.rerender(); }
-  function leave(ctx) { unpeek(ctx, true); if (touched(ctx) && !ctx.act.confirm('Leave without keeping these changes?')) return; ctx.ui.studio = null; close(ctx); }
-
-  // ---------- a look at something, before choosing it
-  let timer;
-  function peek(ctx, o) {
-    clearTimeout(timer); const m = ctx.ui.make; if (!m || !o.do || o.now) return;
-    timer = setTimeout(() => { const c = m.ctx; if (c.ui.make !== m) return; if (!m.peek) { if (o.on(c)) return; m.peek = snap(c); } c.ui.studio = copy(m.peek); o.do(c); c.act.rerender(); }, m.peek ? 90 : 240);
-  }
-  function unpeek(ctx, quiet) { clearTimeout(timer); const m = ctx.ui.make; if (!m || !m.peek) return; ctx.ui.studio = m.peek; m.peek = null; if (!touched(ctx) && !ctx.ui.studio.patch) ctx.ui.studio = null; if (!quiet) ctx.act.rerender(); }
+  async function save(ctx) { if (touched(ctx)) { await S().apply(ctx); ctx.act.toast('Saved. This is your Nexus now.'); } close(ctx); }
+  function close(ctx) { const m = ctx.ui.make; ctx.ui.make = null; if (m && m.el) { m.el.classList.add('bye'); m.el.inert = true; const el = m.el; setTimeout(() => { el.remove(); }, 260); clearTimeout(emptied); emptied = setTimeout(() => { if (!ctx.ui.make) { posters.clear(); stills.clear(); } }, 30e3); } ctx.act.rerender(); }
+  function leave(ctx) { if (touched(ctx) && !ctx.act.confirm('Leave without keeping these changes?')) return; ctx.ui.studio = null; close(ctx); }
 
   const SHAPES = [['Square', { radius: 0, cardRadius: 0, cardShape: 'plain' }, 'square'], ['Crisp', { radius: 4, cardRadius: 6, cardShape: 'plain' }, 'crisp'], ['Soft', { radius: 9, cardRadius: 12, cardShape: 'plain' }, 'soft'], ['Round', { radius: 18, cardRadius: 26, cardShape: 'plain' }, 'round'], ['Arch', { radius: 9, cardRadius: 12, cardShape: 'arch' }, 'arch']];
   const PAIRS = [['display', 'system'], ['story', 'humanist'], ['tech', 'tech'], ['pixel', 'soft'], ['soft', 'soft'], ['editorial', 'editorial'], ['geometric', 'grotesk'], ['mono', 'mono'], ['typewriter', 'humanist'], ['display', 'soft'], ['story', 'system']];
@@ -49,7 +41,7 @@
   const now = (ctx) => S().current(ctx), wears = (ctx) => T().choices(now(ctx));
 
   // ---------- a whole Home as a picture: one drawing, cheap enough for a gallery of hundreds
-  const stills = new Map(), posters = new Map();
+  let emptied = 0; const stills = new Map(), posters = new Map();      // let go a while after the drawer closes
   /** A small still of any packaged or living picture; `then` is called when one that had to be loaded is here. */
   function small(doc, id, paint, then) {
     if (/^live-/.test(id)) { const a = root.NexusStage && root.NexusStage.act(id, paint); return a ? root.NexusStage.thumb(a, 240, 150) : null; }
@@ -57,13 +49,15 @@
     if (!e) { e = { wait: [] }; stills.set(id, e); const img = doc.createElement('img'); img.onload = () => { const c = e.c = doc.createElement('canvas'); c.width = 240; c.height = 150; const z = Math.max(240 / img.naturalWidth, 150 / img.naturalHeight), w = img.naturalWidth * z, h = img.naturalHeight * z; c.getContext('2d').drawImage(img, (240 - w) / 2, (150 - h) / 2, w, h); e.wait.splice(0).forEach((f) => f()); }; img.onerror = () => { e.c = doc.createElement('canvas'); e.c.width = 240; e.c.height = 150; e.wait.splice(0).forEach((f) => f()); }; img.src = M().url(id, false); }
     if (!e.c) e.wait.push(then); return e.c || null;
   }
+  const play = (el, on) => { if (root.NexusStage) root.NexusStage.point(el, on); for (const x of el.querySelectorAll('img')) if (x.__point) x.__point(on); };
+  const queue = [], next = () => { try { queue[0](); } finally { queue.shift(); if (queue.length) setTimeout(next); } };      // one after another, so that a page of them opens at once
   function poster(ctx, theme) {
     const doc = ctx.doc, el = doc.createElement('canvas'), key = [theme.id, theme.name, JSON.stringify(theme.colors), theme.headingFont, theme.font, theme.cardRadius, theme.covers, theme.nav, theme.names, theme.cardShape, theme.tone, theme.paint].join('|'), had = posters.get(key);
-    el.width = 592; el.height = 370; el.className = 'poster'; if (had) { el.getContext('2d').drawImage(had, 0, 0); return el; }
+    el.width = 448; el.height = 280; el.className = 'poster'; if (had) { el.getContext('2d').drawImage(had, 0, 0); return el; }
     const F = T().FONTS; if (root.NexusType) root.NexusType.need(doc, F[theme.headingFont] + F[theme.font]);
     let late = false;
     const load = () => { const gone = draw(el, doc, theme, () => { if (!late) { late = true; setTimeout(() => { late = false; load(); }, 40); } }); if (!gone) { posters.set(key, el); if (posters.size > 160) posters.delete(posters.keys().next().value); } };
-    load(); if (doc.fonts && doc.fonts.status === 'loading') doc.fonts.ready.then(() => { posters.delete(key); load(); }); return el;
+    el.style.background = theme.colors.bg; queue.push(() => { load(); if (doc.fonts && doc.fonts.status === 'loading') doc.fonts.ready.then(() => { posters.delete(key); load(); }); }); if (queue.length === 1) setTimeout(next); return el;
   }
   const DUE = [['Essay draft', 'English'], ['Problem set 7', 'Algebra'], ['Cell lab report', 'Biology'], ['Reading notes', 'History'], ['Vocabulary quiz', 'Spanish'], ['Sketchbook', 'Art']], CLASSES = ['Biology', 'English', 'Algebra', 'History', 'Spanish', 'Studio art', 'Physics', 'Music'];
   const HUES = ['#5b8fc7', '#cf6f62', '#d9a441', '#5f9f86', '#9a7fc0', '#c98a5a', '#6fb0c0', '#b8708f'];
@@ -109,7 +103,7 @@
   const swatch = (h, c, F, hues) => h('span', { class: 'mksw', style: { background: c.bg } }, h('i', { style: { background: c.sidebar } }), h('b', { style: { color: c.text, 'font-family': F } }, 'Aa'), h('u', {}, hues.map((x) => h('s', { style: { background: x } }))), h('em', { style: { background: c.accent } }));
 
   // ---------- what each subject offers: { key, name, sub, tags, dark, pic, on(ctx), do(ctx), fav, head }
-  const pictures = (list, on, act) => list.map((e) => ({ key: e.id, fav: e.id, name: e.title, tags: `${e.category} ${e.tags || ''} ${e.collection || ''}`, group: e.set || e.collection || '', pic: (ctx) => root.NexusPicture.moving(ctx, e.id, 'mkpic'), on: (ctx) => on(ctx, e.id), do: (ctx) => act(ctx, e.id) }));
+  const pictures = (list, on, act) => list.map((e) => ({ key: e.id, fav: e.id, name: e.title, tags: `${e.category} ${e.tags || ''} ${e.collection || ''}`, group: e.set || e.collection || '', pic: (ctx) => root.NexusPicture.moving(ctx, e.id, 'mkpic', true), on: (ctx) => on(ctx, e.id), do: (ctx) => act(ctx, e.id) }));
   const art = () => [...L().CATALOG, ...M().ART, ...M().PIXEL], entries = (ids) => ids.map((id) => M().entry(id) && { ...M().entry(id), id }).filter(Boolean);
   const ARRANGE = [['Right', 'right', [['courses'], ['todo', 'week', 'grades']], false], ['Left', 'left', [['courses'], ['todo', 'week', 'grades']], true], ['First', 'first', [['todo', 'week', 'courses'], ['grades']], false], ['Below', 'under', [['courses', 'todo', 'week', 'grades'], []], false]];
   const setArrange = (ctx, a, flip) => { const s = shown(ctx); setPatch(ctx, { dashboard: { arrange: { ...s.dashboard.arrange, [root.NexusSettings.homeLayout(s)]: a }, flip } }); };
@@ -135,10 +129,10 @@
     },
     covers: (ctx) => {
       const m = ctx.ui.make;
-      if (!m.course) return Object.entries(families()).map(([id, f]) => ({ key: 'set-' + id, name: f.name, sub: f.art.length + ' pictures', tags: f.art.join(' '), pic: (x) => { const { h } = root.NexusKit.make(x.doc); return h('span', { class: 'mktrio' }, f.art.slice(0, 3).map((n) => root.NexusPicture.moving(x, W().pic(n), 'mkpic'))); }, on: (x) => shown(x).dashboard.defaultArt !== 'lines' && W().familyOf(now(x)) === id, do: (x) => { if (shown(x).dashboard.defaultArt === 'lines') setPatch(x, { dashboard: { defaultArt: '' } }); setTweak(x, { covers: id }); } }));
+      if (!m.course) return Object.entries(families()).map(([id, f]) => ({ key: 'set-' + id, name: f.name, sub: f.art.length + ' pictures', tags: f.art.join(' '), pic: (x) => { const { h } = root.NexusKit.make(x.doc); return h('span', { class: 'mktrio' }, f.art.slice(0, 3).map((n) => root.NexusPicture.moving(x, W().pic(n), 'mkpic', true))); }, on: (x) => shown(x).dashboard.defaultArt !== 'lines' && W().familyOf(now(x)) === id, do: (x) => { if (shown(x).dashboard.defaultArt === 'lines') setPatch(x, { dashboard: { defaultArt: '' } }); setTweak(x, { covers: id }); } }));
       const c = ctx.courseViews.find((x) => x.id === m.course), worn = (x) => { const st = x.ui.studio, p = st && st.picks && m.course in st.picks ? st.picks[m.course] : null; return p !== null ? p : (x.courseViews.find((y) => y.id === m.course) || {}).coverRef ? x.courseViews.find((y) => y.id === m.course).coverRef.replace(/^lib:/, '') : ''; };
       const ways = Object.keys(M().COLORWAYS), list = m.chip.covers === 'recent' ? entries(ctx.settings.media.recent) : m.chip.covers === 'fav' ? entries(ctx.settings.media.favorites) : m.chip.covers === 'pattern' ? M().CATALOG : [...art(), ...M().CATALOG.filter((e) => e.colorway === ways[0])];
-      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().dress(now(x), [m.course])[m.course]; return root.NexusPicture.moving(x, id, 'mkpic'); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
+      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().dress(now(x), [m.course])[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
     },
     backgrounds: (ctx) => {
       const { h } = root.NexusKit.make(ctx.doc), b0 = (x) => now(x).background, off = (x) => !b0(x).enabled;
@@ -158,7 +152,7 @@
     nav: () => {
       const style = [['side', 'Sidebar'], ['wide', 'Wide'], ['slim', 'Icons only'], ['float', 'Floating'], ['top', 'Top bar'], ['hidden', 'Hidden']], on = (x) => { const l = shown(x).nav.layout; return l === 'hidden' ? 'hidden' : l === 'compact' ? 'slim' : wears(x).nav; };
       return [...style.map(([id, name], i) => ({ head: i ? '' : 'Style', key: 'nav-' + id, name, pic: (x) => dia(x.doc, id), on: (x) => on(x) === id, do: (x) => { setPatch(x, { nav: { layout: id === 'hidden' ? 'hidden' : 'full' } }); if (id !== 'hidden') setTweak(x, { nav: id }); } })),
-        ...[['quiet', 'Color'], ['art', 'Artwork']].map(([id, name], i) => ({ head: i ? '' : 'Fill', key: 'tone-' + id, name, pic: (x) => { const { h } = root.NexusKit.make(x.doc); return id === 'art' ? root.NexusPicture.moving(x, W().pic(W().pictures(W().familyOf(now(x)))[0]), 'mkpic') : h('span', { class: 'mksheet', style: { background: now(x).colors.sidebar } }); }, on: (x) => wears(x).tone === id, do: (x) => setTweak(x, { tone: id }) }))];
+        ...[['quiet', 'Color'], ['art', 'Artwork']].map(([id, name], i) => ({ head: i ? '' : 'Fill', key: 'tone-' + id, name, pic: (x) => { const { h } = root.NexusKit.make(x.doc); return id === 'art' ? root.NexusPicture.moving(x, W().pic(W().pictures(W().familyOf(now(x)))[0]), 'mkpic', true) : h('span', { class: 'mksheet', style: { background: now(x).colors.sidebar } }); }, on: (x) => wears(x).tone === id, do: (x) => setTweak(x, { tone: id }) }))];
     },
     layout: () => {
       const day = (x) => (shown(x).dashboard.showPeriod ? wears(x).schedule : 'none');
@@ -228,14 +222,14 @@
   }
   const C = (m) => m.ctx;
   function build(ctx, k, m) {
-    const { h, btn, ico } = k, W0 = ctx.doc.defaultView, set = (v) => { m.tall = tall = Math.min(maxH(W0), Math.max(minH, v)); size(); }, size = () => { const x = heightOf(W0, m); m.el.style.height = x + 'px'; const host = m.el.parentNode; if (host && host.style) { host.style.setProperty('--mk', x + 'px'); const side = host.querySelector('.shell:not(.nav-hidden):not(.nav-top)>.side'), r = side && side.getBoundingClientRect(); if (side) host.style.setProperty('--nx-rail-at', (r.height > W0.innerHeight / 2 ? r.right : 0) + 'px'); else host.style.removeProperty('--nx-rail-at'); } grip.setAttribute('aria-valuenow', String(Math.round(x))); };
+    const { h, btn, ico } = k, W0 = ctx.doc.defaultView, set = (v) => { m.tall = tall = Math.min(maxH(W0), Math.max(minH, v)); size(); }, size = () => { const x = heightOf(W0, m); m.el.style.height = x + 'px'; if (root.NexusStage) root.NexusStage.front(m.el); const host = m.el.parentNode; if (host && host.style) { host.style.setProperty('--mk', x + 'px'); const side = host.querySelector('.shell:not(.nav-hidden):not(.nav-top)>.side'), r = side && side.getBoundingClientRect(); if (side) host.style.setProperty('--nx-rail-at', (r.height > W0.innerHeight / 2 ? r.right : 0) + 'px'); else host.style.removeProperty('--nx-rail-at'); } grip.setAttribute('aria-valuenow', String(Math.round(x))); };
     let from = null;
     const grip = h('div', { class: 'mkgrip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': 'Height of the drawer', 'aria-valuemin': String(minH), 'aria-valuemax': String(maxH(W0)), title: 'Drag to resize', on: {
       pointerdown: (e) => { from = { y: e.clientY, h: heightOf(W0, m) }; grip.setPointerCapture(e.pointerId); }, pointermove: (e) => { if (from) set(from.h + from.y - e.clientY); }, pointerup: () => { from = null; }, pointercancel: () => { from = null; }, dblclick: () => set(heightOf(W0, m) > W0.innerHeight * 0.6 ? W0.innerHeight * 0.44 : maxH(W0)),
       keydown: (e) => { const by = { ArrowUp: 40, ArrowDown: -40 }[e.key]; if (by) { e.preventDefault(); set(heightOf(W0, m) + by); } } } });
     m.undo = btn(ico('undo', 16), () => travel(C(m), 'past', 'next'), { kind: 'quiet icon', aria: 'Undo', title: 'Undo' }); m.redo = btn(ico('undo', 16), () => travel(C(m), 'next', 'past'), { kind: 'quiet icon flip', aria: 'Redo', title: 'Redo' });
     m.tabs = h('div', { class: 'mktabs', role: 'tablist', 'aria-label': 'What to change' }, TABS.map(([id, name]) => h('button', { type: 'button', role: 'tab', 'data-tab': id, on: { click: () => goTab(C(m), id) } }, name)));
-    m.tools = h('div', { class: 'mktools' }); m.cards = h('div', { class: 'mkcards', role: 'tabpanel', on: { pointerleave: () => { m.at = null; unpeek(C(m)); } } }); m.fine = h('div', { class: 'mkset' });
+    m.tools = h('div', { class: 'mktools' }); m.cards = h('div', { class: 'mkcards', role: 'tabpanel' }); m.fine = h('div', { class: 'mkset' });
     m.el = h('aside', { class: 'mk', role: 'region', 'aria-label': 'Customize', on: { keydown: (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/^(text|number|search)$/.test(e.target.type || '')) { e.preventDefault(); travel(C(m), ...(e.shiftKey ? ['next', 'past'] : ['past', 'next'])); }
       if (e.key === 'Escape') { e.stopPropagation(); leave(C(m)); }
@@ -243,14 +237,14 @@
     grip, h('div', { class: 'mkhead' }, m.tabs, h('span', { class: 'acts' }, btn('Surprise me', () => shuffle(C(m)), { kind: 'quiet', title: 'A combination you have not seen' }), m.undo, m.redo, btn('Cancel', () => leave(C(m)), { kind: 'quiet' }), btn('Done', () => save(C(m)), { kind: 'primary' }))), m.tools, h('div', { class: 'mkmain' }, m.cards, m.fine));
     m.size = size;
   }
-  function goTab(ctx, id, course) { const m = ctx.ui.make; unpeek(ctx, true); if (m.tab !== id) m.q = ''; m.tab = id; if (course !== undefined) m.course = course; m.n = 24; ctx.act.rerender(); }
+  function goTab(ctx, id, course) { const m = ctx.ui.make; if (m.tab !== id) m.q = ''; m.tab = id; if (course !== undefined) m.course = course; m.n = 24; ctx.act.rerender(); }
   function refresh(ctx, k, m) {
     Promise.resolve().then(() => m.size()); m.undo.disabled = !m.past.length; m.redo.disabled = !m.next.length;
     for (const b of m.tabs.children) { const on = b.dataset.tab === m.tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
     const t = now(ctx), key = [m.tab, m.from, m.course, m.role, m.chip[m.tab], ctx.settings.customThemes.map((x) => x.id + x.name).join(), ctx.settings.palettes.length, ctx.background ? ctx.background.length : 0, m.chip[m.tab] === 'fav' ? ctx.settings.media.favorites.length + ctx.settings.media.themes.length : ''].join('|');
-    if (key !== m.key) { m.key = key; m.el.dataset.tab = m.tab; tools(ctx, k, m); cards(ctx, k, m); m.cards.scrollTop = 0; } else if (!m.peek) { const tone = [t.colors.bg, t.colors.accent, t.colors.sidebar, t.headingFont, t.covers, t.paint, t.texture].join(); if (tone !== m.tone && ['backgrounds', 'cards', 'nav', 'covers', 'fonts'].includes(m.tab) && !m.held) { const y = m.cards.scrollTop; cards(ctx, k, m); m.cards.scrollTop = y; } m.tone = tone; }
-    if (!m.peek) for (const [o, b] of m.shown) b.setAttribute('aria-pressed', String(!!o.on(ctx)));
-    if (!m.peek && !m.held) { const y = m.fine.scrollTop, all = () => [...m.fine.querySelectorAll('button,input,select,summary')], a = (m.el.getRootNode() || ctx.doc).activeElement, at = a && m.fine.contains(a) ? all().indexOf(a) : -1; U.setChildren(m.fine, FINE[m.tab](ctx, k, t)); m.fine.scrollTop = y; if (at >= 0 && all()[at]) all()[at].focus({ preventScroll: true }); }
+    if (key !== m.key) { m.key = key; m.el.dataset.tab = m.tab; tools(ctx, k, m); cards(ctx, k, m); m.cards.scrollTop = 0; } else { const tone = [t.colors.bg, t.colors.accent, t.colors.sidebar, t.headingFont, t.covers, t.paint, t.texture].join(); if (tone !== m.tone && ['backgrounds', 'cards', 'nav', 'covers', 'fonts'].includes(m.tab) && !m.held) { const y = m.cards.scrollTop; cards(ctx, k, m); m.cards.scrollTop = y; } m.tone = tone; }
+    for (const [o, b] of m.shown) b.setAttribute('aria-pressed', String(!!o.on(ctx)));
+    if (!m.held) { const y = m.fine.scrollTop, all = () => [...m.fine.querySelectorAll('button,input,select,summary')], a = (m.el.getRootNode() || ctx.doc).activeElement, at = a && m.fine.contains(a) ? all().indexOf(a) : -1; U.setChildren(m.fine, FINE[m.tab](ctx, k, t)); m.fine.scrollTop = y; if (at >= 0 && all()[at]) all()[at].focus({ preventScroll: true }); }
   }
   function tools(ctx, k, m) {
     const { h, ico } = k, again = () => C(m).act.rerender(), chips = CHIPS[m.tab] && CHIPS[m.tab](m), kids = [];
@@ -266,8 +260,8 @@
     const { h, ico } = k, all = list(ctx), W0 = ctx.doc.defaultView; m.shown = []; if (m.io) m.io.disconnect(); if (m.more) m.more.disconnect();
     m.io = W0.IntersectionObserver ? new W0.IntersectionObserver((es) => { let any = false; for (const e of es) if (e.isIntersecting) { m.io.unobserve(e.target); fillCard(m, e.target); any = true; } if (any && root.NexusStage) root.NexusStage.adopt(m.cards); }, { root: m.cards, rootMargin: '260px' }) : null;
     const card = (o) => {
-      const b = h('button', { type: 'button', class: 'mkpick', 'aria-pressed': String(!!o.on(ctx)), 'aria-label': o.name, on: { click: () => { clearTimeout(timer); const c = C(m); if (!o.do) return; step(c); o.do(c); c.act.rerender(); } } }), heart = o.theme || o.fav ? h('button', { type: 'button', class: 'mkfav', 'aria-pressed': String(loved(ctx, o)), 'aria-label': (loved(ctx, o) ? 'Remove from favorites: ' : 'Add to favorites: ') + o.name, on: { click: (e) => love(C(m), o, e.currentTarget) } }, ico('heart', 16)) : null;
-      const el = h('div', { class: 'mkcard', on: { pointerenter: (e) => { if (e.pointerType === 'touch') return; m.at = o; if (root.NexusStage) root.NexusStage.point(el, true); peek(C(m), o); }, pointerleave: (e) => { if (e.pointerType !== 'touch' && root.NexusStage) root.NexusStage.point(el, false); } } }, b, h('p', {}, h('b', {}, o.name), o.sub ? h('span', {}, o.sub) : null), heart, o.bin ? k.btn('×', () => o.bin(C(m)), { kind: 'quiet mkbin', aria: 'Delete ' + o.name }) : null);
+      const b = h('button', { type: 'button', class: 'mkpick', 'aria-pressed': String(!!o.on(ctx)), 'aria-label': o.name, on: { click: () => { const c = C(m); if (!o.do) return; step(c); o.do(c); c.act.rerender(); } } }), heart = o.theme || o.fav ? h('button', { type: 'button', class: 'mkfav', 'aria-pressed': String(loved(ctx, o)), 'aria-label': (loved(ctx, o) ? 'Remove from favorites: ' : 'Add to favorites: ') + o.name, on: { click: (e) => love(C(m), o, e.currentTarget) } }, ico('heart', 16)) : null;
+      const el = h('div', { class: 'mkcard', on: { pointerenter: (e) => { if (e.pointerType !== 'touch') play(el, true); }, pointerleave: () => play(el, false), focusin: () => play(el, true), focusout: () => play(el, false) } }, b, h('p', {}, h('b', {}, o.name), o.sub ? h('span', {}, o.sub) : null), heart, o.bin ? k.btn('×', () => o.bin(C(m)), { kind: 'quiet mkbin', aria: 'Delete ' + o.name }) : null);
       el.__fill = () => { const p = o.pic(C(m)); if (p) b.append(p); }; m.shown.push([o, b]); if (m.io) m.io.observe(el); else fillCard(m, el); return el;
     };
     const part = all.slice(0, m.n), rows = []; for (const o of part) { if (o.head || !rows.length) rows.push([o.head || '', []]); rows[rows.length - 1][1].push(card(o)); }
@@ -303,20 +297,20 @@
 @keyframes nx-mk{from{transform:translateY(105%)}}.nx .mk.bye{transform:translateY(105%);transition:transform .25s cubic-bezier(.5,0,.8,.4);animation:none}
 .nx.making .page,.nx.making .main{padding-bottom:calc(var(--mk,390px) + 30px);cursor:default}
 .nx .mkgrip{height:16px;flex:none;cursor:ns-resize;touch-action:none;position:relative}.nx .mkgrip::after{content:"";position:absolute;left:50%;top:7px;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:color-mix(in srgb,var(--nx-text) 24%,transparent);transition:width .2s,margin .2s}.nx .mkgrip:hover::after{width:64px;margin-left:-32px}
-.nx .mkhead{display:flex;align-items:center;gap:10px;padding:0 22px;flex:none}.nx .mkhead .acts{display:flex;gap:2px;margin-left:auto;align-items:center}.nx .mkhead .acts .primary{margin-left:8px;min-width:84px}.nx .mk .btn.icon{width:34px;height:34px;padding:0}.nx .mk .btn.icon:disabled{opacity:.3}.nx .mk .flip svg{transform:scaleX(-1)}
-.nx .mktabs{display:flex;gap:2px;margin-left:-11px;overflow:auto hidden;scrollbar-width:none}.nx .mktabs button{flex:none;background:none;border:0;padding:8px 11px;border-radius:9px;cursor:pointer;color:var(--nx-text-muted)}.nx .mktabs button:hover{color:var(--nx-text);background:var(--nx-raise)}.nx .mktabs button[aria-selected=true]{color:var(--nx-text);background:var(--nx-line)}
-.nx .mktools{display:flex;align-items:center;gap:10px;padding:10px 22px 4px;flex:none;min-width:0}.nx .mktools[hidden]{display:none}.nx .mktools>*{flex:none}.nx .mktools .seg{margin:0}
-.nx .mkseek{display:flex;align-items:center;gap:8px;height:34px;width:200px;padding:0 12px;border-radius:10px;background:var(--nx-line);color:var(--nx-text-muted)}.nx .mkseek input{flex:1;width:100%;min-width:0;border:0;background:none;outline:0;padding:0;box-shadow:none;color:var(--nx-text)}.nx .mkseek input::placeholder{color:var(--nx-text-muted)}.nx .mkseek:focus-within{box-shadow:0 0 0 2px var(--nx-accent)}
-.nx .mktools .mkchips{display:flex;flex:1 1 0;min-width:0;gap:2px;overflow:auto hidden;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);padding-right:36px}.nx .mkchips button{flex:none;display:flex;gap:5px;align-items:center;padding:6px 11px;border:0;border-radius:20px;background:none;color:var(--nx-text-muted);cursor:pointer;white-space:nowrap}.nx .mkchips button:hover{background:var(--nx-raise);color:var(--nx-text)}.nx .mkchips button[aria-pressed=true]{background:var(--nx-text);color:var(--nx-bg)}
-.nx .mkfor{color:var(--nx-text-muted)}.nx .mkfor select{border:0;background:var(--nx-line);color:var(--nx-text);height:34px;border-radius:9px;max-width:220px;margin-left:5px}
-.nx .mkup{display:flex;gap:7px;align-items:center;height:34px;padding:0 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--nx-line);cursor:pointer}.nx .mkup:hover{background:var(--nx-raise)}.nx .mkup input{position:absolute;width:1px;height:1px;opacity:0;padding:0}.nx .mkup:focus-within{outline:2px solid var(--nx-focus)}
-.nx .mkmain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 312px}.nx .mk[data-tab=motion] .mkmain{grid-template-columns:minmax(0,520px)}.nx .mk[data-tab=motion] .mkcards{display:none}
-.nx .mkcards{overflow:hidden auto;overscroll-behavior:contain;padding:8px 22px 30px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--nx-text) 22%,transparent) transparent}
+.nx .mkhead{display:flex;align-items:center;gap:10px;padding:0 18px;flex:none}.nx .mkhead .acts{display:flex;gap:2px;margin-left:auto;align-items:center}.nx .mkhead .acts .primary{margin-left:8px;min-width:68px;padding:5px 14px}.nx .mk .btn.icon{width:34px;height:34px;padding:0}.nx .mk .btn.icon:disabled{opacity:.3}.nx .mk .flip svg{transform:scaleX(-1)}
+.nx .mktabs{display:flex;gap:2px;margin-left:-11px;overflow:auto hidden;scrollbar-width:none}.nx .mktabs button{flex:none;background:none;border:0;padding:5px 10px;border-radius:9px;cursor:pointer;color:var(--nx-text-muted)}.nx .mktabs button:hover{color:var(--nx-text);background:var(--nx-raise)}.nx .mktabs button[aria-selected=true]{color:var(--nx-text);background:var(--nx-line)}
+.nx .mktools{display:flex;align-items:center;gap:10px;padding:8px 18px 2px;flex:none;min-width:0}.nx .mktools[hidden]{display:none}.nx .mktools>*{flex:none}.nx .mktools .seg{margin:0}
+.nx .mkseek{display:flex;align-items:center;gap:8px;height:29px;width:170px;padding:0 12px;border-radius:10px;background:var(--nx-line);color:var(--nx-text-muted)}.nx .mkseek input{flex:1;width:100%;min-width:0;border:0;background:none;outline:0;padding:0;box-shadow:none;color:var(--nx-text)}.nx .mkseek input::placeholder{color:var(--nx-text-muted)}.nx .mkseek:focus-within{box-shadow:0 0 0 2px var(--nx-accent)}
+.nx .mktools .mkchips{display:flex;flex:1 1 0;min-width:0;gap:2px;overflow:auto hidden;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);padding-right:36px}.nx .mkchips button{flex:none;display:flex;gap:5px;align-items:center;padding:4px 10px;border:0;border-radius:20px;background:none;color:var(--nx-text-muted);cursor:pointer;white-space:nowrap}.nx .mkchips button:hover{background:var(--nx-raise);color:var(--nx-text)}.nx .mkchips button[aria-pressed=true]{background:var(--nx-text);color:var(--nx-bg)}
+.nx .mkfor{color:var(--nx-text-muted)}.nx .mkfor select{border:0;background:var(--nx-line);color:var(--nx-text);height:29px;border-radius:9px;max-width:220px;margin-left:5px}
+.nx .mkup{display:flex;gap:7px;align-items:center;height:29px;padding:0 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--nx-line);cursor:pointer}.nx .mkup:hover{background:var(--nx-raise)}.nx .mkup input{position:absolute;width:1px;height:1px;opacity:0;padding:0}.nx .mkup:focus-within{outline:2px solid var(--nx-focus)}
+.nx .mkmain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 262px}.nx .mk[data-tab=motion] .mkmain{grid-template-columns:minmax(0,520px)}.nx .mk[data-tab=motion] .mkcards{display:none}
+.nx .mkcards{overflow:hidden auto;overscroll-behavior:contain;padding:8px 18px 30px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--nx-text) 22%,transparent) transparent}
 .nx .mkcards h3{font-family:var(--nx-font);font-weight:400;color:var(--nx-text-muted);font-size:.94em;margin:16px 0 9px}.nx .mkcards h3:first-child{margin-top:2px}
-.nx .mkgrid{--c:158px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--c),1fr));gap:18px 16px;padding-top:3px}.nx .mk[data-tab=themes] .mkgrid{--c:246px}.nx .mk[data-tab=fonts] .mkgrid{--c:196px}.nx .mk:is([data-tab=cards],[data-tab=nav],[data-tab=layout]) .mkgrid{grid-template-columns:repeat(auto-fill,118px)}.nx .mk[data-tab=covers] .mkgrid:has(.mktrio){--c:220px}
+.nx .mkgrid{--c:132px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--c),1fr));gap:18px 18px;padding-top:3px}.nx .mk[data-tab=themes] .mkgrid{--c:194px}.nx .mk[data-tab=fonts] .mkgrid{--c:164px}.nx .mk:is([data-tab=cards],[data-tab=nav],[data-tab=layout]) .mkgrid{grid-template-columns:repeat(auto-fill,102px)}.nx .mk[data-tab=covers] .mkgrid:has(.mktrio){--c:180px}
 .nx .mkcard{position:relative;min-width:0}.nx .mkpick{display:block;width:100%;aspect-ratio:16/10;padding:0;border:0;border-radius:11px;overflow:hidden;position:relative;background:var(--nx-raise);color:inherit;cursor:pointer;box-shadow:0 0 0 1px var(--nx-line);transition:transform .25s cubic-bezier(.3,1.4,.5,1),box-shadow .15s}.nx .mkcard:hover .mkpick{transform:translateY(-3px);box-shadow:0 0 0 1px var(--nx-line),0 12px 22px -14px rgba(0,0,0,.5)}.nx .mkpick[aria-pressed=true]{box-shadow:0 0 0 2px var(--nx-bg),0 0 0 4px var(--nx-accent)!important}.nx .mkpick:active{transform:scale(.985)!important}
 .nx .mkpic,.nx .poster{width:100%;height:100%;object-fit:cover;display:block}.nx .mk[data-tab=fonts] .mkpick{aspect-ratio:16/8.5}
-.nx .mkcard p{margin:8px 26px 0 2px;line-height:1.3}.nx .mkcard p b,.nx .mkcard p span{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nx .mkcard p span{color:var(--nx-text-muted);font-size:.9em}
+.nx .mkcard p{margin:7px 0 0 2px;line-height:1.3}.nx .mkcard:has(.mkfav) p{margin-right:26px}.nx .mkcard p b,.nx .mkcard p span{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nx .mkcard p span{color:var(--nx-text-muted);font-size:.9em}
 .nx .mkfav{position:absolute;right:-4px;top:auto;bottom:-4px;width:28px;height:28px;display:grid;place-items:center;border:0;background:none;cursor:pointer;color:color-mix(in srgb,var(--nx-text) 42%,transparent);transition:transform .25s cubic-bezier(.3,1.8,.5,1),color .15s}.nx .mkcard:has(p span) .mkfav{bottom:14px}.nx .mkfav:hover{color:var(--nx-accent);transform:scale(1.16)}.nx .mkfav[aria-pressed=true]{color:var(--nx-accent)}.nx .mkfav[aria-pressed=true] svg{fill:currentColor}
 .nx .mkbin{position:absolute;right:6px;top:6px;padding:0;width:26px;height:26px;background:var(--nx-bg)}.nx .mkmore{margin:18px auto 0;display:flex}.nx .mknone{color:var(--nx-text-muted);max-width:46ch;padding:14px 0}.nx .mknone b{color:var(--nx-text)}
 .nx .mksw{display:grid;grid-template-columns:18% 1fr auto;height:100%;position:relative;text-align:left}.nx .mksw b{font-weight:500;font-size:22px;padding:10px 0 0 13px}.nx .mksw u{position:absolute;left:calc(18% + 13px);bottom:13px;display:flex;gap:5px}.nx .mksw s{width:14px;height:14px;border-radius:9px}.nx .mksw em{width:24px;height:9px;border-radius:9px;margin:19px 13px 0 0}
@@ -324,11 +318,11 @@
 .nx .mktrio{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:3px;height:100%}.nx .mktrio>:first-child{grid-row:1/3}
 .nx .mksheet{display:block;height:100%;min-height:0;background-color:var(--nx-bg)}.nx .mkmat{display:grid;height:100%;min-height:0;padding:12px;background:var(--nx-bg)}.nx .mkmat .card{display:flex;gap:5px;align-items:center;justify-content:center;padding:4px!important;pointer-events:none}.nx .mkmat .btn{padding:2px 7px;font-size:11px}
 .nx .dia{width:100%;height:100%;padding:6px}.nx .dia path{fill:color-mix(in srgb,var(--nx-text) 60%,var(--nx-bg))}.nx .dia .k{fill:var(--nx-bg)}.nx .dia .h{fill:var(--nx-line)}.nx .mkpick[aria-pressed=true] .dia path:not(.k):not(.h){fill:var(--nx-accent)}
-.nx .mkset{overflow:hidden auto;overscroll-behavior:contain;padding:10px 22px 28px 20px;margin-top:4px;border-left:1px solid var(--nx-line);display:flex;flex-direction:column;gap:11px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--nx-text) 22%,transparent) transparent}.nx .mk[data-tab=motion] .mkset{border:0;padding-left:22px}.nx .mkset>*{flex:none}.nx .mkset h3{font-size:1.05em}
+.nx .mkset{overflow:hidden auto;overscroll-behavior:contain;padding:8px 18px 24px 18px;margin-top:4px;border-left:1px solid var(--nx-line);display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--nx-text) 22%,transparent) transparent}.nx .mk[data-tab=motion] .mkset{border:0;padding-left:22px}.nx .mkset>*{flex:none}.nx .mkset h3{font-size:1.05em}
 .nx .mkrow{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap}.nx .mkrow .seg{flex:none;margin:0}.nx .mkswitch{cursor:pointer}
 .nx .mkset .colorrow input.hex{width:82px}.nx .mkset .resetgap{display:none}.nx .mkset .field.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px}.nx .mkset .field.sl input{grid-column:1/-1;width:100%;order:3}
 .nx.making [data-mk]{outline:2px solid var(--nx-accent);outline-offset:4px;border-radius:min(var(--rl),12px);cursor:pointer}.nx.making .side[data-mk]{outline-offset:-3px}.nx.making .ccard.picked{outline:2px solid var(--nx-accent);outline-offset:6px}.nx.making [data-panel]{cursor:grab}.nx.making :is(.page,.main,.side) :is(a,button){cursor:pointer}.nx.making .today .cactions,.nx.making .headacts .make,.nx.making .menubtn{visibility:hidden}
-@media (max-width:980px){.nx .mkhead{flex-wrap:wrap;padding:0 14px}.nx .mkhead .acts{order:-1;width:100%;justify-content:flex-end}.nx .mkhead .acts>:first-child{margin-right:auto}.nx .mktabs{margin:0;max-width:100%}.nx .mktools{padding:8px 14px 2px;flex-wrap:wrap}.nx .mktools .mkchips{flex:1 0 100%}.nx .mkmain{grid-template-columns:minmax(0,1fr) 270px}.nx .mkcards{padding:8px 14px 24px}}
+@media (max-width:980px){.nx .mkhead{flex-wrap:wrap;padding:0 14px}.nx .mkhead .acts{order:-1;width:100%;justify-content:flex-end}.nx .mkhead .acts>:first-child{margin-right:auto}.nx .mktabs{margin:0;max-width:100%}.nx .mktools{padding:8px 14px 2px;flex-wrap:wrap}.nx .mktools .mkchips{flex:1 0 100%}.nx .mkmain{grid-template-columns:minmax(0,1fr) 236px}.nx .mkcards{padding:8px 14px 24px}}
 @media (max-width:700px){.nx .mkmain,.nx .mk[data-tab=motion] .mkmain{display:block;overflow:hidden auto}.nx .mkcards,.nx .mkset{overflow:visible}.nx .mkset{border:0;padding:6px 14px 30px}.nx .mkgrid{--c:130px}.nx .mk[data-tab=themes] .mkgrid{--c:160px}}
 @media (prefers-reduced-motion:reduce){.nx .mk{animation:none}.nx .mkcard:hover .mkpick{transform:none}}
 `;

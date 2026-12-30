@@ -42,10 +42,10 @@
   /** A picture drawn here as it moves (stage.js). Without the stage (a page that has not loaded it) there is nothing to show yet. */
   const living = (ctx, id, o = {}) => (root.NexusStage && root.NexusStage.picture(ctx.doc, id, o)) || ctx.doc.createElement('span');
   /** One of our own pictures: a still that plays while it is seen. `playable` can change under it (a setting) without a new element. */
-  function moving(ctx, id, cls) {
-    if (isLive(id)) return living(ctx, id, { cls });
+  function moving(ctx, id, cls, pointed) {      // pointed: in a gallery, where dozens would play at once, it plays under the pointer
+    if (isLive(id)) return living(ctx, id, { cls, hover: pointed });
     const img = ctx.doc.createElement('img'); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.draggable = false; img.className = cls || '';
-    img.src = root.NexusMedia.url(id, false); img.dataset.art = id; img.playable = animationOn(ctx.settings, ctx.doc.defaultView);
+    img.src = root.NexusMedia.url(id, false); img.dataset.art = id; img.playable = !pointed && animationOn(ctx.settings, ctx.doc.defaultView); if (pointed) img.__point = (on) => { img.playable = on && ctx.settings.images.animate !== 'never' && animationOn(ctx.settings, ctx.doc.defaultView); img.__show(true); };
     watch(ctx.doc, img, (on) => { const u = root.NexusMedia.card(id, on && img.playable); if (img.getAttribute('src') !== u) img.src = u; });
     return img;
   }

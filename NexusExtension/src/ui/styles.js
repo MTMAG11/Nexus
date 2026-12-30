@@ -6,7 +6,7 @@
   const CSS = `
 :host,.nx{all:initial}
 .nx,.nx *{box-sizing:border-box}
-.nx{display:block;font-synthesis:style;font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);letter-spacing:var(--nx-tracking,0);font-size:calc(14px*var(--nx-font-scale,1));line-height:1.45;color:var(--nx-text);background:var(--nx-bg);--s:var(--nx-space,1);position:relative}
+.nx{display:block;font-synthesis:style;font-family:var(--nx-font);font-weight:var(--nx-body-weight,400);letter-spacing:var(--nx-tracking,0);font-size:calc(13px*var(--nx-font-scale,1));line-height:1.45;color:var(--nx-text);background:var(--nx-bg);--s:calc(var(--nx-space,1)*.9);position:relative}
 .nx h1,.nx h2,.nx h3,.nx p,.nx ul,.nx ol,.nx dl,.nx dd{margin:0;padding:0}
 .nx ul,.nx ol{list-style:none}
 .nx h1,.nx h2,.nx h3{font-family:var(--nx-head-font,var(--nx-font))}

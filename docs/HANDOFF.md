@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-30, with extension 1.5.0 (beta), Mobile 0.10.0 and Desk 1.5.0 as build 70 (the owner's phone still has build 69), Windows and Android 0.6.0 unpackaged, on `main`.
+Last updated: 2026-12-30 (evening), with extension 1.5.0 (beta), Mobile 0.10.0 and Desk 1.5.0 as build 70 (the owner's phone still has build 69), Windows and Android 0.6.0 unpackaged, on `main`.
 
 ## State
 
@@ -12,7 +12,9 @@ Last updated: 2026-12-30, with extension 1.5.0 (beta), Mobile 0.10.0 and Desk 1.
 - **Nothing is published, tagged or distributed.** The extension will be public before Desk and Mobile and without waiting for them. 1.5.0 is its beta; the public version and its date are the owner's to say.
 - **Extension 1.5.0 is a beta for private testing, not a public release** (owner, 2026-12-30). It carries the design the owner approved on 2026-12-29 to every page: first section of `DESIGN.md`. 1.4.50's look was rejected and goes to no tester.
   **The native apps are not redesigned yet:** the owner wants real students to use the extension first. Desk and the phone do not know the six living themes: they show their standard theme and standard pictures while one is worn, unless "same on all my devices" is off.
-- **Living artwork:** `core/live.js` (the catalog), `ui/stage.js` (one clock, only what is in sight), `ui/art-*.js` (one file for each theme). `NexusStage.adopt(host)` after canvases are inserted. `tests/artwork.html` shows them alone.
+- **After the 1.5.0 package, not packaged:** drawer fixes, preview on press only, a smaller interface, half the processor time for living art (`docs/performance.md`). The ZIP in `beta-builds/` has the old behavior; a new number needs the owner's yes, and the upgrade tests run before it.
+- **New artwork:** `docs/artwork-sources.md` recommends sources; nothing is chosen, bought or added. The owner decides.
+- **Living artwork:** `core/live.js` (the catalog), `ui/stage.js` (one clock, only what is in sight, each picture at its measured pace), `ui/art-*.js` (one file for each theme). `NexusStage.adopt(host)` after canvases are inserted. `tests/artwork.html` shows them alone.
 - **Community gallery:** `core/gallery.js` takes sources; only the built-in one exists. No server is built or chosen in code.
 - **The direction before that was Worlds** (owner, 2026-12-29): read the first section of `DESIGN.md` before changing anything a student sees. No mascot, no gamification.
 - **Appearance in code:** `worlds.js` / `Worlds.swift` (which picture a course wears; never stored), `views-make.js` (the Customize drawer), `voice.js` (the sentence on Home), `type.js` / `TypeFaces.swift` (typefaces),
