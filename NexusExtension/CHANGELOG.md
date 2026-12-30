@@ -4,7 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, build of 2026-12-30: progress, tasks, Studio only (private beta, not released)
 
-PACKAGE
+Package: `beta-builds/2026-12-30-5c329a5/Nexus-Extension-1.5.0-beta.zip` from commit `5c329a5`, 11,248,666 bytes,
+SHA-256 `04f4ef7c9b5ff6a5af8744c5f7fe31fde6be917c7f7d22cef371a5de9c6968df`. Manifest key kept, no new permission. Not published or distributed.
+Checked (on `4c72c7c`, the same files but for the build stamp): upgrades from all 41 earlier packages, a real Reload over 1.7.0, `audit.py` drawing (1,276 screens, 0 findings). Just before, without the last color change: the eight page suites (1,873 checks), eleven real Chrome scripts, 1,193 controls pressed.
+Not checked: the Desk scripts, a real school's page, the owner's own Chrome and data.
 
 The number stays 1.5.0 until the owner approves a public release (`docs/versioning.md`); date and commit tell builds apart, and Settings, About shows them.
 1.5.0 is newer than 1.7.0. The numbers were counted again in `40842d6`, without any other change; that commit has no package of its own.
