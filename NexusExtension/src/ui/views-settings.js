@@ -82,6 +82,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.6.1', ['The side bar no longer covers Studio, or lies in front of a dialog.']],
     ['1.6.0', ['Home is yours to arrange. The ⋯ beside each part moves it, hides it or changes what it shows. Start again from Recommended, Simple or Planner whenever you like.', 'The side bar holds the places you use, in your order. The rest wait under More.', 'Studio: press Customize, then Studio, for your whole page beside every theme, color, font and layout, with before and after. Your last looks are kept there.', 'Nothing of yours has changed: your theme, covers, layout and grades are as you left them.']],
     ['1.5.0', ['A calmer Nexus on every page. Home opens with today’s schedule, your courses and your to-do list.', 'Six new themes with artwork that moves: Pop-up, Nocturne, Marbled, Stained glass, Observatory and Overprint. Your own theme, covers and settings stay as they are.', 'Customize opens a drawer under your page: press a theme, color, font, cover or layout to see it on your own Home, then press Done.']],
     ['1.4.50', ['Themes are worlds now: each has its own pictures, type and shapes, and every course wears a different picture from it. Covers you chose stay.', 'Make it yours changes your page while you look at it: worlds, covers, color, type, shape, layout and backdrop, with Undo.', 'Course pictures play while you can see them. Settings, Appearance has When pointed at and Never.', 'Your theme and course pictures can differ between your devices.']],

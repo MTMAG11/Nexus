@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>In-page tests: what Nexus does to a Schoology page, and what it never does</title>
 <pre id="out">running</pre>
-<div id="wrapper"><div id="header"><a class="profile" href="/user/1/info">Me</a> <a id="msgs" href="/messages">Messages</a></div>
+<div id="wrapper" style="position:relative;z-index:1"><div id="header"><a class="profile" href="/user/1/info">Me</a> <a id="msgs" href="/messages">Messages</a></div>
 <div id="body"><div id="schoology-content" style="background:#fff;color:#000"><h1>Native Schoology content</h1><a id="native-link" href="#">Native link</a>
 <div id="icons" style="background:#fff"><svg width="24" height="24" viewBox="0 0 24 24"><defs><clipPath id="cut"><path id="ink-cut" fill="#333" d="M0 0h24v24H0z"/></clipPath></defs><path id="ink-dark" fill="#333333" d="M2 2h20v20H2z"/><path id="ink-line" fill="none" stroke="#333" d="M2 2h20"/><path id="ink-blue" fill="#0677ba" d="M4 4h6v6H4z"/></svg><svg width="0" height="0" style="position:absolute"><symbol id="kept" viewBox="0 0 24 24"><path id="ink-kept" fill="#333" d="M2 2h20v20H2z"/><path id="ink-kept-blue" fill="#0677ba" d="M4 4h6v6H4z"/></symbol></svg><svg width="24" height="24"><use xlink:href="#kept"/></svg><svg width="200" height="120"><path id="ink-drawing" fill="#333" d="M0 0h200v120H0z"/></svg></div>
 <div id="white-card" style="background:#ffffff;color:#111111;border:1px solid #dddddd;padding:4px">A native card</div><img id="pic" alt="" width="4" height="4" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><div style="background:#fff"><div id="hairline" style="background:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) repeat-y 71% 0"><p id="post" style="color:#333">A post in a group</p></div></div><div id="band" style="background:#f4f4f4 url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) repeat-x"><b id="band-title" style="color:#333">Messages</b></div><div id="tab" style="background:#dcdcdc url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) repeat-x;color:#333">School Groups</div><div id="row" style="border-bottom:1px solid #eee">A row</div><div style="background:#fff"><div id="photo" style="background:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=) center/cover"><p id="on-photo" style="color:#222">Words on a photograph</p></div></div></div></div><div id="footer">Footer</div></div>
@@ -261,6 +261,22 @@ check('it does not follow to another page when nothing was changed', !!drawer(),
 byText(rail(), 'Customize').click(); await wait(500);
 byText(sroot('nexus-ext-workspace').querySelector('.mk'), 'Cancel').click(); await wait(200);
 await wait(300); mem['nx:settings'] = { ...mem['nx:settings'], seenVersion: 'any' }; await area.set({ 'nx:settings': mem['nx:settings'] }); await wait(600);
+{ // Schoology's page is a layer of its own (#wrapper above), so whatever Nexus opens over the whole window has to be asked for at the pixel: is anything of the bar on top of it?
+  const own = () => sroot('nexus-ext-workspace'), rh = () => document.getElementById('nexus-ext-rail');
+  const covered = (q) => [...own().querySelectorAll(q)].filter((e) => { const r = e.getBoundingClientRect(), x = r.left + Math.min(12, r.width / 2), y = r.top + r.height / 2; if (!r.width || !r.height || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const top = document.elementFromPoint(x, y); return !!top && top === rh(); }).map((e) => (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30));
+  for (const nav of ['full', 'compact', 'hidden']) for (const th of nav === 'full' ? ['nexus-light', 'midnight', 'nocturne'] : ['nexus-light']) {
+    settings({ mode: 'redesigned', themeId: th, nav: { layout: nav } }); globalThis.__nexusTestPath = '/home'; history.replaceState(null, '', location.pathname + location.search); await fresh();
+    if (nav === 'hidden') { sroot('nexus-ext-rail').querySelector('.menutoggle').click(); await wait(100); } byText(rail(), 'Customize').click(); await wait(500);
+    check(`${th}, bar ${nav}: nothing of the drawer is under the bar`, [!!drawer(), covered('.mk button,.mk input,.mk select')], [true, []]);
+    if (innerWidth >= 1000) { byText(drawer(), 'Studio').click(); await wait(400); check(`${th}, bar ${nav}: nothing of Studio is under the bar`, [!!own().querySelector('.mk.full'), !!own().querySelector('.stg'), covered('.mk.full button,.mk.full input,.mk.full select,.stg button'), document.elementFromPoint(20, innerHeight / 2) === rh()], [true, true, [], false]); }
+    byText(own().querySelector('.mk'), 'Cancel').click(); await wait(500); check(`${th}, bar ${nav}: and the bar is back afterwards`, [html.hasAttribute('data-nexus-over'), getComputedStyle(rh()).display !== 'none', nav === 'hidden' || document.elementFromPoint(20, innerHeight / 2) === rh()], [false, true, true]);
+  }
+  // a dialog's shade lies over the bar as well
+  settings({ mode: 'redesigned', themeId: 'nexus-light', nav: { layout: 'full' } }); await fresh(); byText(rail(), 'Calendar').click(); await wait(500); const add = [...own().querySelectorAll('main button')].find((b) => /^(New event|Add|New|Event)/.test(b.textContent.trim()) || /new event|add event/i.test(b.getAttribute('aria-label') || '')); if (add) add.click(); await wait(300);
+  const more = [...own().querySelectorAll('button')].find((b) => /more options|all options|more details/i.test(b.textContent)); if (more) { more.click(); await wait(300); }
+  check('a dialog of the calendar: its shade lies over the bar', [!!own().querySelector('.modalback'), document.elementFromPoint(20, innerHeight / 2) === rh()], [true, false]);
+  const no = own().querySelector('.modalback') && byText(own().querySelector('.modalback'), 'Cancel'); if (no) no.click(); await wait(300); check('and the bar is in front again when it is closed', [!!own().querySelector('.modalback'), document.elementFromPoint(20, innerHeight / 2) === rh()], [false, true]);
+  byText(rail(), 'Courses').click(); await wait(400); }
 check('once closed it stays closed, whatever is pressed next', !!sroot('nexus-ext-workspace').querySelector('.mk'), false);
 globalThis.__nexusTestPath = '/course/20/materials'; history.replaceState(null, '', location.pathname + location.search); await fresh();
 byText(rail(), 'Customize').click(); await wait(300);

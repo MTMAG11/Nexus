@@ -2,6 +2,16 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.6.1, 2026-12-30 (manifest 1.11.1), beta package for private testing, not released
+
+Package and checks: recorded in the commit after this version's.
+
+- **The side bar no longer covers Studio** on Schoology's page. It hid the list of subjects and part of the options (reported by the owner). Schoology's page is a layer of its own, and everything of Nexus but the bar stands
+  inside it, so nothing there could rise above the bar. The bar now leaves while Studio is open.
+- **Two more of the same kind:** the shade of a dialog lies over the bar, and with the bar hidden its Menu button leaves the drawer's corner.
+- "Surprise me" stays on one line in a narrow window.
+- Tests: the invented pages are layered like Schoology's, and 17 checks ask, pixel by pixel, whether the bar lies on anything of the drawer, Studio or a dialog. Against 1.6.0 they fail.
+
 ## 1.6.0, 2026-12-30 (manifest 1.11.0), beta package for private testing, not released
 
 Package: `beta-builds/Nexus-Extension-1.6.0-beta.zip` from commit `2e8ef98`, 11,228,359 bytes,

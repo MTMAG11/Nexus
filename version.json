@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.6.0",
-    "manifest": "1.11.0",
+    "public": "1.6.1",
+    "manifest": "1.11.1",
     "stage": "development"
   },
   "native": {
@@ -293,7 +293,14 @@
         "version": "1.6.0",
         "date": "2026-12-30",
         "manifest": "1.11.0",
-        "note": "the student arranges Nexus: every part of Home moves, hides and has options of its own; the side bar in one's own order; Studio, the whole page beside the tools; earlier looks; theme files that say where they come from"
+        "note": "the student arranges Nexus: every part of Home moves, hides and has options of its own; the side bar in one's own order; Studio, the whole page beside the tools; earlier looks; theme files that say where they come from",
+        "commit": "2e8ef98"
+      },
+      {
+        "version": "1.6.1",
+        "date": "2026-12-30",
+        "manifest": "1.11.1",
+        "note": "the side bar no longer covers Studio, dialogs or the corner of the drawer on Schoology's page"
       }
     ]
   },

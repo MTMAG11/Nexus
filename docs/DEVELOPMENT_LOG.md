@@ -1097,3 +1097,10 @@ Prompt: "Nexus currently feels like it imposes the developer's vision of the per
 - **Not checked:** the owner's own Chrome and data, a real school's pages, a slow computer, a student who is not the owner.
 - **Speed:** old and new measured in turn: the same, except the Covers tab, a little heavier (24.5 to 26 to 32 percent of one core). A game ran on the Mac all the while: `docs/performance.md`.
 - **Package:** `Nexus-Extension-1.6.0-beta.zip` from `2e8ef98`; checks and hash in the extension's changelog. Parity walked after packaging: no function gone.
+
+### 2026-12-30, Extension 1.6.1: the side bar off Studio   (agent: Claude Code, Claude Opus 5.6)
+Prompt (with a screenshot of Studio on the school's page): "hold off on artwork for now. [...] why is thew menu bar always over it"
+- **Cause:** the workspace stands inside Schoology's own layer, the side bar outside it. The drawer was placed beside the bar for that reason the day before; Studio was then made to cover the window and did not get the same thought.
+- **Why no check saw it:** 1,276 screens were drawn on an invented page without such a layer, and the checks asked whether controls exist and can be read, not whether something lies on them. Screens of 1.6.0 were called good on that ground.
+- **Made:** the bar steps back by what is open; the invented pages are layered like the real one; checks at the pixel.
+- **Artwork is on hold** (owner).

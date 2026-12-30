@@ -131,6 +131,8 @@ html[data-nexus-rail="float"]{--nx-rail-at:clamp(0px,(100vw - 760px)*99,84px)}
 html[data-nexus-rail="wide"]{--nx-rail-at:clamp(52px,(100vw - 900px)*99,var(--nx-rail-w,192px))}
 html:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="float"],[data-nexus-rail="wide"]) body{margin-left:var(--nx-rail-at)!important}
 html[data-nexus-rail="top"] body{margin-top:56px!important}
+html[data-nexus-over="studio"] #nexus-ext-rail,html[data-nexus-over="tools"]:not([data-nexus-rail]) #nexus-ext-rail{display:none!important}
+html[data-nexus-over="dialog"] #nexus-ext-rail{z-index:-1!important}
 [${HIDDEN}]{display:none!important}
 html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   function ensureSheet() {
@@ -316,7 +318,10 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       // A theme being tried on in the workspace is worn by the whole page, so what is seen is what Apply keeps.
       onTry: (theme, ctx, tried) => { if (!theme && !ctl.trying) return; ctl.trying = theme; ctl.tried = tried; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update(ctx, ctl.settings); if (rail) rail.draw(); },
       refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
-      afterDraw: () => { if (!drawn && !dead) { drawn = true; hideNative(host); inner.style.minHeight = `calc(100vh - ${Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY))}px)`; host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
+      // Schoology keeps its page in a layer of its own, and the workspace with it, so nothing in there can rise above the bar, whatever its z-index says.
+      // The bar steps back instead: gone under Studio (the page on the stage has its own), behind a dialog's shade, and the lone Menu button out of the drawer's corner.
+      afterDraw: () => { const has = (q) => !dead && shadow.querySelector(q), over = has('.mk.full:not(.bye)') ? 'studio' : has('.modalback,.palette') ? 'dialog' : has('.mk:not(.bye)') ? 'tools' : ''; if (over) document.documentElement.setAttribute('data-nexus-over', over); else document.documentElement.removeAttribute('data-nexus-over');
+        if (!drawn && !dead) { drawn = true; hideNative(host); inner.style.minHeight = `calc(100vh - ${Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY))}px)`; host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
     });
     // If it has not drawn in a few seconds, nothing was hidden and the original page stays.
     // A page that was only busy gets one more moment to finish what it began.
@@ -330,7 +335,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         const r = route(); const view = r ? r.view : 'home'; const params = r ? r.params : {};
         if (app.state.view !== view || JSON.stringify(app.state.params) !== JSON.stringify(params)) app.act.go(view, params, false, true);
       },
-      destroy() { dead = true; life.dispose(); app.destroy(); showNative(); host.remove(); ctl.parts.delete('workspace'); dropSheet(); },
+      destroy() { dead = true; life.dispose(); app.destroy(); showNative(); host.remove(); document.documentElement.removeAttribute('data-nexus-over'); ctl.parts.delete('workspace'); dropSheet(); },
     };
   }
 
