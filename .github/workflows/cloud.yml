@@ -1,0 +1,25 @@
+name: Nexus Cloud
+on:
+  push:
+    branches: [main]
+    paths: ['Cloud/**', 'NexusExtension/src/core/**', '.github/workflows/cloud.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloud-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: Cloud } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: Cloud/package-lock.json }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+      # Built the way it would be sent to Cloudflare, and sent nowhere: this job has no credentials.
+      - run: npm run check

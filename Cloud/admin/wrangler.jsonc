@@ -1,0 +1,13 @@
+{
+  // The owner's dashboard. It has the database and nothing else: no way into an account. Deployed by hand only.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "nexus-admin", "main": "../src/admin.js", "compatibility_date": "2026-12-01", "workers_dev": false, "preview_urls": false,
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "env": {
+    "dev": { "name": "nexus-admin-dev", "workers_dev": true, "vars": { "STAGE": "dev", "GITHUB": "", "RELEASE_KEY": "" },
+      "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000" }] },
+    "production": { "name": "nexus-admin", "vars": { "STAGE": "production", "GITHUB": "", "RELEASE_KEY": "" },
+      "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "00000000-0000-0000-0000-000000000000" }] }
+  }
+}

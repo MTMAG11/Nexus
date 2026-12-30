@@ -1,0 +1,25 @@
+// What a program asks once a day: is there a newer version, is there a notice, is something switched off. The question says which product and nothing about the student.
+import { Refuse, json, today, DAY } from './lib.js';
+export const CHANNELS = ['stable', 'beta'], UPDATED = ['desk', 'windows', 'android'];
+export const switches = async (env) => Object.fromEntries((await env.DB.prepare('SELECT name, value FROM flags').all()).results.map((f) => [f.name, !!f.value]));
+export async function open(env, name) { const f = await env.DB.prepare('SELECT value FROM flags WHERE name = ?').bind(name).first(); if (f && !f.value) throw new Refuse(503, 'closed', 'This part of the Nexus service is switched off at the moment. Nexus itself keeps working.'); }
+export async function status(env) {
+  const now = Date.now(), n = (await env.DB.prepare("SELECT id, level, title, text, products, ends FROM notices WHERE status = 'live' AND starts <= ? AND ends > ? ORDER BY starts DESC LIMIT 5").bind(now, now).all()).results;
+  return json({ service: 'ok', notices: n.map((x) => ({ ...x, products: x.products.split(' ').filter(Boolean) })), open: await switches(env) }, 200, { 'cache-control': 'public, max-age=300' });
+}
+/** The newest version that is out, signed on the owner's Mac: a program believes the signature, not this service. `rollout`: the program draws a number from 0 to 99 once and keeps it to itself;
+ *  it takes the version when its number is below. `held`: builds that were taken back, so that a program that has one can say so. */
+export async function updates(env, product, channel) {
+  if (!UPDATED.includes(product) || !CHANNELS.includes(channel)) throw new Refuse(404, 'not-there', 'There are no updates for that.');
+  const l = (await env.DB.prepare("SELECT channel, build, version, manifest, signature, rollout, status FROM releases WHERE product = ?1 AND (channel = 'stable' OR channel = ?2) AND status IN ('live', 'pulled') ORDER BY build DESC LIMIT 40").bind(product, channel).all()).results, live = l.find((r) => r.status === 'live');
+  return json({ product, channel, latest: live ? { build: live.build, version: live.version, manifest: live.manifest, signature: live.signature, rollout: live.rollout } : null, held: l.filter((r) => r.status === 'pulled').map((r) => r.build) }, 200, { 'cache-control': 'public, max-age=900' });
+}
+/** Once a day: what is no longer needed goes. */
+export async function tidy(env, now = Date.now()) {
+  const old = (days) => now - days * DAY, day = (days) => today(old(days));
+  await env.DB.batch([env.DB.prepare('DELETE FROM limits WHERE day < ?').bind(day(1)), env.DB.prepare('DELETE FROM metrics WHERE day < ?').bind(day(400)), env.DB.prepare('DELETE FROM faults WHERE day < ?').bind(day(90)),
+    env.DB.prepare('DELETE FROM sessions WHERE ends < ?').bind(now), env.DB.prepare('DELETE FROM challenges WHERE ends < ?').bind(now), env.DB.prepare('DELETE FROM audit WHERE at < ?').bind(old(400)),
+    // Ninety days after it was dealt with, feedback loses its pictures, the way to reach the person and where it came from. Spam goes after thirty.
+    env.DB.prepare("DELETE FROM feedback_files WHERE feedback IN (SELECT id FROM feedback WHERE status IN ('done', 'declined', 'spam') AND changed < ?)").bind(old(90)), env.DB.prepare("UPDATE feedback SET contact = '', source = '' WHERE status IN ('done', 'declined') AND changed < ? AND (contact != '' OR source != '')").bind(old(90)),
+    env.DB.prepare("DELETE FROM feedback WHERE status = 'spam' AND changed < ?").bind(old(30)), env.DB.prepare("DELETE FROM items WHERE state = 'withdrawn' AND changed < ?").bind(old(30)), env.DB.prepare('UPDATE reports SET source = id WHERE made < ? AND source != id').bind(old(90))]);
+}
