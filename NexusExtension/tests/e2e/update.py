@@ -13,6 +13,7 @@ from cdp import CDP
 OLD, NEW, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_VERSION = sys.argv[4] if len(sys.argv) > 4 else '1.5.2'      # the technical version of OLD (1.5.2 is the 1.0.2 beta; 1.6.0 is the 1.1.0 beta)
 MOVABLE = (1, 9, 26)      # 1.4.19
+OWN = (1, 11, 0)          # 1.6.0: today's schedule has a switch of its own and places put under More count, so both stay exactly as they were chosen
 SCHEMA2 = OLD_VERSION != '1.5.2'
 SINCE = tuple(int(x) for x in OLD_VERSION.split('.'))      # compared, never listed: a list left every later version unchecked
 HISTORY = SINCE >= (1, 8)      # versions from 1.3.0 on keep grade history: it must come through untouched
@@ -140,7 +141,7 @@ try:
         check('V1.2.0: the saved cover height stays, the newer dashboard settings have their defaults and no grade history is switched on', [st.get('dashboard', {}).get('coverHeight', 112), st.get('dashboard', {}).get('showCodes', False), st['features'].get('gradeHistory', False)] == [200, False, False], st.get('dashboard'))
     if ARRANGED:
         dash = st['dashboard']
-        check('a Home arranged in the old version is arranged the same, nothing switches back on, and the bar still holds every place', [[[x for x in col if x in ('courses', 'grades', 'todo', 'week')] for col in dash['arrange']['day']][:2], dash['flip'], dash['off'], dash['showPeriod'], st['nav']['hidden']] == [[['courses', 'grades'], ['todo', 'week']], True, ['week'], False, []], [dash, st['nav']])
+        check('a Home arranged in the old version is arranged the same, nothing switches back on, and the bar still holds every place', [[[x for x in col if x in ('courses', 'grades', 'todo', 'week')] for col in dash['arrange']['day']][:2], dash['flip'], dash['off'], dash['showPeriod'], st['nav']['hidden']] == [[['courses', 'grades'], ['todo', 'week']], True, ['week'], *([True, ['library']] if SINCE >= OWN else [False, []])], [dash, st['nav']])
     if SINCE >= (1, 8, 6):
         d3 = d['courses']['103']
         check('V1.3.6: a library cover, its course color, favorites, recent pictures and palettes are unchanged', [d3['cover'], d3['color'], st.get('media'), st.get('palettes')] == ['lib:lighthouse-ink', '#123456', {**kept.get('media'), 'themes': []}, kept.get('palettes')], [d3, st.get('media'), st.get('palettes')])

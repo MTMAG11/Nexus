@@ -4,7 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.6.1, 2026-12-30 (manifest 1.11.1), beta package for private testing, not released
 
-Package and checks: recorded in the commit after this version's.
+Package: `beta-builds/Nexus-Extension-1.6.1-beta.zip` from commit `268735e`, 11,228,699 bytes,
+SHA-256 `ddd6980893dda9fd31f01d955090eed81e04fd977981fdeda33c1d04b33e67dd`. Every file is the commit's. Manifest key kept, no new permission. Not published or distributed.
+Checked: the eight page suites (1,822 checks), five real Chrome scripts (run, parts, gallery, first_run, backup), upgrades from all 39 earlier betas. The one from 1.6.0 failed first: the test expected the
+conversion meant for older settings; the stored values were unchanged. Test corrected, that one and two older ones run again. Not run again since 1.6.0: `audit.py`, the Desk scripts, speed. Not seen: a real school's page.
 
 - **The side bar no longer covers Studio** on Schoology's page. It hid the list of subjects and part of the options (reported by the owner). Schoology's page is a layer of its own, and everything of Nexus but the bar stands
   inside it, so nothing there could rise above the bar. The bar now leaves while Studio is open.

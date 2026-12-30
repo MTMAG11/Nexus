@@ -300,7 +300,8 @@
         "version": "1.6.1",
         "date": "2026-12-30",
         "manifest": "1.11.1",
-        "note": "the side bar no longer covers Studio, dialogs or the corner of the drawer on Schoology's page"
+        "note": "the side bar no longer covers Studio, dialogs or the corner of the drawer on Schoology's page",
+        "commit": "268735e"
       }
     ]
   },
