@@ -49,7 +49,7 @@ def themes_css():
 def policy_html():
     """The store's privacy policy (NexusExtension/store/privacy-policy.md) as it stands, so that the site cannot say anything else."""
     out, items = [], False; text = open(R + '/NexusExtension/store/privacy-policy.md', encoding='utf8').read()
-    rich = lambda s: re.sub(r'\[([^\]]+)\]', r'<span class="todo">[\1]</span>', re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', html.escape(s, quote=False).replace("'", '’')))
+    rich = lambda s: re.sub(r'\[([^\]]+)\](?!\()', r'<span class="todo">[\1]</span>', re.sub(r'\[([^\]]+)\]\((mailto:[^)]+)\)', r'<a href="\2">\1</a>', re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', html.escape(s, quote=False).replace("'", '’'))))
     for b in (x.strip() for x in text.split('\n')):
         if not b or b.startswith(('# ', '*For the owner')): continue
         if b.startswith('- ') != items: out.append('</ul>' if items else '<ul>'); items = not items

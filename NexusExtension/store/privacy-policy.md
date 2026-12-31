@@ -56,6 +56,6 @@ Nexus works with an account your school gave you, and your school's rules for Sc
 If what Nexus reads or shares changes, the extension says so and asks again before it does it. This page keeps the date of the last change.
 
 ## Contact
-The feedback form in Nexus or on our website. [Support address]
+The feedback form in Nexus or on our website, or email [nexusdesk.dev@gmail.com](mailto:nexusdesk.dev@gmail.com). That mailbox is with Google (Gmail), which handles what you write there.
 
 Nexus for School is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. Schoology and PowerSchool are trademarks of their owners.

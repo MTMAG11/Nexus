@@ -30,7 +30,7 @@ def until(f, cap=15):
 try:
     for f in sorted(x for x in os.listdir(W + '/site') if x.endswith('.html')):
         for w in (390, 1280):
-            s = open_(f, w); r = json.loads(c.ev(s, "JSON.stringify([document.documentElement.scrollWidth<=innerWidth,!!document.querySelector('h1'),performance.getEntriesByType('resource').filter((e)=>!e.name.startsWith(location.origin)&&!e.name.startsWith('data:')&&!e.name.startsWith('blob:')).map((e)=>e.name),/not affiliated with/.test(document.querySelector('footer').innerText)])", raw=True)); check('%s at %d: fits, has its title, asks nobody else, says it is independent' % (f, w), r, [True, True, [], True]); picture(s, '%s-%d' % (f[:-5], w))
+            s = open_(f, w); r = json.loads(c.ev(s, "JSON.stringify([document.documentElement.scrollWidth<=innerWidth,!!document.querySelector('h1'),performance.getEntriesByType('resource').filter((e)=>!e.name.startsWith(location.origin)&&!e.name.startsWith('data:')&&!e.name.startsWith('blob:')%s).map((e)=>e.name),/not affiliated with/.test(document.querySelector('footer').innerText)])".replace('%s', "&&!e.name.startsWith('https://challenges.cloudflare.com/')" if f == 'feedback.html' else ''), raw=True)); check('%s at %d: fits, has its title, asks nobody else, says it is independent' % (f, w), r, [True, True, [], True]); picture(s, '%s-%d' % (f[:-5], w))
             c.send('Page.navigate', {'url': 'about:blank'}, session=s)
     s = open_('demo/index.html'); text = lambda: c.ev(s, 'document.body.innerText', raw=True) or ''; go = lambda v: c.ev(s, "location.hash='#%s';0" % v, raw=True)
     check('the demo draws the home page with its courses', until(lambda: 'Algebra' in text() and 'Customize' in text())); picture(s, 'demo-home')

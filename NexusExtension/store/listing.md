@@ -71,8 +71,8 @@ Nexus works on pages of a school's Schoology (`https://*.schoology.com`), which 
 1. The toolbar button opens Nexus's own page. The first screen says what would be read, and nothing is read until "Agree and continue".
 2. After agreeing, Settings, Studio (themes, covers, layout), the calendar, the GPA calculator and Data and privacy work without Schoology.
 3. The demo on our website is the same code with an invented student.
-4. Settings › About and feedback › Send feedback is the only thing that sends anything to us. It works without Schoology.
-With a Schoology account: open its home page. Nexus shows the courses and reads them in the background. "Original" at the bottom of the side bar shows Schoology's own page again.
+4. Feedback in the side bar, or Settings › About and feedback, is the only thing that sends anything to us. It works without Schoology.
+With a Schoology account: open its home page. Nexus shows the courses and reads them in the background. "Show original Schoology" in Settings, Appearance shows Schoology's own page again.
 
 ## Only the owner can fill in
-The developer account; a support address; the public addresses of the homepage and the privacy policy. None is invented here. See `release-checklist.md`.
+Support address: `nexusdesk.dev@gmail.com`. Homepage: `https://nexus-for-school.pages.dev/`. Privacy policy: `https://nexus-for-school.pages.dev/privacy.html`. Both addresses work once the website is up. Still the owner's: the developer account. See `release-checklist.md`.
