@@ -2,6 +2,20 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, third release candidate of 2026-12-31: after an independent review (not submitted, not published)
+
+From commit `5ea82ce`, in `beta-builds/2026-12-31-5ea82ce/`. It replaces the second candidate. Manifest key kept in the beta and absent in the store's. No new permission.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,604,090 bytes, SHA-256 `afe72cf4d30399e1149e00859b4a74ed57f0c9dfe5b284c467578c95e957e48b`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,616,763 bytes, SHA-256 `603ab0a0aabca3a905341b0f0e27b3e25afddfea3b084240d24624cb5539431d`
+
+Checked: all page suites (1,914 checks), the service (101), the website (29), feedback from both forms to the dashboard (64), and in a real Chrome a hostile page and two students (62 on each package), encryption and recovery (36), first start, backups, Home, a whole visit, the move from the beta, the upgrade from `2026-12-31-b44e0d3` with every value compared (39), grades, history, links, marks, schedule, calendar, gallery, accounts on this computer, and both exchanges with Nexus Desk. Not checked: Cloudflare itself, a real school's page or filter, the store's dashboard.
+
+- **Stored data that cannot be opened** is never taken for empty and never written over. A page says what it is about; try again, or set it aside unchanged and go on.
+- **Open Nexus pages follow the sign-in too.** When Schoology cannot say who is signed in, they are covered and save nothing. What you were writing waits there for you, and for nobody else.
+- **Feedback takes words only,** no pictures. A message that could not be sent is still there when you come back, for 30 days. A whole school behind one connection has room.
+- **An email address given with feedback** is deleted within 90 days.
+- **A school network that blocks the service** is named as a likely reason.
+
 ## 1.5.0, second release candidate of 2026-12-31: feedback (not submitted, not published)
 
 From commit `b44e0d3`, in `beta-builds/2026-12-31-b44e0d3/`. It replaces the first candidate. Manifest key kept in the beta and absent in the store's.
