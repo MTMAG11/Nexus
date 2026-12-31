@@ -13,7 +13,7 @@ Checked against the store's live rules on 2026-12-31 (`release-checklist.md`). R
 | Price | Free, no purchases inside |
 | Visibility | Public, all regions |
 | Mature content | No |
-| Homepage, support, privacy policy | the owner's: see the end |
+| Homepage, support, privacy policy | at the end |
 
 **Single purpose:** Show a student their own Schoology courses, assignments and grades more clearly, on the Schoology pages they already use.
 
@@ -25,10 +25,11 @@ YOUR DAY
 • Your classes, what's due and what's late on one page
 • A calendar with school days, days off and your own events
 • Search for your assignments, courses, files, notes and bookmarks
+• A list of the Schoology pages you opened last, so you can get back to them (it doesn't see any other website)
 
 YOUR GRADES
 • Your grades the way your school reports them
-• A graph of how your grades change, if you turn it on
+• A graph of how your grades change, if you want it to keep one
 • Put in a score to see what it would do to your grade or GPA (these are estimates)
 • An eye button that hides all your grades when someone's next to you
 
@@ -74,4 +75,4 @@ Nexus works on pages of a school's Schoology (`https://*.schoology.com`), which 
 With a Schoology account: open its home page. Nexus shows the courses and reads them in the background. "Show original Schoology" in Settings, Appearance shows Schoology's own page again.
 
 ## Only the owner can fill in
-Support address: `nexusdesk.dev@gmail.com`. Homepage: `https://nexus-for-school.pages.dev/`. Privacy policy: `https://nexus-for-school.pages.dev/privacy.html`. Both addresses work once the website is up. Still the owner's: the developer account. See `release-checklist.md`.
+Support address: `nexusdesk.dev@gmail.com`. Homepage: `https://nexus-for-school.pages.dev/`. Support page: `https://nexus-for-school.pages.dev/support`. Privacy policy: `https://nexus-for-school.pages.dev/privacy`. All three are live. Still the owner's: the developer account. See `release-checklist.md`.

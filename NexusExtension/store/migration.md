@@ -10,7 +10,7 @@ Every step is done by `tests/e2e/migrate.py` with invented data in a real Chrome
 3. **Keep a second copy** of that file somewhere else than Downloads.
 4. **Add Nexus for School from the Chrome Web Store.** Do not press Remove on the beta.
 5. **Switch the beta off** with the switch on its card in `chrome://extensions`. Off keeps its data; Remove deletes it. (With both on, one of them dresses the page and the other keeps away: harmless, but confusing.)
-6. **Open the new one** from the toolbar, read what it says and agree. Then Settings › Data and privacy › Restore backup, choose the file, look at the summary, press Restore this backup. It says "Restored and checked".
+6. **Open the new one** from the toolbar, read what it says and agree. Then Settings › Data and privacy › Restore backup, choose the file, look at the summary, press Restore this backup. It says "Restored."
 7. **Open Schoology** and compare: the grade history of two or three courses with its first and last date, notes, a course with your own picture, your events, the theme, the GPA setup.
 8. **Use it for a week.** The beta stays, switched off.
 9. **Only then** remove the beta, and keep the backup file.

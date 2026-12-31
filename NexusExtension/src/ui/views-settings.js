@@ -374,8 +374,8 @@
           U.agreed(ctx.settings) ? btn('Stop reading', async () => { if (await ctx.act.confirm('Stop reading Schoology? What it already read stays until you clear or erase it. Themes still work.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
         h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', async () => { if (await ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
         h('details', {}, h('summary', {}, 'How it is kept'), h('ul', { class: 'bullets small' },
-          h('li', {}, U.STORE ? 'Everything is saved on this computer, in Chrome’s extension storage, and encrypted with AES-256. The key is on this computer too, so anyone who can use this browser profile can still see it. There’s no accounts, ads or analytics.' : 'Everything is saved on this computer, in Chrome’s extension storage. It’s not encrypted, so anyone who can use this browser profile could read it. There’s no accounts, ads or analytics.'),
-          h('li', {}, U.STORE ? 'Nothing leaves this browser unless you save it in a file yourself, like a backup.' : 'Nothing leaves this browser unless you connect the Nexus Desk app on this Mac. Then it goes to the app and the devices you pair with it. Grades only go if you turn that on, and Desk can only show them. It can’t change them or anything in Schoology.'),
+          h('li', {}, U.STORE ? 'What it reads and what you add is saved on this computer, in Chrome’s extension storage, and encrypted with AES-256. The key is on this computer too, so anyone who can use this browser profile can still see it. There’s no accounts, ads or analytics.' : 'Everything is saved on this computer, in Chrome’s extension storage. It’s not encrypted, so anyone who can use this browser profile could read it. There’s no accounts, ads or analytics.'),
+          h('li', {}, U.STORE ? 'Nothing leaves this browser unless you save it in a file yourself, like a backup, or write feedback and press Send. The list of feedback you sent is saved here too, and that one isn’t encrypted.' : 'Nothing leaves this browser unless you connect the Nexus Desk app on this Mac. Then it goes to the app and the devices you pair with it. Grades only go if you turn that on, and Desk can only show them. It can’t change them or anything in Schoology.'),
           h('li', {}, 'What-if scores, themes and pictures don’t change anything on Schoology or your real grades. Theme files only have colors, fonts, sizes and shapes in them.'),
           h('li', {}, 'If you use a picture from a link, your browser loads it from that website, so the website can see your internet address. Nexus doesn’t send it anything about you or your school.'),
           h('li', {}, 'Pictures stay on this device. They’re in your complete backup but not in themes you export. Restoring a backup only adds what’s missing, it doesn’t delete anything.'))),
@@ -393,7 +393,7 @@
         ),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },
         h('li', {}, 'Read and change pages on schoology.com, to get your assignments and show your theme.'),
-        h('li', {}, 'Save things on this device (storage).'), h('li', {}, 'Refresh on a timer if you turn that on (alarms), and read pages in the background (offscreen).'), h('li', {}, 'Show its own screens on top of a Schoology page when you open them (scripting).'),
+        h('li', {}, 'Save things on this device (storage).'), h('li', {}, 'Refresh on a timer if you turn that on, and finish reading older stuff (alarms), and read pages in the background (offscreen).'), h('li', {}, 'Show its own screens on top of a Schoology page when you open them (scripting).'),
         U.STORE ? null : h('li', {}, 'Talk to the Nexus Desk Mac app (nativeMessaging). It only asks for this if you turn on the link.'), h('li', {}, 'Show grade notifications (notifications), only if you allow it.'))));
   }
 
@@ -671,7 +671,7 @@
   const terms = ({ h, ico }) => h('ul', { class: 'list', 'data-nx-terms': String(U.TERMS) }, [
     ['Your courses, assignments, due dates, files and grade report', 'It reads these from the Schoology pages you can already open, using your sign-in. It never sees your password.'],
     ['Your Schoology account number', 'So if two people use this browser, their stuff doesn’t get mixed up.'],
-    ['What you add', 'Notes, bookmarks, finished work, calculators, events and looks.'],
+    ['What you add, and the Schoology pages you opened last', 'Notes, bookmarks, finished work, calculators, events and looks. The last pages are so you can get back to them. It doesn’t see any other website.'],
     ['Used only to show, search and calculate for you', 'It stays in this browser. There’s no ads or analytics and nobody else gets it.'],
     U.STORE ? ['It leaves this browser only if you say so', 'Like if you save a backup or another file, or write feedback and send it. If you use a course picture from a link, it loads from that website.'] : ['It leaves this browser only if you say so', 'When you connect the Nexus Desk app on your Mac, and the devices you pair with it, or in feedback you write and send. Off until you turn it on.'],
   ].map(([what, how]) => h('li', {}, ico('check', 16), h('span', {}, h('b', {}, what), h('div', { class: 'small muted' }, how)))));
