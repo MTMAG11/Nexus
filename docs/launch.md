@@ -1,6 +1,6 @@
 # Opening feedback and the dashboard
 
-For the owner, in this order. Done so far (2026-12-31): the website's project and its Turnstile widget (step 2), the database and its tables (step 3), the command line signed in. Nothing is deployed, nothing bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
+For the owner, in this order. Done so far (2026-12-31): the website's project and its Turnstile widget (step 2), the database and its tables (step 3), the command line signed in, both Workers deployed (step 4). Open: the secrets, the passkeys, the switch, the website. Until its secrets are there the service answers every request with an error. Nothing is bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
 
 Two Workers on Cloudflare, one database, one website. **The two addresses are fixed before the store upload,** because the extension carries the first one:
 
