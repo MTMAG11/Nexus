@@ -127,10 +127,10 @@
     };
 
     async function reload(light) {
-      if (state.destroyed) return;
+      if (state.destroyed) return; const held = () => !!options.held && options.held(); if (held()) { state.pending = true; return; }      // covered: what is under it stays as it is
       const token = ++state.token;
-      const ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined, options.proven ? options.proven() : undefined);
-      if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
+      let ctx; try { ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined, options.proven ? options.proven() : undefined); } catch (e) { if (!e.atrest) throw e; if (token === state.token && !state.destroyed) await damaged(); return; }
+      if (held()) { state.pending = true; return; } if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
       if (state.service === undefined || env !== 'page') state.service = root.NexusService ? !!(await root.NexusService.base(area)) : false;
       Object.assign(ctx, { doc, act, ui: state.ui, env, service: state.service });
       state.ctx = ctx;
@@ -364,6 +364,22 @@
           btn('Delete them', async () => { if (await act.confirm('Delete the old saved information for this school? This cannot be undone.')) run('delete'); }, { kind: 'danger' })));
     }
 
+    /** Something kept cannot be opened. It says so, instead of looking as if nothing had ever been there, and changes nothing until the student decides. */
+    async function damaged() {
+      const k = root.NexusKit.make(doc), { h, btn } = k, token = state.token; state.ctx = null;
+      root.NexusStyles.themeElement(host, root.NexusThemes.resolve(root.NexusSettings.sanitize(undefined), !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches)));
+      const show = (...body) => { U.setChildren(host, h('main', { class: 'page', id: 'nx-main', style: env === 'page' ? {} : { 'min-height': '100vh' } }, h('div', { class: 'card stack kept', role: 'alert', style: { 'max-width': '560px', margin: '0 auto' } }, h('h2', {}, 'Nexus could not open everything it keeps'), U.kids(body)))); if (options.afterDraw) options.afterDraw(); };
+      if (env === 'page') return show(h('p', {}, 'Nothing was changed or deleted.'), h('div', { class: 'row' }, btn('See what can be done', () => send({ type: 'openPage', path: 'app/app.html' }), { kind: 'primary' })));
+      const r = await send({ type: 'nxKept' }); if (token !== state.token || state.destroyed) return; if (r && r.fine) { reload(); return; }
+      const names = (r && r.names) || [], KIND = [[/^nx:data:/, 'your notes, marks, tasks and grade history'], [/^nx:settings$/, 'your settings'], [/^nx:grades:/, 'your last grade report'], [/^nx:cal/, 'your calendar'], [/^nx:(img:|bg)/, 'pictures'], [/^(items|courses|nx:index)$/, 'what was read from Schoology']], about = KIND.filter(([re]) => names.some((n) => re.test(n))).map(([, t]) => t), say = h('p', { class: 'small', role: 'status' });
+      const again = btn('Try again', () => { again.disabled = true; reload(); }, { kind: 'primary' }), aside = btn('Set it aside and go on', async () => {
+        if (!await question('Nexus goes on without it. What could not be opened is kept in this browser, unchanged, and is not used any more.')) return;
+        aside.disabled = true; const x = await send({ type: 'nxKept', action: 'aside' }); if (x && x.ok && x.fine) root.location.reload(); else { aside.disabled = false; say.textContent = 'That did not work. Nothing was changed. Close Chrome, open it and try again.'; }
+      }, { kind: 'quiet' });
+      show(h('p', {}, r && r.why === 'key' ? 'The key to it is missing from this browser profile. Nothing was changed or deleted.' : r && r.why === 'damaged' ? 'Part of it is damaged. Nothing was changed or deleted.' : 'Its key cannot be reached at the moment. Nothing was changed or deleted. Close Chrome completely and open it again.'),
+        r && r.why === 'damaged' && about.length ? h('p', {}, 'It is about: ' + about.join(', ') + '.') : null, r && (r.why === 'key' || r.why === 'damaged') ? h('p', {}, 'Do you have a complete backup? Set this aside, then restore the backup in Settings › Data and privacy.') : null,
+        h('div', { class: 'row' }, again, r && (r.why === 'key' || r.why === 'damaged') ? aside : null), say);
+    }
     /** Shown when this tab's Schoology account cannot be confirmed: no one's data, and a plain way forward. */
     function restricted(k, ctx) {
       const { h } = k; if (ctx.restrictedWhy === 'asking') return h('p', { class: 'muted', role: 'status' }, 'Asking Schoology who is signed in…');
@@ -399,12 +415,12 @@
     // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.
     life.interval(() => {
       // The Day Line moves in place; a new period draws the screen again, unless someone is typing.
-      if (state.ctx && !typing() && !root.NexusViewsToday.tick(state.ctx, host)) reload();
+      if (state.ctx && !(options.held && options.held()) && !typing() && !root.NexusViewsToday.tick(state.ctx, host)) reload();
     }, 10000);
     life.listen(host, 'focusout', () => { if (state.pending) { state.pending = false; life.timeout(reload, 50); } });
     reload();
     return {
-      reload, go: act.go, state, act, customize: () => { if (state.ctx && !state.ctx.restricted) root.NexusViewsMake.open(state.ctx); },
+      reload, resume() { if (state.pending && !typing()) { state.pending = false; reload(); } }, go: act.go, state, act, customize: () => { if (state.ctx && !state.ctx.restricted) root.NexusViewsMake.open(state.ctx); },
       destroy() { state.destroyed = true; state.token++; life.dispose(); U.setChildren(host); host.classList.remove('flow'); },
     };
   }

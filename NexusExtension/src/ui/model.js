@@ -8,7 +8,7 @@
    * identity: { host, userId } for a Schoology page (the account that page shows), or nothing for the extension's own
    * pages (the account last confirmed). When the page's account cannot be told, or is not the account the collected
    * list belongs to, no personal data is returned at all (`restricted`).
-   * proven: for the extension's own pages, the account the school has just named ('' for none, null while it is asked). Anything else stays closed.
+   * proven: the account the school has just named ('' for none, null while it is asked). Anything else stays closed. Left out: nobody holds it back.
    */
   async function load(area, now = Date.now(), identity, proven) {
     const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', 'nx:index', 'indexRun', 'nx:locked', 'nx:gradesState', 'nx:cheered', K().settings, K().scope, K().bg, root.NexusCalStore.KEY]);
@@ -25,7 +25,9 @@
       if (!who.scope) { restricted = true; why = 'unconfirmed'; }
       else if (who.scope !== stored) { restricted = true; why = 'other-account'; }
     }
-    const data = scope ? root.NexusStore.sanitizeData((await area.get(K().data(scope)))[K().data(scope)]) : root.NexusStore.emptyData();
+    // A frame on the school's page: the account it was opened for, and only while the school's word for it holds.
+    if (!restricted && identity && proven !== undefined && proven !== scope) { restricted = true; why = proven === null ? 'asking' : 'unconfirmed'; }
+    const data = scope && !restricted ? root.NexusStore.sanitizeData((await area.get(K().data(scope)))[K().data(scope)]) : root.NexusStore.emptyData();
     const items = restricted ? {} : (raw.items || {});
     const courses = restricted ? [] : (Array.isArray(raw.courses) ? raw.courses : []);
     const A = root.NexusAssignments;

@@ -99,3 +99,5 @@ $('manage').addEventListener('click', () => open('#review'));
 $('settings').addEventListener('click', () => open('#settings'));
 
 refresh();
+// Left open, it stays readable only while the school names the same student.
+{ let first = true; NexusStand.keep({ doc: document, host: document.body, send, type: 'nxWho', redraw: () => { if (!first) location.reload(); first = false; } }); }

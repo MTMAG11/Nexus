@@ -11,12 +11,13 @@
   const base = async (area) => (root.NexusUtil && root.NexusUtil.STORE ? '' : usable((await area.get(KEY))[KEY] || '')) || usable(BASE);
   const feedback = async (area) => (await base(area)) || usable(FEEDBACK);
   class Refused extends Error { constructor(status, code, message, again) { super(message); this.status = status; this.code = code; this.again = again; } }
-  const SAY = { offline: 'The Nexus service could not be reached. Check the connection and try again.', busy: 'The Nexus service is busy. Nothing was lost; try again later.' };
+  const SAY = { away: 'This computer is offline.', offline: 'The Nexus service could not be reached. Some school networks block it, so it may work from another one, or later.', busy: 'The Nexus service is busy. Nothing was lost; try again later.' };
   async function call(at, path, { method = 'GET', token, body, raw, headers = {}, basic, wait = 25000 } = {}) {
     const h = { ...headers }; if (token) h.authorization = 'Bearer ' + token; if (basic) h.authorization = basic; if (body !== undefined && !raw) h['content-type'] = 'application/json'; let r;
-    try { r = await root.fetch(at + path, { method, headers: h, body: body === undefined ? undefined : raw ? body : JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(wait) }); } catch (_) { throw new Refused(0, 'offline', SAY.offline); }
+    try { r = await root.fetch(at + path, { method, headers: h, body: body === undefined ? undefined : raw ? body : JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(wait) }); } catch (_) { throw new Refused(0, 'offline', root.navigator && root.navigator.onLine === false ? SAY.away : SAY.offline); }
     if (raw) { if (r.ok || r.status === 304 || r.status === 404 || r.status === 412) return r; }
-    const v = raw && r.ok ? null : await r.json().catch(() => null); if (r.ok) return v;
+    const v = raw && r.ok ? null : await r.json().catch(() => null); // A page instead of an answer: a filter on the way put it there, whatever it says about itself.
+    if (!raw && v === null && r.status !== 204 && r.status !== 205 && r.status !== 429 && r.status < 500) throw new Refused(0, 'offline', SAY.offline); if (r.ok) return v;
     const e = v && v.error, message = e && typeof e.message === 'string' ? e.message.slice(0, 300) : r.status === 429 || r.status >= 500 ? SAY.busy : 'The Nexus service did not accept this.';
     throw new Refused(r.status, e && typeof e.code === 'string' ? e.code : 'refused', message, Number(r.headers.get('retry-after')) || 0);
   }

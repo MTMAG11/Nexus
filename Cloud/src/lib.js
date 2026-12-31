@@ -49,6 +49,8 @@ const pepper = (env) => { if (env.PEPPER) return env.PEPPER; if (!here(env)) thr
 export const network = (ip) => { if (!ip.includes(':')) return ip; const [a, b] = ip.toLowerCase().split('::'), x = a ? a.split(':') : [], y = b ? b.split(':') : []; return [...x, ...(b === undefined ? [] : Array(Math.max(0, 8 - x.length - y.length)).fill('0')), ...y].slice(0, 4).map((p) => p.replace(/^0+(?=.)/, '')).join(':'); };
 /** Who is asking, for one day only: it cannot be turned back into an address, and tomorrow it is another. */
 export const source = async (request, env, now = Date.now()) => (await hmac(pepper(env), today(now) + '|' + network(request.headers.get('cf-connecting-ip') || 'none'))).slice(0, 24);
+/** The neighborhood of that connection, for one day and as unreadable: whoever has many addresses usually has them side by side. */
+export const around = async (request, env, now = Date.now()) => { const ip = request.headers.get('cf-connecting-ip') || 'none', n = network(ip); return (await hmac(pepper(env), today(now) + '|around|' + n.split(ip.includes(':') ? ':' : '.').slice(0, 3).join('.'))).slice(0, 24); };
 /** The name under which somebody's published things are kept. It does not say which account it is. */
 export const owner = async (env, account) => (await hmac(pepper(env), 'owner|' + account)).slice(0, 24);
 /** Counts, and refuses above `max` a day. */

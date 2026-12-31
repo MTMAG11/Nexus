@@ -1,7 +1,7 @@
 // The owner's dashboard. It reads what students sent on purpose and the daily sums. There is no way from here into an account: this Worker has no binding to them.
 import { Refuse, answer, fault, json, id, oneOf, quick, readJSON, unb64, words, DAY } from './lib.js';
 import { IDLE, gate, session, sure } from './passkeys.js'; import { check } from './community.js'; import { PRODUCTS } from './feedback.js'; import { CHANNELS, UPDATED, closed } from './updates.js';
-import * as inbox from './inbox.js'; import { overview, service } from './usage.js';
+import { access } from './access.js'; import * as inbox from './inbox.js'; import { overview, service } from './usage.js';
 const all = async (q) => (await q.all()).results;
 const gone = () => new Refuse(404, 'not-there', 'That is not here any more.');
 
@@ -65,6 +65,7 @@ async function act(request, env, path, url, me) {
 async function route(request, env) {
   const url = new URL(request.url), path = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), m = request.method;
   if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not here', { status: 404 });
+  await access(request, env);
   // A page elsewhere can neither set this header nor send this origin.
   if (m !== 'GET' && (request.headers.get('origin') !== (env.ADMIN_ORIGIN || url.origin) || request.headers.get('x-nexus-admin') !== '1')) throw new Refuse(403, 'origin', 'This did not come from the dashboard.');
   const me = await session(request, env); let r = await gate(request, env, `${m} ${path.join('/')}`, me);

@@ -6,6 +6,8 @@ const ask = (ok, what) => { if (!ok) open.push(what); }, id = api.d1_databases[0
 ask(/^[0-9a-f-]{36}$/.test(id) && !/^0{8}/.test(id), 'the number of the database, in api/wrangler.jsonc and admin/wrangler.jsonc');
 ask(admin.d1_databases[0].database_id === id, 'the same database for the dashboard as for the service');
 ask(api.vars.CLOSED === 'accounts sync publishing' && admin.vars.CLOSED === api.vars.CLOSED, 'accounts, sync and publishing closed in both');
+ask(api.vars.PICTURES !== 'on', 'pictures off in api/wrangler.jsonc: the first release takes words only');
+ask(!admin.vars.ACCESS_TEAM === !admin.vars.ACCESS_AUD, 'ACCESS_TEAM and ACCESS_AUD, both or neither, in admin/wrangler.jsonc');
 ask(home && new URL(home).hostname.startsWith(api.name + '.') && store.includes(home) && site.feedback === home, 'one address for feedback in core/service.js, store/manifest.json and site.json');
 ask(admin.vars.ADMIN_ORIGIN === 'https://' + admin.vars.RP_ID && admin.vars.RP_ID.startsWith(admin.name + '.'), 'the address of the dashboard (ADMIN_ORIGIN, RP_ID)');
 ask(/^https:\/\/[a-z0-9.-]+$/.test(site.address) && api.vars.SITE_ORIGINS.split(' ').includes(site.address), 'the website\'s address, in Website/site.json and in SITE_ORIGINS of api/wrangler.jsonc');

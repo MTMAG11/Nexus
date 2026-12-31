@@ -1064,11 +1064,6 @@ const handlers = {
   },
   /** A sign-in page: whoever was here is no longer confirmed, so nothing personal is shown until an id is read again. */
   async signedOut() { await lockAccount(); },
-  /** One of the extension's own pages is being looked at: is it still this student who is signed in? `scope`: the account the school names now, or ''. `none`: no account was ever here, so there is nothing to hold back. */
-  async nxWho() {
-    await ready; const held = await nx.getScope(); if (!NexusScope.isVerified(held)) return { ok: true, scope: '', none: true };
-    const who = await proveOpen({ fresh: true }), now = await currentScope(); return { ok: true, scope: who === 'yes' && now ? now : '', gone: who === 'no' || !now };
-  },
   /** Data filed before 1.3.0 under a school's address alone. It is only moved when you say it is yours. */
   async nxAdoptLegacy({ action, userId }, sender) {
     await ready;
@@ -1285,6 +1280,17 @@ const handlers = {
     withdrawSoon();
     return { ok: true };
   },
+  /** What of the kept cannot be opened (core/atrest.js), for the page that tells the student. `aside`: moved out of the way, unchanged, because they said so. */
+  async nxKept({ action }) {
+    await ready; let moved = [];
+    if (action === 'aside') {
+      // Without the name of its owner, what was collected could be shown to the next student who signs in: it goes along, and is read again.
+      moved = await NexusAtRest.setAside((names) => (names.includes(NexusStore.KEYS.scope) ? [...MAPS, 'courses', 'lastSync', 'lastScan', 'nx:index', 'nx:gradesState', 'nx:deskSync', 'nx:deskAssets'] : []));
+      if (moved.length && await nx.getScope()) await lockAccount();      // whose it is, the school says once more
+    }
+    const now = await NexusAtRest.look(); if (now.ok) { await nx.init(); await migrateIds(); }      // what could not be done when the worker started
+    return { ok: true, fine: now.ok, why: now.why, names: now.names, moved };
+  },
   /** Deletes everything this extension keeps (settings, your notes, collected work). Asked for explicitly by the user. */
   async nxEraseAll() {
     await ready;
@@ -1445,7 +1451,7 @@ async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts')
  * school has named it (guard.js, takeStand, before the message waited its turn). Returns { state, scope }; without the school's word scope is null.
  */
 async function writeScope(userId, sender) {
-  if (whoAsks(sender) === 'own') return { state: 'own', scope: await currentScope() };
+  if (whoAsks(sender) === 'own') return { state: 'own', scope: stood.has(sender) ? standOf(sender) : await currentScope() };
   const scope = standOf(sender), host = hostOf(schoolUrl(sender));
   return scope ? { state: 'verified', scope, host } : { state: 'uncertain', scope: null, host };
 }
@@ -1574,11 +1580,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       if (!who.scope || who.scope !== (await currentScope())) return { ok: false, why: 'account' };
       return refreshGrades({ force: !!message.force });
     })().then(reply, () => reply({ ok: false, why: 'failed' }));
+  } else if (message.type === 'nxFeedback') {
+    // Nor this: a network that lets nothing through may keep it waiting.
+    ready.then(() => takeStand(message, sender)).then(() => (claims(message, sender) && standOf(sender) === null ? { ok: false, code: 'unproven', error: 'Nexus could not confirm which Schoology account this is, so nothing was sent.' } : handlers.nxFeedback(message, sender))).then(reply, () => reply({ ok: false, error: 'Something went wrong in Nexus.' }));
   } else if (Object.hasOwn(handlers, message.type)) {
     // The school is asked first where a page's word about its account matters. It is not waited for under the lock, so a slow school holds up no note.
     ready.then(() => takeStand(message, sender)).then(() => locked(async () => {
-      // From a frame: what works on the open account without naming it needs that account to be the frame's.
-      if (whoAsks(sender) === 'frame' && !FREE.has(message.type) && standOf(sender) === null) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it did nothing.' };
+      // What works on the open account without naming it needs that account to be the frame's, or the one the page of ours has on its screen.
+      if (claims(message, sender) && standOf(sender) === null) return { ok: false, code: 'unproven', error: 'Nexus could not confirm which Schoology account this is, so it did nothing.' };
       return handlers[message.type](message, sender);
     })).then(
       (result) => reply(result || { ok: true }),

@@ -13,13 +13,13 @@ Nexus for School ("Nexus") is an extension for Chrome that shows a student their
 - **What you used recently:** the Schoology pages and Nexus searches you opened last, so you can find them again. Nexus does not see any other website.
 - **Feedback,** only if you write it and press Send. See below.
 
-Nexus never sees or stores your password, and does not read cookies or sign-in tokens. It uses the sign-in your browser already has.
+Nexus does not read or store your password, cookies or sign-in tokens. It uses the sign-in your browser already has.
 
 ## What it is used for
-Only to show, search, calculate and remind you inside Nexus, and feedback only to answer it and to make Nexus better. Not for advertising, profiling, credit or any other purpose. No person sees what Nexus reads from Schoology.
+Only to show, search, calculate and remind you inside Nexus, and feedback only to answer it and to make Nexus better. Not for advertising, profiling, credit or any other purpose. What Nexus reads from Schoology is not sent to us, so we cannot see it.
 
 ## Where it goes
-Your school information, and what you add to it, is kept in this browser's extension storage on your computer. It is encrypted there (AES-256) with a key kept in the same browser profile. That protects a copy of the files, not a computer that is open: somebody who can use your browser profile can use Nexus in it. None of it is sent to us, sold, or given to anybody. There is no analytics.
+Your school information, and what you add to it, is kept in this browser's extension storage on your computer. It is encrypted there (AES-256) with a key kept in the same browser profile. That protects a copy of the storage files that comes without the key. It does not protect a computer that is open, or a copy of the whole profile: somebody who can use your browser profile can use Nexus in it. The list of feedback you sent is kept beside it and is not encrypted. Nothing is sold or given to anybody, and nothing reaches us but the feedback you write. There is no analytics.
 
 Nexus talks to your school's Schoology over an encrypted connection. Something leaves your browser for another place only through what you do yourself:
 - **Feedback you send.** It goes to our service, over an encrypted connection.
@@ -29,14 +29,16 @@ Nexus talks to your school's Schoology over an encrypted connection. Something l
 ## Feedback
 You can write to us in Nexus or on our website, without an account. Nothing is sent before you press Send.
 - **Always sent, and shown in the form:** your message, what it is about, the part of Nexus, the version, your browser and system with their versions, and the time. With a bug report from Nexus also the last error inside Nexus itself: its kind and the place in our program, nothing from your screen.
-- **Only if you add and tick it:** up to three pictures, an email address for an answer, and how Nexus is set up (window size, scale, theme, animation, language).
+- **Only if you add and tick it:** an email address for an answer, and how Nexus is set up (window size, scale, theme, animation, language).
 - **Never added by Nexus:** your name, school, account number, courses, grades, schoolwork or the pages you visited.
 
-What looks like a password, code, email address, school address or telephone number in the message is taken out before it is sent, and once more when it arrives. No program finds everything, so please leave such things out.
+What looks like a password, code, email address, school address or telephone number in the message is taken out before it is sent, and once more when it arrives. No program finds everything, so please leave such things out. Pictures and files cannot be sent.
 
-Only the maker of Nexus reads feedback, in a private dashboard, to fix problems, plan and answer. An email address is used for that answer and nothing else. Ninety days after a report is dealt with, its pictures and email address are deleted. Pictures go after 180 days in any case. The words go a year after the report is dealt with, and everything goes two years after you sent it at the latest. In Nexus, Settings › About and feedback shows what you sent and takes it back, which deletes it at once. Copies the database keeps for repairs are gone 30 days later at the latest.
+A message you did not send yet stays in this browser, under your own account, until you send it or empty the form, for 30 days at most. On our website it stays in that tab only, without the email address.
 
-Our service runs at Cloudflare, which handles it for us and, like every host, sees the internet address of whoever connects. We do not keep that address. To stop abuse, reports are counted for a day under a code made from it, and that code is deleted from the report after thirty days.
+Only the maker of Nexus reads feedback, in a private dashboard, to fix problems, plan and answer. An email address is used for that answer and nothing else. The email address is deleted within 90 days of the day you sent it, whatever became of the report. The words go a year after the report is dealt with, and everything goes two years after you sent it at the latest. In Nexus, Settings › About and feedback shows what you sent and takes it back, which deletes it at once. The database keeps copies of its last days for repairs. What was deleted is gone from them too after 30 more days at the latest.
+
+Our service runs at Cloudflare, which handles it for us and, like every host, sees the internet address of whoever connects. We do not keep that address. To stop abuse, reports are counted each day under two codes made from it, one for the connection and one for its neighborhood of addresses. The codes are different every day, and the counts are deleted within three days. The first code also stands with the report for up to 31 days, to recognize a flood. Our website's form asks Cloudflare Turnstile whether a person is there. For that, Cloudflare looks at your browser and connection; we learn only the answer.
 
 ## How long the rest is kept
 Until you delete it. What was read from Schoology is replaced as it is read again; notes, history and everything else you made stay until you remove them.

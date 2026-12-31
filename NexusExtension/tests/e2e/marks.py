@@ -52,7 +52,7 @@ try:
     ROWS = "return all('button.star').map((b)=>(b.getAttribute('aria-label')||'').replace(/^[^:]*: ?/,''))"
     rows = js(s, ROWS); check('it leads the list and is there once', [('Essay draft' in rows[0]), sum('Essay draft' in r for r in rows)], [True, 1])
     if OUT: time.sleep(.4); c.shot(s, os.path.join(OUT, 'marks-prioritized.png'))
-    c.send('Page.reload', session=s); check('it is kept over a reload', until(s, "return all('.grp.gold').length===1"))
+    js(s, 'window.__before=1'); c.send('Page.reload', session=s); check('it is kept over a reload', until(s, "return !window.__before&&all('.grp.gold').length===1"))      # not the page of before, which answers for a moment longer
     tick = "const r=all('button.star').find((b)=>(b.getAttribute('aria-label')||'').includes('Essay draft'));let e=r;while(e&&!e.querySelector('button.tick,.tick,input[type=checkbox],[role=checkbox]'))e=e.parentElement;const t=e.querySelector('button.tick,.tick,input[type=checkbox],[role=checkbox]');t.click();return true"
     js(s, tick); check('done work leaves the section', until(s, "return all('.grp.gold').length===0"))
     check('and keeps its star, for an undo', [list(get('nx:data:' + SCOPE)['starred']), list(get('nx:data:' + SCOPE)['completed'])], [['12'], ['12']])

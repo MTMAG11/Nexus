@@ -192,3 +192,5 @@ chrome.storage.onChanged.addListener((changes) => {
   redraw = setTimeout(load, 500);
 });
 load();
+// Left open, it stays readable only while the school names the same student.
+{ let first = true; NexusStand.keep({ doc: document, host: document.body, send, type: 'nxWho', redraw: () => { if (!first) location.reload(); first = false; } }); }

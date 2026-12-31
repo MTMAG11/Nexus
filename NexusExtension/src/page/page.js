@@ -41,7 +41,9 @@
     }
   }
   /** What is kept, as far as this page may know it. An answer that does not come is not an empty answer. */
-  const area = { async get(keys) { const r = await askFor(() => ({ type: 'nxRead', keys: [].concat(keys), userId: identity().userId })); if (!r) throw Object.assign(new Error('Nexus did not answer.'), { quiet: alive() }); return r.values; } };
+  const area = { async get(keys) { const r = await askFor(() => ({ type: 'nxRead', keys: [].concat(keys), userId: identity().userId })); if (!r) throw Object.assign(new Error('Nexus did not answer.'), { quiet: alive() }); if ('known' in r && identity().userId) lookLater(r.known ? r.left + 200 : 12000); return r.values; } };
+  /** The school's word for this student lasts a few minutes. When it is over, or while there is none, what this page shows is asked for once more. */
+  let later = 0, due = false; const lookLater = (ms) => { clearTimeout(later); due = false; later = setTimeout(() => { if (document.hidden) due = true; else ctl.again_(); }, ms); };
 
   const ctl = { settings: S.sanitize(undefined), parts: new Map(), href: '', recorded: '', busy: false, again: false, failed: false, sheet: null, life: U.life() };
   globalThis.__nexusController = ctl;     // read by the tests
@@ -694,6 +696,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   // The worker says what changed, by name only.
   const onWorker = (m, sender) => { if (m && m.type === 'nxChanged' && (!sender || !sender.tab) && Array.isArray(m.keys)) onStorage(Object.fromEntries(m.keys.map((k) => [k, true])), 'local'); return false; };
   if (chrome.runtime.onMessage) chrome.runtime.onMessage.addListener(onWorker);
+  ctl.again_ = () => catchUp.now(); ctl.life.listen(document, 'visibilitychange', () => { if (!document.hidden && due) { due = false; catchUp.now(); } }); ctl.life.add(() => clearTimeout(later));
   ctl.life.add(() => { try { chrome.runtime.onMessage.removeListener(onWorker); } catch (_) { /* gone */ } catchUp.stop(); });
   // Schoology may say only later whose page it is.
   for (const ms of [1000, 2500, 5000, 9000]) ctl.life.timeout(() => { const w = ctl.parts.get('workspace'); if (w && (w.frame.of === null || w.frame.of === false)) w.frame.check(); }, ms);

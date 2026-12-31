@@ -107,13 +107,16 @@ try:
     check('while the school cannot be asked, no page changes the account', get('nx:scope'), SCOPE(ANN)); srv.down = False
 
     # ---- only the school's word, and only while it is new
+    held = lambda s: c.ev(s, "!!%s?.querySelector('[data-held]')" % W)
     note = "chrome.runtime.sendMessage({type:'nxOp',name:'star',args:{id:'%s',on:%s},userId:'%s'}).then((r)=>!!(r&&r.ok),()=>false)"
     told = lambda s, u: script(s, "chrome.runtime.sendMessage({type:'nxRead',userId:'%s',keys:['items','courses','nx:data:%s','nx:scope']}).then((r)=>Object.keys(r.values).filter((k)=>k!=='nx:scope'))" % (u, SCOPE(u)))
     srv.extra['/calendar'] = page_for(ANN); s = open_('/home', '#nexus-ext-workspace'); check('with the school\'s word the student has everything again', [drawn(s), len(told(s, ANN)) > 0], [True, True])
     late(); srv.down = True; s8 = open_('/calendar'); time.sleep(1); check('the account that was open before is not opened for a page on that ground', [told(s8, ANN), script(s8, note % (aid, 'true', ANN)), get('nx:locked')], [[], False, None])
-    check('a page that was let in may still save while the school is away', script(s, note % (aid, 'true', ANN)), True)
+    check('a page that was let in before may not save or read either while the school is away', [script(s, note % (aid, 'true', ANN)), told(s, ANN), aid in (get('nx:data:' + SCOPE(ANN)).get('starred') or {})], [False, [], False])
+    check('and what was open in it is covered, not thrown away', until(lambda: held(s) and 'Course 1' not in text(s), 12))
+    if len(sys.argv) > 2: time.sleep(1); c.shot(s, os.path.join(sys.argv[2], 'boundary-held-page.png'))
     s9 = open_('/home', '#nexus-ext-workspace'); check('a home page opened meanwhile says that it cannot tell, and shows nothing', [until(lambda: 'cannot tell which account' in text(s9) or 'different Schoology account' in text(s9), 20), 'Course 1' in text(s9)], [True, False])
-    srv.down = False; c.ev(s9, "location.reload();0", raw=True); check('once the school answers, everything is there', until(lambda: 'Course 1' in text(s9), 15))
+    srv.down = False; c.ev(s9, "location.reload();0", raw=True); check('once the school answers, everything is there', until(lambda: 'Course 1' in text(s9), 15)); c.send('Page.bringToFront', session=s); check('also in the page that was covered, by itself', until(lambda: not held(s) and 'Course 1' in text(s), 15))
     srv.answer = 'silent'; late(); s8 = open_('/calendar'); time.sleep(1); check('a school that names nobody opens nothing, whatever the page says', [told(s8, ANN), script(s8, note % (aid, 'false', ANN))], [[], False])
     srv.answer = 'busy'; late(); s8 = open_('/calendar'); time.sleep(1); check('a school that is busy has signed nobody out, and opens nothing either', [told(s8, ANN), get('nx:locked'), get('nx:scope')], [[], None, SCOPE(ANN)]); srv.answer = ''
     late(); s8 = open_('/calendar'); told(s8, ANN); check('an account used here earlier gets nothing written while another is signed in', [script(s8, note % (aid, 'true', BEN)), aid in (get('nx:data:' + SCOPE(BEN)).get('starred') or {})], [False, False])
@@ -128,8 +131,27 @@ try:
     forget(); srv.down = True; time.sleep(.3); m2 = page_(); seen = []; end = time.time() + 9
     while time.time() < end: seen.append('Course 1' in words(m2) or SECRET in words(m2)); time.sleep(.05)
     check('opened while the school cannot be asked, it shows nothing at any moment, and says why', [any(seen), 'cannot tell which account' in words(m2)], [False, True])
-    check('one that was open keeps what it shows', 'Course 1' in words(m1)); m3 = page_('src/popup.html'); time.sleep(1.5); check('the button\'s window does not say how much work there is', 'assignment' in words(m3).replace('Assignments', ''), False)
+    check('one that was open is covered at once, and nothing of it can be pressed', [until(lambda: 'Course 1' not in words(m1), 2), c.ev(m1, "[...document.querySelectorAll('#root>:not(.nx-held)')].every((x)=>x.inert)", raw=True)], [True, True]); m3 = page_('src/popup.html'); time.sleep(1.5); check('the button\'s window does not say how much work there is', 'assignment' in words(m3).replace('Assignments', ''), False)
     srv.down = False; c.send('Page.bringToFront', session=m2); check('looked at again once the school answers, it opens by itself', until(lambda: 'Course 1' in words(m2), 15))
+    # ---- something half written when the school's word runs out
+    DRAFT = 'half a thought 5520'; box = lambda m: "document.querySelector('.modal textarea,.page textarea')"
+    c.send('Page.bringToFront', session=m1); until(lambda: 'Course 1' in words(m1), 15); c.ev(m1, "location.hash='library?'+encodeURIComponent(JSON.stringify({tab:'notes'}));0", raw=True); until(lambda: SECRET in c.ev(m1, "[...document.querySelectorAll('textarea')].map((x)=>x.value).join()", raw=True))
+    write = lambda m, t: c.ev(m, "(()=>{const x=[...document.querySelectorAll('textarea')].find((x)=>x.offsetParent);x.focus();x.value=%s;x.dispatchEvent(new Event('input',{bubbles:true}));return x.value})()" % json.dumps(t), raw=True); value = lambda m: c.ev(m, "[...document.querySelectorAll('textarea')].map((x)=>x.value).join()", raw=True)
+    op = lambda m, t: c.ev(m, "(()=>{window.__r=0;window.__nexusStand.send({type:'nxOp',name:'setNote',args:{key:'a:%s',text:%s}}).then((r)=>{window.__r=r.ok?'saved':'lost'});return 1})()" % (aid, json.dumps(t)), raw=True); kept_ = lambda u: get('nx:data:' + SCOPE(u))['notes']['a:' + aid]['text']
+    write(m1, DRAFT); srv.down = True; forget(); check('covered, the words are still in the page and not on the screen', [until(lambda: 'cannot tell who is signed in' in words(m1)), DRAFT in value(m1), DRAFT in words(m1)], [True, True, False])
+    srv.down = False; c.send('Page.bringToFront', session=m1); check('the same student: the words are where they were', [until(lambda: 'cannot tell' not in words(m1) and 'Course' in words(m1), 15), DRAFT in value(m1), kept_(ANN)], [True, True, SECRET])
+    srv.down = True; late(); op(m1, DRAFT); check('saving meanwhile waits, and says so', [until(lambda: 'Not saved yet' in words(m1), 12), kept_(ANN), c.ev(m1, 'window.__r', raw=True)], [True, SECRET, 0])
+    if len(sys.argv) > 2: time.sleep(1); c.shot(m1, os.path.join(sys.argv[2], 'boundary-held.png'))
+    srv.down = False; c.send('Page.bringToFront', session=m1); check('and is done for the same student', [until(lambda: kept_(ANN) == DRAFT, 15), until(lambda: c.ev(m1, 'window.__r', raw=True) == 'saved')], [True, True]); op(m1, SECRET); until(lambda: kept_(ANN) == SECRET)
+    srv.down = True; late(); op(m1, DRAFT); until(lambda: 'Not saved yet' in words(m1), 12); srv.down = False; signed_in(BEN); c.send('Page.bringToFront', session=m1)
+    check('for another student it is thrown away: not saved for either, not on the screen, not in the page', [until(lambda: c.ev(m1, 'window.__r', raw=True) == 'lost', 15), kept_(ANN), kept_(BEN), DRAFT in words(m1) + value(m1), SECRET in words(m1) + value(m1)], [True, SECRET, OTHER, False, False])
+    # A page of ours that has one student on its screen, at the moment another one's account is open.
+    signed_in(BEN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: get('nx:scope') == SCOPE(BEN) and not get('nx:locked')); check('a late change from the first one\'s page is not written into the second one\'s', [c.ev(m1, "chrome.runtime.sendMessage({type:'nxOp',name:'setNote',args:{key:'a:%s',text:'wrong place'},as:'%s'}).then((r)=>[r.ok,r.code])" % (aid, SCOPE(ANN)), raw=True), kept_(ANN), kept_(BEN)], [[False, 'unproven'], SECRET, OTHER])
+    check('nor is a backup made of the wrong one', c.ev(m1, "chrome.runtime.sendMessage({type:'nxBackup',as:'%s'}).then((r)=>[r.ok,!!r.text])" % SCOPE(ANN), raw=True), [False, False])
+    signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: get('nx:scope') == SCOPE(ANN) and not get('nx:locked')); c.ev(m1, "location.hash='home';0", raw=True); until(lambda: 'Course 1' in words(m1), 15)
+    # A sign-in page anywhere ends what was said, also when its answer is still on the way.
+    c.send('Page.navigate', {'url': BASE + '/login?x=1'}, session=s8); check('a sign-in page opened in a tab ends the word at once', until(lambda: c.ev(sw, "chrome.storage.session.get('nx:said').then((r)=>!(r['nx:said']||{})['%s'])" % HOST) is True, 3)); time.sleep(.5)
+    signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: get('nx:scope') == SCOPE(ANN) and not get('nx:locked')); until(lambda: 'Course 1' in words(m1), 15)
     signed_in(None); forget(); m4 = page_(); check('after the session ran out nothing opens, and what was open closes', [until(lambda: get('nx:locked') is True), until(lambda: not any('Course 1' in words(x) for x in (m1, m2, m4)))], [True, True])
     # Signing out may end on another site, without one more page of the school's.
     signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); check('signed in again it is all there', until(lambda: 'Course 1' in words(m1), 15))

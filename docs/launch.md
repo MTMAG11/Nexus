@@ -10,7 +10,7 @@ Two Workers on Cloudflare, one database, one website. **The two addresses are fi
 | Dashboard `nexus-admin` | `https://nexus-admin.nexusdesk-dev.workers.dev` |
 | Website | chosen in step 2 |
 
-A domain of your own instead: say so before the upload. Then the address changes in `NexusExtension/src/core/service.js`, `store/manifest.json`, `Website/site.json` and `Cloud/admin/wrangler.jsonc`, and the store package is built again. Renaming the account's `nexusdesk-dev` later breaks feedback in every installed copy. **Some school networks block all of `workers.dev`;** there Send says that the service could not be reached, and the student can try from another network. A domain of your own is blocked less often.
+A domain of your own instead: say so before the upload. Then the address changes in `NexusExtension/src/core/service.js`, `store/manifest.json`, `Website/site.json` and `Cloud/admin/wrangler.jsonc`, and the store package is built again. Renaming the account's `nexusdesk-dev` later breaks feedback in every installed copy. **Some school networks block all of `workers.dev`;** there Send says that the service could not be reached, and the student can try from another network. A domain of your own is blocked less often: "A domain later" below.
 
 All commands run in `Cloud/`, after `npm ci`.
 
@@ -23,7 +23,7 @@ npx wrangler login
 ## 2. The website
 Make a **Pages** project in the dashboard (Workers & Pages › Create › Pages › Upload assets) and choose its name: the address is `https://<name>.pages.dev`. Do not connect the Git repository: that would publish every push. Write the address into `Website/site.json` (`address`) and into `SITE_ORIGINS` of `Cloud/api/wrangler.jsonc`, in the part `production`.
 
-Then a **Turnstile** widget (Turnstile › Add widget, mode Managed) for that host name. The public site key goes into `Website/site.json` (`turnstile`). The secret one is for step 4.
+Then a **Turnstile** widget (Turnstile › Add widget, mode Managed) for that host name only. The service accepts its answer for the addresses in `SITE_ORIGINS` and for this form, no other. The public site key goes into `Website/site.json` (`turnstile`). The secret one is for step 4.
 
 ## 3. The database
 In the United States, since students write into it:
@@ -85,10 +85,30 @@ python3 -I -B ../Website/build.py --release
 ```
 Upload the folder `Website/site` to the Pages project by hand. Free Pages takes 1,000 files of 25 MiB that way; the site has about 600 files.
 
+## 8. A second door for the dashboard, if you want one
+**Cloudflare Access** lets only the email addresses you name reach the dashboard at all, before the passkey. Free for up to 50 people. It is not needed: without a passkey nothing opens. What it adds is that strangers do not even see the sign-in page, and a fault in our own sign-in would not be enough.
+
+It needs you: signing up for Zero Trust means accepting Cloudflare's terms, choosing a team name and perhaps leaving a payment method, on the free plan too. Do steps 1 to 6 first, with two passkeys that work.
+1. In the dashboard of Cloudflare: Workers & Pages › `nexus-admin` › Settings › Domains & Routes › `workers.dev` › **Enable Cloudflare Access**. The policy: Allow, Emails, your own address only. Sign-in by a one-time code or your provider with two steps.
+2. Open the dashboard in a private window: Access asks first, then the passkey. Do not go on before that works.
+3. Zero Trust › Access › Applications › the application › copy its **Application Audience (AUD) tag**. Write it into `ACCESS_AUD` and the team name (the part before `.cloudflareaccess.com`) into `ACCESS_TEAM`, both in `Cloud/admin/wrangler.jsonc`, `production`. Neither is a secret. Then deploy `nexus-admin` again. From now on it also refuses what did not come through Access.
+
+**Locked out?** Empty both values and deploy again, or go back with `npx wrangler rollback -c admin/wrangler.jsonc --env production`; then switch Access off at the same place as in 1. That needs the Cloudflare account, never the passkey. Passkeys stay as they are throughout.
+
+## A domain later
+`workers.dev` is right for the launch: free, and nothing to renew. If many schools block it, this order breaks nothing for students who have not updated:
+1. Buy the domain and add it to the same Cloudflare account. Add it to `nexus-api` as a **custom domain beside** the old address. `workers_dev` stays on: every installed version asks the old address, as long as there are any.
+2. `NexusExtension/src/core/service.js`, `store/manifest.json` and `Website/site.json` get the new one; `migrate.py` and `package.sh` check that they agree. The new address needs no new permission, so Chrome does not ask the student again. Upload the version. Receipts keep working, since both addresses lead to the same service.
+3. The website: its new address goes into `site.json`, into `SITE_ORIGINS` beside the old one, and into the Turnstile widget's host names, before it is switched.
+4. The dashboard last: passkeys belong to an address. Leave the old one running, set `ADMIN_ORIGIN` and `RP_ID`, add passkeys at the new address with a new setup word, and only then close the old one.
+5. The old address goes when the store's numbers show nobody left on a version that uses it.
+
 ## Afterwards
 - The day something is wrong: Switches, feedback off. Nexus says so and keeps what was written.
 - Free limits: 100,000 requests and 100,000 written rows a day. Above that the service answers with an error until 00:00 UTC, and nothing is charged.
-- 500 reports a day in all and 60 from one connection; at 400 MB nothing more is taken. A whole school can share one connection.
+- 1,000 reports a day in all (`FEEDBACK_A_DAY`), opening over the day; 150 from one connection, fewer while there is a flood; at 400 MB nothing more is taken. If a flood fills the inbox: Mark as spam takes all from the same place, and the switch closes feedback.
+- An email address is deleted within 90 days. Do not copy one into a note or label: those stay longer.
+- A network that blocks the service, or the service being away: Nexus says so, keeps the message for 30 days and sends it when the student presses Send again.
 - Cleaning runs by itself every day at 09:17 UTC. The dashboard says when it did not.
 - Going back: `npx wrangler rollback -c api/wrangler.jsonc --env production`.
 

@@ -6,9 +6,9 @@ Optional. Nexus works without it, and nothing here is deployed. Why it is built 
 |---|---|
 | `src/api.js` | the public side: `/v1/…` and the sealed files under `/dav/…` |
 | `src/account.js` | one account, a Durable Object with its own database |
-| `src/admin.js`, `src/passkeys.js`, `admin/public/` | the owner's dashboard |
+| `src/admin.js`, `src/passkeys.js`, `src/access.js`, `admin/public/` | the owner’s dashboard; the check for Cloudflare Access, if it is used |
 | `src/inbox.js`, `src/usage.js` | the dashboard's inbox, groups, notes and requests; health, usage and limits |
-| `src/community.js`, `src/feedback.js`, `src/image.js`, `src/updates.js` | themes and schedules, feedback, attached pictures, releases and notices |
+| `src/community.js`, `src/feedback.js`, `src/image.js`, `src/updates.js` | themes and schedules, feedback, attached pictures (off), releases and notices |
 | `src/shared-core.js` | the extension's own checks for themes and schedules, so there is one truth |
 | `src/site.js` | the password in front of the website while it is being built |
 | `migrations/` | the database |

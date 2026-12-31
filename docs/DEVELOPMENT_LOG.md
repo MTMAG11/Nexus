@@ -1208,3 +1208,16 @@ Request: first a last review before the store (who is signed in, storage and the
 - **Tests that were wrong, not the program:** the exchange with Nexus Desk could not find its own copy of the app through a link and left it open; two scripts still expected the store's copy to name no service.
 - **Not checked:** Cloudflare itself, Turnstile with a real key, a real passkey device, a real school's page, the store's dashboard, the general terms of Schoology and PowerSchool (behind a check for robots, not circumvented).
 Owner feedback and approval: asked for both milestones; the result not yet seen by them.
+
+## 2026-12-31: The findings of an independent review (extension 1.5.0, same number)
+
+Request: check eight findings and two small ones against the code, fix what is confirmed, before the first public release. No new features, nothing deployed, bought or accepted. All were confirmed, in whole or in part.
+- **Storage:** a record that cannot be opened is an error now, not an empty record. Nothing is written over it, no new key is made while sealed records exist, and a page says what it is about, with two ways on: try again, or set it aside unchanged.
+- **Accounts:** a page that was let in before needs the school's word as much as a new one. While it is missing the page is covered and saves nothing; what was being written waits in it for the same student only. The price: while Schoology is unreachable for more than five minutes, open Nexus pages are covered too.
+- **Feedback:** words only, in both forms and at the service. The day's room is shared out between website and programs, opens over the day, and tightens for each network as it is used up; only what is about to be kept is counted. An ordinary school behind one address has 150 a day instead of 60. Email addresses go within 90 days of sending. Turnstile's answer must be for our address and this form, and its own outage is not blamed on the student.
+- **Away or blocked:** a filter's page is no longer taken for an answer; an unsent message outlives the page. Sending no longer holds up saving a note.
+- **Decided:** `workers.dev` stays for the launch, with a written way to a domain. Access is prepared in the code and switched off, since it means terms and perhaps a payment method that only the owner can accept.
+- **Not claimed:** the limits make a flood dear, not impossible.
+- **Failed first, and changed:** Chrome gives stored objects back with their keys in another order, so the check of a set-aside copy refused each time. The website's demo closed itself, since nobody vouched for its invented student.
+- **Not checked:** Cloudflare itself, Turnstile and Access with real keys, a real school's page, a real school's filter.
+Owner feedback and approval: asked for the fixes; the result not yet seen by them.

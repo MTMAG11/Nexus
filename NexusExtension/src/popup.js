@@ -23,7 +23,7 @@
   // How much work there is is a student's own: it is shown once the school has said that this student is the one signed in.
   let known = false; send({ type: 'nxWho' }).then((r) => { known = !!(r && r.ok && (r.scope || r.none)); draw(); });
   async function draw() {
-    const raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]);
+    let raw; try { raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]); } catch (e) { NexusStyles.themeElement(root, NexusThemes.resolve(NexusSettings.sanitize(undefined), matchMedia('(prefers-color-scheme: dark)').matches)); NexusUtil.setChildren(root, h('div', { class: 'banner stack', role: 'alert' }, h('b', {}, 'Nexus could not open everything it keeps.'), h('div', { class: 'small' }, 'Nothing was changed or deleted.'), btn('See what can be done', () => open('app/app.html'), { kind: 'primary' }))); return; }
     const s = NexusSettings.sanitize(raw[K.settings]);
     const tab = await tabState();
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;

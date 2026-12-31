@@ -5,9 +5,12 @@
   'use strict';
   const U = root.NexusUtil;
   /** `port`: { post, listen }. `who`: { host, userId }, from the worker. `start`: what the page's script asks for. */
-  function mount({ kind, doc, host, styleTarget, port, who, start, send, area, confirm }) {
-    const said = (type, more) => port.post({ type, ...more }), ask = (message) => send({ ...message, userId: who.userId });
-    const parts = { workspace, palette, note, welcome }, life = U.life();
+  function mount({ kind, doc, host, styleTarget, port, who, word, start, send, area, confirm }) {
+    const life = U.life(); let redraw = () => {}, resumed = () => {}, covered = null; const said = (type, more) => port.post({ type, ...more });
+    // Only where a student's things are shown. In the tests there is no worker, so no word either.
+    const stand = word && root.NexusStand && kind !== 'welcome' ? root.NexusStand.keep({ doc, host, type: 'nxStand', start: word, send: (m) => send({ ...m, userId: who.userId }), redraw: () => redraw(), covered: () => { if (covered) covered(); }, resumed: () => resumed() }) : null;
+    const ask = (message) => (stand ? stand.send({ ...message, userId: who.userId }) : send({ ...message, userId: who.userId })), proven = () => (stand ? stand.proven() : undefined), held = () => !!stand && stand.held(); if (stand) life.add(() => stand.destroy());
+    const parts = { workspace, palette, note, welcome };
     root.NexusStyles.install(styleTarget || doc); host.classList.add('nx');
     const made = Object.hasOwn(parts, kind) ? parts[kind]() : null;
     port.listen((m) => { if (m && made && Object.hasOwn(made.on || {}, m.type)) made.on[m.type](m); });
@@ -17,7 +20,7 @@
       let drawn = false, over = null, tried = '', from = !!start.from;
       const frameHash = (view, params) => { if (root.location && /^chrome-extension:|^safari-web-extension:/.test(root.location.protocol)) try { root.history.replaceState(null, '', root.NexusKit.formatHash(view, params)); } catch (_) { /* its address is a convenience */ } };
       const app = root.NexusApp.mount({
-        doc, host, styleTarget, env: 'page', chrome: 'flow', onboarding: false, send: ask, area, confirm, view: start.view || 'home', params: start.params || {},
+        doc, host, styleTarget, env: 'page', ...(stand ? { proven, held } : {}), chrome: 'flow', onboarding: false, send: ask, area, confirm, view: start.view || 'home', params: start.params || {},
         identity: () => who, userId: () => who.userId, scroller: styleTarget ? null : doc.scrollingElement || doc.documentElement,
         leave: () => said('leave'),
         cameFrom: () => { if (!from) return null; from = false; return () => said('back'); },
@@ -31,7 +34,7 @@
           if (!drawn) { drawn = true; said('drawn'); }
         },
       });
-      frameHash(app.state.view, app.state.params);
+      frameHash(app.state.view, app.state.params); redraw = () => app.reload(); resumed = () => app.resume();
       life.listen(doc, 'keydown', (e) => { if (e.isTrusted !== false && (e.key || '').toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !styleTarget) { e.preventDefault(); said('palette'); } });
       return { app, on: { go: (m) => { from = from || !!m.from; frameHash(m.view, m.params); app.act.go(m.view, m.params || {}, false, true); }, customize: () => app.customize() }, destroy: () => app.destroy() };
     }
@@ -41,19 +44,19 @@
       let last = null, gone = false;
       const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return !!a && host.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName); };
       const load = async () => {
-        const ctx = await root.NexusModel.load(area, Date.now(), who); if (gone) return; Object.assign(ctx, { doc }); const theme = root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
+        if (held()) return; let ctx; try { ctx = await root.NexusModel.load(area, Date.now(), who, proven()); } catch (e) { if (!e.atrest) throw e; if (!gone && !last) { U.setChildren(host, U.h(doc, 'p', { class: 'small muted', role: 'status' }, e.message)); said('height', { height: Math.ceil(host.getBoundingClientRect().height) }); said('drawn'); } return; } if (gone || held()) return; Object.assign(ctx, { doc }); const theme = root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
         root.NexusStyles.themeElement(host, theme); host.style.background = 'transparent'; const first = !last; last = ctx; draw(ctx, theme); if (first) said('drawn');
       };
       const soon = U.gather(doc, () => { if (!typing()) load(); }, 150, 1000), heard = (c, where) => { if (where === 'local' && Object.keys(c || {}).some((k) => k === 'nx:settings' || k.startsWith('nx:data:') || k === 'items' || k === 'courses' || U.accountMoved(c))) soon.soon(); };
       root.chrome.storage.onChanged.addListener(heard); life.add(() => { gone = true; root.chrome.storage.onChanged.removeListener(heard); soon.stop(); });
-      load();
+      redraw = load; resumed = () => soon.soon(); load();
       return () => last;
     }
 
     /** The private note of the assignment on the page. `line`: folded, with its first words; otherwise only the box to write in. */
     function note() {
       const k = root.NexusKit.make(doc), { h, btn } = k; let open = false;
-      const box = (row, was) => { const t = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 5000 }); t.value = was ? was.text : ''; return h('div', { class: 'stack' }, t, btn('Save note', () => { ask({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: t.value } }); })); };
+      const box = (row, was) => { const t = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 5000 }); t.value = was ? was.text : ''; const say = h('span', { class: 'small', role: 'status' }), save = btn('Save note', async () => { save.disabled = true; say.textContent = ''; const r = await ask({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: t.value } }); save.disabled = false; say.textContent = r && r.ok === false ? 'Not saved. ' + (r.error || '') : ''; }); return h('div', { class: 'stack' }, t, h('div', { class: 'row' }, save, say)); };
       const size = () => said('height', { height: Math.ceil(host.getBoundingClientRect().height) }), watch = root.ResizeObserver ? new root.ResizeObserver(size) : null;
       if (watch) { watch.observe(host); life.add(() => watch.disconnect()); }
       kept((ctx) => {
@@ -80,9 +83,9 @@
 
     /** Search and commands, over whatever page is open. */
     function palette() {
-      const { h } = root.NexusKit.make(doc), S = root.NexusSettings, page = start.page || {}, close = () => said('close');
+      const { h } = root.NexusKit.make(doc), S = root.NexusSettings, page = start.page || {}, close = () => said('close'); covered = close; redraw = close;
       (async () => {
-        const ctx = await root.NexusModel.load(area, Date.now(), who); Object.assign(ctx, { doc }); root.NexusStyles.themeElement(host, root.NexusThemes.resolve(ctx.settings, ctx.prefersDark)); host.style.background = 'transparent';
+        let ctx; try { ctx = await root.NexusModel.load(area, Date.now(), who, proven()); } catch (e) { if (!e.atrest) throw e; ask({ type: 'openPage', path: 'app/app.html' }); return close(); } Object.assign(ctx, { doc }); root.NexusStyles.themeElement(host, root.NexusThemes.resolve(ctx.settings, ctx.prefersDark)); host.style.background = 'transparent';
         const index = root.NexusViewsTools.searchIndex(ctx), saved = ctx.data.bookmarks.find((b) => b.url === page.url), set = (patch) => ask({ type: 'nxSettings', patch });
         const mark = () => ask({ type: 'nxOp', ...(saved ? { name: 'removeBookmark', args: { id: saved.id } } : { name: 'addBookmark', args: { title: page.title || page.url, url: page.url, courseId: page.courseId || '' } }) });
         const commands = [...(ctx.settings.features.bookmarks && !ctx.restricted && page.url ? [[saved ? 'Remove the bookmark of this page' : 'Bookmark this page', mark]] : []), ['Open Nexus', () => said('open', { view: 'home' })], ['Open Nexus settings', () => ask({ type: 'openPage', path: 'app/app.html#settings' })],
@@ -122,7 +125,7 @@
     const hello = await send({ type: 'nxFrameHello', id }); if (!hello || !hello.ok) return;
     const line = c.tabs.connect(hello.tab, { frameId: 0, name: 'nexus-frame:' + id }), heard = []; let up = null, waiting = [];
     line.onMessage.addListener((m) => {
-      if (m && m.type === 'start' && !up) { line.postMessage({ type: 'here' }); el.classList.add('frame-' + hello.kind); el.classList.toggle('inapp', m.app === true); up = mount({ kind: hello.kind, doc: root.document, host: el, port: { post: (x) => { try { line.postMessage(x); } catch (_) { /* the page is going */ } }, listen: (f) => heard.push(f) }, who: { host: hello.host, userId: hello.userId }, start: m, send, area: c.storage.local }); for (const x of waiting) for (const f of heard) f(x); waiting = null; return; }
+      if (m && m.type === 'start' && !up) { line.postMessage({ type: 'here' }); el.classList.add('frame-' + hello.kind); el.classList.toggle('inapp', m.app === true); up = mount({ kind: hello.kind, doc: root.document, host: el, port: { post: (x) => { try { line.postMessage(x); } catch (_) { /* the page is going */ } }, listen: (f) => heard.push(f) }, who: { host: hello.host, userId: hello.userId }, word: hello.scope ? { scope: hello.scope, left: hello.left } : null, start: m, send, area: c.storage.local }); for (const x of waiting) for (const f of heard) f(x); waiting = null; return; }
       if (up) for (const f of heard) f(m); else waiting.push(m);
     });
   })();

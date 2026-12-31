@@ -55,7 +55,7 @@ class CDP:
                 if t['type'] != 'service_worker' or ext not in t['url']: continue
                 try:
                     s = self._send('Target.attachToTarget', {'targetId': t['targetId'], 'flatten': True})['sessionId']
-                    r = self._send('Runtime.evaluate', {'expression': "typeof chrome==='object'&&!!chrome.storage&&chrome.storage.local.get('nx:settings').then(()=>true)", 'awaitPromise': True, 'returnByValue': True}, s, 3)
+                    r = self._send('Runtime.evaluate', {'expression': "typeof chrome==='object'&&!!chrome.storage&&chrome.storage.local.get('nx:settings').then(()=>true,(e)=>!!e.atrest)", 'awaitPromise': True, 'returnByValue': True}, s, 3)
                     if r.get('result', {}).get('value') is True: return s
                     self._send('Target.detachFromTarget', {'sessionId': s})
                 except (RuntimeError, TimeoutError): pass

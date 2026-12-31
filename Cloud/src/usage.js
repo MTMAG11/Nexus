@@ -1,5 +1,5 @@
 // How the service is: its own counts, and what Cloudflare itself counted, if the owner has given the dashboard a token that may read that and nothing else.
-import { today, words, DAY } from './lib.js'; import { CLOSED } from './inbox.js';
+import { today, words, DAY } from './lib.js'; import { CLOSED, REACH } from './inbox.js';
 /** The free plan, as Cloudflare's documentation had it on 2026-12-31 (docs/cloudflare.md). They count for the whole Cloudflare account. */
 export const FREE = { requests: 100_000, read: 5_000_000, written: 100_000, store: 500_000_000 };
 export async function health(env) {
@@ -12,7 +12,7 @@ export async function health(env) {
 export async function overview(env) {
   const db = env.DB, now = Date.now(), week = now - 7 * DAY, [states, bugs, urgent, fresh, kinds, days, latest, answer] = await db.batch([db.prepare("SELECT status, count(*) n FROM feedback WHERE lead = '' GROUP BY status"), db.prepare(`SELECT count(*) n FROM feedback WHERE lead = '' AND kind = 'bug' AND status NOT IN ${CLOSED}`), db.prepare(`SELECT count(*) n FROM feedback WHERE lead = '' AND priority = 3 AND status NOT IN ${CLOSED}`),
     db.prepare("SELECT count(*) n FROM feedback WHERE made >= ? AND status != 'spam'").bind(week), db.prepare(`SELECT kind, count(*) n FROM feedback WHERE lead = '' AND status NOT IN ${CLOSED} GROUP BY kind`), db.prepare("SELECT date(made / 1000, 'unixepoch') day, kind, count(*) n FROM feedback WHERE made >= ? AND status != 'spam' GROUP BY day, kind").bind(Date.parse(today(now - 29 * DAY))),
-    db.prepare(`SELECT id, made, kind, area, product, version, substr(text, 1, 160) text, status, priority, (SELECT count(*) FROM feedback d WHERE d.lead = f.id) again FROM feedback f WHERE lead = '' AND status NOT IN ${CLOSED} ORDER BY priority DESC, made DESC LIMIT 8`), db.prepare(`SELECT count(*) n FROM feedback WHERE lead = '' AND contact != '' AND reply = '' AND status NOT IN ${CLOSED}`)]);
+    db.prepare(`SELECT id, made, kind, area, product, version, substr(text, 1, 160) text, status, priority, (SELECT count(*) FROM feedback d WHERE d.lead = f.id) again FROM feedback f WHERE lead = '' AND status NOT IN ${CLOSED} ORDER BY priority DESC, made DESC LIMIT 8`), db.prepare(`SELECT count(*) n FROM feedback WHERE lead = '' AND contact != '' AND made > ${now - REACH} AND reply = '' AND status NOT IN ${CLOSED}`)]);
   const o = (r, k) => Object.fromEntries(r.results.map((x) => [x[k], x.n])); return { feedback: o(states, 'status'), kinds: o(kinds, 'kind'), bugs: bugs.results[0].n, urgent: urgent.results[0].n, week: fresh.results[0].n, answer: answer.results[0].n, days: days.results, next: latest.results, today: today(now), stage: env.STAGE || 'local', health: (await health(env)).checks };
 }
 const ASK = `query Use($a: string!, $day: Time!, $week: Time!, $date: Date!) { viewer { accounts(filter: { accountTag: $a }) {

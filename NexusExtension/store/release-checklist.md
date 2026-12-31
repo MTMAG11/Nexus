@@ -15,7 +15,7 @@ Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.
 | From a beta to the store's copy with every value compared | `migration.md`, `tests/e2e/migrate.py` |
 | Two students in one browser, a school that does not answer, a hostile page | `tests/e2e/boundary.py`, also on the store's package |
 | What is not open yet is not shown: no Community, no account, no Nexus Desk | `STORE` in `src/core/util.js`; `NexusService.BASE` is empty |
-| School information is encrypted where it is kept | `src/core/atrest.js`, `tests/e2e/atrest.py` |
+| School information is encrypted where it is kept | `src/core/atrest.js`, `tests/e2e/atrest.py` (also damaged records, a lost key and a write that was cut off) |
 | Feedback from both forms to the dashboard, with failures, repeats, hostile words and strangers | `tests/e2e/feedback.py`; the service itself is **not deployed** (`docs/launch.md`) |
 
 ## Known limits, said in the listing

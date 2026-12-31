@@ -1,6 +1,8 @@
 // The owner's work with feedback: finding it, putting together what says the same, wishes, versions. Only the dashboard (admin.js) uses this.
-import { Refuse, id, oneOf, words } from './lib.js'; import { AREAS, FEEDBACK, PRODUCTS, STATES, drop } from './feedback.js';
+import { Refuse, id, oneOf, words, DAY } from './lib.js'; import { AREAS, FEEDBACK, PRODUCTS, STATES, drop } from './feedback.js';
 const all = async (q) => (await q.all()).results, LIST = 50, gone = () => new Refuse(404, 'not-there', 'That is not here any more.'), HEX = /^[a-f0-9]{32}$/;
+/** An email address is there for ninety days after the report was sent, and not shown a moment longer, also if the daily cleaning did not run. */
+export const REACH = 90 * DAY;
 export const CLOSED = "('done', 'declined', 'spam')", WISHES = ['idea', 'planned', 'doing', 'shipped', 'declined'];
 const version = (v) => { const t = words(v, 20); if (t && !/^\d+(\.\d+){0,3}$/.test(t)) throw new Refuse(400, 'invalid', 'A version looks like 1.5.0.'); return t; };
 
@@ -9,10 +11,10 @@ export async function list(env, get) {
   const w = [], v = [], is = (col, x, ok = !!x) => { if (ok) { w.push(col + ' = ?'); v.push(x); } }, state = get('status'), query = get('query'), each = !!query || get('each') === '1';
   if (state === 'open') w.push(`f.status NOT IN ${CLOSED}`); else is('f.status', state, STATES.includes(state));
   is('f.kind', get('kind'), FEEDBACK.includes(get('kind'))); is('f.product', get('product'), PRODUCTS.includes(get('product'))); is('f.area', get('area'), AREAS.includes(get('area'))); is('f.version', get('version')); is('f.priority', Number(get('priority')), ['1', '2', '3'].includes(get('priority'))); is('f.request', get('request'));
-  if (get('has') === 'contact') w.push("f.contact != ''"); if (get('has') === 'error') w.push("f.error != ''"); if (get('has') === 'pictures') w.push('EXISTS (SELECT 1 FROM feedback_files p WHERE p.feedback = f.id)');
+  if (get('has') === 'contact') { w.push("f.contact != '' AND f.made > ?"); v.push(Date.now() - REACH); } if (get('has') === 'error') w.push("f.error != ''"); if (get('has') === 'pictures') w.push('EXISTS (SELECT 1 FROM feedback_files p WHERE p.feedback = f.id)');
   if (query) { w.push('(' + ['f.text', 'f.tags', 'f.error', 'f.version'].map((c) => `instr(lower(${c}), lower(?)) > 0`).join(' OR ') + ' OR EXISTS (SELECT 1 FROM notes n WHERE n.feedback = f.id AND instr(lower(n.text), lower(?)) > 0))'); v.push(query, query, query, query, query); }
   if (!each) w.push("f.lead = ''"); const from = Math.min(5000, Math.max(0, Math.floor(Number(get('from'))) || 0)), order = get('sort') === 'priority' ? 'f.priority DESC, f.made DESC' : get('sort') === 'most' ? 'again DESC, f.made DESC' : get('sort') === 'old' ? 'f.made, f.id' : 'f.made DESC, f.id';
-  const l = await all(env.DB.prepare(`SELECT f.id, f.made, f.kind, f.area, f.product, f.version, f.platform, substr(f.text, 1, 220) text, f.status, f.priority, f.tags, f.contact != '' contact, f.error != '' error, f.issue, f.lead, f.request, (SELECT count(*) FROM feedback_files p WHERE p.feedback = f.id) pictures, (SELECT count(*) FROM feedback d WHERE d.lead = f.id) again FROM feedback f${w.length ? ' WHERE ' + w.join(' AND ') : ''} ORDER BY ${order} LIMIT ${LIST + 1} OFFSET ${from}`).bind(...v));
+  const l = await all(env.DB.prepare(`SELECT f.id, f.made, f.kind, f.area, f.product, f.version, f.platform, substr(f.text, 1, 220) text, f.status, f.priority, f.tags, f.contact != '' AND f.made > ${Date.now() - REACH} contact, f.error != '' error, f.issue, f.lead, f.request, (SELECT count(*) FROM feedback_files p WHERE p.feedback = f.id) pictures, (SELECT count(*) FROM feedback d WHERE d.lead = f.id) again FROM feedback f${w.length ? ' WHERE ' + w.join(' AND ') : ''} ORDER BY ${order} LIMIT ${LIST + 1} OFFSET ${from}`).bind(...v));
   return { items: l.slice(0, LIST), next: l.length > LIST ? from + LIST : null };
 }
 
@@ -24,7 +26,7 @@ export async function one(env, key) {
   const head = f.lead || f.id, brief = 'id, made, status, product, version, substr(text, 1, 160) text';
   const [near, notes, pictures, group, others, wish] = await db.batch([db.prepare("SELECT count(*) n FROM feedback WHERE source = ? AND source != '' AND id != ?").bind(f.source, key), db.prepare('SELECT n, at, who, kind, text FROM notes WHERE feedback = ? ORDER BY n').bind(key), db.prepare('SELECT n, type, width, height, length(data) bytes FROM feedback_files WHERE feedback = ? ORDER BY n').bind(key),
     db.prepare(`SELECT ${brief}, lead FROM feedback WHERE (id = ?1 OR lead = ?1) AND id != ?2 ORDER BY made LIMIT 100`).bind(head, key), db.prepare(`SELECT ${brief}, error FROM feedback WHERE lead = '' AND id != ?1 AND kind = ?2 AND status != 'spam' ORDER BY made DESC LIMIT 400`).bind(head, f.kind), db.prepare('SELECT id, title, state FROM requests WHERE id = ?').bind(f.request)]);
-  delete f.source; const like = others.results.map((o) => ({ ...o, like: Math.round(alikeness(f, o) * 100) })).filter((o) => o.like >= 34).sort((a, b) => b.like - a.like).slice(0, 5).map(({ error, ...o }) => o);
+  delete f.source; if (f.made <= Date.now() - REACH) f.contact = ''; const like = others.results.map((o) => ({ ...o, like: Math.round(alikeness(f, o) * 100) })).filter((o) => o.like >= 34).sort((a, b) => b.like - a.like).slice(0, 5).map(({ error, ...o }) => o);
   return { ...f, about: JSON.parse(f.about), sameSource: near.results[0].n, notes: notes.results, pictures: pictures.results, group: group.results, like, wish: wish.results[0] || null };
 }
 
@@ -53,7 +55,7 @@ export async function flood(env, key, now = Date.now()) { const f = await env.DB
 export async function note(env, key, v, who, now = Date.now()) { const text = words(v.text, 4000, true), kind = oneOf(v.kind || 'note', ['note', 'resolution'], 'The kind'); if (!text) throw new Refuse(400, 'invalid', 'Write the note first.'); const r = await env.DB.prepare('INSERT INTO notes (feedback, at, who, kind, text) SELECT id, ?2, ?3, ?4, ?5 FROM feedback WHERE id = ?1 RETURNING n').bind(key, now, who, kind, text).first(); if (!r) throw gone(); return kind; }
 export { drop };
 
-export const wishes = async (env) => all(env.DB.prepare(`SELECT r.*, count(f.id) asked, sum(f.contact != '') reach, max(f.made) last FROM requests r LEFT JOIN feedback f ON f.request = r.id AND f.status != 'spam' GROUP BY r.id ORDER BY asked DESC, r.changed DESC LIMIT 200`));
+export const wishes = async (env) => all(env.DB.prepare(`SELECT r.*, count(f.id) asked, sum(f.contact != '' AND f.made > ${Date.now() - REACH}) reach, max(f.made) last FROM requests r LEFT JOIN feedback f ON f.request = r.id AND f.status != 'spam' GROUP BY r.id ORDER BY asked DESC, r.changed DESC LIMIT 200`));
 export async function wish(env, v, now = Date.now()) {
   const title = words(v.title, 120); if (title.length < 3) throw new Refuse(400, 'invalid', 'Give it a name.'); const n = id(8), from = v.from === undefined ? null : some(v.from);
   await env.DB.prepare('INSERT INTO requests (id, title, text, made, changed) VALUES (?, ?, ?, ?, ?)').bind(n, title, words(v.text, 2000, true), now, now).run(); if (from) await change(env, from, { request: n }, now); return n;

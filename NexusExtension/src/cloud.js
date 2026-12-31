@@ -121,12 +121,24 @@ ready.then(async () => { if (await heldAccount()) { await cloudAlarm(true); clou
 
 // ---------- feedback, and what others published. Neither needs an account; only publishing does.
 const FEEDBACK = 'nx:feedback';
+/** A message that was not sent yet, one for each account, for a month. Nothing of it leaves before Send. It is in no backup: once sent or emptied it is gone. */
+const DRAFT = (scope) => 'nx:draft:' + scope, DRAFT_DAYS = 30;
+/** Whose feedback a page means: its own account, if the school stands by it. '' where there never was one, null where it cannot be told. */
+async function feedbackOf(as, sender) {
+  const open = await currentScope(); if (whoAsks(sender) === 'own') return typeof as === 'string' ? standOf(sender) : open ? null : '';
+  const f = await admitted(sender); if (!f || !f.userId) return null; const s = await standing(sender, f.userId); return s && s === open ? s : null;
+}
+const draftOf = (v) => (v && typeof v === 'object' ? { kind: words(v.kind, 20), area: words(v.area, 20), text: words(v.text, 5000, true), contact: words(v.contact, 120), more: v.more === true, id: /^[a-f0-9]{32}$/.test(v.id) ? v.id : '', receipt: /^[A-Za-z0-9_-]{43}$/.test(v.receipt) ? v.receipt : '', same: words(v.same, 12000) } : null);
 Object.assign(handlers, {
   /** Sends what the student wrote, and what they saw listed under it, nothing else. Sent twice (a lost answer), it is still one. */
-  async nxFeedback({ action, item, id }, sender) {
-    const base = await NexusService.feedback(area), all = async () => (await NexusVault.get(FEEDBACK, area)) || [], whose = (await currentScope()) || '', own = (x) => (x.scope || '') === whose;
+  async nxFeedback({ action, item, id, as }, sender) {
+    const base = await NexusService.feedback(area), all = async () => (await NexusVault.get(FEEDBACK, area)) || [], whose = await feedbackOf(as, sender), known = whose !== null, own = (x) => known && (x.scope || '') === whose;
     // Two students may share a browser: each sees only what was sent while their own account was the one here.
-    const mine = async () => (await all()).filter(own), keep = async (l) => NexusVault.set(FEEDBACK, [...l.slice(0, 40), ...(await all()).filter((x) => !own(x))].slice(0, 200));
+    const mine = async () => (await all()).filter(own), keep = async (l) => NexusVault.set(FEEDBACK, [...l.slice(0, 40), ...(await all()).filter((x) => !own(x))].slice(0, 200)), draft = DRAFT(whose);
+    // Nobody knows whose page this is: it can be sent, and nothing of it is kept where the next student might find it.
+    if (action === 'draft' && !known) return { ok: true, draft: null }; if (action === 'keep' && !known) return { ok: true, kept: false };
+    if (action === 'draft') { const v = (await area.get(draft))[draft]; if (v && !(Date.now() - v.at < DRAFT_DAYS * 86400000)) { await area.remove(draft); return { ok: true, draft: null }; } return { ok: true, draft: v ? draftOf(v.d) : null }; }
+    if (action === 'keep') { const d = draftOf(item); if (d && (d.text.trim() || d.contact)) await area.set({ [draft]: { at: Date.now(), d } }); else await area.remove(draft); return { ok: true }; }
     if (action === 'list') return { ok: true, open: !!base, items: sender.tab && !(sender.url || '').startsWith(chrome.runtime.getURL('')) ? [] : (await mine()).map(({ receipt, scope, ...x }) => x) };
     // What the people who make Nexus want everybody to know. Asked only when the student asks what became of their feedback.
     if (action === 'notices') { try { const r = base ? await NexusService.call(base, '/v1/status') : {}; return { ok: true, items: (r.notices || []).filter((n) => !n.products.length || n.products.includes('extension')).map((n) => ({ title: words(n.title, 120), text: words(n.text, 600) })) }; } catch (_) { return { ok: true, items: [] }; } }
@@ -134,8 +146,10 @@ Object.assign(handlers, {
     try {
       if (action === 'send') {
         // Only what the form has a place for, each cleaned once more: whatever else a page might hand over stays here.
-        const v = item || {}, clean = (t, n) => NexusScrub.personal(NexusScrub.scrub(words(t, 5000))).slice(0, n), said = { id: v.id, receipt: v.receipt, kind: words(v.kind, 20), area: words(v.area, 20), text: clean(v.text, 5000), contact: words(v.contact, 120), platform: clean(v.platform, 60), error: clean(v.error, 300), pictures: Array.isArray(v.pictures) ? v.pictures.slice(0, 3) : [], about: Object.fromEntries(Object.entries(v.about || {}).slice(0, 10).map(([k, x]) => [k, clean(x, 60)])) };
-        const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...said, product: 'extension', version: chrome.runtime.getManifest().version }, wait: 60000 });
+        const v = item || {}, clean = (t, n) => NexusScrub.personal(NexusScrub.scrub(words(t, 5000))).slice(0, n), said = { id: v.id, receipt: v.receipt, kind: words(v.kind, 20), area: words(v.area, 20), text: clean(v.text, 5000), contact: words(v.contact, 120), platform: clean(v.platform, 60), error: clean(v.error, 300), about: Object.fromEntries(Object.entries(v.about || {}).slice(0, 10).map(([k, x]) => [k, clean(x, 60)])) };
+        const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...said, product: 'extension', version: chrome.runtime.getManifest().version }, wait: 30000 });
+        if (!known) return { ok: true, id: r.id, kept: false };
+        await area.remove(draft);
         await keep([{ scope: whose, id: r.id, receipt: r.receipt, kind: said.kind, text: words(said.text, 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
       }
       const one = (await mine()).find((x) => x.id === id);
