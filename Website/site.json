@@ -1,8 +1,8 @@
 {
   "_": "What changes when the site opens. Empty means: not there, and no page speaks of it. address: https://… of the site itself. feedback: https://… where the feedback form sends (Cloud/). service: https://…/ of the whole Nexus service, with accounts and the community; it stays empty until those open. store: the listing in the Chrome Web Store; until then the site says that Nexus is not out. turnstile: Cloudflare's public site key for the feedback form.",
-  "address": "",
+  "address": "https://nexus-for-school.pages.dev",
   "feedback": "https://nexus-api.nexusdesk-dev.workers.dev",
   "service": "",
   "store": "",
-  "turnstile": ""
+  "turnstile": "0x4AAAAAAHLF_vQWp-sIm6Py"
 }

@@ -1,6 +1,6 @@
 # Opening feedback and the dashboard
 
-For the owner, in this order. Done so far (2026-12-31): the empty database of step 3. Nothing is deployed, nothing bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
+For the owner, in this order. Done so far (2026-12-31): the website's project and its Turnstile widget (step 2), the database and its tables (step 3), the command line signed in. Nothing is deployed, nothing bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
 
 Two Workers on Cloudflare, one database, one website. **The two addresses are fixed before the store upload,** because the extension carries the first one:
 
@@ -8,7 +8,7 @@ Two Workers on Cloudflare, one database, one website. **The two addresses are fi
 |---|---|
 | Feedback service `nexus-api` | `https://nexus-api.nexusdesk-dev.workers.dev` |
 | Dashboard `nexus-admin` | `https://nexus-admin.nexusdesk-dev.workers.dev` |
-| Website | chosen in step 2 |
+| Website | `https://nexus-for-school.pages.dev` |
 
 A domain of your own instead: say so before the upload. Then the address changes in `NexusExtension/src/core/service.js`, `store/manifest.json`, `Website/site.json` and `Cloud/admin/wrangler.jsonc`, and the store package is built again. Renaming the account's `nexusdesk-dev` later breaks feedback in every installed copy. **Some school networks block all of `workers.dev`;** there Send says that the service could not be reached, and the student can try from another network. A domain of your own is blocked less often: "A domain later" below.
 
