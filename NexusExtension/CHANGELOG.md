@@ -4,7 +4,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, release candidate of 2026-12-31: Nexus for School (not submitted, not published)
 
-PACKAGES
+From commit `7a4b1ae`, in `beta-builds/2026-12-31-7a4b1ae/`. Same source, manifest key kept in the beta and absent in the store's.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,589,288 bytes, SHA-256 `0bb94cb8127f26fe23d580fa4e5ce7f9066a2d610dd002aaef545630c1cf5667`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,601,555 bytes, SHA-256 `1460ae1bb84861e8ce337a0570f0da0cf194c95fe0282b31427d50b81dcbaa2a`
+
 Checked: all page suites (`sync` 285, `core` 626, `ui` 394, `page` 193, `look` 178, `schedule` 122, `parser` 67, `cal` 49). On the store's package in a real Chrome: a hostile page and two students (43), first start (23), backups (12), arranging Home (21), a whole visit (63), and the move from the beta `2026-12-31-e62f9ff` with every value compared (19). On the beta: the upgrade from the same package (39), the boundary (43), grades, history, links, and the service on this computer (40). The website and its demo (25). Not checked: a real school's page, the store's dashboard, upgrades from older packages, Desk and the phone.
 
 - **Its name is Nexus for School.** The beta says "Nexus for School (beta)" in Chrome. Inside it is still Nexus.
