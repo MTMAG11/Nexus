@@ -1,6 +1,6 @@
 # Opening feedback and the dashboard
 
-For the owner, in this order. Nothing here has been done: no sign-in, no deployment, no purchase. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
+For the owner, in this order. Done so far (2026-12-31): the empty database of step 3. Nothing is deployed, nothing bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
 
 Two Workers on Cloudflare, one database, one website. **The two addresses are fixed before the store upload,** because the extension carries the first one:
 
@@ -30,7 +30,7 @@ In the United States, since students write into it:
 ```bash
 npx wrangler d1 create nexus --jurisdiction us
 ```
-Its number goes into the `production` part of `api/wrangler.jsonc` and `admin/wrangler.jsonc`. Then the tables:
+Made on 2026-12-31, empty; its number is written in. Its number goes into the `production` part of `api/wrangler.jsonc` and `admin/wrangler.jsonc`. Then the tables:
 ```bash
 npx wrangler d1 migrations apply nexus --remote -c api/wrangler.jsonc --env production
 ```

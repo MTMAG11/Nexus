@@ -17,7 +17,7 @@
     "production": {
       "name": "nexus-api", "workers_dev": true,
       "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "SITE_ORIGINS": "", "PICTURES": "off", "FEEDBACK_A_DAY": "1000", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
-      "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "fc9dd3dd-1e04-4859-adaf-c7c18f6a46c5", "migrations_dir": "../migrations" }],
       "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] }, "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } }, { "name": "FILES", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } }, { "name": "SOURCE", "namespace_id": "2003", "simple": { "limit": 1200, "period": 60 } }],
       "triggers": { "crons": ["17 9 * * *"] }
