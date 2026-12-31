@@ -57,11 +57,15 @@ def policy_html():
     return '\n'.join(out)
 STORE = SITE['store']
 if STORE and not re.fullmatch(r'https://chromewebstore\.google\.com/detail/[a-z0-9-]+/[a-p]{32}', STORE): sys.exit('store: the address of the listing')
+# Arrows drawn by hand, as lines, so that they can draw themselves when they come into view (style.css). They only point; nothing is said by them alone.
+ARROWS = {'left': ('0 0 120 60', 'M114 12C92 2 66 6 58 22s18 22 16 6S38 14 12 40', 'M30 38 12 40l4-18'), 'down': ('0 0 70 90', 'M12 6c34-2 48 14 38 28S18 40 24 26s34 10 20 54', 'M30 66l14 14 12-16'), 'next': ('0 0 90 40', 'M4 26C26 6 52 6 82 20', 'M66 10l16 10-14 14')}
+def arrow(n): box, line, head = ARROWS[n]; return f'<svg class="arrow {n}" viewBox="{box}" aria-hidden="true" focusable="false"><path pathLength="1" d="{line}"/><path pathLength="1" d="{head}"/></svg>'
 def either(t, word, on): return re.sub(r'<!--%s-->((?:(?!<!--).)*)(?:<!--without-->((?:(?!<!--).)*))?<!--end-->' % word, lambda m: m.group(1) if on else m.group(2) or '', t, flags=re.S)
 def chosen(t): return serviced(either(either(t, 'store', STORE), 'feedback', FEEDBACK).replace('"STORE"', f'"{STORE}"').replace('\nPOLICY\n', '\n' + policy_html() + '\n'))
 def serviced(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--end-->', lambda m: m.group(1) if SERVICE else m.group(2) or '', t, flags=re.S)
 def page(name):
     t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
+    body = re.sub('ARROW-([a-z]+)', lambda m: arrow(m.group(1)), body)
     menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; at = FEEDBACK if name == 'feedback' else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
     foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
     head = (f'<link rel="canonical" href="{SITE["address"]}/{"" if name == "index" else name + ".html"}"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(about)}"><meta property="og:image" content="{SITE["address"]}/images/icon.png">' if SITE['address'] else '') + (f'<meta name="nexus-service" content="{at}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')

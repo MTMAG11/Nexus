@@ -19,6 +19,8 @@
     function workspace() {
       let drawn = false, over = null, tried = '', from = !!start.from;
       const frameHash = (view, params) => { if (root.location && /^chrome-extension:|^safari-web-extension:/.test(root.location.protocol)) try { root.history.replaceState(null, '', root.NexusKit.formatHash(view, params)); } catch (_) { /* its address is a convenience */ } };
+      // What lies over the page: the side bar outside steps behind it. Told whenever something opens or closes, since closing a window draws nothing anew.
+      const tell = () => { const has = (q) => (styleTarget || doc).querySelector(q), now = has('.mk:not(.bye)') ? 'studio' : has('.modalback,.palette') ? 'dialog' : ''; if (now !== over) { over = now; said('over', { over }); } };
       const app = root.NexusApp.mount({
         doc, host, styleTarget, env: 'page', ...(stand ? { proven, held } : {}), chrome: 'flow', onboarding: false, send: ask, area, confirm, view: start.view || 'home', params: start.params || {},
         identity: () => who, userId: () => who.userId, scroller: styleTarget ? null : doc.scrollingElement || doc.documentElement,
@@ -29,14 +31,14 @@
         onTry: (theme, ctx, settings) => { const now = JSON.stringify([theme, settings]); if (now === tried || (!tried && !theme)) return; tried = now; said('try', { theme, tried: settings }); },
         refreshButton: (ctx, k) => k.btn('Refresh', () => ask({ type: 'nxRefresh' })),
         afterDraw: () => {
-          const has = (q) => (styleTarget || doc).querySelector(q), now = has('.mk:not(.bye)') ? 'studio' : has('.modalback,.palette') ? 'dialog' : '';
-          if (now !== over) { over = now; said('over', { over }); }
+          tell();
           if (!drawn) { drawn = true; said('drawn'); }
         },
       });
       frameHash(app.state.view, app.state.params); redraw = () => app.reload(); resumed = () => app.resume();
+      const watch = new doc.defaultView.MutationObserver(tell); watch.observe(host, { childList: true });
       life.listen(doc, 'keydown', (e) => { if (e.isTrusted !== false && (e.key || '').toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !styleTarget) { e.preventDefault(); said('palette'); } });
-      return { app, on: { go: (m) => { from = from || !!m.from; frameHash(m.view, m.params); app.act.go(m.view, m.params || {}, false, true); }, customize: () => app.customize() }, destroy: () => app.destroy() };
+      return { app, on: { go: (m) => { from = from || !!m.from; frameHash(m.view, m.params); app.act.go(m.view, m.params || {}, false, true); }, customize: () => app.customize() }, destroy: () => { watch.disconnect(); app.destroy(); } };
     }
 
     /** Reads what is kept and draws; again whenever it changes, but never while somebody is typing. */

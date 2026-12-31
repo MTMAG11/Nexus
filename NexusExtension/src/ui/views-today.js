@@ -400,7 +400,7 @@
     // With nothing across the top the side column begins beside the headline, so no row is spent on the headline alone.
     const calm = top.length === 1 && top[0].classList.contains('away'), level = (!top.length || calm) && wide.length && narrow.length;
     const bare = !wide.length && !narrow.length && !top.length;
-    return h('div', { class: 'today', 'data-nx-side': d.side, 'data-nx-form': d.form, style: { '--sun': sunAt(ctx) } }, root.NexusViewsSettings.whatsNew(ctx, k), level ? null : head, top.length && !level ? h('div', { class: 'toprow' }, top) : null, columns(h, level ? [head, ...top, ...wide] : wide, narrow, d.flip),
+    return h('div', { class: 'today', 'data-nx-side': d.side, 'data-nx-form': d.form, style: { '--sun': sunAt(ctx) } }, root.NexusViewsSettings.answered(ctx, k), root.NexusViewsSettings.whatsNew(ctx, k), level ? null : head, top.length && !level ? h('div', { class: 'toprow' }, top) : null, columns(h, level ? [head, ...top, ...wide] : wide, narrow, d.flip),
       bare && !ctx.restricted ? h('div', { class: 'bare' }, h('p', { class: 'muted' }, 'Your Home is empty, and that’s fine. Everything is still in the side bar.'), btn('Bring the parts back', () => ctx.act.settings({ dashboard: root.NexusSettings.homePatch(ctx.settings, 'recommended') }), { kind: 'quiet' })) : null);
   }
 

@@ -143,6 +143,12 @@ Object.assign(handlers, {
     // What the people who make Nexus want everybody to know. Asked only when the student asks what became of their feedback.
     if (action === 'notices') { try { const r = base ? await NexusService.call(base, '/v1/status') : {}; return { ok: true, items: (r.notices || []).filter((n) => !n.products.length || n.products.includes('extension')).map((n) => ({ title: words(n.title, 120), text: words(n.text, 600) })) }; } catch (_) { return { ok: true, items: [] }; } }
     if (!base) return { ok: false, error: 'Feedback cannot be sent from here yet.' };
+    /** Asks the service how these stand, and notes it in the list as it is by then: something may have been sent meanwhile. */
+    const look = async (some) => {
+      const news = new Map(); let trouble = null;
+      for (const x of some.slice(0, 10)) { if (['done', 'declined', 'gone'].includes(x.status) && x.reply) continue; try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); news.set(x.id, { status: words(r.status, 20), reply: words(r.reply, 2000), asked: Date.now() }); } catch (e) { if (e.status !== 404) { trouble = e; break; } news.set(x.id, { status: 'gone', asked: Date.now() }); } }
+      if (news.size) await keep((await mine()).map((x) => (news.has(x.id) ? { ...x, ...news.get(x.id) } : x))); if (trouble && action === 'check') throw trouble; return mine();
+    };
     try {
       if (action === 'send') {
         // Only what the form has a place for, each cleaned once more: whatever else a page might hand over stays here.
@@ -153,7 +159,10 @@ Object.assign(handlers, {
         await keep([{ scope: whose, id: r.id, receipt: r.receipt, kind: said.kind, text: words(said.text, 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
       }
       const one = (await mine()).find((x) => x.id === id);
-      if (action === 'check') { const l = await mine(); for (const x of l.slice(0, 10)) { if (['done', 'declined', 'gone'].includes(x.status) && x.reply) continue; try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); x.status = words(r.status, 20); x.reply = words(r.reply, 2000); } catch (e) { if (e.status !== 404) throw e; x.status = 'gone'; } } await keep(l); return { ok: true, items: l.map(({ receipt, scope, ...x }) => x) }; }
+      if (action === 'check') { const l = await look(await mine()); return { ok: true, items: l.map(({ receipt, scope, ...x }) => x) }; }
+      // For Home: whether there is an answer the student has not seen. Only somebody who sent something and waits for an answer asks, and at most every quarter of an hour.
+      if (action === 'replies') { const l = await look((await mine()).filter((x) => Date.now() - (x.asked || 0) > 900000 && Date.now() - x.at < 180 * 86400000)); return { ok: true, items: l.filter((x) => x.reply && x.read !== x.reply).map(({ id, text, reply }) => ({ id, text, reply })) }; }
+      if (action === 'read' && one) { await keep((await mine()).map((x) => (x.id === id ? { ...x, read: x.reply } : x))); return { ok: true }; }
       if (action === 'takeBack' && one) { await NexusService.call(base, '/v1/feedback/' + id, { method: 'DELETE', headers: { authorization: 'Receipt ' + one.receipt } }).catch((e) => { if (e.status !== 404) throw e; }); await keep((await mine()).filter((x) => x.id !== id)); return { ok: true }; }
     } catch (e) { return { ok: false, error: e.message, code: e.code }; }
     return { ok: false, error: 'Unknown request.' };

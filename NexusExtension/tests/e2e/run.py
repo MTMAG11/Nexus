@@ -236,6 +236,7 @@ try:
     c.shot(s, OUT + '/e2e-6-assignments.png')
     check('rail: Feedback opens the form', rail('Feedback') and (time.sleep(2) or True) and c.ev(s, "!!document.getElementById('nexus-ext-workspace').shadowRoot.querySelector('.modal textarea')")); c.shot(s, OUT + '/e2e-6b-feedback.png')
     c.ev(s, "(()=>{const b=[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('.modal button')].find(x=>/^(Cancel|Close)$/.test(x.textContent.trim()||x.getAttribute('aria-label')));if(b)b.click()})()"); time.sleep(.5)
+    check('Cancel brings the side bar back at once', c.ev(s, "!document.documentElement.hasAttribute('data-nexus-over')") and not c.ev(s, "!!document.getElementById('nexus-ext-workspace').shadowRoot.querySelector('.modal')"))
     # original
     check('Appearance: Show original restores Schoology exactly', c.ev(s, "location.hash='#nexus/settings?'+encodeURIComponent(JSON.stringify({tab:'appearance'})),1") and (time.sleep(2.5) or True) and c.ev(s, "(()=>{const b=[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('button')].find(x=>x.textContent.trim()==='Show original Schoology');if(!b)return false;b.click();return true})()") and (time.sleep(1.5) or True) and json.loads(parts(s)) == ['nexus-ext-pill'] and c.ev(s, "document.querySelectorAll('[data-nx-hidden]').length") == 0 and c.ev(s, "!document.documentElement.hasAttribute('data-nexus-mode')"))
     # popup truth after original: popup is a normal tab here, so ask page controller directly

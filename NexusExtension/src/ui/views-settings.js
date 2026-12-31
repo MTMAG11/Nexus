@@ -86,7 +86,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
-    ['1.5.0, December 31, 2026', ['Found a bug or have an idea? Press Feedback in the side bar. The form shows everything that goes along, and the answer appears there too.', 'A safer Nexus: on Schoology, your work, notes and grades are now shown where the page itself cannot look.', 'A complete backup can be locked with a password. Your older backups still open.', 'Signing out of Schoology closes Nexus in every tab.', 'If your school does not say who is signed in, Nexus waits and shows nothing until it does.'], '2026-12-31'],
+    ['1.5.0, December 31, 2026', ['Found a bug or have an idea? Press Feedback in the side bar. The form shows everything that goes along, and the answer appears at the top of Home.', 'A safer Nexus: on Schoology, your work, notes and grades are now shown where the page itself cannot look.', 'A complete backup can be locked with a password. Your older backups still open.', 'Signing out of Schoology closes Nexus in every tab.', 'If your school does not say who is signed in, Nexus waits and shows nothing until it does.'], '2026-12-31'],
     ['1.5.0, December 30, 2026', ['A new collection of moving covers: eight woodblock prints by Hokusai and Hiroshige, with two themes made for them, Floating World and Moonlit Road.', 'Home shows your progress: a ring for each class, for a week, two weeks or a month, with confetti when you finish something. Turn either off with the ⋯ beside it.', 'The to-do list has cards, a Done tab and Add task, for things that are not on Schoology.', 'Your own tasks now travel to Nexus Desk and your phone, and theirs come here.', 'Gardens, Hanami and the other garden themes have their own covers again.', 'Customize always opens Studio. Choosing a cover collection now offers to use it for every class, and keeps the pictures you uploaded.', 'Version numbers start again at 1.5.0 for the beta. This is newer than 1.7.0, and everything you saved is still here.'], '2026-12-30'],
     ['1.7.0 (earlier beta)', ['Finished something? Press the circle beside it. It leaves the list, the next thing moves up, and Undo waits in the message. This is your own mark: nothing is sent to Schoology.', 'Studio has more room: themes fill the whole column, their descriptions can be read, and collections are chosen from a list. Saving, sharing and your earlier looks are under Save or share.', 'Point at any part of your page while customizing and it says what it is. Press it to change it.', 'Past work that Schoology never confirmed can be marked done all at once, in Assignments under Check status.']],
     ['1.6.1 (earlier beta)', ['The side bar no longer covers Studio, or lies in front of a dialog.']],
@@ -188,6 +188,17 @@
       h('span', {}, h('strong', {}, 'What’s new in Nexus: '), first[1][0]),
       btn('See everything', () => { ctx.act.settings({ seenVersion: v }); ctx.act.go('settings', { tab: 'about' }); }, { kind: 'quiet' }),
       btn('Dismiss', () => ctx.act.settings({ seenVersion: v }), { kind: 'quiet' }));
+  }
+
+  /** An answer to the student's own feedback, where What's new stands, until they say they have seen it. Home asks for it once in a while; nobody who sent nothing asks anything. */
+  function answered(ctx, k) {
+    if (!ctx.scope || !ctx.settings.onboarded || !root.NexusViewsService) return null;
+    const { h, btn } = k, now = ctx.ui.replies && ctx.ui.replies.scope === ctx.scope ? ctx.ui.replies : (ctx.ui.replies = { scope: ctx.scope, at: 0, items: [] });
+    if (Date.now() - now.at > 300000) { now.at = Date.now(); Promise.resolve(ctx.act.service('nxFeedback', { action: 'replies' })).then((r) => { if (!r || !r.ok || ctx.ui.replies !== now) return; const was = now.items.map((x) => x.id).join(); now.items = r.items || []; if (now.items.map((x) => x.id).join() !== was) ctx.act.rerender(); }).catch(() => {}); }
+    const x = now.items[0]; if (!x) return null;
+    return h('div', { class: 'newline reply', role: 'region', 'aria-label': 'An answer to your feedback' }, k.ico('chat', 20),
+      h('span', {}, h('strong', {}, 'We answered your feedback: '), x.reply, h('small', { class: 'muted' }, 'You wrote: ' + x.text)),
+      btn('Got it', () => { now.items = now.items.filter((y) => y !== x); ctx.act.service('nxFeedback', { action: 'read', id: x.id }); ctx.act.rerender(); }, { kind: 'quiet' }));
   }
 
   /** Version, browser and which features are on. No names, grades, courses, notes, account ids or addresses. */
@@ -714,5 +725,5 @@
               step === 0 && !yes ? btn('Agree and continue', () => agree(ctx, { onboardingStep: 1, ...firstLook(ctx), features: { gradeHistory: true } }), { kind: 'primary' }) : step < STEPS - 1 ? btn('Next', () => go(step + 1), { kind: 'primary' }) : btn('Finish', finish, { kind: 'primary' }))))));
   }
 
-  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, MODE_INFO, whatsNew, diagnostics, CHANGES, version: versionName, newsId };
+  root.NexusViewsSettings = { settings, onboarding, clashNote, askToRead, MODE_INFO, whatsNew, answered, diagnostics, CHANGES, version: versionName, newsId };
 })(globalThis);

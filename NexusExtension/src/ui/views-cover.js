@@ -149,7 +149,7 @@
       paste: fromClipboard, keydown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(ctx); } },
       dragover: (e) => { e.preventDefault(); zone.classList.add('over'); }, dragleave: (e) => { if (!modal.contains(e.relatedTarget)) zone.classList.remove('over'); },
       drop: (e) => { e.preventDefault(); zone.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFile(ctx, f); } } },
-      h('div', { class: 'row between' }, h('h2', {}, 'Course cover'), btn(ico('close', 16), () => close(ctx), { kind: 'quiet', aria: 'Close without saving' })),
+      h('div', { class: 'row between' }, h('h2', {}, 'Course cover'), h('span', { class: 'grow' }), btn('Change all covers at once', () => { close(ctx); root.NexusViewsMake.open(ctx, 'covers'); }, { kind: 'quiet' }), btn(ico('close', 16), () => close(ctx), { kind: 'quiet', aria: 'Close without saving' })),
       h('div', { class: 'coveredit' },
         L.library(ctx, k, { key: 'coverLib', scrolls: true, selected: chosen, onOwn: (p) => choose({ kind: 'picture', id: p.id, src: p.url }), onRemote: (item) => { d.urlInput = item.url; checkLink(ctx); }, onPick: (id) => choose({ kind: 'library', id }) }),
         h('div', { class: 'cside' }, preview, controls, h('div', { class: 'stack cown' }, fileInput, zone, urlRow, consent))),

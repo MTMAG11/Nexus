@@ -27,7 +27,7 @@ Nexus talks to your school's Schoology over an encrypted connection. Something l
 - **Pictures from the internet.** When you use a web address as a course picture, your browser loads it from that website, which can then see your internet address. Nexus tells it nothing about you or your school. This is off until you allow it.
 
 ## Feedback
-You can write to us in Nexus or on our website, without an account. Nothing is sent before you press Send.
+You can write to us in Nexus or on our website, without an account. Nothing is sent before you press Send. After that, Nexus asks our service now and then, while your Home is open, whether there is an answer.
 - **Always sent, and shown in the form:** your message, what it is about, the part of Nexus, the version, your browser and system with their versions, and the time. With a bug report from Nexus also the last error inside Nexus itself: its kind and the place in our program, nothing from your screen.
 - **Only if you add and tick it:** an email address for an answer, and how Nexus is set up (window size, scale, theme, animation, language).
 - **Never added by Nexus:** your name, school, account number, courses, grades, schoolwork or the pages you visited.

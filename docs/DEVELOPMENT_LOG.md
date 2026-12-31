@@ -1225,3 +1225,6 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Dashboard at launch:** passkeys only, decided by the owner on 2026-12-31. Cloudflare Access stays prepared and off. Documents only; the packages are unchanged.
 
 - **Side bar:** Feedback in the place of Original; "Show original Schoology" is in Settings, Appearance. Asked for by the owner.
+
+- **Owner's list of 2026-12-31:** the side bar comes back at once after Cancel in Feedback; an answer to feedback stands at the top of Home until "Got it"; a set of covers chosen for all classes dresses every class in one press (their own covers can be put back, uploads stay under Yours); Home and Courses fill a wide or far zoomed out window. Asked for by the owner; the result not yet seen by them.
+- **Website:** movement tied to scrolling, and arrows that draw themselves, in the style sheet alone. Nothing moves for somebody who asked for less motion. Not deployed: it waits for the owner's approval of the design.

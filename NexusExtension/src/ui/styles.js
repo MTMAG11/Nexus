@@ -44,7 +44,7 @@
 .nx .shell.nav-hidden{grid-template-columns:minmax(0,1fr)}.nx .shell.nav-hidden .main{padding-top:60px;margin:0 auto}.nx .shell.nav-hidden .side{position:fixed;left:0;top:0;bottom:0;width:92px;z-index:30;padding-top:60px;box-shadow:0 0 30px rgba(0,0,0,.35)}
 .nx .menutoggle{position:fixed;left:12px;top:12px;z-index:31}.nx .menutoggle.floating{position:static;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 .nx .newline{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;font-size:.9em;border:1px solid color-mix(in srgb,var(--nx-accent) 40%,var(--nx-border));background:color-mix(in srgb,var(--nx-accent) 9%,var(--nx-surface));border-radius:var(--rl);padding:6px 8px 6px 14px;margin-bottom:calc(14px*var(--s))}
-.nx .newline>span{flex:1 1 240px;min-width:0}
+.nx .newline>span{flex:1 1 240px;min-width:0}.nx .newline.reply{animation:nxsettle .42s cubic-bezier(.2,.8,.2,1)}.nx .newline.reply .ico{flex:none;color:var(--nx-accent)}.nx .newline.reply>span{white-space:pre-line;overflow-wrap:anywhere}.nx .newline.reply small{display:block}
 /* Workspace: the tools you keep */
 .nx .toolrow{display:flex;gap:13px;align-items:center;padding:calc(10px*var(--s)) 0;cursor:pointer}
 .nx .toolrow+.toolrow{border-top:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent)}
@@ -152,6 +152,8 @@
 
 .nx.flow{background:transparent}
 .nx .page{max-width:calc(var(--nx-content-w,1100px) + 180px);margin:0 auto;padding:calc(22px*var(--s)) calc(28px*var(--s)) calc(48px*var(--s))}
+/* A window wider than that, or a page zoomed far out: Home and Courses fill it, and pictures and side column grow with it. The chosen content width still counts: the wider it is, the less stays free at the sides. */
+.nx .page:has(.today,.cgrid){max-width:max(calc(var(--nx-content-w,1100px) + 180px),calc(100% - (1800px - var(--nx-content-w,1100px))*.25))}@media (min-width:1700px){.nx .page:has(.today,.cgrid){--grow:calc((100vw - 1700px)*.09)}.nx .page .cgrid{--w:calc(clamp(140px,calc(var(--nx-card-min,232px) - 32px),380px) + var(--grow)*1.8)}.nx .page .daycols{grid-template-columns:minmax(0,1fr) calc(var(--side,300px) + var(--grow))}.nx .page .daycols.flip{grid-template-columns:calc(var(--side,300px) + var(--grow)) minmax(0,1fr)}.nx .page .cgrid .cover{height:calc(var(--nx-cover-h,132px) + var(--grow))}}
 .nx .cgrid{--w:clamp(140px,calc(var(--nx-card-min,232px) - 32px),380px);display:grid;gap:calc(24px*var(--s)) calc(20px*var(--s));grid-template-columns:repeat(auto-fill,minmax(min(var(--w),100%),1fr))}
 .nx .ccard{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:var(--rl)}
 .nx .ccard.drop{outline:2px dashed var(--nx-accent);outline-offset:2px}
@@ -409,7 +411,7 @@
 @media (hover:none){.nx .cover .menubtn{opacity:1}}
 .nx .ccard .next{display:flex;gap:8px;justify-content:space-between;color:var(--nx-text-muted)}.nx .ccard .next a,.nx .ccard .next .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none}.nx .ccard .next a:hover{text-decoration:underline;color:var(--nx-text)}.nx .ccard .next .muted{flex:none}
 /* what you can do with a course shows when you reach for it */
-@media (hover:hover){.nx[data-nx-names=on] .today .cactions{position:absolute;left:6px;right:6px;top:calc(var(--nx-cover-h,132px) - 38px);margin:0;height:32px;justify-content:space-around;align-items:center;background:color-mix(in srgb,var(--nx-bg) 94%,transparent);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);opacity:0;transform:translateY(5px);transition:opacity .16s,transform .22s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){.nx[data-nx-names=on] .today .cactions{position:absolute;left:6px;right:6px;top:calc(var(--nx-cover-h,132px) + var(--grow,0px) - 38px);margin:0;height:32px;justify-content:space-around;align-items:center;background:color-mix(in srgb,var(--nx-bg) 94%,transparent);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);opacity:0;transform:translateY(5px);transition:opacity .16s,transform .22s cubic-bezier(.2,.8,.2,1)}
 .nx[data-nx-names=on] .today .ccard:hover .cactions,.nx[data-nx-names=on] .today .ccard:focus-within .cactions{opacity:1;transform:none}}
 /* A class is known by its color: its name, its tick, its count. What can be pressed looks it. */
 .nx .cgrid .cactions{flex-wrap:nowrap;gap:4px;margin:7px 0 0 -7px}.nx .cgrid .cactions a{position:relative;padding:6px 9px}.nx .cgrid .cactions a>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.nx .cgrid .cactions a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent)}.nx .cgrid .cactions .ico{width:18px;height:18px;transition:scale .16s}.nx .cgrid .cactions a:hover .ico{scale:1.14}
@@ -715,7 +717,7 @@
 .nx[data-nx-skin=terminal] .panel{padding:8px 12px}.nx[data-nx-skin=terminal] .wrow{gap:8px}.nx[data-nx-skin=terminal] .wrow .tick{width:3ch;flex:none;margin:0;box-shadow:none}.nx[data-nx-skin=terminal] .tick svg{display:none}.nx[data-nx-skin=terminal] .tick::before{position:static;transform:none}.nx[data-nx-skin=terminal] .rail .ritem[aria-current=page] svg{color:inherit}.nx[data-nx-skin=terminal] .btn.icon{width:auto}
 .nx[data-nx-skin=paper] .todo .sechead{margin-bottom:10px}
 /* ---------- choices: where a name stands, the shape of a cover, how the day is drawn */
-.nx[data-nx-names=on] .cgrid .cbody{position:absolute;left:8px;top:calc(var(--nx-cover-h,132px) - 8px);translate:0 -100%;max-width:calc(100% - 16px);padding:6px 11px 7px;background:var(--nx-bg);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);transition:opacity .15s;flex:none}.nx[data-nx-names=on] .cgrid .cbody :is(.next,p,.row){display:none}
+.nx[data-nx-names=on] .cgrid .cbody{position:absolute;left:8px;top:calc(var(--nx-cover-h,132px) + var(--grow,0px) - 8px);translate:0 -100%;max-width:calc(100% - 16px);padding:6px 11px 7px;background:var(--nx-bg);border-radius:max(calc(min(var(--rl),18px) - 4px),0px);transition:opacity .15s;flex:none}.nx[data-nx-names=on] .cgrid .cbody :is(.next,p,.row){display:none}
 @media (hover:hover){.nx[data-nx-names=on] .today .ccard:is(:hover,:focus-within) .cbody{opacity:0;pointer-events:none}}
 .nx[data-nx-names=boxed] .ccard{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);box-shadow:var(--shadow);overflow:hidden;transition:transform .16s,box-shadow .16s}.nx[data-nx-names=boxed] .ccard:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgba(0,0,0,.45)}
 .nx[data-nx-names=boxed] .ccard .cover{border-radius:0}.nx[data-nx-names=boxed] .ccard .cbody{padding:10px 13px 13px}.nx[data-nx-names=boxed] .ccard .cactions{margin-left:6px;margin-bottom:8px}.nx[data-nx-names=boxed] .cgrid .cactions{margin:0 6px 7px}
