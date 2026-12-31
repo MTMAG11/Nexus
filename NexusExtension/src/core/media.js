@@ -153,12 +153,14 @@
   const own = () => reading || (reading = (async () => {
     try {
       const man = root.chrome.runtime.getManifest(); if (!(man.web_accessible_resources || []).some((r) => (r.resources || []).includes('own/*'))) return;
-      for (const s of (await (await fetch(ownBase() + 'covers.json')).json()).sets) {
+      const kept = await (await fetch(ownBase() + 'covers.json')).json();
+      for (const s of kept.sets) {
         const m = /^own-([a-z0-9-]{1,30})$/.exec(s.id); if (!m) continue;
         const list = s.art.filter((a) => WORD.test(a.name) && ['gif', 'webp'].includes(a.file)).map((a) => ({ id: s.id + '-' + a.name, name: a.name, title: String(a.title).slice(0, 60), category: String(s.name).slice(0, 40), collection: s.id, tags: String(a.tags || ''), animated: true, own: ownBase() + m[1] + '/' + a.name, file: a.file, y: Math.max(0, Math.min(100, Number(a.y) || 50)) }));
         for (const a of list) if (!ART_ID.has(a.id)) { ART.unshift(a); ART_ID.set(a.id, a); }
         root.NexusWorlds.add(s.id, String(s.name).slice(0, 40), list.map((a) => a.id), s.then);
       }
+      for (const t of kept.themes || []) root.NexusThemes.addOwn(t);
     } catch (_) { /* no such folder here */ }
   })());
 

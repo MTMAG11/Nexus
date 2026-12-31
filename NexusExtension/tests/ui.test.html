@@ -938,7 +938,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     app.go('home'); await wait(250);
     const head = find('.pagehead .dateline').textContent, hasDay = new RegExp('\\b' + schoolDay + '\\b').test(head);
     const pip = all('.weekline .wk.today b').map((b) => Number(b.textContent));
-    app.go('calendar'); await wait(250);
+    app.go('calendar'); await wait(250); all('button').find((b) => b.textContent.trim() === 'Today').click(); await wait(150);      // it stays on the month looked at before, which is the real one
     const calToday = all('.cal [aria-current=date], .cal .today').map((e) => e.textContent).join(' ');
     check('travel ' + zone + ': heading, Next 7 days and the calendar agree on the school day', [hasDay, pip.length ? pip[0] === schoolDay : true, new RegExp('\\b' + schoolDay + '\\b').test(calToday)], [true, true, true]);
     const browserOff = -new Date(T).getTimezoneOffset() * 60000, zoneOff = NexusAssignments.zoneOffset(zone, T);

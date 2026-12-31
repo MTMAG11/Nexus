@@ -2,6 +2,10 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, after the version sent to the store (no package yet)
+
+- **Private themes:** the folder `own/` may hold themes beside its covers (`docs/own-covers.md`). They stand first in Studio › Themes, and in the popup. No package has the folder, so nobody else sees a difference.
+
 ## 1.5.0, sixth release candidate of 2026-12-31: the independent review's findings (not submitted, not published)
 
 From commit `a2a2262`, in `beta-builds/2026-12-31-a2a2262/`. It replaces the fifth candidate.

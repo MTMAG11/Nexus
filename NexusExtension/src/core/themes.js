@@ -230,6 +230,12 @@
     return out;
   }
 
+  /** A theme of one person on one computer, from the folder own/ (core/media.js, docs/own-covers.md). Checked like a file somebody imports. */
+  function addOwn(input) {
+    if (!U.isObject(input) || !/^own-[a-z0-9-]{1,30}$/.test(input.id) || BUILTIN.some((t) => t.id === input.id)) return;
+    const r = validate(input); if (r.ok) BUILTIN.push({ ...r.theme, builtin: true, own: true });
+  }
+
   const allThemes = (custom) => [...BUILTIN, ...(custom || [])];
 
   const builtin = (id) => BUILTIN.find((t) => t.id === id);
@@ -313,5 +319,5 @@
   /** The most custom themes kept (Contracts/theme-tokens.json: both products accept what the other sends). */
   const MAX_CUSTOM = 60;
 
-  root.NexusThemes = { about, LICENSES, KNOWS, CHOICES, choices, MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
+  root.NexusThemes = { addOwn, about, LICENSES, KNOWS, CHOICES, choices, MAX_CUSTOM, EXTRA_COLORS, FONT_NAMES, SKINS, TEXTURES, NUMBERS, BG_KINDS, PALETTES, builtin, tweaks, layer, COLOR_KEYS, FONTS, DENSITY, BUILTIN, allThemes, validate, warnings, contrast, normaliseColor, resolve, variables, cssText, exportTheme, importTheme };
 })(globalThis);

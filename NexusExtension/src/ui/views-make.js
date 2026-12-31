@@ -141,10 +141,10 @@
   const OFFERS = {
     themes: (ctx) => {
       const s = ctx.settings, own = s.customThemes, wear = (id) => ({ on: (c) => S().chosen(c) === id, do: (c) => setWorld(c, id) });
-      const one = (t) => { const set = W().familyOf(t), l = L().THEMES.find((x) => x[0] === t.id); return { key: t.id, theme: t.id, name: t.name, sub: l ? l[2] : families()[set].name, tags: `${l ? l[3] : ''} ${t.base} ${families()[set].name}`, dark: t.base === 'dark', group: set, pic: (c) => posterOf(c, t.id), ...wear(t.id) }; };
+      const one = (t) => { const set = W().familyOf(t), l = L().THEMES.find((x) => x[0] === t.id); return { key: t.id, theme: t.id, name: t.name, sub: l ? l[2] : t.own ? 'Only on this computer' : families()[set].name, tags: `${l ? l[3] : ''} ${t.base} ${families()[set].name}`, dark: t.base === 'dark', group: set, pic: (c) => posterOf(c, t.id), ...wear(t.id) }; };
       if (ctx.ui.make.from === 'community') return shared(ctx).map((x) => { const seen = (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {}, themeTweaks: {} }, c.prefersDark)); return { key: 'c:' + x.id, name: x.theme.name, sub: x.by && 'By ' + x.by, tags: `${x.tags} ${ctx.ui.make.q || ''}`, dark: x.theme.base === 'dark', pic: seen, on: () => false, now: () => true, do: (c) => root.NexusViewsService.theme(c, root.NexusKit.make(c.doc), x, seen(c), (y) => S().adopt(c, y.theme)) }; });
       if (ctx.ui.make.from === 'mine') return own.map((t) => ({ ...one(t), sub: !t.about ? '' : t.about.by ? 'By ' + t.about.by : t.about.from ? 'From ' + t.about.from : '' }));
-      const isLive = (x) => !!W().LIVE[x.covers]; return [...T().BUILTIN.filter(isLive).map(one), ...T().BUILTIN.filter((x) => !isLive(x)).map(one), { key: 'system', theme: 'system', name: 'Match my system', sub: 'Light by day, dark by night', tags: 'plain simple automatic', group: 'horizon', pic: (c) => posterOf(c, 'system'), ...wear('system') }];
+      const isLive = (x) => !!x.own || !!W().LIVE[x.covers]; return [...T().BUILTIN.filter(isLive).sort((a, b) => !!b.own - !!a.own).map(one), ...T().BUILTIN.filter((x) => !isLive(x)).map(one), { key: 'system', theme: 'system', name: 'Match my system', sub: 'Light by day, dark by night', tags: 'plain simple automatic', group: 'horizon', pic: (c) => posterOf(c, 'system'), ...wear('system') }];
     },
     colors: (ctx) => {
       const F = T().FONTS[now(ctx).headingFont], same = (a, b) => ['bg', 'accent', 'sidebar', 'text'].every((x) => !b[x] || a[x] === b[x]);

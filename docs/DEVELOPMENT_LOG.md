@@ -1242,3 +1242,9 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Found by trying the store package against the real service:** a report sent while no account was open lay in a list nobody sees later. It comes with its code now.
 - **Texts:** the pages opened last are named in the store listing and on the first screen; policy and Settings say the feedback list is encrypted. Analytics keeps new installs, active users, website visits and Cloudflare requests apart by name.
 - **Artwork:** every media file in the store package is the repository's own copy; the pixel pictures are matched to the drawing code. None of the owner's private pictures is inside.
+
+## 2027-01-01: submitted, and a private theme
+
+- **The owner submitted the extension to the Chrome Web Store.** Waiting for review.
+- **Private themes:** `own/covers.json` may hold `themes`, checked like imported ones (`NexusThemes.addOwn`). Seen in a real Chrome, with invented courses.
+- **Test:** the travel checks of the interface pinned the clock to December but left the calendar on the real month, so they failed from January on. They press Today now. The calendar itself was right.

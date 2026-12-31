@@ -4,7 +4,7 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.1, on `main`.
+Last updated: 2027-01-01, with extension 1.5.0 (beta, held at that number), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.1, on `main`.
 
 ## State
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobi
 - **Nothing is published, tagged or distributed.** The extension will be public before Desk and Mobile and without waiting for them. 1.5.0 is its beta; the public version and its date are the owner's to say.
 - **The extension stays 1.5.0** until the owner approves a public release (`versioning.md`). The numbers were counted again after 1.7.0, so 1.5.0 is the newest. Builds: `beta-builds/<date>-<commit>/`, made by `NexusExtension/scripts/archive.sh`.
 - **Newest package: `beta-builds/2026-12-31-a2a2262`,** beta and store ZIP, with `SUBMIT.md` (all that is entered in the store's dashboard) and the pictures beside it. It replaces every earlier one. An upgrade test starts from it.
-- **The Chrome Web Store is next (owner, 2026-12-31): "Nexus for School", 1.5.0, free, Education, public.** Everything that needs no owner is ready: `NexusExtension/store/release-checklist.md` says what is and what is left. Website, service and dashboard are live; nothing is uploaded or submitted. The owner submits, after an independent review.
+- **The Chrome Web Store is next (owner, 2026-12-31): "Nexus for School", 1.5.0, free, Education, public.** Everything that needs no owner is ready: `NexusExtension/store/release-checklist.md` says what is and what is left. Website, service and dashboard are live; **the owner submitted it for review by 2027-01-01** (the sixth candidate, from `a2a2262`, is what was prepared for it). Later work goes into a later upload; the version stays 1.5.0 until the owner says otherwise.
   One source, two packages: `scripts/package.sh` (beta, with the key, may connect to Desk) and `--store` (overlay `store/manifest.json`, `STORE` true in `util.js`: no key, no Desk, one address for feedback and none for the rest of the service). **Whatever is not open to the public yet has to hide behind `NexusUtil.STORE` or an address.** The store's ID is another one, so data moves by backup: `store/migration.md`, `tests/e2e/migrate.py`.
 - **New since the fifth candidate:** in the dashboard Analytics, a calmer inbox and a passkey for every tab (`Cloud/src/analytics.js`, `passkeys.js`, migration `0003_stats.sql`; live since 2026-12-31); in the extension Studio's own light or dark (`studioLook`: with the theme, light or dark; a shared theme carries its `base`) and private covers ([own-covers.md](../NexusExtension/docs/own-covers.md)).
 - **Feedback, after the second review (2026-12-31):** an answer belongs to one report; a group shares state and version only. `vault.js` seals every value; change a list there with `NexusVault.update`, never get and set. A report's code is `<id>.<receipt>`; it goes in the `Authorization` header only. The website and every report sent without an open account show it.
