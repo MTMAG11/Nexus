@@ -1235,3 +1235,10 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Studio** follows the theme's light or dark, or stays as chosen.
 - **Words:** README, settings, store listing and most sentences of the extension rewritten in the owner's plain voice, as on the website.
 - **Website:** prepared for search engines, with Google's verification file. Deployed.
+
+## 2026-12-31: the independent review's findings, sixth candidate
+
+- **Feedback:** answers are individual, receipts sealed, never dropped, changed in one step; a code for the website and for reports without an account. Service, dashboard and website deployed.
+- **Found by trying the store package against the real service:** a report sent while no account was open lay in a list nobody sees later. It comes with its code now.
+- **Texts:** the pages opened last are named in the store listing and on the first screen; policy and Settings say the feedback list is encrypted. Analytics keeps new installs, active users, website visits and Cloudflare requests apart by name.
+- **Artwork:** every media file in the store package is the repository's own copy; the pixel pictures are matched to the drawing code. None of the owner's private pictures is inside.

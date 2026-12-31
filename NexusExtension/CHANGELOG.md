@@ -2,8 +2,18 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## 1.5.0, since the fifth candidate (in the source only)
+## 1.5.0, sixth release candidate of 2026-12-31: the independent review's findings (not submitted, not published)
 
+From commit `a2a2262`, in `beta-builds/2026-12-31-a2a2262/`. It replaces the fifth candidate.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,609,088 bytes, SHA-256 `df7a128ec8d34e14232d6ed0bca12490630e445b1a7454f7b044314232e40de5`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,621,753 bytes, SHA-256 `01d91b1a958f1bb45667ff3fbea2b426352c59811eabbf44abac64c2faa66bea`
+
+Checked: the page suite (193), the interface (394), core (626), sync (285), the service (113); in a real Chrome a whole visit (65), the first run (23), parts of the page (27), a hostile page and two students (62), encryption (36), feedback from both forms to the dashboard (74), beta to store (19) and the upgrade from `2026-12-31-cc48c5b` with every value compared (39). The store package itself also sent two invented reports to the real service; both were found and deleted again.
+
+- **The feedback you sent** is encrypted in every build, with its answers and the codes that delete it. Older lists are taken over whole.
+- **No report is dropped from the list** any more, however long it is; the oldest go after two years, when the service has deleted them too. Two things at once no longer lose one of them.
+- **A code** comes with a report Nexus cannot keep in your list. With it you see the answer or delete the report on the website.
+- **The first screen, Settings and the store page** name the list of Schoology pages you opened last.
 - **Studio is light or dark with your theme**, or always the one you choose.
 
 ## 1.5.0, fifth release candidate of 2026-12-31: answers on Home, whole sets of covers (not submitted, not published)
