@@ -123,6 +123,8 @@ ready.then(async () => { if (await heldAccount()) { await cloudAlarm(true); clou
 const FEEDBACK = 'nx:feedback';
 /** A message that was not sent yet, one for each account, for a month. Nothing of it leaves before Send. It is in no backup: once sent or emptied it is gone. */
 const DRAFT = (scope) => 'nx:draft:' + scope, DRAFT_DAYS = 30;
+/** The service deletes a report two years after it was sent. Until then its receipt is the only thing that can take it back, so none is dropped before. */
+const REPORT_LIFE = 731 * 86400000;
 /** Whose feedback a page means: its own account, if the school stands by it. '' where there never was one, null where it cannot be told. */
 async function feedbackOf(as, sender) {
   const open = await currentScope(); if (whoAsks(sender) === 'own') return typeof as === 'string' ? standOf(sender) : open ? null : '';
@@ -134,7 +136,8 @@ Object.assign(handlers, {
   async nxFeedback({ action, item, id, as }, sender) {
     const base = await NexusService.feedback(area), all = async () => (await NexusVault.get(FEEDBACK, area)) || [], whose = await feedbackOf(as, sender), known = whose !== null, own = (x) => known && (x.scope || '') === whose;
     // Two students may share a browser: each sees only what was sent while their own account was the one here.
-    const mine = async () => (await all()).filter(own), keep = async (l) => NexusVault.set(FEEDBACK, [...l.slice(0, 40), ...(await all()).filter((x) => !own(x))].slice(0, 200)), draft = DRAFT(whose);
+    // Every change starts from the list as it is at that moment, in one step, so that two at once lose nothing.
+    const mine = async () => (await all()).filter(own), edit = (change) => NexusVault.update(FEEDBACK, (l) => change((l || []).filter((x) => !(Date.now() - x.at >= REPORT_LIFE))), area), draft = DRAFT(whose);
     // Nobody knows whose page this is: it can be sent, and nothing of it is kept where the next student might find it.
     if (action === 'draft' && !known) return { ok: true, draft: null }; if (action === 'keep' && !known) return { ok: true, kept: false };
     if (action === 'draft') { const v = (await area.get(draft))[draft]; if (v && !(Date.now() - v.at < DRAFT_DAYS * 86400000)) { await area.remove(draft); return { ok: true, draft: null }; } return { ok: true, draft: v ? draftOf(v.d) : null }; }
@@ -146,24 +149,26 @@ Object.assign(handlers, {
     /** Asks the service how these stand, and notes it in the list as it is by then: something may have been sent meanwhile. */
     const look = async (some) => {
       const news = new Map(); let trouble = null;
-      for (const x of some.slice(0, 10)) { if (['done', 'declined', 'gone'].includes(x.status) && x.reply) continue; try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); news.set(x.id, { status: words(r.status, 20), reply: words(r.reply, 2000), asked: Date.now() }); } catch (e) { if (e.status !== 404) { trouble = e; break; } news.set(x.id, { status: 'gone', asked: Date.now() }); } }
-      if (news.size) await keep((await mine()).map((x) => (news.has(x.id) ? { ...x, ...news.get(x.id) } : x))); if (trouble && action === 'check') throw trouble; return mine();
+      const open = some.filter((x) => x.status !== 'gone' && !(['done', 'declined'].includes(x.status) && x.reply)).sort((a, b) => (a.asked || 0) - (b.asked || 0));      // ten at a time, those that waited longest first
+      for (const x of open.slice(0, 10)) { try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); news.set(x.id, { status: words(r.status, 20), reply: words(r.reply, 2000), asked: Date.now() }); } catch (e) { if (e.status !== 404) { trouble = e; break; } news.set(x.id, { status: 'gone', asked: Date.now() }); } }
+      if (news.size) await edit((l) => l.map((x) => (own(x) && news.has(x.id) ? { ...x, ...news.get(x.id) } : x))); if (trouble && action === 'check') throw trouble; return mine();
     };
     try {
       if (action === 'send') {
         // Only what the form has a place for, each cleaned once more: whatever else a page might hand over stays here.
         const v = item || {}, clean = (t, n) => NexusScrub.personal(NexusScrub.scrub(words(t, 5000))).slice(0, n), said = { id: v.id, receipt: v.receipt, kind: words(v.kind, 20), area: words(v.area, 20), text: clean(v.text, 5000), contact: words(v.contact, 120), platform: clean(v.platform, 60), error: clean(v.error, 300), about: Object.fromEntries(Object.entries(v.about || {}).slice(0, 10).map(([k, x]) => [k, clean(x, 60)])) };
         const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...said, product: 'extension', version: chrome.runtime.getManifest().version }, wait: 30000 });
-        if (!known) return { ok: true, id: r.id, kept: false };
-        await area.remove(draft);
-        await keep([{ scope: whose, id: r.id, receipt: r.receipt, kind: said.kind, text: words(said.text, 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
+        const loose = { ok: true, id: r.id, kept: false, code: `${r.id}.${r.receipt}` };      // not kept here, so the student gets the code that can take it back
+        if (!known) return loose;
+        try { await edit((l) => [{ scope: whose, id: r.id, receipt: r.receipt, kind: said.kind, text: words(said.text, 90), at: Date.now(), status: 'new', reply: '' }, ...l.filter((x) => x.id !== r.id)]); } catch (_) { return loose; }
+        await area.remove(draft); return { ok: true, id: r.id };
       }
       const one = (await mine()).find((x) => x.id === id);
       if (action === 'check') { const l = await look(await mine()); return { ok: true, items: l.map(({ receipt, scope, ...x }) => x) }; }
       // For Home: whether there is an answer the student has not seen. Only somebody who sent something and waits for an answer asks, and at most every quarter of an hour.
       if (action === 'replies') { const l = await look((await mine()).filter((x) => Date.now() - (x.asked || 0) > 900000 && Date.now() - x.at < 180 * 86400000)); return { ok: true, items: l.filter((x) => x.reply && x.read !== x.reply).map(({ id, text, reply }) => ({ id, text, reply })) }; }
-      if (action === 'read' && one) { await keep((await mine()).map((x) => (x.id === id ? { ...x, read: x.reply } : x))); return { ok: true }; }
-      if (action === 'takeBack' && one) { await NexusService.call(base, '/v1/feedback/' + id, { method: 'DELETE', headers: { authorization: 'Receipt ' + one.receipt } }).catch((e) => { if (e.status !== 404) throw e; }); await keep((await mine()).filter((x) => x.id !== id)); return { ok: true }; }
+      if (action === 'read' && one) { await edit((l) => l.map((x) => (own(x) && x.id === id ? { ...x, read: x.reply } : x))); return { ok: true }; }
+      if (action === 'takeBack' && one) { await NexusService.call(base, '/v1/feedback/' + id, { method: 'DELETE', headers: { authorization: 'Receipt ' + one.receipt } }).catch((e) => { if (e.status !== 404) throw e; }); await edit((l) => l.filter((x) => !(own(x) && x.id === id))); return { ok: true }; }
     } catch (e) { return { ok: false, error: e.message, code: e.code }; }
     return { ok: false, error: 'Unknown request.' };
   },

@@ -55,9 +55,30 @@
       const item = { product: 'website', kind: form.elements.kind.value, area: $('#area').value, version, text: words, contact: way, platform: sys.platform, about: { browser: sys.browser } }, same = JSON.stringify(item);
       // Tried again after a lost answer it is the same report, and arrives once. Changed in between, it is another.
       if (last !== same) { last = same; id = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join(''); receipt = b64bytes(32); }
-      try { await ask('feedback', { id, receipt, ...item, check }); kept(null); form.replaceChildren(el('div', { role: 'status', tabIndex: -1 }, el('h2', {}, 'It arrived. Thank you.'), el('p', {}, way ? 'Every report is read. If there is something to say, it comes to the address you gave.' : 'Every report is read.'))); form.firstChild.focus(); }
+      try { await ask('feedback', { id, receipt, ...item, check }); kept(null); form.replaceChildren(el('div', { role: 'status', tabIndex: -1 }, el('h2', {}, 'It arrived. Thank you.'), el('p', {}, way ? 'I read all of these. If I have an answer I’ll send it to the address you gave.' : 'I read all of these.')), ownCode(`${id}.${receipt}`)); form.firstChild.focus(); }
       catch (er) { lock(false); send.textContent = 'Try again'; again(); stop(`Not sent. ${er.message} What you wrote is still here.`, send); }
     };
+  }
+  // The code a report is known by: its number and its receipt. It goes in a header, never into an address, and is not kept by this page.
+  function ownCode(code) {
+    const said = el('p', { role: 'status' }), box = el('textarea', { rows: 4, readOnly: true, value: code, spellcheck: false, className: 'code' }); box.setAttribute('aria-label', 'Code of this report');
+    return el('div', {}, el('h2', {}, 'Keep this code'), el('p', {}, 'If you want to see my answer or delete this later, you need this code. This page doesn’t save it and I can’t send it to you again. Don’t share it, because anyone who has it can do the same.'), box,
+      el('p', {}, el('button', { className: 'button', type: 'button', textContent: 'Copy the code', onclick: async () => { try { await navigator.clipboard.writeText(code); said.textContent = 'Copied.'; } catch { box.select(); said.textContent = 'Select the code and copy it.'; } } }), ' ',
+        el('button', { className: 'text-button', type: 'button', textContent: 'Save it as a file', onclick: () => { const u = URL.createObjectURL(new Blob([`Your Nexus feedback code\n\n${code}\n\nUse it at ${location.origin}/feedback to see the answer or delete the report. Keep it to yourself.\n`], { type: 'text/plain' })), a = el('a', { href: u, download: 'nexus-feedback-code.txt' }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); said.textContent = 'Saved to your downloads.'; } })), said);
+  }
+  const back = $('[data-back]');
+  if (back) {
+    const code = $('#code'), say = $('[data-say=back]'), gone = $('[data-gone]', back), STATE = { new: 'It arrived. No answer yet.', seen: 'I’ve seen it. No answer yet.', planned: 'It’s planned.', doing: 'I’m working on it.', done: 'It’s done.', declined: 'I’m not going to do this one.' };
+    const go = async (method) => {
+      const m = /([a-f0-9]{32})\.([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/.exec(code.value.replace(/\s+/g, '')); if (!m) { say.textContent = 'That’s not a whole code. Copy all of it.'; code.focus(); return; }
+      if (method === 'DELETE' && !confirm('Delete this report? You can’t undo this.')) return; for (const b of back.querySelectorAll('button')) b.disabled = true; say.textContent = 'One moment…';
+      try {
+        const r = await fetch(`${at}feedback/${m[1]}`, { method, headers: { authorization: 'Receipt ' + m[2] }, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(20000) }).catch(() => { throw new Error(AWAY()); }), v = await r.json().catch(() => null);
+        if (r.status === 404 && v && v.error) say.textContent = 'There’s no report with that code. It might be deleted already.'; else if (!r.ok || !v) throw new Error((v && v.error && v.error.message) || AWAY());
+        else if (method === 'DELETE') { code.value = ''; say.textContent = 'It’s deleted.'; } else say.replaceChildren(STATE[v.status] || 'It arrived.', ...(v.reply ? [el('br'), el('b', {}, 'My answer: '), v.reply] : []));
+      } catch (e) { say.textContent = e.message; } finally { for (const b of back.querySelectorAll('button')) b.disabled = false; }
+    };
+    back.onsubmit = (e) => { e.preventDefault(); go('GET'); }; gone.onclick = () => go('DELETE');
   }
   const state = $('[data-list=status]');
   if (state) ask('status').then((r) => {

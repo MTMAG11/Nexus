@@ -1,8 +1,16 @@
 // The extension's whole background worker, in Node: its own files, a storage of its own, and the fetch of this process. One of these is one browser.
-import vm from 'node:vm'; import { readFileSync } from 'node:fs'; import { webcrypto } from 'node:crypto';
+import vm from 'node:vm'; import { readFileSync } from 'node:fs'; import { KeyObject, createCipheriv, createDecipheriv, randomBytes, webcrypto } from 'node:crypto';
 const SRC = new URL('../../NexusExtension/src/', import.meta.url), code = new Map(), file = (f) => { if (!code.has(f)) code.set(f, new vm.Script(readFileSync(new URL(f, SRC), 'utf8'), { filename: f })); return code.get(f); };
 /** Just as much of IndexedDB as the extension's place for keys uses (src/core/vault.js). */
-const indexed = (m) => { const store = { get: (k) => ({ result: copy(m.get(k)) }), put: (v, k) => (m.set(k, copy(v)), {}), delete: (k) => (m.delete(k), {}), clear: () => (m.clear(), {}) }; return { open() { const r = { result: { createObjectStore() {}, close() {}, transaction() { const t = { objectStore: () => store }; queueMicrotask(() => t.oncomplete()); return t; } } }; queueMicrotask(() => r.onsuccess()); return r; } }; };
+const indexed = (map) => ({ open() {
+  const r = {}, ask = (work) => { const q = {}; q.result = work(); return q; };
+  const db = { createObjectStore() {}, close() {}, transaction() { const t = { objectStore: () => ({ get: (k) => ask(() => map.get(k)), getAll: () => ask(() => [...map.values()]), put: (v, k) => ask(() => { map.set(k, v); }), delete: (k) => ask(() => { map.delete(k); }), clear: () => ask(() => map.clear()) }) }; setTimeout(() => t.oncomplete()); return t; } };
+  setTimeout(() => { r.result = db; r.onsuccess(); }); return r; } });
+/** What the sealed place holds, opened with its own key, for looking at from outside. */
+const opened = (map) => {
+  const key = () => KeyObject.from(map.get(' key')); return { raw: map, has: (n) => map.has(n), get(n) { const v = map.get(n); if (!v) return undefined; const b = Buffer.from(v.sealed), d = createDecipheriv('aes-256-gcm', key(), b.subarray(0, 12)).setAAD(Buffer.from(n)).setAuthTag(b.subarray(-16)); return JSON.parse(Buffer.concat([d.update(b.subarray(12, -16)), d.final()])); },
+    set(n, x) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key(), iv).setAAD(Buffer.from(n)), box = Buffer.concat([c.update(JSON.stringify(x)), c.final()]); const v = map.get(n), all = new v.sealed.constructor(28 + box.length); all.set(iv); all.set(box, 12); all.set(c.getAuthTag(), 12 + box.length); map.set(n, { sealed: all }); } };
+};
 const copy = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 export async function browser({ scope = 'demo.schoology.com|4242', base, set = {}, fetch: go = fetch, slow = true } = {}) {
   const kept = { 'nx:scope': scope, 'nx:service': base, 'nx:schema': 2, 'nx:settings': { agreement: { terms: 99, at: 1 } }, ...copy(set) }, timers = new Set(), vault = new Map(), none = { addListener() {} }; let listen;
@@ -13,5 +21,5 @@ export async function browser({ scope = 'demo.schoology.com|4242', base, set = {
   const g = { indexedDB: indexed(vault), chrome, crypto: webcrypto, fetch: (u, o) => go(u, o), console, URL, TextEncoder, TextDecoder, AbortSignal, Blob, Response, Request, Headers, atob, btoa, structuredClone, navigator: { userAgentData: { platform: 'macOS', brands: [] } }, performance, setTimeout: (f, ms, ...a) => { if (slow && ms > 200) return 0; const t = setTimeout(f, ms, ...a); timers.add(t); return t; }, clearTimeout, setInterval: () => 0, clearInterval() {} };
   g.globalThis = g.self = g; vm.createContext(g); g.importScripts = (...f) => { for (const x of f) file(x).runInContext(g); }; file('background.js').runInContext(g); await vm.runInContext('ready', g);
   const run = (t, args) => { g.__a = args; return vm.runInContext(t, g); };
-  return { kept, vault, alarms, run, tell: (type, m = {}) => new Promise((done) => { listen({ type, ...m }, { id: chrome.runtime.id }, (r) => done(copy(r))); }), op: (name, args) => run('nx.mutateData(__a.scope, (d) => NexusOps.apply(d, __a.name, __a.args))', { scope, name, args }), data: async () => copy(await run('nx.getData(__a)', scope)), settings: async () => copy(await run('nx.getSettings()')), set: (p) => run('nx.setSettings(__a)', p), cal: () => run('calOf(__a)', scope), stop() { for (const t of timers) clearTimeout(t); } };
+  return { kept, vault: opened(vault), alarms, run, tell: (type, m = {}) => new Promise((done) => { listen({ type, ...m }, { id: chrome.runtime.id }, (r) => done(copy(r))); }), op: (name, args) => run('nx.mutateData(__a.scope, (d) => NexusOps.apply(d, __a.name, __a.args))', { scope, name, args }), data: async () => copy(await run('nx.getData(__a)', scope)), settings: async () => copy(await run('nx.getSettings()')), set: (p) => run('nx.setSettings(__a)', p), cal: () => run('calOf(__a)', scope), stop() { for (const t of timers) clearTimeout(t); } };
 }

@@ -124,3 +124,4 @@ main>section:not(.hero) :is(.words,.ask>h2,.trust>h2,.band h2){animation:rise li
 }}
 @supports (animation-timeline:view()){@media (max-width:860px) and (prefers-reduced-motion:no-preference){.day p{animation-name:left}}}
 @media print{*,::before,::after{animation:none!important}}
+textarea.code{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:15px;overflow-wrap:anywhere}

@@ -85,8 +85,8 @@ Grade history is off by default, can be switched off and cleared in Grades › H
   are followed: the request is made before its destination can be checked.
 - Not addressed: an internet picture's host name can resolve to a private address, and the host can redirect. Chrome
   gives an extension no way to inspect that for an `<img>`. The feature stays opt-in.
-- Local protection relies on the computer's user account and disk encryption (FileVault). No Keychain or encrypted
-  backup is used; adding encryption would be a separate decision.
+- The store build seals what it keeps with AES-256-GCM (`src/core/atrest.js`), and every build seals `src/core/vault.js`. The keys lie in the
+  same browser profile, so an open computer or a copy of the whole profile is not protected. A backup file is not encrypted.
 
 Remembered report-to-course links are kept with the account's other data and are erased with it (see course-matching.md).
 

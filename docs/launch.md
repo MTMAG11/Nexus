@@ -1,6 +1,6 @@
 # Opening feedback and the dashboard
 
-For the owner, in this order. Done so far (2026-12-31): the website's project and its Turnstile widget (step 2), the database and its tables (step 3), the command line signed in, both Workers deployed (step 4). The secrets are in, two passkeys are registered, the setup word is taken away, and feedback is on (steps 4 to 6): an invented report went in, was answered and deleted. Open: the website (step 7) and its form with a real person. Nothing is bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
+For the owner, in this order. Done so far (2026-12-31): the website's project and its Turnstile widget (step 2), the database and its tables (step 3), the command line signed in, both Workers deployed (step 4). The secrets are in, two passkeys are registered, the setup word is taken away, and feedback is on (steps 4 to 6): an invented report went in, was answered and deleted. The website is live (step 7) and Google may index it. Open: its form with a real person in front of Turnstile. Nothing is bought. Everything works on the free plan and asks for no payment method. Accounts, sync and community stay closed: production does not have them (`CLOSED`), whatever a switch says.
 
 Two Workers on Cloudflare, one database, one website. **The two addresses are fixed before the store upload,** because the extension carries the first one:
 
@@ -83,7 +83,10 @@ Fill in what `store/privacy-policy.md` leaves in brackets, then build. It stops 
 ```bash
 python3 -I -B ../Website/build.py --release
 ```
-Upload the folder `Website/site` to the Pages project by hand. Free Pages takes 1,000 files of 25 MiB that way; the site has about 600 files.
+Then, in `Cloud/`:
+```bash
+npx wrangler pages deploy ../Website/site --project-name nexus-for-school --branch main
+```
 
 ## 8. A second door for the dashboard, if you want one
 **Decided on 2026-12-31: the launch is with passkeys only.** Skip this step; it is here for later.

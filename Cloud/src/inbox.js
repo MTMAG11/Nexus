@@ -32,23 +32,23 @@ export async function one(env, key) {
 
 const SET = { status: (v) => oneOf(v, STATES, 'The state'), kind: (v) => oneOf(v, FEEDBACK, 'The kind'), area: (v) => oneOf(v, ['', ...AREAS], 'The part'), priority: (v) => oneOf(v, [0, 1, 2, 3], 'The priority'), tags: (v) => words(v, 120), reply: (v) => words(v, 1000, true), fixed: version,
   issue: (v) => { const t = words(v, 200); if (t && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/.test(t)) throw new Refuse(400, 'invalid', 'That is not the address of a GitHub issue.'); return t; } };
-/** These go for every report of a group: what became of it is the same for all who wrote. */
-const SHARED = ['status', 'reply', 'fixed'];
+/** These go for every report of a group: what became of it is the same for all who wrote. An answer is not among them: it is for the one person who wrote that report, and goes to nobody else. */
+const SHARED = ['status', 'fixed'];
 const some = (l) => { const x = [...new Set(Array.isArray(l) ? l : [])]; if (!x.length || x.length > LIST || !x.every((y) => HEX.test(y))) throw new Refuse(400, 'invalid', 'Choose the reports first, fifty at most.'); return x; }, marks = (l) => l.map(() => '?').join(', ');
 export async function change(env, ids, v, now = Date.now()) {
-  ids = some(ids); const set = Object.entries(SET).filter(([n]) => n in v).map(([n, f]) => [n, f(v[n])]), db = env.DB, said = []; const there = await all(db.prepare(`SELECT id, lead FROM feedback WHERE id IN (${marks(ids)})`).bind(...ids)); if (there.length !== ids.length) throw gone();
+  ids = some(ids); if ('reply' in v && ids.length !== 1) throw new Refuse(400, 'invalid', 'An answer goes to one report at a time.'); const set = Object.entries(SET).filter(([n]) => n in v).map(([n, f]) => [n, f(v[n])]), db = env.DB, said = []; const there = await all(db.prepare(`SELECT id, lead FROM feedback WHERE id IN (${marks(ids)})`).bind(...ids)); if (there.length !== ids.length) throw gone();
   let request = null; if ('request' in v) { request = words(v.request, 32); if (request && !(await db.prepare('SELECT 1 FROM requests WHERE id = ?').bind(request).first())) throw gone(); }
   if (!set.length && request === null) throw new Refuse(400, 'invalid', 'Nothing to change.'); const own = set.filter(([n]) => !SHARED.includes(n)), shared = [...set.filter(([n]) => SHARED.includes(n)), ...(request === null ? [] : [['request', request]])], run = [];
   const put = (l, where, ...more) => db.prepare(`UPDATE feedback SET ${l.map(([n]) => n + ' = ?').join(', ')}, changed = ? WHERE ${where}`).bind(...l.map((x) => x[1]), now, ...more);
   if (own.length) run.push(put(own, `id IN (${marks(ids)})`, ...ids)); if (shared.length) run.push(put(shared, `id IN (${marks(ids)}) OR lead IN (${marks(ids)})`, ...ids, ...ids)); await db.batch(run);
   for (const [n, x] of set) said.push(n === 'reply' ? n : `${n}: ${x}`); if (request !== null) said.push(request ? 'request: ' + request : 'request: none'); return said.join(', ');
 }
-/** Puts reports behind the one they repeat, with whatever stood behind them, and gives them its state. An empty lead lets them stand alone again. */
+/** Puts reports behind the one they repeat, with whatever stood behind them, and gives them its state, never its answer. An empty lead lets them stand alone again. */
 export async function group(env, ids, lead, now = Date.now()) {
   ids = some(ids); const db = env.DB; if (!lead) { await db.prepare(`UPDATE feedback SET lead = '', changed = ? WHERE id IN (${marks(ids)})`).bind(now, ...ids).run(); return ''; }
   const t = await db.prepare('SELECT id, lead FROM feedback WHERE id = ?').bind(String(lead)).first(); if (!t) throw gone(); const head = t.lead || t.id; ids = ids.filter((x) => x !== head); if (!ids.length) throw new Refuse(400, 'invalid', 'A report cannot repeat itself. Choose two.');
-  const f = await db.prepare('SELECT status, request, reply, fixed FROM feedback WHERE id = ?').bind(head).first();
-  await db.prepare(`UPDATE feedback SET lead = ?1, status = ?2, request = ?3, reply = ?4, fixed = ?5, changed = ?6 WHERE id != ?1 AND (id IN (SELECT value FROM json_each(?7)) OR lead IN (SELECT value FROM json_each(?7)))`).bind(head, f.status, f.request, f.reply, f.fixed, now, JSON.stringify(ids)).run(); return head;
+  const f = await db.prepare('SELECT status, request, fixed FROM feedback WHERE id = ?').bind(head).first();
+  await db.prepare(`UPDATE feedback SET lead = ?1, status = ?2, request = ?3, fixed = ?4, changed = ?5 WHERE id != ?1 AND (id IN (SELECT value FROM json_each(?6)) OR lead IN (SELECT value FROM json_each(?6)))`).bind(head, f.status, f.request, f.fixed, now, JSON.stringify(ids)).run(); return head;
 }
 /** What came from the same connection on the same day. A school is often one connection, so the owner sees the number first. */
 export async function flood(env, key, now = Date.now()) { const f = await env.DB.prepare('SELECT source FROM feedback WHERE id = ?').bind(key).first(); if (!f) throw gone(); if (!f.source) return 0; return (await env.DB.prepare("UPDATE feedback SET status = 'spam', changed = ? WHERE source = ? AND status = 'new' OR id = ?").bind(now, f.source, key).run()).meta.changes; }
