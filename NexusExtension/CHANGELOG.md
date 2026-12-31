@@ -2,6 +2,19 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, fifth release candidate of 2026-12-31: answers on Home, whole sets of covers (not submitted, not published)
+
+From commit `cc48c5b`, in `beta-builds/2026-12-31-cc48c5b/`. It replaces the fourth candidate.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,605,467 bytes, SHA-256 `042c30d6cc5de3ccf7949791097431c6e7bb5f43c766808f57326d5d7b4c0d50`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,618,140 bytes, SHA-256 `50e869cad780fc8e2261c9c807b9f118954bc53a700f6ffbe2b7c6458945a81d`
+
+Checked: the page suite (193), the interface (394) and themes (178); in a real Chrome a whole visit (65), a hostile page and two students (62), feedback from both forms to the dashboard (66), and the upgrade from `2026-12-31-e68d00a` with every value compared (39). The other suites were not run again.
+
+- **An answer to your feedback** stands at the top of Home until you press Got it.
+- **A set of covers** chosen for all classes dresses every one of them in one press. Their own covers can be put back, and pictures you uploaded stay under Yours.
+- **Home and Courses** fill a wide window, or a page zoomed far out. Pictures grow with it.
+- **Cancel in Feedback** gives the side bar back at once; Check for answers works inside Schoology.
+
 ## 1.5.0, fourth release candidate of 2026-12-31: Feedback in the side bar (not submitted, not published)
 
 From commit `e68d00a`, in `beta-builds/2026-12-31-e68d00a/`. It replaces the third candidate.
