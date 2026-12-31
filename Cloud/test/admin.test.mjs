@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { generateKeyPairSync, sign } from 'node:crypto'; import { start } from '../local.mjs'; import { J, account, b64, ip, read, rnd } from './help.mjs'; import { passkey } from './passkey.mjs';
-let O; const WORD = 'a-word-that-is-long-enough', H = { 'x-nexus-admin': '1' }, eq = assert.deepEqual, { publicKey, privateKey } = generateKeyPairSync('ed25519'); let s, cookie = '';
+let O; const WORD = 'a-word-that-is-long-enough', H = { 'x-nexus-admin': '1' }, eq = assert.deepEqual, { publicKey, privateKey } = generateKeyPairSync('ed25519'); let s, cookie = '', tab = '';
 before(async () => { s = await start({ admin: { ADMIN_BOOTSTRAP: WORD, RP_ID: 'admin.test', RELEASE_KEY: publicKey.export({ format: 'jwk' }).x } }); O = H.origin = s.side; key = passkey(O, 'admin.test'); }); after(() => s.stop());
-const go = async (p, m = 'GET', v, h = {}) => { const r = await s.admin('/api/' + p, { method: m, headers: { ...(m === 'GET' ? {} : { ...H, 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}), ...h }, body: m === 'GET' ? undefined : JSON.stringify(v || {}) }); const c = r.headers.get('set-cookie'); return { ...(await read(r)), cookie: c && c.split(';')[0], set: c }; };
+const go = async (p, m = 'GET', v, h = {}) => { const r = await s.admin('/api/' + p, { method: m, headers: { ...(m === 'GET' ? {} : { ...H, 'content-type': 'application/json' }), ...(cookie ? { cookie } : {}), ...(tab ? { 'x-nexus-tab': tab } : {}), ...h }, body: m === 'GET' ? undefined : JSON.stringify(v || {}) }); const c = r.headers.get('set-cookie'); return { ...(await read(r)), cookie: c && c.split(';')[0], set: c }; };
 let key;
 test('nothing is shown before a passkey, and the setup word works once', async () => {
   for (const p of ['overview', 'feedback', 'review', 'audit', 'keys', 'releases', 'faults']) eq((await go(p)).status, 401, p); eq((await go('session')).first, true); eq((await go('register/options', 'POST', { word: 'wrong' })).status, 403);
@@ -9,7 +9,10 @@ test('nothing is shown before a passkey, and the setup word works once', async (
 });
 test('signing in needs the key, the place and a question that was not used', async () => {
   const ask = () => go('login/options', 'POST'); let o = await ask(); eq((await go('login', 'POST', key.use(o, 'https://evil.example'))).status, 401); o = await ask(); eq((await go('login', 'POST', key.use(o, O, 0x01))).status, 401); eq((await go('login', 'POST', passkey(O, 'admin.test').use(await ask()))).status, 401);
-  o = await ask(); const a = key.use(o), r = await go('login', 'POST', a); eq(r.status, 200); eq((await go('login', 'POST', a)).status, 401); cookie = r.cookie; eq((await go('session')).signedIn, true);
+  o = await ask(); const a = key.use(o), r = await go('login', 'POST', a); eq(r.status, 200); eq((await go('login', 'POST', a)).status, 401); cookie = r.cookie; eq((await go('session')).signedIn, false, 'the cookie alone'); tab = r.tab; eq((await go('session')).signedIn, true);
+});
+test('each tab needs the passkey for itself, and one that locks leaves the other alone', async () => {
+  const one = tab; tab = ''; eq((await go('overview')).status, 401); const r = await go('login', 'POST', key.use(await go('login/options', 'POST'))); eq([r.status, r.cookie, /Max-Age|Expires/i.test(r.set)], [200, cookie, false]); assert.notEqual(r.tab, one); tab = r.tab; eq((await go('overview')).status, 200); await go('logout', 'POST'); eq((await go('overview')).status, 401); tab = one; eq((await go('overview')).status, 200);
 });
 test('another page cannot act with the cookie', async () => { for (const h of [{ origin: 'https://evil.example' }, { 'x-nexus-admin': '' }]) eq((await go('flags/sync', 'PATCH', { value: false }, h)).status, 403); eq((await go('flags')).items.find((f) => f.name === 'sync').value, 1); });
 test('feedback from the student to the answer', async () => {
@@ -36,7 +39,7 @@ test('an open dashboard is not enough for what reaches everybody: the passkey is
   eq((await go('feedback/' + f.id, 'PATCH', { status: 'seen' })).status, 200); const l = await go('login/options', 'POST'); eq((await go('confirm', 'POST', key.use(l))).status, 401, 'a question for signing in is not one for this'); const o = await go('confirm/options', 'POST'); eq((await go('confirm', 'POST', key.use(o))).status, 200); eq((await go('feedback/' + f.id, 'DELETE')).status, 200);
   const was = cookie; cookie = ''; eq((await go('confirm/options', 'POST')).status, 401); cookie = was; assert.ok((await go('audit')).items.some((x) => x.what === 'read feedback'));
 });
-test('an hour without anything done ends it', async () => { await s.db.prepare('UPDATE sessions SET used = used - 3700000').run(); eq((await go('overview')).status, 401); const r = await go('login', 'POST', key.use(await go('login/options', 'POST'))); eq(r.status, 200); cookie = r.cookie; eq((await go('overview')).status, 200); });
+test('a quarter of an hour without anything done ends it', async () => { await s.db.prepare('UPDATE sessions SET used = used - 910000').run(); eq((await go('overview')).status, 401); const r = await go('login', 'POST', key.use(await go('login/options', 'POST'))); eq(r.status, 200); cookie = r.cookie; tab = r.tab; eq((await go('overview')).status, 200); });
 test('two who hold the setup word at once: one passkey', async () => {
   const x = await start({ admin: { ADMIN_BOOTSTRAP: WORD, RP_ID: 'admin.test' } }); try { const post = (p, v) => x.admin('/api/' + p, { method: 'POST', headers: { 'x-nexus-admin': '1', origin: x.side, 'content-type': 'application/json' }, body: JSON.stringify(v) }).then(read), ks = [0, 1, 2, 3].map(() => passkey(x.side, 'admin.test')), os = await Promise.all(ks.map(() => post('register/options', { word: WORD }))); const r = await Promise.all(ks.map((k, i) => post('register', { word: WORD, name: 'K' + i, key: k.make(os[i]) }))); eq(r.filter((y) => y.status === 200).length, 1); eq((await x.db.prepare('SELECT count(*) n FROM keys').first()).n, 1); } finally { await x.stop(); }
 });

@@ -54,7 +54,7 @@ Each secret is asked for and typed or pasted by you. They go into no file and no
 | `PEPPER` | both, a different one in each is fine | long and random; makes the day's codes that count requests |
 | `TURNSTILE_SECRET` | api | from step 2 |
 | `ADMIN_BOOTSTRAP` | admin | long and random; used up by the first passkey |
-| `CF_TOKEN`, `CF_ACCOUNT` | admin, optional | an API token that may only read **Account Analytics**, and the account's number: shows Cloudflare's own usage numbers. Without them the dashboard shows its own estimate |
+| `STORE_KEY` | admin, optional, after publishing | the JSON key of a Google service account that was added in the Chrome Web Store's Developer Dashboard; with `STORE_ITEM` (`publishers/…/items/…`) in `Cloud/admin/wrangler.jsonc` the store's numbers come by themselves. Such an account could also publish, so the key goes nowhere else. Without it the numbers are typed in on the Analytics page |
 
 ```bash
 npx wrangler secret put PEPPER -c api/wrangler.jsonc --env production
@@ -115,3 +115,7 @@ It needs you: signing up for Zero Trust means accepting Cloudflare's terms, choo
 - Going back: `npx wrangler rollback -c api/wrangler.jsonc --env production`.
 
 Read 2026-12-31: [Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 free limits](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/).
+
+## Analytics in the dashboard
+
+Cloudflare's own counts need no token: the binding `STATS` reads them. Before a new dashboard is sent, its table has to be there: `npx wrangler d1 migrations apply` for the production database, then deploy `admin`. Visits to the website are counted by Cloudflare Web Analytics (`count` in `Website/site.json`; no cookies). The store has no interface for ratings: they are typed in.

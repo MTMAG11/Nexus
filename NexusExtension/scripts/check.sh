@@ -26,7 +26,7 @@ if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms', 'scripti
 if m.get('optional_host_permissions'):
     sys.exit("no extra host access is expected")
 # Only the packaged pictures and the one frame that shows nothing without a ticket (src/guard.js), and only to Schoology pages.
-if m.get('web_accessible_resources') != [{'resources': ['src/media/pixel/*', 'src/media/art/*', 'src/media/type/*'], 'matches': ['https://*.schoology.com/*']}, {'resources': ['src/app/frame.html'], 'matches': ['https://*.schoology.com/*']}]:
+if m.get('web_accessible_resources') != [{'resources': ['src/media/pixel/*', 'src/media/art/*', 'src/media/type/*', 'own/*'], 'matches': ['https://*.schoology.com/*']}, {'resources': ['src/app/frame.html'], 'matches': ['https://*.schoology.com/*']}]:
     sys.exit("web-accessible resources must be exactly the packaged pictures and the frame, for Schoology only")
 if any(not f.endswith(('.gif', '.png')) for f in os.listdir('src/media/pixel')):
     sys.exit("src/media/pixel is web-accessible and may hold pictures only")
@@ -83,8 +83,8 @@ PY
 if grep -rnE '\.replaceChildren\(' src/ui src/page src/popup.js src/app; then fail "use NexusUtil.setChildren instead of replaceChildren"; fi
 grep -rnE '\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function|importScripts\(.https?:' src --include=*.js && fail "unsafe DOM or code API in the extension"
 # The interface layers make no network requests of their own: no calls out, no analytics, no remote code. The one place that asks the Nexus service is
-# core/service.js, and only the background worker uses it; a screen sends it a message.
-grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core src/ui src/page src/app src/popup.js | grep -v '^src/core/service.js:' && fail "network access in the interface layers"
+# core/service.js, and only the background worker uses it; a screen sends it a message. The list of covers in the extension's own folder (own/) is a file, not a call out.
+grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core src/ui src/page src/app src/popup.js | grep -v '^src/core/service.js:' | grep -vF "fetch(ownBase() + 'covers.json')" && fail "network access in the interface layers"
 [ "$(grep -cE '\bfetch\(' src/core/service.js)" = 1 ] || fail "core/service.js has one place that asks"
 # Once the service has an address of its own, the agreement has to say so first (docs/accounts.md).
 if ! grep -q "const BASE = ''," src/core/service.js && grep -q 'const TERMS = 1;' src/core/util.js; then fail "a built-in service address needs new terms"; fi

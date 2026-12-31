@@ -10,7 +10,10 @@
       "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000" }] },
     // The passkeys belong to this address: at another one they do not work and are added anew. API is asked for its health only.
     // ACCESS_TEAM and ACCESS_AUD: Cloudflare Access in front of it, if the owner wants that (docs/launch.md, step 8). Both or neither.
-    "production": { "name": "nexus-admin", "workers_dev": true, "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "https://nexus-admin.nexusdesk-dev.workers.dev", "RP_ID": "nexus-admin.nexusdesk-dev.workers.dev", "ACCESS_TEAM": "", "ACCESS_AUD": "" },
+    "production": { "name": "nexus-admin", "workers_dev": true, "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "https://nexus-admin.nexusdesk-dev.workers.dev", "RP_ID": "nexus-admin.nexusdesk-dev.workers.dev", "ACCESS_TEAM": "", "ACCESS_AUD": "", "SITE_HOST": "nexus-for-school.pages.dev", "STORE_ITEM": "" },
+      // STATS reads this account's own statistics at Cloudflare, without a token. Once a day the sums go into the database: Cloudflare forgets them after 32 days.
+      // The Chrome Web Store's numbers: STORE_ITEM here, STORE_KEY as a secret (docs/launch.md). Empty: typed in by hand.
+      "analytics": { "binding": "STATS" }, "triggers": { "crons": ["41 9 * * *"] },
       "services": [{ "binding": "API", "service": "nexus-api" }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } }],
       "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "fc9dd3dd-1e04-4859-adaf-c7c18f6a46c5" }] }

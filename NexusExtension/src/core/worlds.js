@@ -16,19 +16,21 @@
   };
   /** Living collections (core/live.js): the browser draws them, the apps carry films of them (Artwork/living.py). The night garden goes by its own name, since Gardens is a family too. */
   const LIVE = Object.fromEntries(Object.entries((root.NexusLive || { SETS: {} }).SETS).filter(([, s]) => !s.web).map(([set, s]) => [set === 'garden' ? 'nocturne' : set, { name: s.name, art: Object.keys(s.scenes).map((x) => `live-${set}-${x}`), also: s.also || [] }]));
-  const has = (name) => typeof name === 'string' && (Object.prototype.hasOwnProperty.call(COVERS, name) || Object.prototype.hasOwnProperty.call(LIVE, name));
-  const pic = (n) => (n.startsWith('live-') ? n : 'art-' + n);
+  const has = (name) => typeof name === 'string' && (Object.prototype.hasOwnProperty.call(COVERS, name) || Object.prototype.hasOwnProperty.call(LIVE, name) || /^own-[a-z0-9-]{1,40}$/.test(name));
+  /** Sets of the student's own, kept in the extension's folder on this computer (core/media.js, docs/own-covers.md). Their names are always kept, their pictures are only there. */
+  const add = (id, name, art, then = []) => { COVERS[id] = { name, art, then: then.filter((x) => COVERS[x]), own: true }; };
+  const pic = (n) => (/^(live|own)-/.test(n) ? n : 'art-' + n);
   const WEARS = { neon: 'after-hours neon-alley data-core wet-glass signal-tower', pixel: 'sky-islands crystal-cave side-scroller dungeon retro', space: 'event-horizon ringed-giant ice-moon star-nursery midnight lights-out nexus-dark',
     garden: 'understory hanami dahlia meadow forest rose', horizon: 'cloud-sea ridgelines northern-lake last-dune ocean glass nexus-light', cozy: 'rainy-sill hearth knit lanterns paper', retro: 'chrome vector-hills desktop-95 mixtape terminal y2k blueprint',
     studio: 'cut-paper arcade silk zen-garden minimal pastel brutalist', woodblock: 'red-fuji moon-bridge' };
   const OF = new Map(Object.entries(WEARS).flatMap(([set, ids]) => ids.split(' ').map((id) => [id, set])));
   /** The family a theme's courses wear: the one it names, the one Nexus gave it, or one that suits its ground. */
-  const familyOf = (theme) => (has(theme.covers) ? theme.covers : OF.get(theme.id) || (theme.base === 'dark' ? 'space' : 'horizon'));
+  const familyOf = (theme) => (COVERS[theme.covers] || LIVE[theme.covers] ? theme.covers : OF.get(theme.id) || (theme.base === 'dark' ? 'space' : 'horizon'));
   /** Every picture of a family in the order it is handed out, each once. */
   function pictures(set) {
     if (LIVE[set]) { const l = Object.values(LIVE), at = l.indexOf(LIVE[set]); const other = LIVE[set].also.flatMap((c) => l[at].art.map((n) => n + '-' + c)); return [...l[at].art, ...other, ...l.slice(at + 1).concat(l.slice(0, at)).flatMap((s) => s.art)]; }
     const out = [], seen = new Set(), go = (name) => { if (seen.has(name) || !COVERS[name]) return; seen.add(name); out.push(...COVERS[name].art); };
-    go(set); for (const n of COVERS[set].then) go(n); for (const n of Object.keys(COVERS)) go(n);
+    go(set); for (const n of COVERS[set].then) go(n); for (const n of Object.keys(COVERS)) if (!COVERS[n].own) go(n);
     return [...new Set(out)];
   }
   /** { course id: picture id }. A world made from one picture leads with it. No picture twice while there are enough; what the student chose somewhere is not handed out again; a course keeps its place when others come and go. */
@@ -49,5 +51,5 @@
     const all = valley(theme); if (!all) return dress(theme, ids, taken);
     const list = all.filter((n) => !taken.includes(n)), out = {}; [...ids].sort().forEach((id, i) => { out[id] = list[i % list.length]; }); return out;
   }
-  root.NexusWorlds = { wear, COVERS, LIVE, has, pic, familyOf, pictures, dress };
+  root.NexusWorlds = { add, wear, COVERS, LIVE, has, pic, familyOf, pictures, dress };
 })(globalThis);

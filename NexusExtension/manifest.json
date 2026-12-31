@@ -22,7 +22,7 @@
     "service_worker": "src/background.js"
   },
   "web_accessible_resources": [
-    { "resources": ["src/media/pixel/*", "src/media/art/*", "src/media/type/*"], "matches": ["https://*.schoology.com/*"] },
+    { "resources": ["src/media/pixel/*", "src/media/art/*", "src/media/type/*", "own/*"], "matches": ["https://*.schoology.com/*"] },
     { "resources": ["src/app/frame.html"], "matches": ["https://*.schoology.com/*"] }
   ],
   "content_scripts": [

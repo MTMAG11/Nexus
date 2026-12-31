@@ -1228,3 +1228,8 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 
 - **Owner's list of 2026-12-31:** the side bar comes back at once after Cancel in Feedback; an answer to feedback stands at the top of Home until "Got it"; a set of covers chosen for all classes dresses every class in one press (their own covers can be put back, uploads stay under Yours); Home and Courses fill a wide or far zoomed out window. Asked for by the owner; the result not yet seen by them.
 - **Website:** movement tied to scrolling, and arrows that draw themselves, in the style sheet alone. Nothing moves for somebody who asked for less motion. Not deployed: it waits for the owner's approval of the design.
+
+- **Dashboard, 2026-12-31:** Analytics (store, website, feedback, service; days kept in `stats`, since Cloudflare forgets after 32 days). A number without a source is a dash. The store's interface gives users and installs but no ratings. Cloudflare's numbers come through a binding, so the optional token is gone. Icons, quieter page changes, dialogs of its own, filters folded away. Asked for by the owner.
+- **A passkey for every tab:** the cookie alone opens nothing; a second secret lives in the tab. A reload keeps it; a new tab, a closed one, or fifteen idle minutes ask again. Asked for by the owner.
+- **Website:** deployed. Before and after on the front page; "before" is a real page with every name, post and picture replaced. All texts rewritten twice, because they read as if written by a machine.
+- **Studio** follows the theme's light or dark, or stays as chosen.

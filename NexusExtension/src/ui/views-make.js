@@ -56,11 +56,11 @@
   const SHAPES = [['Square', { radius: 0, cardRadius: 0, cardShape: 'plain' }, 'square'], ['Crisp', { radius: 4, cardRadius: 6, cardShape: 'plain' }, 'crisp'], ['Soft', { radius: 9, cardRadius: 12, cardShape: 'plain' }, 'soft'], ['Round', { radius: 18, cardRadius: 26, cardShape: 'plain' }, 'round'], ['Arch', { radius: 9, cardRadius: 12, cardShape: 'arch' }, 'arch']];
   const PAIRS = [['display', 'system'], ['story', 'humanist'], ['tech', 'tech'], ['pixel', 'soft'], ['soft', 'soft'], ['editorial', 'editorial'], ['geometric', 'grotesk'], ['mono', 'mono'], ['typewriter', 'humanist'], ['display', 'soft'], ['story', 'system']];
   const MATERIAL = { classic: 'Clean', minimal: 'Bare', retro: 'Desktop', terminal: 'Console', paper: 'Paper', midnight: 'Outline', pastel: 'Pillow', y2k: 'Gloss', glass: 'Glass', blueprint: 'Blueprint', brutalist: 'Block', neon: 'Neon' };
-  const families = () => ({ ...W().LIVE, ...W().COVERS });
+  const families = () => { const all = Object.entries(W().COVERS), own = (x) => !!x[1].own; return Object.fromEntries([...all.filter(own), ...Object.entries(W().LIVE), ...all.filter((x) => !own(x))]); };
   /** A combination nobody picked by hand, from parts that go together: the colors keep the ground they were made for, so text stays readable. */
   function shuffle(ctx) {
     step(ctx); const any = (l) => l[Math.floor(Math.random() * l.length)], live = Object.keys(W().LIVE), id = any(Object.keys(L().COLORS)), pair = any(PAIRS), still = Math.random() < 0.3, worlds = T().BUILTIN, w = still ? any(worlds) : worlds.find((t) => t.covers === any(live)) || any(worlds.filter((t) => W().LIVE[t.covers]));
-    const t = { headingFont: pair[0], font: pair[1], ...any(SHAPES)[1], covers: still ? any(Object.keys(W().COVERS)) : any(live), names: any(T().CHOICES.names), tone: any(T().CHOICES.tone), ...(still ? {} : { colors: L().themeColors(id), paint: id }) };
+    const t = { headingFont: pair[0], font: pair[1], ...any(SHAPES)[1], covers: still ? any(Object.keys(W().COVERS).filter((x) => !W().COVERS[x].own)) : any(live), names: any(T().CHOICES.names), tone: any(T().CHOICES.tone), ...(still ? {} : { colors: L().themeColors(id), paint: id }) };
     ctx.ui.studio = { themeId: w.id, tweaks: t, base: ctx.settings.themeId, patch: ctx.ui.studio && ctx.ui.studio.patch, picks: ctx.ui.studio && ctx.ui.studio.picks }; ctx.act.rerender();
   }
   /** The settings as they would be if saved now. */
@@ -165,7 +165,7 @@
       const mine = m.own.map((p) => ({ key: 'asset:' + p.id, name: p.name || 'Your picture', tags: 'mine yours upload', pic: (x) => { const i = x.doc.createElement('img'); i.alt = ''; i.className = 'mkpic'; i.src = p.url; return i; }, on: (x) => worn(x) === 'asset:' + p.id, do: (x) => setPick(x, c.id, 'asset:' + p.id) }));
       if (m.chip.covers === 'own') return mine;
       const ways = Object.keys(M().COLORWAYS), list = m.chip.covers === 'recent' ? entries(ctx.settings.media.recent) : m.chip.covers === 'fav' ? entries(ctx.settings.media.favorites) : m.chip.covers === 'pattern' ? M().CATALOG : [...art(), ...M().CATALOG.filter((e) => e.colorway === ways[0])];
-      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().wear(now(x), x.courseViews.map((v) => v.id), x.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:(art|live)-/.test(r)).map((r) => r.slice(4)))[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...(m.chip.covers ? [] : mine), ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
+      return [{ key: 'theme', name: 'From the theme', sub: 'Changes with it', pic: (x) => { const id = W().wear(now(x), x.courseViews.map((v) => v.id), x.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:(art|live|own)-/.test(r)).map((r) => r.slice(4)))[m.course]; return root.NexusPicture.moving(x, id, 'mkpic', true); }, on: (x) => !worn(x), do: (x) => setPick(x, m.course, ''), tags: 'default' }, ...(m.chip.covers ? [] : mine), ...pictures(list, (x, id) => worn(x) === id, (x, id) => setPick(x, c.id, id))];
     },
     backgrounds: (ctx) => {
       const { h } = root.NexusKit.make(ctx.doc), b0 = (x) => now(x).background, off = (x) => !b0(x).enabled;
@@ -283,8 +283,10 @@
     if (!m.stage) { const page = k.h('div', { class: 'nx stgpage making' }); m.stage = { page, el: k.h('div', { class: 'stg', role: 'region', 'aria-label': 'Your page' }, page) }; }
     return m.stage;
   }
-  /** What the tools of Studio wear: plain Nexus, so that a theme can be judged on the page and the controls never move with it. */
-  const neutral = (ctx) => T().resolve({ ...ctx.settings, themeId: ctx.prefersDark ? 'nexus-dark' : 'nexus-light', themeTweaks: {}, overrides: {} }, ctx.prefersDark);
+  /** What the tools of Studio wear: plain Nexus, light or dark as chosen, or as the page beside them is. The ground decides, not what the theme calls itself: its colors may have been changed. */
+  const isDark = (theme) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(theme.colors.bg); return m ? m.slice(1).reduce((n, x, i) => n + parseInt(x, 16) * [0.299, 0.587, 0.114][i], 0) < 128 : theme.base === 'dark'; };
+  const neutral = (ctx, theme) => { const want = ctx.settings.studioLook, dark = want === 'auto' ? isDark(theme) : want === 'dark'; return T().resolve({ ...ctx.settings, themeId: dark ? 'nexus-dark' : 'nexus-light', themeTweaks: {}, overrides: {} }, dark); };
+  const LOOKS = [['auto', 'Match theme'], ['light', 'Light'], ['dark', 'Dark']];
   function stage({ page }, kids) { const y = page.scrollTop, x = page.scrollLeft; U.setChildren(page, kids); page.scrollTop = y; page.scrollLeft = x; }
   /** On Schoology's page the bar is not part of this screen, so the stage draws it, from the same drawing. */
   function beside(ctx, k, theme, settings, main, view) {
@@ -317,7 +319,7 @@
   function overStage(ctx, k, m) {
     const { h, chip } = k, again = () => ctx.act.rerender(), can = root.NexusKit.visibleNav(ctx.settings.features).map((n) => n[0]);
     const view = (ctx.doc.defaultView && root.NexusKit.parseHash(ctx.doc.defaultView.location.hash) || {}).view || m.view || 'home';
-    U.setChildren(m.bar, h('select', { 'aria-label': 'Which screen to look at', on: { change: (e) => { m.view = e.target.value; C(m).act.go(e.target.value, {}); } } }, VIEWS.filter((v) => can.includes(v[0])).map(([id, name]) => h('option', { value: id, selected: id === view }, name))),
+    U.setChildren(m.bar, h('select', { 'aria-label': 'Studio’s own look', title: 'Studio’s own look', on: { change: (e) => { ctx.settings.studioLook = e.target.value; ctx.act.settings({ studioLook: e.target.value }); again(); } } }, LOOKS.map(([id, name]) => h('option', { value: id, selected: id === ctx.settings.studioLook }, id === 'auto' ? 'Studio: match theme' : 'Studio: ' + name.toLowerCase()))), h('select', { 'aria-label': 'Which screen to look at', on: { change: (e) => { m.view = e.target.value; C(m).act.go(e.target.value, {}); } } }, VIEWS.filter((v) => can.includes(v[0])).map(([id, name]) => h('option', { value: id, selected: id === view }, name))),
       h('div', { class: 'seg mksize', role: 'group', 'aria-label': 'Size of the page' }, chip('Whole page', !m.actual, () => { m.actual = false; again(); }), chip('Actual size', !!m.actual, () => { m.actual = true; again(); })),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Compare' }, chip('Before', !!m.before, () => { m.before = true; again(); }), chip('After', !m.before, () => { m.before = false; again(); })));
   }
@@ -444,5 +446,5 @@
 .nx .mk.stacked{grid-template-columns:minmax(0,1fr);grid-template-rows:52px var(--stage) auto auto minmax(0,1fr)}.nx .stacked .mkhead .acts{grid-area:1/1/2/2;padding:0 10px}.nx .stacked .mktitle,.nx .stacked .mkbar select{display:none}.nx .stacked .mktabs{grid-area:3/1/4/2;flex-direction:row;padding:6px 10px;overflow:auto hidden;background:var(--nx-bg)}.nx .stacked .mktabs button{flex:none}.nx .stacked .mktabs .mkbreak{margin:0}.nx .stacked .mktabs .mkbreak::before{display:none}.nx .stacked .mktools{grid-area:4/1/5/2;padding:8px 12px;border:0}.nx .mk.stacked .mkmain{grid-area:5/1/6/2;border:0;display:flex;flex-direction:column;overflow:hidden auto}.nx .mk.stacked :is(.mkcards,.mkset){flex:none;overflow:visible;max-height:none}.nx .stacked .mktools[hidden]+.mkmain{grid-row:4/6}.nx .stacked .mkend{position:static;width:auto;height:auto;border:0;padding:0}
 @media (prefers-reduced-motion:reduce){.nx .mk{animation:none}.nx .mkcard:hover .mkpick{transform:none}}
 `;
-  root.NexusViewsMake = { big, neutral, stage, beside, ARRANGE, open, step, panel, wire, shuffle, poster, posterOf, patch, tweak, TABS };
+  root.NexusViewsMake = { LOOKS, big, neutral, stage, beside, ARRANGE, open, step, panel, wire, shuffle, poster, posterOf, patch, tweak, TABS };
 })(globalThis);

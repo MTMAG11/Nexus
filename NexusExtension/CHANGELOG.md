@@ -2,6 +2,10 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, since the fifth candidate (in the source only)
+
+- **Studio is light or dark with your theme**, or always the one you choose.
+
 ## 1.5.0, fifth release candidate of 2026-12-31: answers on Home, whole sets of covers (not submitted, not published)
 
 From commit `cc48c5b`, in `beta-builds/2026-12-31-cc48c5b/`. It replaces the fourth candidate.

@@ -57,15 +57,16 @@
   function moving(ctx, id, cls, pointed) {      // pointed: in a gallery, where dozens would play at once, it plays under the pointer
     if (isLive(id)) return living(ctx, id, { cls, hover: pointed });
     const img = ctx.doc.createElement('img'); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.draggable = false; img.className = cls || '';
-    img.src = root.NexusMedia.url(id, false); img.dataset.art = id; img.playable = !pointed && animationOn(ctx.settings, ctx.doc.defaultView); if (pointed) img.__point = (on) => { img.playable = on && ctx.settings.images.animate !== 'never' && animationOn(ctx.settings, ctx.doc.defaultView); img.__show(true); };
+    img.src = root.NexusMedia.url(id, false); img.dataset.art = id; const at = root.NexusMedia.art(id); if (at && at.y !== undefined) img.style.objectPosition = '50% ' + at.y + '%'; img.playable = !pointed && animationOn(ctx.settings, ctx.doc.defaultView); if (pointed) img.__point = (on) => { img.playable = on && ctx.settings.images.animate !== 'never' && animationOn(ctx.settings, ctx.doc.defaultView); img.__show(true); };
     watch(ctx.doc, img, (on) => { const u = root.NexusMedia.card(id, on && img.playable); if (img.getAttribute('src') !== u) img.src = u; });
     return img;
   }
   const mayMove = (src) => /^data:image\/gif/.test(src) || /^https:/.test(src) && !/\.(png|jpe?g)(\?|$)/i.test(src);
 
-  const styled = (el, st) => {
+  const styled = (el, st, id) => {
     el.__at = st.x === 50 && st.y === 50 ? null : [st.x / 100, st.y / 100];      // a living picture crops itself (stage.js)
-    el.style.objectFit = st.fit; el.style.objectPosition = st.x + '% ' + st.y + '%';
+    const a = id && st.x === 50 && st.y === 50 && root.NexusMedia.art(id), y = a && a.y !== undefined ? a.y : st.y;      // where the picture itself says to look, until somebody moves it
+    el.style.objectFit = st.fit; el.style.objectPosition = st.x + '% ' + y + '%';
     el.style.transformOrigin = st.x + '% ' + st.y + '%'; el.style.transform = st.zoom === 1 ? '' : 'scale(' + st.zoom + ')';
     el.style.filter = st.brightness === 1 ? '' : 'brightness(' + st.brightness + ')';
   };
@@ -88,7 +89,7 @@
     if (lib && moves) given = root.NexusMedia.card(lib, true);
     const st = I().sanitizeStyle(opts.style || c.coverStyle);
     const wrap = doc.createElement('div'); wrap.className = 'cimg'; wrap.setAttribute('aria-hidden', 'true');
-    const place = (el) => styled(el, st);
+    const place = (el) => styled(el, st, /^lib:own-/.test(c.coverRef || '') ? c.coverRef.slice(4) : '');
     const img = doc.createElement('img');
     img.alt = ''; img.decoding = 'async'; img.draggable = false;
     if (/^lib:art-/.test(c.coverRef || '') && (root.NexusMedia.art((c.coverRef || '').slice(4)) || {}).pixel) img.dataset.px = '';

@@ -58,3 +58,6 @@ Shared/engine.log
 
 # What Cloudflare's tool leaves where it is started
 .wrangler/
+
+# Pictures of one person on one computer (docs/own-covers.md): never committed, never packaged
+NexusExtension/own/

@@ -53,6 +53,7 @@
     notifications: { hideValues: true },
     gpa: { levels: { honors: 0.5, ap: 1 } },
     grades: { display: 'original', hidden: false, cards: true },    // display: original | percent | letter | both. hidden: covered on every Nexus screen; cards: shown on course cards. How grades look, nothing more: reading, history and sharing go on
+    studioLook: 'auto',       // Studio's own tools: light, dark, or as the theme beside them is
     clashSeen: false,         // the note about another extension that also restyles Schoology was dismissed
     share: { theme: true, art: true },   // whether this browser follows, and is followed in, its theme and its courses' pictures; about this browser, so it never travels
     sync: { auto: true, index: true, timeZone: '' },   // auto: look for courses and recent work when Schoology opens; index: slowly read older materials in the background
@@ -220,6 +221,7 @@
       // The school's time zone, only when you set one (an IANA name the browser knows).
       if (typeof s.sync.timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){1,2}$/.test(s.sync.timeZone)) { try { new Intl.DateTimeFormat('en-US', { timeZone: s.sync.timeZone }); out.sync.timeZone = s.sync.timeZone; } catch (_) { /* unknown zone */ } }
     }
+    if (['auto', 'light', 'dark'].includes(s.studioLook)) out.studioLook = s.studioLook;
     if (U.isObject(s.images)) {
       out.images.remote = s.images.remote === true; if ([0.5, 1.6].includes(s.images.speed)) out.images.speed = s.images.speed;
       if (['system', 'always', 'hover', 'never'].includes(s.images.animate)) out.images.animate = s.images.animate;

@@ -28,4 +28,4 @@ npm run dev
 
 To try it with the programs: the extension takes `http://localhost:8787` in `chrome.storage.local` under `nx:service`; the apps take it from the environment (`NEXUS_SERVICE`), or on Windows and Android under Settings, Report a problem, Test service.
 
-`npm run ready` says what the files still lack before the first public release ([docs/launch.md](../docs/launch.md)). `npm run check` builds all three the way they would be sent, and sends nothing. The secrets (`PEPPER`, `DEV_KEY`, `TURNSTILE_SECRET`, `ADMIN_BOOTSTRAP`, and if wanted `CF_TOKEN`, `CF_ACCOUNT`) are set with `wrangler secret put` and are never written down here.
+`npm run ready` says what the files still lack before the first public release ([docs/launch.md](../docs/launch.md)). `npm run check` builds all three the way they would be sent, and sends nothing. The secrets (`PEPPER`, `DEV_KEY`, `TURNSTILE_SECRET`, `ADMIN_BOOTSTRAP`, and if wanted `STORE_KEY`) are set with `wrangler secret put` and are never written down here.

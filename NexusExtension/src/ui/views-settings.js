@@ -565,7 +565,8 @@
       h('div', { class: 'row between' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ctx.settings.dashboard.defaultArt !== 'lines', on: { change: (e) => ctx.act.settings({ dashboard: { defaultArt: e.target.checked ? '' : 'lines' } }) } }),
           h('span', {}, 'Pictures from your theme on courses without one')),
-        h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose and move Home’s panels')));
+        h('button', { type: 'button', class: 'btn quiet', on: { click: () => ctx.act.go('settings', { tab: 'workspace' }) } }, 'Choose and move Home’s panels')),
+      h('label', { class: 'row' }, h('span', {}, 'Studio’s own look'), h('select', { on: { change: (e) => ctx.act.settings({ studioLook: e.target.value }) } }, root.NexusViewsMake.LOOKS.map(([id, name]) => h('option', { value: id, selected: id === ctx.settings.studioLook }, name)))));
   }
 
   /** With other devices connected: whether they wear the same theme and pictures as this browser. Apart, each keeps its own. */

@@ -20,7 +20,7 @@ p{max-width:62ch;margin:12px 0 0}.lead{font-size:20px;color:var(--soft);margin:0
 .picker label img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;border-radius:min(var(--r),12px);margin-bottom:8px}
 .picker label:hover img{filter:brightness(1.08)}.picker input:checked+label img{outline:3px solid var(--accent);outline-offset:3px}.picker input:focus-visible+label{outline:3px solid var(--ink);outline-offset:9px}
 .place{margin-top:28px;padding:clamp(28px,7vw,96px) clamp(16px,6vw,90px);background:var(--place) center/cover}
-.screen{max-width:1180px;margin:0 auto;aspect-ratio:16/9;border-radius:min(var(--r),14px);background:var(--panel) var(--shot) center/cover;box-shadow:0 2px 0 #0003,0 40px 80px -20px #000a}
+.screen{position:relative;overflow:hidden;max-width:1180px;margin:0 auto;aspect-ratio:16/9;border-radius:min(var(--r),14px);background:var(--panel) var(--shot) center/cover;box-shadow:0 2px 0 #0003,0 40px 80px -20px #000a}
 main>section:not(.hero,.band,.last){padding-top:120px}.band{margin-top:120px}
 .says ol{list-style:none;margin:52px 0 0;padding:0}.says li{font:var(--hw) clamp(26px,4.4vw,52px)/1.12 var(--head);letter-spacing:-.02em;border-top:1px solid var(--line);padding:20px 0 26px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 24px;align-items:baseline}
 .says li span{font:15px/1.4 ui-sans-serif,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;color:var(--soft)}
@@ -73,6 +73,10 @@ button,input,select,textarea{font:inherit;color:inherit}button.button{border:0;f
 .demo+.after .button{display:none}
 @media (max-width:860px){.name{flex-basis:100%}.demo{display:none}.demo+.after .button{display:inline-block}.demo+.after a:not(.button),.demo+.after span{display:none}.find{flex-direction:column;align-items:stretch}.find input{max-width:none;flex:none}}
 
+.flip{display:flex;width:max-content;margin:0 auto 22px;padding:4px;border:0;border-radius:99px;background:var(--panel);box-shadow:0 8px 26px -10px #0008}.flip legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.flip input{position:absolute;opacity:0;pointer-events:none}
+.flip label{padding:8px 22px;border-radius:99px;font-weight:650;cursor:pointer;color:var(--soft)}.flip input:checked+label{background:var(--accent);color:var(--on)}.flip input:focus-visible+label{outline:3px solid var(--ink);outline-offset:2px}
+.screen .old{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 100% 0 0)}.place:has(#v-before:checked) .old{clip-path:inset(0)}.place:has(#v-before:checked) 
+@media (prefers-reduced-motion:no-preference){.screen .old{transition:clip-path .7s cubic-bezier(.7,0,.2,1)}.flip label{transition:background-color .25s,color .25s}}
 /* Movement. Everything stands where it belongs without it: it is added only where the browser ties it to scrolling itself, and never for somebody who asked for less. No script is needed for any of it. */
 .arrow{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 .arrow.left{width:86px;height:43px;margin-left:16px;vertical-align:middle}.picker .arrow{width:34px;height:44px;vertical-align:middle;margin-left:6px}

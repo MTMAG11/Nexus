@@ -21,6 +21,8 @@ if [ $STORE = 1 ]; then
   cp store/icon128.png "$STAGE/icons/icon128.png"      # the store wants the picture 96 wide with room around it
   rm "$STAGE"/src/desk.html "$STAGE"/src/desk.js "$STAGE"/src/manage.html "$STAGE"/src/manage.js      # the Nexus Desk link's own pages
 else cp manifest.json "$STAGE/"; cp docs/beta-install.txt "$STAGE/INSTALL.txt"; fi      # testers get the steps with the files; the store upload does not need them
+# Covers of one person on one computer (own/, docs/own-covers.md) are in no package, and a package does not look for them.
+python3 -I -c "import sys;p=sys.argv[1];s=open(p,encoding='utf8').read();import re;open(p,'w',encoding='utf8').write(re.sub(r',\s*\"own/\*\"','',s))" "$STAGE/manifest.json"
 # The number stays the same from build to build, so the package says which one it is: date and commit, with a + when the source had uncommitted changes.
 BUILD="$(date +%F) $(git rev-parse --short=7 HEAD)$([ -z "$(git status --porcelain -- .)" ] || echo +)"
 sed -i.bak "s/^  const BUILD = '';/  const BUILD = '$BUILD';/" "$STAGE/src/ui/views-settings.js"; rm "$STAGE/src/ui/views-settings.js.bak"
@@ -54,6 +56,7 @@ if store:
         rest = z.read(n).replace(host, b'') if n in ('manifest.json', 'src/core/service.js') else z.read(n)
         if host in rest or re.search(rb'workers\.dev|localhost:\d|127\.0\.0\.1:\d', rest): sys.exit('an address that does not belong into the store package: ' + n)
 if not store and 'key' not in m: sys.exit('the development package keeps the key that fixes the extension ID')
+if 'own/' in z.read('manifest.json').decode() or any(n.startswith('own/') or '/own/' in n for n in names): sys.exit('covers of one person must not be packaged')
 missing = [r for r in refs if r not in names]
 if missing: sys.exit("manifest points at files that are not packaged: %s" % missing)
 PY

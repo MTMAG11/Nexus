@@ -1,5 +1,5 @@
-// How the service is: its own counts, and what Cloudflare itself counted, if the owner has given the dashboard a token that may read that and nothing else.
-import { today, words, DAY } from './lib.js'; import { CLOSED, REACH } from './inbox.js';
+// How the service is: its own counts, and what Cloudflare itself counted.
+import { today, DAY } from './lib.js'; import { CLOSED, REACH } from './inbox.js'; import { collect } from './analytics.js';
 /** The free plan, as Cloudflare's documentation had it on 2026-12-31 (docs/cloudflare.md). They count for the whole Cloudflare account. */
 export const FREE = { requests: 100_000, read: 5_000_000, written: 100_000, store: 500_000_000 };
 export async function health(env) {
@@ -15,19 +15,10 @@ export async function overview(env) {
     db.prepare(`SELECT id, made, kind, area, product, version, substr(text, 1, 160) text, status, priority, (SELECT count(*) FROM feedback d WHERE d.lead = f.id) again FROM feedback f WHERE lead = '' AND status NOT IN ${CLOSED} ORDER BY priority DESC, made DESC LIMIT 8`), db.prepare(`SELECT count(*) n FROM feedback WHERE lead = '' AND contact != '' AND made > ${now - REACH} AND reply = '' AND status NOT IN ${CLOSED}`)]);
   const o = (r, k) => Object.fromEntries(r.results.map((x) => [x[k], x.n])); return { feedback: o(states, 'status'), kinds: o(kinds, 'kind'), bugs: bugs.results[0].n, urgent: urgent.results[0].n, week: fresh.results[0].n, answer: answer.results[0].n, days: days.results, next: latest.results, today: today(now), stage: env.STAGE || 'local', health: (await health(env)).checks };
 }
-const ASK = `query Use($a: string!, $day: Time!, $week: Time!, $date: Date!) { viewer { accounts(filter: { accountTag: $a }) {
-  today: workersInvocationsAdaptive(limit: 200, filter: { datetime_geq: $day }) { sum { requests errors } quantiles { cpuTimeP99 } dimensions { scriptName status } }
-  week: workersInvocationsAdaptive(limit: 200, filter: { datetime_geq: $week }) { sum { requests errors } dimensions { scriptName status } }
-  rows: d1AnalyticsAdaptiveGroups(limit: 100, filter: { date_geq: $date }) { sum { rowsRead rowsWritten } }
-  size: d1StorageAdaptiveGroups(limit: 100, filter: { date_geq: $date }) { max { databaseSizeBytes } dimensions { databaseId } } } } }`;
-/** Cloudflare's own numbers since midnight UTC. The token is a secret of this Worker (CF_TOKEN, only "Account Analytics: Read"); it is never shown and never in an error. */
-export async function cloudflare(env, go = fetch) {
-  if (!env.CF_TOKEN || !env.CF_ACCOUNT) return { set: false }; const now = Date.now(), date = today(now);
-  try {
-    const r = await go('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { authorization: 'Bearer ' + env.CF_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ query: ASK, variables: { a: env.CF_ACCOUNT, day: date + 'T00:00:00Z', week: new Date(now - 6.9 * DAY).toISOString(), date } }), signal: AbortSignal.timeout(8000) }), v = await r.json(), a = v && v.data && v.data.viewer.accounts[0]; if (!r.ok || !a) throw new Error(r.status === 403 || r.status === 401 ? 'Cloudflare did not accept the token.' : 'Cloudflare gave no numbers.');
-    const workers = {}; for (const [k, l] of [['today', a.today], ['week', a.week]]) for (const x of l) { const w = workers[x.dimensions.scriptName] ||= { name: words(x.dimensions.scriptName, 60), today: 0, week: 0, errors: 0, errorsWeek: 0, cpu: 0, why: {} }; w[k] += x.sum.requests; w[k === 'today' ? 'errors' : 'errorsWeek'] += x.sum.errors; if (k === 'today') w.cpu = Math.max(w.cpu, (x.quantiles.cpuTimeP99 || 0) / 1000); else if (x.dimensions.status !== 'success') w.why[words(x.dimensions.status, 40)] = (w.why[words(x.dimensions.status, 40)] || 0) + x.sum.requests; }
-    const l = Object.values(workers), add = (x, f) => x.reduce((n, y) => n + f(y), 0); return { set: true, at: now, workers: l.sort((x, y) => y.week - x.week), requests: add(l, (x) => x.today), read: add(a.rows, (x) => x.sum.rowsRead), written: add(a.rows, (x) => x.sum.rowsWritten), store: add(a.size, (x) => x.max.databaseSizeBytes) };
-  } catch (e) { return { set: true, error: /^Cloudflare /.test(e.message) ? e.message : 'Cloudflare could not be asked just now.' }; }
+/** Today's use as Cloudflare itself counted it, out of what analytics.js collected. */
+async function cloudflare(env) {
+  if (!env.STATS) return { set: false }; const { cloudflare: c } = await collect(env); if (c.error) return { set: true, error: 'Cloudflare could not be asked just now.' };
+  return { set: true, requests: 0, read: 0, written: 0, ...Object.fromEntries((await env.DB.prepare("SELECT name, n FROM stats WHERE source = 'cloudflare' AND day = ?").bind(today()).all()).results.map((x) => [x.name, x.n])) };
 }
 export async function service(env) {
   const db = env.DB, from = today(Date.now() - 29 * DAY), [m, pictures, faults, h, c] = [...(await db.batch([db.prepare('SELECT day, name, n FROM metrics WHERE day >= ? ORDER BY day').bind(from), db.prepare('SELECT count(*) files, coalesce(sum(length(data)), 0) bytes FROM feedback_files'), db.prepare('SELECT day, place, text, n, last FROM faults ORDER BY last DESC LIMIT 100')])), await health(env), await cloudflare(env)];

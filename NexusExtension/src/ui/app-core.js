@@ -265,7 +265,7 @@
       const unsaved = ctx.ui.make && ctx.ui.make.before ? null : root.NexusViewsStudio.preview(ctx);      // "Before" in Studio: the page as it is kept
       const theme = unsaved ? root.NexusThemes.resolve(unsaved.settings, ctx.prefersDark, unsaved.draft) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
       const big = root.NexusViewsMake.big(ctx, k);       // Studio: the page stands on a stage and wears the theme there, so that the tools around it stay as they are
-      root.NexusStyles.themeElement(host, big ? root.NexusViewsMake.neutral(ctx) : theme); if (big) root.NexusStyles.themeElement(big.page, theme); state.worn = theme;
+      root.NexusStyles.themeElement(host, big ? root.NexusViewsMake.neutral(ctx, theme) : theme); if (big) root.NexusStyles.themeElement(big.page, theme); state.worn = theme;
       // The covers a tried-on theme would bring are shown too; nothing is saved until Apply.
       const plain = ctx.courseViews; if ((unsaved ? unsaved.settings : ctx.settings).dashboard.tint) ctx.courseViews = root.NexusLive.tint(theme, plain, ctx.data.courses);
       const covers = { ...(unsaved && ctx.ui.studio.covers ? root.NexusViewsLibrary.dress(ctx, theme) : {}), ...(unsaved && ctx.ui.studio.picks) };

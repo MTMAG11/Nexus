@@ -1,7 +1,7 @@
 // The owner's dashboard. It reads what students sent on purpose and the daily sums. There is no way from here into an account: this Worker has no binding to them.
 import { Refuse, answer, fault, json, id, oneOf, quick, readJSON, unb64, words, DAY } from './lib.js';
 import { IDLE, gate, session, sure } from './passkeys.js'; import { check } from './community.js'; import { PRODUCTS } from './feedback.js'; import { CHANNELS, UPDATED, closed } from './updates.js';
-import { access } from './access.js'; import * as inbox from './inbox.js'; import { overview, service } from './usage.js';
+import { access } from './access.js'; import * as inbox from './inbox.js'; import { overview, service } from './usage.js'; import { analytics, byHand, collect } from './analytics.js';
 const all = async (q) => (await q.all()).results;
 const gone = () => new Refuse(404, 'not-there', 'That is not here any more.');
 
@@ -34,6 +34,8 @@ async function act(request, env, path, url, me) {
     case 'PATCH requests/x': return { body: { done: true }, did: ['changed a request', b, await inbox.moveWish(env, b, await readJSON(request, 20_000))] };
     case 'DELETE requests/x': return { body: { done: true }, did: ['deleted a request', b, await inbox.dropWish(env, b)] };
     case 'GET versions': return { body: { items: await inbox.versions(env) } };
+    case 'GET analytics': return { body: await analytics(env, Number(q('days'))) };
+    case 'POST analytics': { const v = await readJSON(request, 2000); return { body: { done: true }, did: ['entered store numbers', await byHand(env, v)] }; }
     case 'GET service': return { body: await service(env) };
     case 'GET review': return { body: { items: (await all(db.prepare("SELECT i.id, i.kind, i.title, i.live, r.rev, r.data, r.note, r.made, (SELECT o.data FROM revisions o WHERE o.item = i.id AND o.rev = i.live) before, (SELECT count(*) FROM items x WHERE x.owner = i.owner AND x.live IS NOT NULL) others FROM revisions r JOIN items i ON i.id = r.item WHERE r.status = 'waiting' AND i.state = 'open' ORDER BY r.made LIMIT 50"))).map((x) => ({ ...x, data: JSON.parse(x.data), before: x.before ? JSON.parse(x.before) : null })) } };
     case 'POST review/x/x': {
@@ -73,4 +75,4 @@ async function route(request, env) {
   if (r.did) await env.DB.prepare('INSERT INTO audit (at, who, what, target, detail) VALUES (?, ?, ?, ?, ?)').bind(Date.now(), me ? me.name : r.did[1] || '', r.did[0], r.did[1] || '', r.did[2] || '').run();
   return r.raw || json(r.body, 200, r.headers);
 }
-export default { async fetch(request, env, ctx) { try { return await route(request, env); } catch (e) { const r = answer(e); if (r) return r; ctx.waitUntil(fault(env, 'dashboard ' + new URL(request.url).pathname.replace(/[a-f0-9]{12,}/g, '…').slice(0, 60), e)); return json({ error: { code: 'ours', message: 'Something went wrong. It is in the list of faults.' } }, 500); } } };
+export default { async scheduled(event, env, ctx) { ctx.waitUntil(collect(env).catch((e) => fault(env, 'daily sums', e))); }, async fetch(request, env, ctx) { try { return await route(request, env); } catch (e) { const r = answer(e); if (r) return r; ctx.waitUntil(fault(env, 'dashboard ' + new URL(request.url).pathname.replace(/[a-f0-9]{12,}/g, '…').slice(0, 60), e)); return json({ error: { code: 'ours', message: 'Something went wrong. It is in the list of faults.' } }, 500); } } };

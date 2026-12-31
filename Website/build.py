@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.dirname(W)
 SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|feedback|address|turnstile|store)=', a)); SERVICE = SITE['service'].rstrip('/'); FEEDBACK = SERVICE or SITE['feedback'].rstrip('/')
 if any(u and not re.fullmatch(r'(https://[a-z0-9.-]+|http://(localhost|127\.0\.0\.1):\d+)(/~?[A-Za-z0-9_/-]+)?', u) for u in (SERVICE, FEEDBACK)) or SITE['address'] and not re.fullmatch(r'https://[a-z0-9.-]+', SITE['address']) or '--release' in sys.argv and FEEDBACK.startswith('http:'): sys.exit('site.json: an address is not usable')
+BEACON = 'https://static.cloudflareinsights.com/beacon.min.js'  # counts visits: no cookies, nobody recognized again
 LIVE = ['community', 'feedback', 'status']  # need the service, and a script of ours to ask it
 NAV = [('demo', 'Try it'), ('themes', 'Themes'), *([('community', 'Community')] if SERVICE else []), ('downloads', 'Get Nexus'), ('support', 'Support')]
 FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), ('privacy', 'Privacy'), *([('feedback', 'Feedback')] if FEEDBACK else []), *([('status', 'Service status')] if SERVICE else [])]
@@ -66,20 +67,20 @@ def serviced(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--
 def page(name):
     t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
     body = re.sub('ARROW-([a-z]+)', lambda m: arrow(m.group(1)), body)
-    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; at = FEEDBACK if name == 'feedback' else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
-    foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; count = SITE['count'] if '--release' in sys.argv and not live else ''; at = FEEDBACK if name == 'feedback' else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
+    foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else f'; script-src {BEACON}; connect-src https://cloudflareinsights.com' if count else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
     head = (f'<link rel="canonical" href="{SITE["address"]}/{"" if name == "index" else name + ".html"}"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(about)}"><meta property="og:image" content="{SITE["address"]}/images/icon.png">' if SITE['address'] else '') + (f'<meta name="nexus-service" content="{at}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
     return f'''<!doctype html>
 <html lang="en"{f' data-person="{SITE["turnstile"]}"' if person else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
-<meta name="referrer" content="no-referrer"><title>{html.escape(title)}</title><meta name="description" content="{html.escape(about)}">
+<meta name="referrer" content="same-origin"><title>{html.escape(title)}</title><meta name="description" content="{html.escape(about)}">
 <link rel="icon" href="images/icon.png"><link rel="stylesheet" href="style.css">{head}</head>
 <body><a class="skip" href="#main">Skip to the text</a>
 <header class="wrap"><nav aria-label="Pages"><a class="name" href="index.html"><img src="images/icon.png" width="32" height="32" alt="">Nexus</a>{menu}</nav></header>
 <main id="main">
 {body}</main>
 <footer class="wrap"><nav aria-label="More">{foot}</nav>
-<p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool, whose names are trademarks of their owners.</p></footer></body></html>
+<p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool, whose names are trademarks of their owners.</p></footer>{f'''<script type="module" src="{BEACON}" data-cf-beacon='{{"token":"{count}"}}'></script>''' if count else ''}</body></html>
 '''
 def size(path):
     """Width and height of an AVIF picture, from its largest 'ispe' box, so that building needs nothing beyond Python."""
@@ -93,7 +94,7 @@ class Look(HTMLParser):
         if 'id' in a: s.ids.add(a['id'])
         if re.fullmatch('h[1-6]', tag): s.h.append(int(tag[1]))
         if tag == 'img' and ('alt' not in a or 'width' not in a): s.bad.append('picture without alt or size: ' + a.get('src', ''))
-        if tag == 'script' and a.get('src') not in ('live.js', 'https://challenges.cloudflare.com/turnstile/v0/api.js') or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
+        if tag == 'script' and a.get('src') not in ('live.js', BEACON, 'https://challenges.cloudflare.com/turnstile/v0/api.js') or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
         for k in ('src', 'href'):
             if k in a: s.links.append((tag, a[k]))
 shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT); shutil.copytree(R + '/NexusExtension/src/media/type', OUT + '/type'); shutil.copytree(W + '/images', OUT + '/images'); os.makedirs(OUT + '/images/art')

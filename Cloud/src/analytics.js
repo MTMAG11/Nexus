@@ -1,0 +1,66 @@
+// How Nexus does over time, in sums by the day only. Four sources, never mixed: Cloudflare's own counts, its Web Analytics of the website, the Chrome Web Store, and what the owner typed in.
+// Nothing here comes out of the extension: it sends no statistics. A number that a source did not give is missing, not zero.
+import { Refuse, today, words, DAY } from './lib.js'; import { CLOSED } from './inbox.js';
+export const HAND = ['users', 'installs', 'uninstalls', 'rating', 'ratings'], STORE = ['users', 'users-7d', 'installs', 'uninstalls', 'impressions', 'page-views'];
+const KEPT = 32, back = (n) => today(Date.now() - n * DAY), clean = (d) => String(d).slice(0, 10);
+const put = (db, rows) => rows.map(([d, s, n, v]) => db.prepare('INSERT INTO stats VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET n = ?4 WHERE n != ?4').bind(d, s, n, v));
+
+/** Cloudflare's numbers through the binding that reads this account's statistics and nothing else. No token exists for it. */
+const sql = async (env, query, params) => (await env.STATS.query({ query, params })).data;
+async function cloudflare(env, start) {
+  const p = { start }, [w, rows, size] = await Promise.all([sql(env, 'SELECT toDate(timestamp) AS day, status, COUNT(*) AS n FROM events.workersInvocations WHERE timestamp >= $start GROUP BY day, status ORDER BY day LIMIT 1000', p),
+    sql(env, 'SELECT toDate(timestamp) AS day, SUM(rowsRead) AS r, SUM(rowsWritten) AS w FROM events.d1BackendRequest WHERE timestamp >= $start GROUP BY day ORDER BY day LIMIT 100', p), sql(env, 'SELECT toDate(timestamp) AS day, databaseId AS id, MAX(databaseSizeBytes) AS b FROM states.d1Storage WHERE timestamp >= $start GROUP BY day, id ORDER BY day LIMIT 1000', p)]);
+  const out = {}, add = (d, n, v) => { const x = out[clean(d)] ||= { requests: 0, errors: 0, read: 0, written: 0 }; x[n] = (x[n] || 0) + Number(v); };
+  // Somebody who closes the page before the answer is there is no mistake of the service.
+  for (const x of w) { add(x.day, 'requests', x.n); if (!['success', 'clientDisconnected', 'responseStreamDisconnected'].includes(x.status)) add(x.day, 'errors', x.n); } for (const x of rows) { add(x.day, 'read', x.r); add(x.day, 'written', x.w); } for (const x of size) add(x.day, 'bytes', x.b);
+  return out;
+}
+async function website(env, start) {
+  if (!env.SITE_HOST) return null; const p = { start, host: env.SITE_HOST }, where = 'FROM events.rumPageloadEvents WHERE timestamp >= $start AND bot = 0 AND requestHost = $host', out = {};
+  // A visit, as Cloudflare counts it: a page opened from elsewhere, not from another page of the site. Nobody is recognized again.
+  for (const [n, q] of [['views', ''], ['visits', ' AND refererHost != $host']]) for (const x of await sql(env, `SELECT toDate(timestamp) AS day, COUNT(*) AS n ${where}${q} GROUP BY day ORDER BY day LIMIT 100`, p)) (out[clean(x.day)] ||= { views: 0, visits: 0 })[n] = Number(x.n);
+  return out;
+}
+/** The pages opened most and where visitors came from. Only sums, and only as far back as Cloudflare keeps them. */
+async function top(env, start) {
+  const p = { start, host: env.SITE_HOST }, get = (what, q) => sql(env, `SELECT ${what} AS name, COUNT(*) AS n FROM events.rumPageloadEvents WHERE timestamp >= $start AND bot = 0 AND requestHost = $host${q} GROUP BY name ORDER BY n DESC LIMIT 6`, p).then((l) => l.map((x) => [words(x.name, 80), Number(x.n)]));
+  const [pages, from] = await Promise.all([get('requestPath', ''), get('refererHost', ' AND refererHost != $host')]); return { pages, from };
+}
+
+const b64 = (x) => btoa(typeof x === 'string' ? x : String.fromCharCode(...new Uint8Array(x))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+/** The store's own numbers (publishers.items.queryMetrics), with a service account of the owner's that is asked only to read. */
+export async function store(env, from, go = fetch) {
+  if (!env.STORE_KEY || !env.STORE_ITEM) return null; const k = JSON.parse(env.STORE_KEY), t = Math.floor(Date.now() / 1000), head = `${b64('{"alg":"RS256","typ":"JWT"}')}.${b64(JSON.stringify({ iss: k.client_email, scope: 'https://www.googleapis.com/auth/chromewebstore.readonly', aud: 'https://oauth2.googleapis.com/token', iat: t, exp: t + 600 }))}`;
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(k.private_key.replace(/-----[^-]+-----|\s/g, '')), (c) => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']), jwt = `${head}.${b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(head)))}`;
+  const a = await go('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }), signal: AbortSignal.timeout(8000) }); if (!a.ok) throw new Error('Google did not accept the service account.'); const { access_token } = await a.json(), out = {}; let page = '';
+  for (let i = 0; i < 5; i++) {
+    const [y, m, d] = from.split('-').map(Number), q = new URLSearchParams([...STORE.map((x) => ['metrics', x]), ['timeSpec.firstDate.year', y], ['timeSpec.firstDate.month', m], ['timeSpec.firstDate.day', d], ['pageSize', 1000], ...(page ? [['pageToken', page]] : [])]), r = await go(`https://chromewebstore.googleapis.com/v2/${env.STORE_ITEM}:queryMetrics?${q}`, { headers: { authorization: 'Bearer ' + access_token }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`The Chrome Web Store did not give its numbers (${r.status}).`); const v = await r.json(); for (const x of v.metricRows || []) { const day = [x.date.year, x.date.month, x.date.day].map((z, n) => String(z).padStart(n ? 2 : 4, '0')).join('-'); for (const y of x.metricValues || []) if (STORE.includes(y.metric) && y.value !== undefined) (out[day] ||= {})[y.metric] = Number(y.value); } if (!(page = v.nextPageToken || '')) break;
+  }
+  return out;
+}
+
+/** Asks each source for the days that are not here yet, and the last three again: a day is not over when it is first counted. One source that fails keeps nothing from the others. */
+export async function collect(env, go = fetch) {
+  const db = env.DB, last = Object.fromEntries((await db.prepare("SELECT source, max(day) day FROM stats WHERE source != 'hand' GROUP BY source").all()).results.map((x) => [x.source, x.day])), state = {};
+  for (const [name, on, ask] of [['cloudflare', !!env.STATS, (d) => cloudflare(env, d + 'T00:00:00Z')], ['web', !!(env.STATS && env.SITE_HOST), (d) => website(env, d + 'T00:00:00Z')], ['store', !!(env.STORE_KEY && env.STORE_ITEM), (d) => store(env, d, go)]]) {
+    state[name] = { on }; if (!on) continue; const far = name === 'store' ? 400 : KEPT - 1, since = last[name] ? new Date(Date.parse(last[name]) - 2 * DAY).toISOString().slice(0, 10) : '', from = since > back(far) ? since : back(far);
+    try { const days = await ask(from), rows = Object.entries(days || {}).flatMap(([d, v]) => Object.entries(v).filter(([, n]) => Number.isFinite(n)).map(([n, x]) => [d, name, n, x])); for (let i = 0; i < rows.length; i += 90) await db.batch(put(db, rows.slice(i, i + 90))); state[name].days = Object.keys(days || {}).length; }
+    catch (e) { state[name].error = /^(Google|The Chrome Web Store) /.test(e.message) ? e.message : 'It did not answer just now.'; }
+  }
+  return state;
+}
+/** Everything the page shows. `days`: how far back; as many days before that go along, to compare with. 0: all there is. */
+export async function analytics(env, days) {
+  const n = [7, 30, 90, 365].includes(days) ? days : 0, from = n ? back(2 * n - 1) : '2026-12-01', db = env.DB, start = n ? back(n - 1) : from, state = await collect(env);
+  const [stats, feedback, open, parts, first] = await db.batch([db.prepare('SELECT day, source, name, n FROM stats WHERE day >= ? ORDER BY day').bind(from), db.prepare("SELECT date(made / 1000, 'unixepoch') day, kind, count(*) n FROM feedback WHERE made >= ? AND status != 'spam' GROUP BY day, kind").bind(Date.parse(from)), db.prepare(`SELECT count(*) n, min(made) oldest FROM feedback WHERE lead = '' AND status NOT IN ${CLOSED}`),
+    db.prepare("SELECT area, count(*) n FROM feedback WHERE made >= ? AND status != 'spam' GROUP BY area ORDER BY n DESC LIMIT 6").bind(Date.parse(start)), db.prepare("SELECT min(day) day FROM (SELECT min(day) day FROM stats UNION ALL SELECT date(min(made) / 1000, 'unixepoch') FROM feedback)")]);
+  const kept = start > back(KEPT - 1) ? start : back(KEPT - 1), web = state.web.on && !state.web.error ? await top(env, kept + 'T00:00:00Z').catch(() => null) : null;
+  return { days: n, today: today(), start: n ? start : first.results[0].day || today(), first: first.results[0].day, stats: stats.results, feedback: feedback.results, open: open.results[0], parts: parts.results, web, webSince: kept, state };
+}
+/** Numbers the owner read elsewhere. They keep their own name and never pass for the store's. An empty field takes a number away. */
+export async function byHand(env, v) {
+  const day = String(v.day); if (!/^\d{4}-\d\d-\d\d$/.test(day) || !(Date.parse(day) <= Date.now() + DAY) || day < '2026-01-01' || clean(new Date(Date.parse(day)).toISOString()) !== day) throw new Refuse(400, 'invalid', 'Choose the day the numbers are from.');
+  const go = []; for (const k of HAND) { if (!(k in v)) continue; if (v[k] === '' || v[k] === null) { go.push(env.DB.prepare("DELETE FROM stats WHERE day = ? AND source = 'hand' AND name = ?").bind(day, k)); continue; } const n = Number(v[k]); if (!Number.isFinite(n) || n < 0 || n > 1e9 || (k === 'rating' ? n > 5 : !Number.isInteger(n))) throw new Refuse(400, 'invalid', k === 'rating' ? 'A rating is between 0 and 5.' : 'Whole numbers only.'); go.push(...put(env.DB, [[day, 'hand', k, n]])); }
+  if (!go.length) throw new Refuse(400, 'invalid', 'No number was given.'); await env.DB.batch(go); return day;
+}

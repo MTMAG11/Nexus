@@ -144,6 +144,24 @@
   const pixelBase = () => (root.chrome && root.chrome.runtime && root.chrome.runtime.getURL ? root.chrome.runtime.getURL('src/media/pixel/') : '../src/media/pixel/');
   const artBase = () => pixelBase().replace(/pixel\/$/, 'art/');
 
+  /**
+   * Covers of one person on one computer: the folder own/ beside src/, which is in no package and not in the repository (docs/own-covers.md).
+   * The packages do not name the folder in their manifest, and then it is never looked for. Read once, before anything is drawn (ui/model.js).
+   */
+  const ownBase = () => pixelBase().replace(/src\/media\/pixel\/$/, 'own/'), WORD = /^[a-z0-9-]{1,30}$/;
+  let reading = null;
+  const own = () => reading || (reading = (async () => {
+    try {
+      const man = root.chrome.runtime.getManifest(); if (!(man.web_accessible_resources || []).some((r) => (r.resources || []).includes('own/*'))) return;
+      for (const s of (await (await fetch(ownBase() + 'covers.json')).json()).sets) {
+        const m = /^own-([a-z0-9-]{1,30})$/.exec(s.id); if (!m) continue;
+        const list = s.art.filter((a) => WORD.test(a.name) && ['gif', 'webp'].includes(a.file)).map((a) => ({ id: s.id + '-' + a.name, name: a.name, title: String(a.title).slice(0, 60), category: String(s.name).slice(0, 40), collection: s.id, tags: String(a.tags || ''), animated: true, own: ownBase() + m[1] + '/' + a.name, file: a.file, y: Math.max(0, Math.min(100, Number(a.y) || 50)) }));
+        for (const a of list) if (!ART_ID.has(a.id)) { ART.unshift(a); ART_ID.set(a.id, a); }
+        root.NexusWorlds.add(s.id, String(s.name).slice(0, 40), list.map((a) => a.id), s.then);
+      }
+    } catch (_) { /* no such folder here */ }
+  })());
+
   // Public-domain and CC0 works on Wikimedia Commons, licence checked item by item. Nothing here is fetched unless the
   // student allows pictures from the internet, and choosing one keeps only its address.
   // [id, title, category, credit, licence, animated, kilobytes, picture, small preview, page about it]
@@ -193,6 +211,7 @@
   function url(id, animate) {
     if (/^live-/.test(id)) return root.NexusStage ? root.NexusStage.still(id) : '';      // drawn here, once, by the page that shows it
     const art = ART_ID.get(id);
+    if (art && art.own) return art.own + (animate ? '.' + art.file : '-still.webp');
     if (art) return artBase() + art.name + (animate ? '.avif' : '-still.avif');
     const px = PIXEL_ID.get(id);
     if (px) return pixelBase() + px.name + (animate ? '.gif' : '.png');
@@ -206,7 +225,7 @@
     return cache.get(key);
   }
   /** The same on something the size of a card: a film with fewer points, since a browser keeps every frame of what plays. Drawn pixels are small as they are. */
-  const card = (id, animate) => { const a = animate && ART_ID.get(id); return a && !a.pixel ? artBase() + a.name + '-card.avif' : url(id, animate); };
+  const card = (id, animate) => { const a = animate && ART_ID.get(id); return a && !a.pixel && !a.own ? artBase() + a.name + '-card.avif' : url(id, animate); };
   /** Entries matching a category ('' = all, or 'favorites' / 'recent' with `ids`) and every word of the search. */
   function find({ category = '', query = '', motion = '', ids } = {}) {
     const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
@@ -218,7 +237,7 @@
   const isId = (id) => (/^live-/.test(id) ? !!(root.NexusLive && root.NexusLive.parse(id)) : ART_ID.has(id) || BY_ID.has(id) || PIXEL_ID.has(id));
   const entry = (id) => (/^live-/.test(id) ? live(id) : null) || ART_ID.get(id) || PIXEL_ID.get(id) || BY_ID.get(id) || null;
   /** The picture as it stands behind the pages: a still made for a whole window where there is one. */
-  const wide = (id, animate) => (ART_ID.has(id) && !animate ? artBase() + ART_ID.get(id).name + '-wide.avif' : url(id, animate));
+  const wide = (id, animate) => (ART_ID.has(id) && !animate && !ART_ID.get(id).own ? artBase() + ART_ID.get(id).name + '-wide.avif' : url(id, animate));
 
-  root.NexusMedia = { ART, entry, wide, art: (id) => ART_ID.get(id) || null, PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, card, find, isId };
+  root.NexusMedia = { own, ART, entry, wide, art: (id) => ART_ID.get(id) || null, PIXEL, ONLINE, CATALOG, CATEGORIES, COLORWAYS, SOURCE, designs: DESIGNS.length, svg, url, card, find, isId };
 })(globalThis);

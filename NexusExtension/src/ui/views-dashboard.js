@@ -87,7 +87,7 @@
   /** What courses without a picture of their own wear in this world. Worked out, never stored, so a change of world changes it and a chosen cover is never touched. */
   function wardrobe(ctx) {
     const now = root.NexusViewsStudio ? root.NexusViewsStudio.current(ctx) : root.NexusThemes.resolve(ctx.settings, ctx.prefersDark);
-    const taken = ctx.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:(art|live)-/.test(r)).map((r) => r.slice(4)), key = [now.id, now.covers, taken.join(), ctx.courseViews.map((v) => v.id).join()].join('|');
+    const taken = ctx.courseViews.map((v) => v.coverRef || '').filter((r) => /^lib:(art|live|own)-/.test(r)).map((r) => r.slice(4)), key = [now.id, now.covers, taken.join(), ctx.courseViews.map((v) => v.id).join()].join('|');
     if (!ctx.ui || ctx.ui.wardrobeKey !== key) { const w = root.NexusWorlds.wear(now, ctx.courseViews.map((v) => v.id), taken); if (!ctx.ui) return w; ctx.ui.wardrobeKey = key; ctx.ui.wardrobe = w; }
     return ctx.ui.wardrobe;
   }
@@ -98,7 +98,7 @@
   function coverStyle(ctx, c) {
     const art = artFor(ctx, c), live = root.NexusPicture.isLive(art);
     return { 'background-color': c.color, '--nx-course': c.color, '--nx-cover-h': coverHeight(ctx, c) + 'px',
-      ...(c.cover || live ? {} : { 'background-image': art ? `url("${root.NexusMedia.url(art, false)}")` : patternFor(c.id) }) };
+      ...(c.cover || live ? {} : { 'background-image': art ? `url("${root.NexusMedia.url(art, false)}")` : patternFor(c.id), ...((root.NexusMedia.art(art) || {}).own ? { 'background-position': '50% ' + root.NexusMedia.art(art).y + '%' } : {}) }) };
   }
 
   /** The next few unfinished tasks of one course, and the ones marked done here. One completion store serves every screen. */

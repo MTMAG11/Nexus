@@ -11,6 +11,7 @@
    * proven: the account the school has just named ('' for none, null while it is asked). Anything else stays closed. Left out: nobody holds it back.
    */
   async function load(area, now = Date.now(), identity, proven) {
+    await root.NexusMedia.own();
     const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', 'nx:index', 'indexRun', 'nx:locked', 'nx:gradesState', 'nx:cheered', K().settings, K().scope, K().bg, root.NexusCalStore.KEY]);
     const settings = root.NexusSettings.sanitize(raw[K().settings]);
     const stored = raw[K().scope] || 'local|unknown-user';
