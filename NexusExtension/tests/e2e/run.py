@@ -306,7 +306,7 @@ try:
     goto('#grades?' + '%7B%22tab%22%3A%22course%22%7D')
     c.shot(ap, OUT + '/e2e-8c-grades-course.png')
     goto('#grades?' + '%7B%22tab%22%3A%22scales%22%7D')
-    check('packaged: the scales screen says presets are not the school policy', 'start as presets' in sw_(), sw_()[:200])
+    check('packaged: the scales screen says presets are not the school policy', 'Change these to match your' in sw_(), sw_()[:200])
     c.shot(ap, OUT + '/e2e-8d-scales.png')
     goto('')
     # refresh from popup

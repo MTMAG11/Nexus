@@ -28,7 +28,7 @@ def until(f, cap=15):
         time.sleep(.2)
     return False
 try:
-    for f in sorted(x for x in os.listdir(W + '/site') if x.endswith('.html')):
+    for f in sorted(x for x in os.listdir(W + '/site') if x.endswith('.html') and not x.startswith('google')):      # Google's own file is no page
         for w in (390, 1280):
             s = open_(f, w); r = json.loads(c.ev(s, "JSON.stringify([document.documentElement.scrollWidth<=innerWidth,!!document.querySelector('h1'),performance.getEntriesByType('resource').filter((e)=>!e.name.startsWith(location.origin)&&!e.name.startsWith('data:')&&!e.name.startsWith('blob:')%s).map((e)=>e.name),/not affiliated with/.test(document.querySelector('footer').innerText)])".replace('%s', "&&!e.name.startsWith('https://challenges.cloudflare.com/')" if f == 'feedback.html' else "&&!/^https:\\/\\/(static\\.)?cloudflareinsights\\.com\\//.test(e.name)" ), raw=True)); check('%s at %d: fits, has its title, asks nobody else, says it is independent' % (f, w), r, [True, True, [], True]); picture(s, '%s-%d' % (f[:-5], w))
             c.send('Page.navigate', {'url': 'about:blank'}, session=s)

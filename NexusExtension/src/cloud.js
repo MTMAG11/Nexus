@@ -161,7 +161,8 @@ Object.assign(handlers, {
         const loose = { ok: true, id: r.id, kept: false, code: `${r.id}.${r.receipt}` };      // not kept here, so the student gets the code that can take it back
         if (!known) return loose;
         try { await edit((l) => [{ scope: whose, id: r.id, receipt: r.receipt, kind: said.kind, text: words(said.text, 90), at: Date.now(), status: 'new', reply: '' }, ...l.filter((x) => x.id !== r.id)]); } catch (_) { return loose; }
-        await area.remove(draft); return { ok: true, id: r.id };
+        // Sent while no account was open, it stands in the list of no account, which nobody sees once one is: so the code goes along.
+        await area.remove(draft); return { ok: true, id: r.id, ...(whose ? {} : { code: loose.code }) };
       }
       const one = (await mine()).find((x) => x.id === id);
       if (action === 'check') { const l = await look(await mine()); return { ok: true, items: l.map(({ receipt, scope, ...x }) => x) }; }
