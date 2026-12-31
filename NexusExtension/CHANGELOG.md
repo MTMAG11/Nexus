@@ -2,6 +2,20 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, second release candidate of 2026-12-31: feedback (not submitted, not published)
+
+From commit `b44e0d3`, in `beta-builds/2026-12-31-b44e0d3/`. It replaces the first candidate. Manifest key kept in the beta and absent in the store's.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,597,090 bytes, SHA-256 `f746c7754675bb50afa6cfe53912f9e4bbf47d9ef8a0176840900887185d8246`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,609,513 bytes, SHA-256 `f3496199c034e0acae5e5cf6442b5d80449a89b9b17670f37a62409aa7d6a305`
+
+Checked: all page suites (1,914 checks), the service (91), feedback from both forms to the dashboard (54), and in a real Chrome the store's copy (boundary, encryption, first start, backups, Home, a whole visit, the move from the beta) and the beta (upgrade from `2026-12-31-7a4b1ae` with every value compared, boundary, grades, history, links, marks, schedule, calendar, gallery, accounts on this computer, both exchanges with Nexus Desk). Not checked: Cloudflare itself, a real school's page, the store's dashboard.
+**Its feedback needs the service, which is not deployed:** until then Send says that Nexus could not be reached and keeps what was written.
+
+- **Send feedback** from Settings › About and feedback, the toolbar menu, or a screen that failed. The form shows everything that goes along; pictures, an email address and the set-up each need a tick. The answer comes to the same place, when the student asks for it.
+- **The store's copy encrypts** what it keeps in the browser. The betas do not.
+- **Who is signed in** is told apart more strictly when accounts change or the school does not answer.
+- **Permissions:** none new. The store's copy may connect to one address of ours, for feedback.
+
 ## 1.5.0, release candidate of 2026-12-31: Nexus for School (not submitted, not published)
 
 From commit `7a4b1ae`, in `beta-builds/2026-12-31-7a4b1ae/`. Same source, manifest key kept in the beta and absent in the store's.
