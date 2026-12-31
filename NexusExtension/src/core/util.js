@@ -141,6 +141,11 @@
     return { v: s.onboarded === true ? 1 : 0, at: 0 };
   };
   const TERMS = 1;
+  /**
+   * The Chrome Web Store's copy (written by scripts/package.sh --store). It speaks of nothing that cannot work there yet: Nexus Desk answers only the
+   * beta's ID and is not public, and there is no test address for the online service. Bringing Desk to it changes where data can go: raise TERMS then.
+   */
+  const STORE = false;
   const agreed = (settings) => agreement(settings).v >= TERMS;
 
   /**
@@ -164,5 +169,5 @@
   /** Signed out, locked or another account. */
   const accountMoved = (changes) => ['nx:locked', 'nx:scope', 'nx:idHosts'].some((k) => changes && k in changes);
 
-  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, STORE, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

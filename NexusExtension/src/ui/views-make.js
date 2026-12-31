@@ -334,7 +334,7 @@
   function tools(ctx, k, m) {
     const { h, ico } = k, again = () => C(m).act.rerender(), chips = CHIPS[m.tab] && CHIPS[m.tab](m), kids = [];
     if (CHIPS[m.tab]) kids.push(h('label', { class: 'mkseek' }, ico('search', 14), h('input', { type: 'search', value: m.q, placeholder: 'Search ' + m.tab, 'aria-label': 'Search ' + m.tab, on: { input: (e) => { m.q = e.target.value; m.n = 24; cards(C(m), k, m); } } })));
-    if (m.tab === 'themes') kids.push(h('div', { class: 'seg', role: 'group', 'aria-label': 'Made by' }, [['nexus', 'By Nexus'], ['mine', 'Yours'], ['community', 'Community']].map(([id, name]) => k.chip(name, m.from === id, () => { m.from = id; again(); }))));
+    if (m.tab === 'themes') kids.push(h('div', { class: 'seg', role: 'group', 'aria-label': 'Made by' }, [['nexus', 'By Nexus'], ['mine', 'Yours'], ...(root.NexusUtil.STORE && !ctx.service ? [] : [['community', 'Community']])].map(([id, name]) => k.chip(name, m.from === id, () => { m.from = id; again(); }))));
     if (m.tab === 'fonts') kids.push(h('div', { class: 'seg', role: 'group', 'aria-label': 'Use for' }, [['', 'Everything'], ['head', 'Headings'], ['text', 'Text']].map(([id, name]) => k.chip(name, m.role === id, () => { m.role = id; again(); }))));
     if (m.tab === 'covers') kids.push(h('label', { class: 'mkfor' }, 'For ', h('select', { 'aria-label': 'Which class', on: { change: (e) => { m.course = e.target.value; again(); } } }, h('option', { value: '', selected: !m.course }, 'all classes'), ctx.courseViews.filter((c) => !c.hidden).map((c) => h('option', { value: c.id, selected: c.id === m.course }, c.name + (coverNow(ctx, c) ? ' (own cover)' : ''))))));
     if (m.tab === 'covers') kids.push(coverNote(ctx, k));

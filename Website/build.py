@@ -6,10 +6,10 @@ site.json has the addresses. Without a service the pages that need one are not m
 import html, json, os, re, shutil, sys
 from html.parser import HTMLParser
 W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.dirname(W)
-SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|address|turnstile)=', a)); SERVICE = SITE['service'].rstrip('/')
+SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|address|turnstile|store)=', a)); SERVICE = SITE['service'].rstrip('/')
 if SERVICE and not re.fullmatch(r'(https://[a-z0-9.-]+|http://(localhost|127\.0\.0\.1):\d+)(/~?[A-Za-z0-9_/-]+)?', SERVICE) or SITE['address'] and not re.fullmatch(r'https://[a-z0-9.-]+', SITE['address']) or '--release' in sys.argv and SERVICE.startswith('http:'): sys.exit('site.json: an address is not usable')
 LIVE = ['community', 'feedback', 'status']  # need the service, and a script of ours to ask it
-NAV = [('demo', 'Try it'), ('themes', 'Themes'), *([('community', 'Community')] if SERVICE else []), ('downloads', 'Downloads'), ('support', 'Support')]
+NAV = [('demo', 'Try it'), ('themes', 'Themes'), *([('community', 'Community')] if SERVICE else []), ('downloads', 'Get Nexus'), ('support', 'Support')]
 FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), ('privacy', 'Privacy'), *([('feedback', 'Feedback'), ('status', 'Service status')] if SERVICE else [])]
 MEDIA = R + '/NexusExtension/src/media/art'; ART = json.load(open(R + '/Artwork/catalog.json', encoding='utf8'))
 REEL = ['noodle-bar', 'hanami', 'galleon', 'event-horizon', 'hearth', 'mixtape']
@@ -46,7 +46,20 @@ def themes_css():
         c = t['colors']; l = FAMILY[t.get('covers', WEARS.get(t['id']))]; l = sorted(l, key=lambda x: x != t['id'])
         out += f"\n.t-{t['id']}{{--b:{c['bg']};--s:{c.get('sidebar') or c['surface']};--k:{c['surface']};--l:{c['border']};--a:{c['accent']};--x:{c['text']}}}" + ''.join(f".t-{t['id']} b:nth-of-type({n + 1}){{background-image:url(images/art/{l[n]}-still.avif)}}" for n in range(4))
     return out + ''.join(f"\n.f-{k} b:nth-of-type({n + 1}){{background-image:url(images/art/{l[n]}-still.avif)}}" for k, l in FAMILY.items() for n in range(4)) + '\n'
-def chosen(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--end-->', lambda m: m.group(1) if SERVICE else m.group(2) or '', t, flags=re.S)
+def policy_html():
+    """The store's privacy policy (NexusExtension/store/privacy-policy.md) as it stands, so that the site cannot say anything else."""
+    out, items = [], False; text = open(R + '/NexusExtension/store/privacy-policy.md', encoding='utf8').read()
+    rich = lambda s: re.sub(r'\[([^\]]+)\]', r'<span class="todo">[\1]</span>', re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', html.escape(s, quote=False).replace("'", '’')))
+    for b in (x.strip() for x in text.split('\n')):
+        if not b or b.startswith(('# ', '*For the owner')): continue
+        if b.startswith('- ') != items: out.append('</ul>' if items else '<ul>'); items = not items
+        out.append(f'<li>{rich(b[2:])}</li>' if items else f'<h2>{rich(b[3:])}</h2>' if b.startswith('## ') else f'<p>{rich(b)}</p>')
+    return '\n'.join(out)
+STORE = SITE['store']
+if STORE and not re.fullmatch(r'https://chromewebstore\.google\.com/detail/[a-z0-9-]+/[a-p]{32}', STORE): sys.exit('store: the address of the listing')
+def either(t, word, on): return re.sub(r'<!--%s-->((?:(?!<!--).)*)(?:<!--without-->((?:(?!<!--).)*))?<!--end-->' % word, lambda m: m.group(1) if on else m.group(2) or '', t, flags=re.S)
+def chosen(t): return serviced(either(t, 'store', STORE).replace('"STORE"', f'"{STORE}"').replace('\nPOLICY\n', '\n' + policy_html() + '\n'))
+def serviced(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--end-->', lambda m: m.group(1) if SERVICE else m.group(2) or '', t, flags=re.S)
 def page(name):
     t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
     menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; origin = '/'.join(SERVICE.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
@@ -62,7 +75,7 @@ def page(name):
 <main id="main">
 {body}</main>
 <footer class="wrap"><nav aria-label="More">{foot}</nav>
-<p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.</p></footer></body></html>
+<p>Nexus is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool, whose names are trademarks of their owners.</p></footer></body></html>
 '''
 def size(path):
     """Width and height of an AVIF picture, from its largest 'ispe' box, so that building needs nothing beyond Python."""
@@ -88,16 +101,17 @@ open(OUT + '/style.css', 'w', encoding='utf8').write(worlds_css() + themes_css()
 def demo():
     E = R + '/NexusExtension'; D = OUT + '/demo'; os.makedirs(D)
     for d in ('core', 'ui', 'media'): shutil.copytree(f'{E}/src/{d}', f'{D}/src/{d}')
-    for f in ('background.js', 'cloud.js', 'shared.js'): shutil.copy(f'{E}/src/{f}', D + '/src')
+    for f in ('background.js', 'cloud.js', 'guard.js', 'shared.js'): shutil.copy(f'{E}/src/{f}', D + '/src')
     shutil.copy(E + '/src/app/app.js', D + '/src'); shutil.copy(W + '/demo/worker.js', D + '/src/demo-worker.js')
     for f in ('clock.js', 'chrome-page.js', 'student.js', 'demo.css'): shutil.copy(f'{W}/demo/{f}', D)
+    u = D + '/src/core/util.js'; t = open(u, encoding='utf8').read(); assert '  const STORE = false;' in t; open(u, 'w', encoding='utf8').write(t.replace('  const STORE = false;', '  const STORE = true;'))      # what a visitor tries is what the store has
     app = open(E + '/src/app/app.html', encoding='utf8').read(); scripts = re.findall(r'<script src="([^"]+)"></script>', app); version = json.load(open(E + '/manifest.json'))['version']
     src = ['clock.js', 'chrome-page.js'] + ['src/' + (x[3:] if x.startswith('../') else x) for x in scripts]
     open(D + '/index.html', 'w', encoding='utf8').write(f"""<!doctype html>
 <html lang="en" data-version="{version}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nexus, with an invented student</title><meta name="robots" content="noindex"><link rel="icon" href="../images/icon.png">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="demo.css"></head><body><div id="root"></div>{''.join(f'<script src="{x}"></script>' for x in src)}</body></html>
-"""); return [x for x in src if not os.path.exists(f'{D}/{x}')]
+"""); needs = ['src/' + x for l in re.findall(r'^importScripts\((.*)\)', open(D + '/src/background.js', encoding='utf8').read(), re.M) for x in re.findall(r"'([^']+)'", l)]; return [x for x in src + needs if not os.path.exists(f'{D}/{x}')]
 missing = demo()
 seen = {}; bad = ['demo lacks ' + x for x in missing]; todo = []
 if SERVICE: shutil.copy(W + '/live.js', OUT)
@@ -126,8 +140,5 @@ open(OUT + '/_headers', 'w', encoding='utf8').write('''/*
 /demo/src/media/*
   Cache-Control: public, max-age=604800
 ''')
-# What the store's policy says, the site says too.
-policy = open(R + '/NexusExtension/store/privacy-policy.md', encoding='utf8').read(); site = open(OUT + '/privacy.html', encoding='utf8').read()
-bad += ['privacy.html lacks "%s" of the store\'s policy' % h for h in re.findall(r'^## (.*)$', policy, re.M) if h not in site]
 print('\n'.join('WRONG ' + b for b in bad)); print('Still the owner\'s: ' + ('; '.join(todo) or 'nothing')); print('%d pages in %s' % (len(seen), OUT))
 sys.exit(1 if bad or todo and '--release' in sys.argv else 0)

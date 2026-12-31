@@ -47,7 +47,7 @@ src/            parser.js, scanner.js, content.js, offscreen.*, background.js, s
 icons/          icons (source.svg is not packaged)
 tests/          headless-Chrome test pages with made-up data
 scripts/        check.sh (static/security), test.sh (everything), package.sh (zip; --store for the store upload)
-store/          draft listing, permission justifications, privacy policy, release checklist
+store/          the store's listing, permissions, privacy policy, pictures, migration from a beta, release checklist
 ```
 
 ## Install the unpacked extension (development)
@@ -103,7 +103,7 @@ pages under `*.schoology.com`. Check that your school allows this before turning
 ```bash
 ./scripts/test.sh            # static and security checks, five headless-Chrome test pages, packaging
 ./scripts/package.sh         # build/nexus-extension-<version>.zip (development: keeps the key)
-./scripts/package.sh --store # build/nexus-extension-<version>-store.zip (no key; for a future store upload)
+./scripts/package.sh --store # build/nexus-extension-<version>-store.zip (for the store: no key, no Nexus Desk)
 ```
 
 `test.sh` needs Google Chrome (set `CHROME` if it is not in `/Applications`) and exits 0 only if everything ran and

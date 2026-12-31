@@ -78,6 +78,9 @@ KNOWN LIMITS
 - Animated themes use some battery. Pause them with the button at the top of
   Home.
 - The Community tab in Studio is empty for now.
+- In Chrome this beta is called "Nexus for School (beta)". When Nexus is in the
+  Chrome Web Store, do not remove the beta first: the store's copy starts empty,
+  and a complete backup brings everything over.
 - What you save stays in this Chrome profile. Another computer starts empty, unless
   you restore a backup there.
 - With only a few courses, Home leaves an empty area under them.
@@ -112,4 +115,5 @@ To pause Nexus: press its icon in Chrome's toolbar and choose to turn it off
 everywhere. To leave for good, export a backup if you might come back, then press
 Remove at chrome://extensions.
 
-Nexus is not affiliated with or endorsed by Schoology or PowerSchool.
+Nexus is an independent project. It is not affiliated with, endorsed by or
+sponsored by Schoology or PowerSchool, whose names are their owners' trademarks.

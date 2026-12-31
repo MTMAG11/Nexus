@@ -6,7 +6,7 @@
   const BASE = '', KEY = 'nx:service';
   const usable = (v) => { try { const u = new URL(v); return (u.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) && !u.search && !u.hash && !u.username ? (u.origin + u.pathname).replace(/\/+$/, '') : ''; } catch (_) { return ''; } };
   /** A test address entered in Settings comes before the built-in one. */
-  const base = async (area) => usable((await area.get(KEY))[KEY] || '') || usable(BASE);
+  const base = async (area) => (root.NexusUtil && root.NexusUtil.STORE ? '' : usable((await area.get(KEY))[KEY] || '')) || usable(BASE);
   class Refused extends Error { constructor(status, code, message, again) { super(message); this.status = status; this.code = code; this.again = again; } }
   const SAY = { offline: 'The Nexus service could not be reached. Check the connection and try again.', busy: 'The Nexus service is busy. Nothing was lost; try again later.' };
   async function call(at, path, { method = 'GET', token, body, raw, headers = {}, basic, wait = 25000 } = {}) {

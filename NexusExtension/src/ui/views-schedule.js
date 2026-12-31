@@ -327,7 +327,7 @@
   function removeCard(ctx, k, t) {
     const { h, btn } = k;
     return h('div', { class: 'card stack' }, h('h2', {}, 'Remove this schedule'),
-      h('p', { class: 'small muted' }, 'Events and other schedules stay. If you share schedules with Nexus Desk, it is removed there too.'),
+      h('p', { class: 'small muted' }, 'Events and other schedules stay.' + (root.NexusUtil.STORE ? '' : ' If you share schedules with Nexus Desk, it is removed there too.')),
       h('div', { class: 'row' }, btn(`Remove “${t.name}”`, async () => {
         if (!await ctx.act.confirm(`Remove “${t.name}” and its terms? Your events stay.`)) return;
         const live = root.NexusCalStore.active(ctx.cal).timetables, kids = live.filter((x) => low(x.parentID) === low(t.id));

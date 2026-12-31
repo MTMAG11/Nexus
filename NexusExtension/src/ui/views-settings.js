@@ -35,6 +35,7 @@
     return ctx.act.settings({ features: { desk: on } });
   }
 
+  const TOOLS = S.FEATURES.filter((f) => f !== 'desk' || !U.STORE);
   const FEATURE_ICONS = { navigation: 'courses', courseAppearance: 'palette', assignments: 'assignments', search: 'search', bookmarks: 'bookmark', notes: 'materials', grades: 'grades', gradeHistory: 'activity', notifications: 'info', desk: 'refresh' };
 
   /** Which tools make up your workspace. Switching one off hides it and keeps everything it saved. */
@@ -59,8 +60,8 @@
       s.features.grades ? h('div', { class: 'panel', 'data-nx-privacy': '1' }, h('div', { class: 'sechead' }, h('h2', {}, 'Grade privacy')), h('p', { class: 'small muted' }, 'For when others can see your screen. Grades are still read, and your history is kept.'),
         row('eyeOff', 'Hide all grades', 'Covers every grade and GPA in Nexus, not on Schoology’s own pages. The eye on Home and Grades does the same.', s.grades.hidden, (on) => ctx.act.settings({ grades: { hidden: on } })),
         row('courses', 'Grades on course cards', 'The small grade beside a course’s name.', s.grades.cards, (on) => ctx.act.settings({ grades: { cards: on } }))) : null,
-      card('Tools', 'Turning a tool off hides it. It never deletes what you saved.', S.FEATURES.filter((f) => s.features[f]).length, S.FEATURES.length,
-        S.FEATURES.map((f) => row(FEATURE_ICONS[f] || 'info', FEATURE_INFO[f][0], FEATURE_INFO[f][1], s.features[f], (on) => patchFeature(f, on)))));
+      card('Tools', 'Turning a tool off hides it. It never deletes what you saved.', TOOLS.filter((f) => s.features[f]).length, TOOLS.length,
+        TOOLS.map((f) => row(FEATURE_ICONS[f] || 'info', FEATURE_INFO[f][0], FEATURE_INFO[f][1], s.features[f], (on) => patchFeature(f, on)))));
   }
 
   function general(ctx, k) {
@@ -85,7 +86,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
-    ['1.5.0, December 31, 2026', ['A safer Nexus: on Schoology, your work, notes and grades are now shown where the page itself cannot look.', 'A complete backup can be locked with a password. Your older backups still open.', 'Signing out of Schoology closes Nexus in every tab.'], '2026-12-31'],
+    ['1.5.0, December 31, 2026', ['A safer Nexus: on Schoology, your work, notes and grades are now shown where the page itself cannot look.', 'A complete backup can be locked with a password. Your older backups still open.', 'Signing out of Schoology closes Nexus in every tab.', 'If your school does not say who is signed in, Nexus waits and shows nothing until it does.'], '2026-12-31'],
     ['1.5.0, December 30, 2026', ['A new collection of moving covers: eight woodblock prints by Hokusai and Hiroshige, with two themes made for them, Floating World and Moonlit Road.', 'Home shows your progress: a ring for each class, for a week, two weeks or a month, with confetti when you finish something. Turn either off with the ⋯ beside it.', 'The to-do list has cards, a Done tab and Add task, for things that are not on Schoology.', 'Your own tasks now travel to Nexus Desk and your phone, and theirs come here.', 'Gardens, Hanami and the other garden themes have their own covers again.', 'Customize always opens Studio. Choosing a cover collection now offers to use it for every class, and keeps the pictures you uploaded.', 'Version numbers start again at 1.5.0 for the beta. This is newer than 1.7.0, and everything you saved is still here.'], '2026-12-30'],
     ['1.7.0 (earlier beta)', ['Finished something? Press the circle beside it. It leaves the list, the next thing moves up, and Undo waits in the message. This is your own mark: nothing is sent to Schoology.', 'Studio has more room: themes fill the whole column, their descriptions can be read, and collections are chosen from a list. Saving, sharing and your earlier looks are under Save or share.', 'Point at any part of your page while customizing and it says what it is. Press it to change it.', 'Past work that Schoology never confirmed can be marked done all at once, in Assignments under Check status.']],
     ['1.6.1 (earlier beta)', ['The side bar no longer covers Studio, or lies in front of a dialog.']],
@@ -194,7 +195,7 @@
     const m = manifest(); const s = ctx.settings;
     const chromeVer = (/Chrome\/([\d.]+)/.exec((ctx.doc.defaultView.navigator || {}).userAgent || '') || [])[1] || 'unknown';
     const builtin = T.BUILTIN.some((t) => t.id === s.themeId) || s.themeId === 'system';
-    return ['Nexus Extension ' + (m.version_name || m.version || '') + ' (' + (BUILD || 'from source') + ')', 'Chrome ' + chromeVer, 'Mode: ' + s.mode, 'Theme: ' + (builtin ? s.themeId : 'custom'),
+    return ['Nexus for School ' + (m.version_name || m.version || '') + ' (' + (BUILD || 'from source') + ')', 'Chrome ' + chromeVer, 'Mode: ' + s.mode, 'Theme: ' + (builtin ? s.themeId : 'custom'),
       'On: ' + S.FEATURES.filter((f) => s.features[f]).join(', '), 'Pictures from the internet: ' + (s.images.remote ? 'allowed' : 'off') + '; animation: ' + s.images.animate + '; covers: ' + s.images.covers,
       'Page: rounded ' + s.page.rounded + ', zoom ' + s.page.zoom, 'Welcome tour finished: ' + s.onboarded, ...syncDiagnostics(ctx)].join('\n');
   }
@@ -363,7 +364,7 @@
         h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', async () => { if (await ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
         h('details', {}, h('summary', {}, 'How it is kept'), h('ul', { class: 'bullets small' },
           h('li', {}, 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
-          h('li', {}, 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
+          h('li', {}, U.STORE ? 'Nothing leaves this browser except in files you save yourself, such as a backup.' : 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
           h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colors, fonts, sizes and shapes.'),
           h('li', {}, 'A linked picture is loaded by your browser from the website that hosts it, which can see your internet address. Nexus sends it nothing about you or your school.'),
           h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.'))),
@@ -377,12 +378,12 @@
       h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
         h('div', { class: 'row' },
           btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
-          btn('Erase everything this extension stores', async () => { if (await ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched. Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
+          btn('Erase everything this extension stores', async () => { if (await ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched.' + (U.STORE ? '' : ' Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.'))) ctx.act.eraseAll(); }, { kind: 'danger' })),
         ),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },
         h('li', {}, 'Read and add to pages on schoology.com, to collect your assignments and apply your theme.'),
-        h('li', {}, 'Store data on this device (storage).'), h('li', {}, 'Run a background timer for optional automatic refresh (alarms) and read pages in a hidden tab (offscreen).'),
-        h('li', {}, 'Talk to the Nexus Desk Mac app (nativeMessaging, optional and requested only when you enable the link).'), h('li', {}, 'Show grade notifications (notifications), only if you allow it.'))));
+        h('li', {}, 'Store data on this device (storage).'), h('li', {}, 'Run a background timer for optional automatic refresh (alarms) and read pages in a hidden document (offscreen).'), h('li', {}, 'Put its own screens into a Schoology page when you open them (scripting).'),
+        U.STORE ? null : h('li', {}, 'Talk to the Nexus Desk Mac app (nativeMessaging, optional and requested only when you enable the link).'), h('li', {}, 'Show grade notifications (notifications), only if you allow it.'))));
   }
 
   /** Keeping "done" the same here and in Nexus Desk. Nothing is shared until you have seen what would change. */
@@ -537,7 +538,7 @@
     const tab = (params && params.tab) || 'appearance';
     const panes = { workspace, devices: (c, kk) => root.NexusViewsService.devices(c, kk), schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' })), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
-      tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ...(ctx.service || tab === 'devices' ? [['devices', 'Devices']] : []), ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
+      tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ...(U.STORE ? [] : [['desk', 'Nexus Desk']]), ...(ctx.service || tab === 'devices' ? [['devices', 'Devices']] : []), ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, FOLDED.includes(tab) ? shelve(ctx, k, tab, panes[tab](ctx, k)) : panes[tab](ctx, k)),
       tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', async () => { if (await ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
   }
@@ -618,12 +619,12 @@
     const { h } = k; const m = (root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {};
     const diag = h('p', { class: 'small', role: 'status' });
     const entry = ([v, list]) => h('div', { class: 'stack', style: { gap: '4px' } }, h('h3', {}, 'Version ' + v), h('ul', { class: 'bullets small muted' }, list.map((t) => h('li', {}, t))));
-    const recentChanges = CHANGES.slice(0, 3), olderChanges = CHANGES.slice(3);
+    const told = U.STORE ? CHANGES.filter(([v]) => /^1\.5\.0, /.test(v)).map(([v, l]) => [v, l.filter((t) => !/\bDesk\b|\bbeta\b/.test(t))]).filter(([, l]) => l.length) : CHANGES, recentChanges = told.slice(0, 3), olderChanges = told.slice(3);
     return h('div', { class: 'stack' }, ctx.service ? [root.NexusViewsService.sent(ctx, k), root.NexusViewsService.published(ctx, k)] : null,
       h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting', k.help('Copies extension and browser versions, enabled features, and counts of read/missed items. Contains no names, grades, notes, account ids or web addresses, and sends nothing.')),
         h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
-      h('div', { class: 'card stack' }, h('h2', {}, 'Nexus Extension ' + (m.version_name || m.version || '')), h('p', { class: 'small muted' }, BUILD ? 'Private beta, build ' + BUILD : 'Private beta, run from source'),
-        h('p', { class: 'small muted' }, 'Independent of Nexus Desk · Not affiliated with or endorsed by Schoology or PowerSchool.'),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Nexus for School ' + (m.version_name || m.version || '')), h('p', { class: 'small muted' }, U.STORE ? 'Build ' + BUILD : BUILD ? 'Private beta, build ' + BUILD : 'Private beta, run from source'),
+        h('p', { class: 'small muted' }, 'An independent project. Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool, whose names are their owners’ trademarks.'),
         h('h3', {}, 'Known limits'), h('ul', { class: 'bullets small muted' },
           h('li', {}, 'It only knows what Schoology has shown it; unseen courses and scores are not searched or counted.'),
           h('li', {}, 'Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
@@ -660,7 +661,7 @@
     ['Your Schoology account number', 'So that two people who use this browser are kept apart.'],
     ['What you add', 'Notes, bookmarks, finished work, calculators, events and looks.'],
     ['Used only to show, search and calculate for you', 'It stays in this browser. No Nexus server, no ads, no analytics; nobody else gets it.'],
-    ['It leaves this browser only if you say so', 'When you connect the Nexus Desk app on your Mac, and the devices you pair with it. Off until you turn it on.'],
+    U.STORE ? ['It leaves this browser only if you say so', 'In a backup or another file you save yourself. A course picture you link to from the web is loaded from its website.'] : ['It leaves this browser only if you say so', 'When you connect the Nexus Desk app on your Mac, and the devices you pair with it. Off until you turn it on.'],
   ].map(([what, how]) => h('li', {}, ico('check', 16), h('span', {}, h('b', {}, what), h('div', { class: 'small muted' }, how)))));
   const agree = (ctx, more) => ctx.act.settings({ agreement: { v: U.TERMS, at: Date.now() }, ...more });
   /** In place of every screen that would show what was read, while the student has not agreed. */
@@ -700,7 +701,7 @@
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => k.chip(MODE_INFO[m][0], ctx.settings.mode === m, () => ctx.act.settings({ mode: m }))))]],
       ['That’s it. Go have a look.', () => [h('h1', {}, 'You’re ready'),
         ctx.origin || ctx.env !== 'app' ? h('p', {}, 'Your courses fill in as Nexus reads them, usually within a minute.') : h('div', { class: 'stack' }, h('p', {}, 'Next, open Schoology and sign in the way you always do. Nexus takes it from there.'), h('div', {}, k.link('Find my school on Schoology', 'https://app.schoology.com/login', { same: false }))),
-        h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['brush', 'Customize', 'is at the top of Home. Try anything on, press a part of the page to change it, and keep it only if you press Done. The ⋯ beside a part moves or hides it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']]
+        h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['brush', 'Customize', 'is at the top of Home. Try anything on, press a part of the page to change it, and keep it only if you press Done. The ⋯ beside a part moves or hides it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ...(U.STORE ? [] : [['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']])]
           .map(([icon, name, words]) => h('li', {}, k.ico(icon, 16), h('span', {}, h('b', {}, name + ' '), words)))),
         ctx.act.go ? h('div', {}, btn('Add my class times now', async () => { await finish(); ctx.act.go('settings', { tab: 'schedule' }); })) : null]],
     ];

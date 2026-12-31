@@ -22,6 +22,7 @@ The extension contains no third-party code, only the fonts. How far purely AI-ma
 | Theme and picture once named after a 1995 computer desktop | no logo or copied icon in it | **"Beige Box" since then** |
 | "Y2K", "Arcade", "Dungeon", "Mainframe" and the rest | ordinary words | keep |
 | "Schoology" | PowerSchool's trademark | only to say what Nexus works with, never first in a name or in an icon, always with the sentence that Nexus is independent. "Enhanced Schoology" and "Nexus for Schoology" must not become public product names |
+| "Nexus for School" | the extension's name in the store (owner, 2026-12-31); the brand stays Nexus. Longer than "Nexus" alone, but the weak word is still in it | nothing more to do before the draft; the official registers are still unread |
 | "Nexus" | **crowded, in the same classes.** See the search below | "Nexus" alone is the weak spot. Decide before the first upload: a longer name used everywhere ("Nexus Desk" is one; the extension and the phone app have none), or another name |
 
 ### What a first search found (2026-12-28; copies of the US register at Justia and Markinton, not the register itself, and no lawyer)

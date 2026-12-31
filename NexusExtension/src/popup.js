@@ -20,6 +20,7 @@
   }
   const LOOKS = { classic: 'Classic', enhanced: 'Enhanced', redesigned: 'Redesigned' };
 
+  send({ type: 'nxWho' });      // is it still this student who is signed in?
   async function draw() {
     const raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]);
     const s = NexusSettings.sanitize(raw[K.settings]);

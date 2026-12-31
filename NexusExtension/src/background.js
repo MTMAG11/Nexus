@@ -127,7 +127,7 @@ const calLegacy = () => calAt(NexusCalStore.KEY);
 async function calHere(userId, sender) {
   const who = await writeScope(userId, sender);
   if (who.scope) return { scope: who.scope, store: calOf(who.scope) };
-  if (!Object.keys(await idHosts()).length) return { scope: '', store: calLegacy() };
+  if (who.state === 'own' && !Object.keys(await idHosts()).length) return { scope: '', store: calLegacy() };
   return null;
 }
 // First in the queue: every later change waits its turn behind it. Code already in the queue must never queue again and
@@ -645,13 +645,15 @@ async function startSync({ mode = 'full', ids, only }) {
     if (await stillReading(stored.sync)) return { ok: false, running: true, error: 'A sync is already running.' };
     await noteInterrupted(); stored = await state();
   }
-  if (!stored.origin) return { ok: false, error: 'Open your Schoology home page once, so Nexus Desk knows your school.' };
+  if (!stored.origin) return { ok: false, error: 'Open your Schoology home page once, so Nexus knows your school.' };
   if (!['full', 'quick', 'discover', 'index', 'current', 'details', 'force'].includes(mode)) return { ok: false, error: 'Unknown kind of sync.' };
   const now = Date.now();
   // What was here before, so results saved along the way still count as new or changed at the end.
   const before = Object.fromEntries(Object.entries(stored.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
   const scope = await currentScope();
   if (!scope) return { ok: false, error: 'Open Schoology while signed in, so Nexus knows which account to read.' };
+  // Asked a moment ago, before this waited its turn. Without the school's word nothing is read for an account.
+  if ((await said(hostOf(stored.origin), 60000)) !== scope.split('|')[1]) return { ok: false, unproven: true, error: 'Schoology did not say who is signed in, so nothing was read. Open Schoology and try again.' };
   const idx = mode === 'index' ? stored['nx:index'] : null;
   const run = crypto.randomUUID();      // everything the hidden page sends says which run it is from
   await chrome.storage.local.set({ sync: { running: true, run, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope, gen: await generation() } });
@@ -1062,6 +1064,8 @@ const handlers = {
   },
   /** A sign-in page: whoever was here is no longer confirmed, so nothing personal is shown until an id is read again. */
   async signedOut() { await lockAccount(); },
+  /** One of the extension's own pages is being looked at: is it still this student who is signed in? When the school cannot be reached, what is kept on this computer stays readable there. */
+  async nxWho() { proveOpen().catch(() => {}); return { ok: true }; },
   /** Data filed before 1.3.0 under a school's address alone. It is only moved when you say it is yours. */
   async nxAdoptLegacy({ action, userId }, sender) {
     await ready;
@@ -1342,12 +1346,14 @@ function refreshGrades({ force = false, maxAge = 30 * 60000 } = {}) {
     if (!force && saved[key] && now - saved[key].fetchedAt < maxAge) return { ok: true, fresh: true };
     // A failing page is not hammered, and two presses of Refresh are one request.
     if (last && last.scope === scope && now - last.at < (force ? 15000 : 10 * 60000)) return { ok: !!last.ok, fresh: true, why: last.why };
-    const gen = await generation();
+    const gen = await generation(), proof = await proveOpen(); if (proof !== 'yes') return { ok: false, why: proof === 'no' ? 'account' : 'network' };
     await chrome.storage.local.set({ 'nx:gradesState': { scope, at: now, running: true, ok: false, why: '' } });
     let reply;
     try { await offscreen(); reply = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'grades', origin }); }
     catch (_) { reply = null; }
     reply = reply || { ok: false, why: 'failed' };
+    // A report that names nobody is only taken when the school, asked again after it, still names the same student.
+    if (reply.ok && !reply.userId && (await askSchool(origin))?.id !== scope.split('|')[1]) reply = { ok: false, why: 'account' };
     return locked(() => commitGrades(reply, { scope, gen, key }));
   })().finally(async () => {
     gradesInFlight = null;
@@ -1432,22 +1438,13 @@ async function linkGrades(scope) {
 async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts'))['nx:idHosts']) || {}; }
 
 /**
- * The account a message is about. Pages are resolved from their own address and the account id they read; the
- * extension's own pages use the account last confirmed. Returns { state, scope } (scope is null when uncertain).
+ * The account a message may read or change. The extension's own pages use the account that is open; a page or frame the one it speaks for, if the
+ * school has named it (guard.js, takeStand, before the message waited its turn). Returns { state, scope }; without the school's word scope is null.
  */
-async function scopeFor(userId, sender) {
-  const who = whoAsks(sender);
-  if (who === 'own') return { state: 'own', scope: await currentScope() };
-  let host = '', id = userId;
-  if (who === 'frame') { const f = await admitted(sender); if (!f) return { state: 'uncertain', scope: null, host: '' }; host = f.host; id = f.userId; }      // the account it was opened for, whatever it says now
-  else try { host = new URL(sender.url || sender.tab.url).host; } catch (_) { /* uncertain */ }
-  return NexusScope.resolve(await idHosts(), host, id);
-}
-/** The same, for a change: only to the account that is open, or to one the school's own server has named on this browser. */
 async function writeScope(userId, sender) {
-  const who = await scopeFor(userId, sender);
-  if (who.scope && who.state !== 'own' && who.scope !== (await currentScope()) && !(await known(who.scope))) return { state: 'uncertain', scope: null, host: who.host };
-  return who;
+  if (whoAsks(sender) === 'own') return { state: 'own', scope: await currentScope() };
+  const scope = standOf(sender), host = hostOf(schoolUrl(sender));
+  return scope ? { state: 'verified', scope, host } : { state: 'uncertain', scope: null, host };
 }
 
 /**
@@ -1463,8 +1460,7 @@ async function trackScope(origin, userId) {
   const hosts = await idHosts();
   const who = NexusScope.resolve(hosts, host, userId);
   if (!who.scope) return who;
-  const isLocked = !!(await chrome.storage.local.get('nx:locked'))['nx:locked'];
-  if (!(await believed(who.scope, await nx.getScope(), isLocked))) return { state: 'uncertain', scope: null, host: who.host };
+  if ((await said(who.host, 60000)) !== String(userId)) return { state: 'uncertain', scope: null, host: who.host };
   if (!hosts[who.host]) await chrome.storage.local.set({ 'nx:idHosts': { ...hosts, [who.host]: true } });
   const previous = await nx.getScope();
   await chrome.storage.local.remove('nx:locked');
@@ -1518,7 +1514,7 @@ async function notifyGrades(events, s) {
   const message = s.notifications.hideValues || s.grades.hidden
     ? `${events.length} grade${events.length === 1 ? '' : 's'} updated. Open Nexus to see ${events.length === 1 ? 'it' : 'them'}.`
     : `${first.title}: ${first.to}${events.length > 1 ? ` and ${events.length - 1} more` : ''}`;
-  chrome.notifications.create(`nexus-grades-${Date.now()}`, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Nexus Extension', message });
+  chrome.notifications.create(`nexus-grades-${Date.now()}`, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Nexus', message });
 }
 
 /** Messages from the hidden sync page. */
@@ -1543,8 +1539,8 @@ async function fromThisRun(message) { const { sync } = await state(); return !!s
 
 /** Reads one page through an open Schoology tab, for when the sync page isn't signed in. */
 async function tabFetch(url) {
-  const { origin } = await state();
-  if (!origin || new URL(url).origin !== origin) return { ok: false };
+  const { origin: open } = await state(), origin = new URL(url).origin;
+  if ((origin !== open && !asking.has(origin)) || !schoolOrigin(url)) return { ok: false };
   for (const tab of await chrome.tabs.query({ url: `${origin}/*` })) {
     // A tab the browser has put to sleep never answers; the run must not wait for it.
     const reply = await Promise.race([chrome.tabs.sendMessage(tab.id, { type: 'fetch', url }).catch(() => null), new Promise((r) => setTimeout(r, 25000))]);
@@ -1571,14 +1567,17 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   } else if (message.type === 'nxGrades') {
     // Not under the storage lock: a slow page must not hold up saving a note.
     (async () => {
-      const who = await scopeFor(message.userId, sender);
+      await takeStand(message, sender); const who = await writeScope(message.userId, sender);
       if (!who.scope || who.scope !== (await currentScope())) return { ok: false, why: 'account' };
       return refreshGrades({ force: !!message.force });
     })().then(reply, () => reply({ ok: false, why: 'failed' }));
   } else if (Object.hasOwn(handlers, message.type)) {
     // The school is asked first where a page's word about its account matters. It is not waited for under the lock, so a slow school holds up no note.
-    const first = whoAsks(sender) === 'page' && (message.type === 'scanned' || message.type === 'nxEnsure') ? vouch(sender, message.userId).catch(() => 'unsure') : Promise.resolve();
-    first.then(() => locked(() => handlers[message.type](message, sender))).then(
+    ready.then(() => takeStand(message, sender)).then(() => locked(async () => {
+      // From a frame: what works on the open account without naming it needs that account to be the frame's.
+      if (whoAsks(sender) === 'frame' && !FREE.has(message.type) && standOf(sender) === null) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it did nothing.' };
+      return handlers[message.type](message, sender);
+    })).then(
       (result) => reply(result || { ok: true }),
       (error) => reply({ ok: false, error: String(error?.message || error) }));
   } else {
@@ -1607,9 +1606,11 @@ async function indexSlice() {
 }
 
 chrome.alarms?.onAlarm.addListener((alarm) => {
-  if (alarm.name === 'nexus-sync') locked(onAlarm);
+  // In the background a sign-in that ran out closes nothing; it only is not read with.
+  const asked = (work) => ready.then(() => proveOpen({ keep: true })).then(() => locked(work)).catch(() => {});
+  if (alarm.name === 'nexus-sync') asked(onAlarm);
   else if (alarm.name === 'nexus-watch') locked(watchdog);
-  else if (alarm.name === 'nexus-index') locked(indexSlice);
+  else if (alarm.name === 'nexus-index') asked(indexSlice);
   else if (alarm.name === 'nexus-desk') locked(shareRound).catch(() => {});
   else if (alarm.name === 'nexus-grades') withdrawSoon();
   else if (alarm.name === 'nexus-cloud') cloudRound();

@@ -16,7 +16,7 @@ Every page of a school's site and every script on it; words, files and pictures 
 | The worker | everything. Credentials are in `core/vault.js`: a database of the extension's own origin, not `chrome.storage`, in no backup and no diagnostics |
 
 - **Rules:** a new message from a page is refused until it is named in `guard.js`. A new screen is drawn in the frame, never in the page. No script that runs on a page opens `chrome.storage`. `check.sh` refuses the last and open shadow roots.
-- **Whose account it is** is what the school's server says to a request of the worker's own. The page's word is only a hint: when both differ, or the school does not answer, nothing is shown and nothing is written. Signing out locks every open tab.
+- **Whose account it is** is what the school's server says to a request of the worker's own. The page's word is only a hint: when both differ, or the school does not answer, nothing is shown and nothing is written. An answer counts for five minutes and for one browser session; there is no older answer to fall back on (2026-12-31). A tab already let in may still save what is being typed while the school cannot be reached, for the same account only. Signing out locks every open tab.
 - **An answer that does not come** is asked for again (`askFor` in `page.js`); it is never read as "nothing is there".
 - **Questions** ("Are you sure?") in a frame are Nexus's own (`act.confirm`, always awaited), since browsers may refuse a frame theirs.
 - **Files and downloads** are data: checked by shape, size and content, drawn by us, never run. A backup can be locked with a password (`core/locked.js`: PBKDF2 with 600,000 rounds, AES-256-GCM).
@@ -58,4 +58,4 @@ Every page of a school's site and every script on it; words, files and pictures 
 | Secrets, private data, workflow rights, pinned actions | `scripts/check-repo.sh` |
 
 ## Saying that something is wrong
-Tell the owner in private, not in a public issue.
+In private, not in a public issue: [report a vulnerability on GitHub](https://github.com/MTMAG11/Nexus/security/advisories/new). Private reports and dependency alerts are on since 2026-12-31.

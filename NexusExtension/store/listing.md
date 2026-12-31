@@ -1,54 +1,76 @@
-# Chrome Web Store listing (draft: nothing has been submitted)
+# Chrome Web Store listing (ready to paste; nothing has been submitted)
 
-Checked against the store's rules on 2026-12-28 (`release-checklist.md`). Read them again in the week of submission.
+Checked against the store's live rules on 2026-12-31 (`release-checklist.md`). Read them again in the week of submission.
 
-**Name:** Nexus Extension
-**Summary** (at most 132 characters; the manifest's `description`): Grades, assignments, notes and a customizable look for Schoology. Kept in your browser; shared only with devices you connect.
-**Category:** Education. **Language:** English. **Mature content:** no.
+| Field | Value |
+|---|---|
+| Name (from the manifest) | **Nexus for School** |
+| Brand, in pictures and inside | Nexus |
+| Version | 1.5.0 |
+| Summary (from the manifest, at most 132 characters) | Grades, assignments, notes and a customizable look for Schoology. What it reads stays in your browser. |
+| Category | Education |
+| Language | English |
+| Price | Free, no purchases inside |
+| Visibility | Public, all regions |
+| Mature content | No |
+| Homepage, support, privacy policy | the owner's: see the end |
 
 **Single purpose:** Show a student their own Schoology courses, assignments and grades more clearly, on the Schoology pages they already use.
 
 ## Description
 
-Nexus makes the Schoology you already use clearer. It works on your school's own Schoology pages, with your own sign-in.
+Nexus makes Schoology clearer and lets you make it yours. It works on your school's own pages, with the sign-in you already have.
 
 SEE YOUR DAY
 • Your classes, what is due and what is late, in one place
 • A calendar for school days, days off and your own events
-• Search over assignments, courses, files, notes and bookmarks
-• Star what matters most and it leads your list
+• Search over your assignments, courses, files, notes and bookmarks
+• The courses and assignments you opened recently, one press away
 
 KNOW WHERE YOU STAND
-• Your course and grading-period grades as Schoology reports them; letter grades stay letters
+• Your course and grading-period grades as your school reports them; letter grades stay letters
+• A history of your grades, kept from the day you start, if you want one
+• GPA and what-if scores, always marked as estimates
 • One press of the eye hides every grade while others can see your screen
-• GPA, what-if scores and, if you turn it on, a history of your grades. Calculated results are marked as estimates.
 
 MAKE IT YOURS
-• Three looks: Classic (Schoology as it is), Enhanced (your theme), Redesigned (a new home page). The original page is always one click away.
-• Themes, moving artwork for your courses, and your own pictures and colours
+• Three looks: Classic (the page as it is), Enhanced (your theme), Redesigned (a new home page). The original page is always one press away.
+• Themes, moving pictures for your courses, and your own pictures and colors
 
 PRIVATE
-• Nexus shows what it would read and reads nothing until you agree
-• What it reads stays in your browser. No Nexus account or server, no ads, no analytics
-• It never submits work and changes nothing in Schoology
-• Optional and off at first: a link to the Nexus Desk app on your own Mac, course pictures from web addresses, grade notifications
+• Nexus shows you what it would read, and reads nothing until you agree
+• What it reads stays in your browser. No Nexus account, no server, no ads, no analytics
+• It never hands in work and changes nothing at your school
+• Save everything to a file whenever you like, locked with a password if you want
 
 GOOD TO KNOW
-• Turn off Schoology Plus and other extensions that change how Schoology looks. Two on the same pages overlap.
-• It works on addresses ending in schoology.com and is made for Schoology in English. Schools set up Schoology differently; it has not been tried with every school.
-• Schoology's own grade is the official one.
+• For addresses ending in schoology.com, in English. Schools set their pages up differently, and it has not been tried with every school.
+• The grade your school shows is the official one.
+• Turn off other extensions that restyle the same pages: two at once overlap.
+• Marking work as done is your own note. It does not hand anything in.
 
-Nexus Extension is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. "Schoology" says only which website it works with.
+Nexus for School is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. Schoology and PowerSchool are trademarks of their owners, named here only to say what Nexus works with.
 
 ## Pictures
-Made by `tests/store_shots.py` from the packaged extension and an invented school; results in `store/images/`.
+Made by `python3 -I -B tests/store_shots.py store/images` from the extension's own code and an invented school.
 
 | File | Size | Shows |
 |---|---|---|
-| `1-today.png` to `5-*.png` | 1280 x 800 | at most five screenshots |
+| `1-home.png` | 1280 x 800 | the home page |
+| `2-studio.png` | 1280 x 800 | choosing a theme with the page beside it |
+| `3-grades.png` | 1280 x 800 | the history of a grade |
+| `4-calendar.png` | 1280 x 800 | the school week |
+| `5-courses.png` | 1280 x 800 | the courses, in a pixel theme |
 | `tile-small.png` | 440 x 280 | search results and category pages |
-| `tile-marquee.png` | 1400 x 560 | only if the store features it |
-| `../icons/icon128.png` | 128 x 128 | the store icon |
+| `tile-marquee.png` | 1400 x 560 | only used if the store features it |
+| `icon128.png` | 128 x 128 | the icon, 96 wide with room around it as the store asks. `package.sh --store` puts it into the package |
 
-## Still the owner's
-The developer account (its email, two-step verification, the registration fee), a support address, the public address of the privacy policy, the homepage. See `release-checklist.md`.
+## Test instructions for the reviewer
+Nexus works on pages of a school's Schoology (`https://*.schoology.com`), which need an account that only a school gives out. We cannot hand out a student's sign-in. Without one you can see:
+1. The toolbar button opens Nexus's own page. The first screen says what would be read, and nothing is read until "Agree and continue".
+2. After agreeing, Settings, Studio (themes, covers, layout), the calendar, the GPA calculator and Data and privacy work without Schoology.
+3. The demo on our website is the same code with an invented student.
+With a Schoology account: open its home page. Nexus shows the courses and reads them in the background. "Original" at the bottom of the side bar shows Schoology's own page again.
+
+## Only the owner can fill in
+The developer account; a support address; the public addresses of the homepage and the privacy policy. None is invented here. See `release-checklist.md`.

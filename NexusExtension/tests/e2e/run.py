@@ -59,7 +59,7 @@ def check(name, ok, detail=''):
 c = CDP(tempfile.mkdtemp())
 try:
     ext = c.send('Extensions.loadUnpacked', {'path': EXT})['id']
-    check('the packaged extension loads with the expected id', ext == 'dnbacdgjknkfkiokddeebkfkaeeblbdd', ext)
+    check('the packaged extension loads with the expected id', ext == 'dnbacdgjknkfkiokddeebkfkaeeblbdd' or 'key' not in json.load(open(EXT + '/manifest.json')), ext)      # the store's copy has no key: Chrome names it after its folder
     time.sleep(1.5)
     def targets(): return c.send('Target.getTargets')['targetInfos']
     sw = next((t for t in targets() if t['type'] == 'service_worker' and ext in t['url']), None)

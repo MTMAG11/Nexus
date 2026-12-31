@@ -51,7 +51,7 @@ try:
     check('restoring signed nobody in', not now.get('nx:scope'))
     c.shot(p, OUT + '/backup-done.png')
     # with a password: the file that is saved says nothing, opens with that password only, and gives everything back
-    c.ev(c.worker(ext), "chrome.storage.local.set({'nx:scope':%s,'nx:confirmed':{%s:1}}).then(()=>1)" % (json.dumps(scope), json.dumps(scope))); time.sleep(1); text()
+    c.ev(c.worker(ext), "chrome.storage.local.set({'nx:scope':%s}).then(()=>1)" % json.dumps(scope)); time.sleep(1); text()
     c.ev(p, "window.__got=null;window.confirm=(t)=>{window.__asked=t;return false};const was=URL.createObjectURL;URL.createObjectURL=(b)=>{b.text().then((t)=>{window.__got=t});return was(b)};1")
     press = lambda label: c.ev(p, "(()=>{const b=[...document.querySelectorAll('button')].find((x)=>x.textContent===%s);if(!b)return false;b.click();return true})()" % json.dumps(label))
     fill = lambda label, v: c.ev(p, "(()=>{const i=document.querySelector('input[aria-label=\"%s\"]');if(!i)return false;i.value=%s;i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % (label, json.dumps(v)))

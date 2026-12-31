@@ -557,7 +557,7 @@
     const { h, btn, field, empty } = k;
     const on = !!ctx.settings.features.gradeHistory;
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
-      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Kept in this browser, separate for each account. It goes to Nexus Desk only if you share your grades with it.')));
+      h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Kept in this browser, separate for each account.' + (U.STORE ? '' : ' It goes to Nexus Desk only if you share your grades with it.'))));
     if (!on) return h('div', { class: 'card stack ghistoff' }, h('h2', {}, 'See where a grade has been'),
       h('p', {}, 'Schoology only shows today’s grade. With history on, Nexus writes down each new grade and the day it saw it, from now on. It cannot look back at what it never saw.'), toggle);
     // once it is on, the switch and clearing sit under the chart; the chart is what you came for

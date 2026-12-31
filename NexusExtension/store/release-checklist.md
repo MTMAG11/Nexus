@@ -1,38 +1,48 @@
 # Before the first store submission
 
-Nothing has been submitted. Store rules read on 2026-12-28; read the live pages again in the week of submission.
+Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.0, free, category Education, public. The store's rules were read on 2026-12-31; read the live pages again in the week of submission.
 
-## Done, and how it is checked
-| | Check |
+## Ready
+| | Where, and how it is checked |
 |---|---|
-| Nothing is read before the student agrees, also for data that stays local | `tests/e2e/first_run.py` in a real Chrome |
-| The manifest's description, listing, privacy policy and permissions table say that data can go to devices the student connects | read together; change them together |
-| Package without `key`, no development files, no remote code | `scripts/package.sh --store` |
-| Pictures from an invented school | `tests/store_shots.py store/images` |
-| Every screen, all built-in themes, three widths, every kind of control | `tests/e2e/audit.py` |
-| Upgrades from every archived beta, values compared | `tests/e2e/all.sh` |
-| Third-party material: none in the package. Artwork is the project's own (made with AI help, see the root README). Online library pictures are not packaged; each shows its author and licence | reviewed 2026-12-28 |
+| The package: no `key`, no Nexus Desk, no test address, no remote code, connects to schoology.com only | `scripts/package.sh --store` (it refuses a package that breaks this) |
+| Name, summary, description, category, pictures to upload | `listing.md` |
+| Single purpose, a reason for each permission, data use | `permissions.md` |
+| Privacy policy; the website's page is made from it | `privacy-policy.md`, `Website/build.py` |
+| Five pictures, two tiles, the store's icon: invented school, none of Schoology's marks | `images/`, `icon128.png`, `tests/store_shots.py` |
+| Website, support, install and update, demo | `Website/` (`build.py`, `check.py`), not published |
+| Nothing is read before the student agrees | `tests/e2e/first_run.py` |
+| From a beta to the store's copy with every value compared | `migration.md`, `tests/e2e/migrate.py` |
+| Two students in one browser, a school that does not answer, a hostile page | `tests/e2e/boundary.py`, also on the store's package |
+| What is not open yet is not shown: no Community, no account, no feedback service, no Nexus Desk | `STORE` in `src/core/util.js`; `NexusService.BASE` is empty |
 
 ## Known limits, said in the listing
 - Only addresses under `schoology.com`. A few districts run Schoology under an address of their own; Nexus does nothing there, and asking for more sites would mean a wider permission.
-- Written dates are read in US English only. In another language the calendar's exact times still count; a date that is only written is reported as not read, never guessed (`parser.test.html`).
-- Tried for real at one school. Other shapes (several grading periods, letters only, points only, hidden grades, sections under a district, several accounts in one browser) are covered by invented pages in `tests/fixtures`, not by another real school.
-
-## The store's ID
-Chrome derives an extension's ID from its key. The development copy has the `key` in `manifest.json`; the store gives its own. So:
-
-- **Nexus Desk** answers only the IDs in `BridgeHost.callers`: the development ID and, once known, `storeExtensionID` (now `nil`). A store copy cannot reach Desk until a Desk build with that ID is installed and its connection is reinstalled. Exact IDs only, never a wildcard.
-- **Stored data belongs to an ID.** A tester who changes from a beta to the store's copy starts empty. They save a complete backup in the beta, install the store's copy, agree, restore the backup, compare, and only then remove the beta. Removing it first deletes the data, grade history included.
-- **Both at once:** one copy dresses a page and the other stays away, saying why in its popup.
-
-Order: 1. upload the store package as a draft, without submitting; 2. copy the item ID; 3. set `storeExtensionID`, run Desk's tests, build Desk; 4. try the store package with that ID against that Desk build; 5. submit. The extension works without Desk, so a missing Desk release does not hold it back: only the Connect button does not work yet.
+- Written dates are read in US English only. A date that is only written in another language is reported as not read, never guessed.
+- Tried for real at one school. Other shapes are covered by invented pages in `tests/fixtures`, not by another real school.
 
 ## Needs the owner
-1. Developer account: the registration fee, two-step verification, a contact address that is read.
-2. A support address, and public pages for the privacy policy and the homepage.
-3. The statement about age and schools in the privacy policy, and a review of the whole policy.
-4. The dashboard's certifications: read the live wording first (`permissions.md` has the proposed answers).
-5. Uploading the draft, then submitting. Each is a separate decision.
+**Decide**
+1. A support address. It is shown to everybody. The developer account's own e-mail cannot be changed later, so choose that one with care too.
+2. Where the website is hosted, and its address. The store needs a public address for the privacy policy; the homepage and support addresses belong in the listing.
+3. The statement about age and schools, and the policy's date. Neither has been written for you.
+4. The licence of the public repository (`docs/licensing.md`).
+5. Whether to go on with the name "Nexus", which others use in the same field (`docs/licensing.md`).
+
+**Do**
+1. Open the Chrome Web Store developer account: registration fee, two-step verification, trader or non-trader declaration.
+2. Read Schoology's terms and your school's rules. They have not been read by anybody for this project (`docs/licensing.md`).
+3. Use this build on your own Schoology for a few days.
+4. Read the privacy policy as a whole, fill in the marked places, run `python3 -I -B Website/build.py --release` (it stops while one is open), then publish the website.
+5. In the dashboard: upload the store ZIP, paste from `listing.md` and `permissions.md`, read the certifications in their live wording and tick them yourself.
+6. Submit. Uploading a draft and submitting are separate decisions. Choose to publish by hand after the review, so that the day is yours.
+
+**For the reviewer:** Nexus needs a Schoology account. Say so in the test instructions; `listing.md` has the text. Never give a real student's sign-in.
+
+## After it is accepted
+1. Put the listing's address into `Website/site.json` (`store`) and build the site again: "Add to Chrome" appears.
+2. Testers follow `migration.md`. The betas stay theirs until they remove them.
+3. Nexus Desk: the end of `migration.md`.
 
 ## At each release
-The version set in `version.json` (`docs/versioning.md`): one number, which only rises, and in the store can never go back. All of `scripts/test.sh` and `tests/e2e/all.sh` on the committed source. If what is read or shared changed: raise `NexusUtil.TERMS`, change the policy first.
+The version set in `version.json` (`docs/versioning.md`): one number, which only rises, and in the store can never go back. The suites, `migrate.py` and an upgrade on the committed source. If what is read or shared changed: raise `NexusUtil.TERMS`, change the policy first.

@@ -9,7 +9,7 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 1. **Testers move to the hardened extension.** The owner hands out the newest package; older ones are no longer used.
 2. **An outside security review** of extension, accounts and service. Nobody has looked who did not write it.
 3. **A protected copy of the service at Cloudflare,** free plan, behind its key, invented data only (`cloudflare.md`, "Before the first copy"). Needs the owner's yes.
-4. **Chrome Web Store:** the owner's open points in `release-checklist.md` (name, licence, support address, privacy address, statement on age and schools), then a look at the extension on a real school's page.
+4. **Chrome Web Store: comes first now** (owner, 2026-12-31). Package, listing, policy, pictures, website and the way from a beta are ready. What is left is the owner's: `NexusExtension/store/release-checklist.md`, "Needs the owner".
 5. **Certificates:** Apple's membership (notarized Desk, TestFlight) and one for Windows. Until then every download is unsigned for its system.
 6. **The update key** (`updates.md`), then an end date in signed update lists and a warning when a list is older than it should be.
 7. **Phone and home network:** try the new signed visits between a real Windows computer and a real phone; both need the new build.

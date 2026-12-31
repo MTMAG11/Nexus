@@ -16,4 +16,5 @@
     } });
   addEventListener('hashchange', () => { const p = parse(); app.state.view = p.view; app.state.params = p.params; app.state.ctx && app.go(p.view, p.params, true); });
   addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); app.go('search'); } });
+  const who = () => { if (!document.hidden) send({ type: 'nxWho' }); }; who(); document.addEventListener('visibilitychange', who);      // also a tab that was left open
 })();

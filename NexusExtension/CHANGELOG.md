@@ -2,12 +2,23 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, release candidate of 2026-12-31: Nexus for School (not submitted, not published)
+
+PACKAGES
+Checked: all page suites (`sync` 285, `core` 626, `ui` 394, `page` 193, `look` 178, `schedule` 122, `parser` 67, `cal` 49). On the store's package in a real Chrome: a hostile page and two students (43), first start (23), backups (12), arranging Home (21), a whole visit (63), and the move from the beta `2026-12-31-e62f9ff` with every value compared (19). On the beta: the upgrade from the same package (39), the boundary (43), grades, history, links, and the service on this computer (40). The website and its demo (25). Not checked: a real school's page, the store's dashboard, upgrades from older packages, Desk and the phone.
+
+- **Its name is Nexus for School.** The beta says "Nexus for School (beta)" in Chrome. Inside it is still Nexus.
+- **Who is signed in** is believed for a few minutes only and then asked again. Until the school has said it, Nexus shows and changes nothing, and tries again by itself.
+- **The store's copy** comes from the same source without what is not open yet: Nexus Desk, Community, accounts, a service. It asks for less: no word to other programs, and connections to schoology.com only.
+- **From a beta to the store's copy** by one backup: `store/migration.md`. The beta keeps everything until the student removes it.
+- **About** says that Nexus is independent of Schoology and PowerSchool.
+
 ## 1.5.0, fourth build of 2026-12-31: security (private beta, not released)
 
 Package: `beta-builds/2026-12-31-e62f9ff/Nexus-Extension-1.5.0-beta.zip` from commit `e62f9ff`, 14,598,525 bytes,
 SHA-256 `0fc1d03f9df0cf4fe5734e82d640ef20ab746ee023a603550db812340fe07839`. Manifest key kept, no new permission. Not published or distributed.
 Checked: all page suites, the real Chrome scripts for the boundary, accounts, backups, first start, grades, history, schedule, calendar, gallery, marks, links and both exchanges with Desk, 1,398 controls pressed with nothing newly broken, and the upgrade from `2026-12-31-cb2b7fe` with every value compared. Not checked: a real school's page, upgrades from older packages, the speed scripts.
-**This is the one to hand out, and it replaces every earlier one: testers should update.** The look is the same.
+It replaced every earlier one. The look is the same.
 
 - **Your work stays out of the school's page.** On Schoology, Nexus's screens, search and notes are a part of the browser that the page cannot look into.
 - **Whose account it is** is asked of the school itself. When that is not certain, Nexus shows nothing and changes nothing. Signing out closes Nexus in every open tab, also in ones left open.

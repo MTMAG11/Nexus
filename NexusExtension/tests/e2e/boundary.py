@@ -21,9 +21,12 @@ def check(name, got, want=True):
     global checks, failures
     checks += 1; ok = got == want; failures += not ok; print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> got %r, want %r' % (got, want)), flush=True)
 # The school's home page says who is signed in. Two things can go wrong with it, one at a time: another student, or no answer at all.
-H = srv.srv.RequestHandlerClass; plain = H.do_GET; srv.who = ANN; srv.down = False
+H = srv.srv.RequestHandlerClass; plain = H.do_GET; srv.who = ANN; srv.down = False; srv.answer = ''      # or: 'busy' (refuses everybody), 'away' (sends people to a sign-in elsewhere), 'silent' (names nobody)
 def do_GET(self):
     if self.path.split('?')[0] == '/home':
+        if srv.answer == 'busy': return self.reply(403, 'too many', 'text/html', delay=False)
+        if srv.answer == 'away': self.send_response(302); self.send_header('Location', 'https://signin.example.org/'); self.send_header('Content-Length', '0'); self.end_headers(); return
+        if srv.answer == 'silent': return self.reply(200, '<html><body><div id="body">Welcome</div></body></html>', 'text/html', delay=False)
         if srv.down: return self.reply(503, 'later', 'text/html', delay=False)
         return self.reply(200, page_for(srv.who) if srv.who else '<html><body><form><input type="password"></form></body></html>', 'text/html', delay=False)
     return plain(self)
@@ -36,9 +39,11 @@ try:
     items[aid]['title'] = BAD; items[aid]['description'] = BAD
     data = lambda text: {'notes': {'a:' + aid: {'text': text, 'at': now}}, 'gradeHistory': [{'c': cid, 'p': '', 'at': now - 9000, 'pct': 91.5, 'src': 'schoology'}]}
     put = lambda v: c.ev(sw, 'chrome.storage.local.set(%s).then(()=>1)' % json.dumps(v)); get = lambda k: c.ev(sw, 'chrome.storage.local.get(%s).then((r)=>r[%s]??null)' % (json.dumps(k), json.dumps(k)))
-    put({'items': items, 'courses': [{'id': x['id'], 'name': x['name'] + BAD, 'section': x['section']} for x in site['courses']], 'origin': BASE, 'nx:scope': SCOPE(ANN), 'nx:idHosts': {HOST: True}, 'nx:confirmed': {SCOPE(ANN): now, SCOPE(BEN): now},
+    put({'items': items, 'courses': [{'id': x['id'], 'name': x['name'] + BAD, 'section': x['section']} for x in site['courses']], 'origin': BASE, 'nx:scope': SCOPE(ANN), 'nx:idHosts': {HOST: True},
          'lastSync': {'at': now, 'status': 'done', 'mode': 'quick', 'new': 0, 'changed': 0}, 'nx:data:' + SCOPE(ANN): data(SECRET), 'nx:data:' + SCOPE(BEN): data(OTHER),
          'nx:settings': {'onboarded': True, 'agreement': {'v': 1, 'at': now}, 'mode': 'redesigned', 'themeId': 'midnight', 'features': {'gradeHistory': True, 'notes': True}}}); signed_in(ANN)
+    late = lambda: c.ev(sw, "chrome.storage.session.get('nx:said').then((r)=>{for(const v of Object.values(r['nx:said']||{}))v.at-=6*60000;return chrome.storage.session.set(r)}).then(()=>1)")      # six minutes go by
+    forget = lambda: c.ev(sw, "chrome.storage.session.remove('nx:said').then(()=>1)")
     def open_(path, wait='#nexus-ext-rail,#nexus-ext-workspace'):
         s = c.attach(c.send('Target.createTarget', {'url': 'about:blank'})['targetId']); c.send('Page.enable', session=s); c.send('Runtime.enable', session=s); c.send('Page.navigate', {'url': BASE + path}, session=s)
         if wait: until(lambda: c.ev(s, "!!document.querySelector('%s')" % wait, raw=True)); 
@@ -98,8 +103,26 @@ try:
     check('and it is told nothing of the student who is signed in', script(s3, "chrome.runtime.sendMessage({type:'nxRead',userId:'%s',keys:['items','courses','nx:data:%s','nx:data:%s']}).then((r)=>Object.keys(r.values))" % (EVE, SCOPE(ANN), SCOPE(EVE))), [])
     check('what it says it saw is not kept', [script(s3, "chrome.runtime.sendMessage({type:'scanned',userId:'%s',result:{pageType:'home',course:'',items:[{schoologyId:'900001',title:'Planted',url:'%s/assignment/900001'}],warnings:[],parserVersion:'1.2'}}).then(()=>1,()=>1)" % (EVE, BASE)), '900001' in json.dumps(get('items'))], [1, False])
     script(s3, "chrome.runtime.sendMessage({type:'nxOp',name:'toggleComplete',args:{id:'%s',done:true},userId:'%s'}).then(()=>1,()=>1)" % (aid, EVE)); check('nor may it write under a name the school never gave', get('nx:data:' + SCOPE(EVE)), None)
-    srv.down = True; c.ev(sw, "chrome.storage.session.remove('nx:vouched').then(()=>1)"); srv.extra['/calendar'] = page_for(BEN); s3 = open_('/calendar'); time.sleep(1.5)
+    srv.down = True; forget(); srv.extra['/calendar'] = page_for(BEN); s3 = open_('/calendar'); time.sleep(1.5)
     check('while the school cannot be asked, no page changes the account', get('nx:scope'), SCOPE(ANN)); srv.down = False
+
+    # ---- only the school's word, and only while it is new
+    note = "chrome.runtime.sendMessage({type:'nxOp',name:'star',args:{id:'%s',on:%s},userId:'%s'}).then((r)=>!!(r&&r.ok),()=>false)"
+    told = lambda s, u: script(s, "chrome.runtime.sendMessage({type:'nxRead',userId:'%s',keys:['items','courses','nx:data:%s','nx:scope']}).then((r)=>Object.keys(r.values).filter((k)=>k!=='nx:scope'))" % (u, SCOPE(u)))
+    srv.extra['/calendar'] = page_for(ANN); s = open_('/home', '#nexus-ext-workspace'); check('with the school\'s word the student has everything again', [drawn(s), len(told(s, ANN)) > 0], [True, True])
+    late(); srv.down = True; s8 = open_('/calendar'); time.sleep(1); check('the account that was open before is not opened for a page on that ground', [told(s8, ANN), script(s8, note % (aid, 'true', ANN)), get('nx:locked')], [[], False, None])
+    check('a page that was let in may still save while the school is away', script(s, note % (aid, 'true', ANN)), True)
+    s9 = open_('/home', '#nexus-ext-workspace'); check('a home page opened meanwhile says that it cannot tell, and shows nothing', [until(lambda: 'cannot tell which account' in text(s9) or 'different Schoology account' in text(s9), 20), 'Course 1' in text(s9)], [True, False])
+    srv.down = False; c.ev(s9, "location.reload();0", raw=True); check('once the school answers, everything is there', until(lambda: 'Course 1' in text(s9), 15))
+    srv.answer = 'silent'; late(); s8 = open_('/calendar'); time.sleep(1); check('a school that names nobody opens nothing, whatever the page says', [told(s8, ANN), script(s8, note % (aid, 'false', ANN))], [[], False])
+    srv.answer = 'busy'; late(); s8 = open_('/calendar'); time.sleep(1); check('a school that is busy has signed nobody out, and opens nothing either', [told(s8, ANN), get('nx:locked'), get('nx:scope')], [[], None, SCOPE(ANN)]); srv.answer = ''
+    late(); s8 = open_('/calendar'); told(s8, ANN); check('an account used here earlier gets nothing written while another is signed in', [script(s8, note % (aid, 'true', BEN)), aid in (get('nx:data:' + SCOPE(BEN)).get('starred') or {})], [False, False])
+    srv.who = BEN; late(); s8 = open_('/calendar'); time.sleep(1.2); check('a page that still names the one before, after another signed in, closes what was open', [told(s8, ANN), until(lambda: get('nx:locked') is True)], [[], True])
+    signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); mine_ = c.attach(c.send('Target.createTarget', {'url': BASEX + 'src/app/app.html'})['targetId']); has = lambda: 'Course 1' in (c.ev(mine_, "document.body.innerText", raw=True) or '')
+    check('the extension\'s own page shows the student who is signed in', until(has, 12)); srv.answer = 'away'; late(); c.ev(mine_, "location.reload();0", raw=True)
+    check('and closes when the school sends everybody to its sign-in, also one on another site', until(lambda: get('nx:locked') is True and not has(), 12)); srv.answer = ''
+    signed_in(ANN); s = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); check('nothing of the student\'s was lost by any of it', [until(lambda: get('nx:scope') == SCOPE(ANN)), get('nx:data:' + SCOPE(ANN))['notes']['a:' + aid]['text'], len(get('nx:data:' + SCOPE(ANN))['gradeHistory'])], [True, SECRET, 1]); drawn(s)
+    until(lambda: get('items') and not (get('sync') or {}).get('running'))
 
     # ---- the other student signs in on the same computer
     mine = {**get('items'), 'x': {'seenAt': 1, 'title': 'only the first one has this'}}; c.ev(sw, 'chrome.storage.local.set({items:%s}).then(()=>1)' % json.dumps(mine)); swapped = int(time.time() * 1000)

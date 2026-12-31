@@ -3,7 +3,8 @@
 # Output: NexusExtension/build/nexus-extension-<public version>.zip. Nothing is published anywhere.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# --store: the upload for the Chrome Web Store. It leaves out the `key` field (the store assigns its own ID).
+# --store: the upload for the Chrome Web Store: the manifest as store/manifest.json says (no `key`: the store assigns its own ID), and nothing in it
+# that only works for testers (src/core/util.js, STORE).
 STORE=0; [ "${1:-}" = "--store" ] && STORE=1
 python3 -I ../scripts/version.py check
 VERSION="$(python3 -I ../scripts/version.py get extension)"
@@ -13,7 +14,13 @@ mkdir -p build
 rm -f "$OUT"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 cp -R src icons "$STAGE/"; rm -f "$STAGE/icons/source.svg"; find "$STAGE" -name '.DS_Store' -delete
-if [ $STORE = 1 ]; then python3 -I -c "import json;m=json.load(open('manifest.json'));m.pop('key',None);json.dump(m,open('$STAGE/manifest.json','w'),indent=2)"; else cp manifest.json "$STAGE/"; cp docs/beta-install.txt "$STAGE/INSTALL.txt"; fi      # testers get the steps with the files; the store upload does not need them
+if [ $STORE = 1 ]; then
+  python3 -I -c "import json,sys;m=json.load(open('manifest.json'));m.update(json.load(open('store/manifest.json')));m.pop('_');json.dump({k:v for k,v in m.items() if v is not None},open(sys.argv[1],'w'),indent=2,ensure_ascii=False)" "$STAGE/manifest.json"
+  sed -i.bak "s/^  const STORE = false;/  const STORE = true;/" "$STAGE/src/core/util.js"; rm "$STAGE/src/core/util.js.bak"
+  grep -q "^  const STORE = true;" "$STAGE/src/core/util.js" || { echo "FAIL: the package does not know that it is the store's"; exit 1; }
+  cp store/icon128.png "$STAGE/icons/icon128.png"      # the store wants the picture 96 wide with room around it
+  rm "$STAGE"/src/desk.html "$STAGE"/src/desk.js "$STAGE"/src/manage.html "$STAGE"/src/manage.js      # the Nexus Desk link's own pages
+else cp manifest.json "$STAGE/"; cp docs/beta-install.txt "$STAGE/INSTALL.txt"; fi      # testers get the steps with the files; the store upload does not need them
 # The number stays the same from build to build, so the package says which one it is: date and commit, with a + when the source had uncommitted changes.
 BUILD="$(date +%F) $(git rev-parse --short=7 HEAD)$([ -z "$(git status --porcelain -- .)" ] || echo +)"
 sed -i.bak "s/^  const BUILD = '';/  const BUILD = '$BUILD';/" "$STAGE/src/ui/views-settings.js"; rm "$STAGE/src/ui/views-settings.js.bak"
@@ -26,15 +33,20 @@ done
 if echo "$LIST" | grep -qE '(^|/)(tests|scripts|build|docs|store)/|\.(md|sh|svg|map|test\.html)$|(^|/)\.'; then echo "FAIL: development files are in the package"; exit 1; fi
 FLAG=""; if [ $STORE = 1 ]; then FLAG="--store"; fi
 python3 -I - "$OUT" $FLAG <<'PY'
-import json, sys, zipfile
+import json, re, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
 m = json.loads(z.read('manifest.json'))
 names = set(z.namelist())
 refs = [m['background']['service_worker'], *[i for c in m['content_scripts'] for i in c.get('js', []) + c.get('css', [])],
-        *m.get('icons', {}).values(), m['action']['default_popup'], 'src/app/app.html', 'src/desk.html', 'src/manage.html']
-import re
+        *m.get('icons', {}).values(), m['action']['default_popup'], 'src/app/app.html', *([] if '--store' in sys.argv else ['src/desk.html', 'src/manage.html'])]
 store = '--store' in sys.argv
-if store and 'key' in m: sys.exit('the store package must not contain a key')
+if store:
+    if 'key' in m: sys.exit('the store package must not contain a key')
+    if m['name'] != 'Nexus for School' or len(m['name']) > 75 or len(m['description']) > 132: sys.exit('name or description')
+    if sorted(m['permissions'] + m['optional_permissions']) != ['alarms', 'notifications', 'offscreen', 'scripting', 'storage']: sys.exit('the store package asks for more than works in it')
+    for n in names:
+        if re.search(rb'nexusdesk-dev|localhost:8787', z.read(n)): sys.exit('a test address is in the store package: ' + n)
+    if b"const BASE = ''," not in z.read('src/core/service.js'): sys.exit('the online service is not off')
 if not store and 'key' not in m: sys.exit('the development package keeps the key that fixes the extension ID')
 missing = [r for r in refs if r not in names]
 if missing: sys.exit("manifest points at files that are not packaged: %s" % missing)

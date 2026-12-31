@@ -1183,3 +1183,15 @@ Request: an outside audit of the beta found weaknesses. Check each point, harden
 - **Tests that were wrong, not the program:** the two students share classes in the invented school, so the second one's own reading looked like the first one's data; the schedule script typed into a box that had become a list; the parser page lacked `guard.js`.
 - **Not checked:** Cloudflare itself, a real school, a real phone, a real Windows computer with a phone on one network, anybody else's review.
 Owner feedback and approval: asked for the milestone; the result not yet seen by them.
+
+## 2026-12-31: Ready for the Chrome Web Store (extension 1.5.0, same number)
+
+Request: prepare the first public release of the extension as "Nexus for School": settle how long an account's identity is believed, the store's texts and pictures, website, privacy, support and demo, a safe way from the beta, GitHub's private reports and alerts. No new features, nothing deployed, bought, uploaded or submitted.
+- **Identity:** the school's answer counts for five minutes and one browser session, and there is nothing older to fall back on. When it is missing Nexus opens for nobody, says so, and looks again.
+- **Two packages from one source.** The store's has no key, no Nexus Desk and no place for a service, since the store asks that nothing shown is out of order and no permission is there for later. Desk is not public and answers exact IDs only.
+- **From the beta to the store:** another ID, so other storage. The backup carries it; `migrate.py` compares every value in a real Chrome.
+- **Website:** the extension first, the apps only as "being tested". The privacy page is now made from the store's policy instead of being compared with it. Pictures taken anew.
+- **Found on the way:** the demo had been empty since the security milestone (a file of the background was not copied, and Chrome's session storage was missing in it). No check opened the demo; `Website/check.py` does now. Studio offered an empty Community tab in a copy without a service.
+- **Tests that were wrong, not the program:** the sync page read with Chrome's fast clock stopped half done; in real time it passes, as `scripts/test.sh` runs it.
+- **Not checked:** a real school's page, the store's dashboard and its live wording, Schoology's terms, a lawyer's view, the phone and Mac apps (not touched; the Safari copy was only built).
+Owner feedback and approval: asked for the preparation; the result not yet seen by them.

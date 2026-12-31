@@ -39,7 +39,7 @@ Platforms do not all accept four parts, so each has its own number; `scripts/ver
 
 | Where | Value | Rule |
 |---|---|---|
-| Extension `version` and `version_name`, About page, backups | `extension.public` | 1 to 4 integers up to 65535, for people and for Chrome alike; held at 1.5.0 |
+| Extension `version` and `version_name`, About page, backups | `extension.public` | 1 to 4 integers up to 65535, for people and for Chrome alike; held at 1.5.0, also the number of the first public version (owner, 2026-12-31). Shown as "Nexus for School", betas as "Nexus for School (beta)" |
 | `CFBundleShortVersionString` | the first three parts of `native.target` (Desk) or `native.mobile` | Apple allows three. 1.5.0.1 is given as 1.5.0 with a higher build |
 | `CFBundleVersion` | `native.build` | **one counter for Desk and Mobile**, only ever rises, never reset. Continues Desk's 22 |
 | Sync protocol, database schema, import and backup format | numbers of their own in code | sync.md, import-format.md |

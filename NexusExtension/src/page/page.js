@@ -123,7 +123,8 @@
       async open() {
         if (f.dead) return; if (f.id) frames.delete(f.id); if (f.line) { const was = f.line; f.line = null; try { was.disconnect(); } catch (_) { /* gone */ } }
         const turn = f.turn = (f.turn || 0) + 1; let who; const r = await askFor(() => ({ type: 'nxFrameOpen', kind, userId: (who = identity()).userId })); if (f.dead || f.turn !== turn || !r) return;
-        f.id = r.id; f.of = who.userId; f.up = false; frames.set(r.id, f); el.src = `${chrome.runtime.getURL('src/app/frame.html')}?${++f.tries}#${r.id}`;
+        f.id = r.id; f.of = r.known ? who.userId : r.agreed ? false : 'later';      // opened for nobody: again as soon as the school has said who it is
+        f.up = false; frames.set(r.id, f); el.src = `${chrome.runtime.getURL('src/app/frame.html')}?${++f.tries}#${r.id}`;
         setTimeout(() => { if (!f.dead && !f.up && f.id === r.id && f.tries < 6) f.open(); }, 2500 * f.tries);      // cut off before it could say it was there: its ticket is spent, so it needs another
       },
       /** The page shows somebody else now, or says only now who it is: what was open belonged to another. */
@@ -695,7 +696,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   if (chrome.runtime.onMessage) chrome.runtime.onMessage.addListener(onWorker);
   ctl.life.add(() => { try { chrome.runtime.onMessage.removeListener(onWorker); } catch (_) { /* gone */ } catchUp.stop(); });
   // Schoology may say only later whose page it is.
-  for (const ms of [1000, 2500, 5000, 9000]) ctl.life.timeout(() => { const w = ctl.parts.get('workspace'); if (w && w.frame.of === null) w.frame.check(); }, ms);
+  for (const ms of [1000, 2500, 5000, 9000]) ctl.life.timeout(() => { const w = ctl.parts.get('workspace'); if (w && (w.frame.of === null || w.frame.of === false)) w.frame.check(); }, ms);
 
   // Schoology moving to another page without a reload, or the account changing under us.
   ctl.href = location.href;

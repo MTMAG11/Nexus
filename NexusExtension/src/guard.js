@@ -37,58 +37,91 @@ function mayAsk(message, sender) {
 }
 
 // ---------- whose page is it
-const VOUCH = 'nx:vouched', SILENT = 'nx:silent', KNOWN = 'nx:confirmed', DAY_HALF = 12 * 3600000;
-const vouching = new Map();
-/** Asks the school's own server who is signed in, and reads the answer where no page can touch it. */
-async function askSchool(origin) {
-  await offscreen();
-  try { return (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'whoami', origin })) || { ok: false, why: 'failed' }; }
-  catch (_) { return { ok: false, why: 'failed' }; }
-  finally { if (!gradesInFlight && !isRunning((await state()).sync)) await closeOffscreen(); }
-}
-const vouched = async (scope) => { const v = (await pageStore.get(VOUCH))[VOUCH]; return !!v && v.scope === scope && Date.now() - v.at < DAY_HALF && Date.now() >= v.at; };
-const unvouch = () => pageStore.remove(VOUCH);
-/** Accounts the school's server has named on this browser. A page that shows one of them may still save what is its own, also while another is open. */
-async function known(scope) { const k = (await chrome.storage.local.get(KNOWN))[KNOWN] || {}; return Object.hasOwn(k, scope); }
-/**
- * Called before a page's word about its account is used. The answer: 'yes' (the server says the same), 'no' (it names somebody else, or nobody),
- * 'silent' (its own page names no one), 'unsure' (it could not be asked).
- */
-function vouch(sender, userId) {
-  const origin = schoolOrigin(schoolUrl(sender)), claim = origin && NexusScope.resolve({}, new URL(origin).host, userId);
-  if (!claim || !claim.scope) return Promise.resolve('unsure');
-  if (vouching.has(claim.scope)) return vouching.get(claim.scope);
+// Only the school's server says who is signed in, and what it said is believed for a few minutes. There is no other ground: not that an account was
+// open here before, and not a page's own word, also at a school that does not answer or whose pages name nobody. Then nothing is shown, read or saved.
+const SAID = 'nx:said', DOCS = 'nx:docs', DIRECT = 'nx:direct', FRESH = 5 * 60000;
+chrome.storage.local.remove('nx:confirmed')?.catch?.(() => {});      // the list of accounts named earlier: nothing goes by it any more
+const asking = new Map(), failed = new Map(), stood = new WeakMap();
+let turn = 0;      // rises whenever what was said may be over; an answer that was on its way then counts for nothing
+const hostOf = (origin) => { try { return new URL(origin).host.toLowerCase(); } catch (_) { return ''; } };
+const isId = (v) => /^\d{1,12}$/.test(String(v || ''));
+/** What the school said a moment ago, or null. */
+async function said(host, grace = 0) { const v = ((await pageStore.get(SAID))[SAID] || {})[host], age = v ? Date.now() - v.at : -1; return age >= 0 && age < FRESH + grace ? v.id : null; }
+async function unvouch() { turn++; await pageStore.remove([SAID, DOCS]); }
+/** Asks the school's own server who is signed in, and reads the answer where no page can touch it: { id }, { none } when nobody is, or null when it cannot be told. */
+function askSchool(origin, { keep = false } = {}) {
+  if (asking.has(origin)) return asking.get(origin);
   const run = (async () => {
-    await ready;
-    if (!(await mayRead())) return 'unsure';
-    if (await vouched(claim.scope)) return 'yes';
-    const r = await askSchool(origin);
-    if (r.ok && r.userId === String(userId)) {
-      const k = (await chrome.storage.local.get(KNOWN))[KNOWN] || {}, now = Date.now();
-      await chrome.storage.local.set({ [KNOWN]: Object.fromEntries([...Object.entries(k).filter(([s]) => s !== claim.scope).slice(-19), [claim.scope, now]]) });
-      await pageStore.set({ [VOUCH]: { scope: claim.scope, at: now } });
-      return 'yes';
+    const host = hostOf(origin); let r = null, mine = turn; if (!host || !(await mayRead())) return null;
+    try { await offscreen(); r = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'whoami', origin }); } catch (_) { /* no answer */ }
+    finally { if (!gradesInFlight && !isRunning((await state()).sync)) await closeOffscreen(); }
+    if (!r || mine !== turn) return null;
+    const direct = (await chrome.storage.local.get(DIRECT))[DIRECT] || {}, held = await nx.getScope(), here = !!held && held.split('|')[0] === host;
+    if (r.ok && isId(r.userId)) {
+      if (here && held !== `${host}|${r.userId}`) { await lockAccount(); mine = turn; }      // somebody else is signed in
+      if (r.direct && !direct[host]) await chrome.storage.local.set({ [DIRECT]: { ...Object.fromEntries(Object.entries(direct).slice(-19)), [host]: true } });
+      if (mine !== turn) return null;
+      const all = (await pageStore.get(SAID))[SAID] || {}, first = !(await said(host));
+      await pageStore.set({ [SAID]: { ...Object.fromEntries(Object.entries(all).filter(([h]) => h !== host).slice(-9)), [host]: { id: String(r.userId), at: Date.now() } } });
+      if (first) { telling.add('nx:idHosts'); clearTimeout(tellTimer); tellTimer = setTimeout(tellPages, 0); }
+      return { id: String(r.userId) };
     }
-    if ((r.ok && r.userId) || r.why === 'login') {
-      // Somebody else is signed in, or nobody: what was confirmed earlier is not true any more.
-      const now = r.userId ? `${claim.host}|${r.userId}` : '', held = await nx.getScope();
-      if (held && held.split('|')[0] === claim.host && held !== now) await lockAccount();
-      return 'no';
-    }
-    if (r.ok) { await pageStore.set({ [SILENT]: claim.host }); return 'silent'; }
-    return 'unsure';
-  })().finally(() => vouching.delete(claim.scope));
-  vouching.set(claim.scope, run);
-  return run;
+    // "Nobody" is believed from a tab of the school's, or where this browser's own requests are known to carry the sign-in. Elsewhere it may only mean that they do not.
+    if (r.why === 'login' && (r.tab || direct[host])) { if (here && !keep) await lockAccount(); return { none: true }; }
+    return null;
+  })().catch(() => null).then((r) => { if (r) failed.delete(origin); else failed.set(origin, Date.now()); return r; }).finally(() => asking.delete(origin));
+  asking.set(origin, run); return run;
 }
-/** Whether a page's account may become, or stay, the one that is open here. */
-async function believed(claim, previous, isLocked) {
-  if (await vouched(claim)) return true;
-  const named = Object.keys((await chrome.storage.local.get(KNOWN))[KNOWN] || {}), host = claim.split('|')[0];
-  if ((await pageStore.get(SILENT))[SILENT] === host && !named.some((k) => k.split('|')[0] === host)) return true;      // a school whose own pages never say: there is nobody better to ask
-  if (isLocked) return false;                                   // after a sign-out only the server's word opens it again
-  return previous === claim;                                    // the one that was confirmed before; asked for again when the server can be reached
+/** 'yes': the school names this account. 'no': it names another, or nobody. 'unsure': it cannot be told. */
+async function prove(origin, userId, options) {
+  if (!origin || !isId(userId)) return 'unsure';
+  if ((await said(hostOf(origin))) === String(userId)) return 'yes';
+  const joined = asking.has(origin); let r = await askSchool(origin, options);
+  if (joined && r && r.id !== String(userId)) r = await askSchool(origin, options);      // that question may be from before the student changed
+  return !r ? 'unsure' : r.id === String(userId) ? 'yes' : 'no';
 }
+/** Before a run that reads for the open account: whether it is still the one that is signed in. */
+async function proveOpen(options) { const scope = await currentScope(), { origin } = await state(); return scope && hostOf(origin) === scope.split('|')[0] ? prove(origin, scope.split('|')[1], options) : 'unsure'; }
+
+const docId = (sender) => sender.documentId || `${sender.tab?.id}:${sender.frameId}`;
+/** The school, account and address a message from a page or frame speaks for. A frame's are those it was opened for, whatever it says now. */
+async function claimOf(sender, userId) {
+  const who = whoAsks(sender); if (who !== 'page' && who !== 'frame') return null;
+  const f = who === 'frame' ? await admitted(sender) : null, origin = schoolOrigin(schoolUrl(sender)), id = who === 'frame' ? f?.userId : userId;
+  if (!origin || !isId(id) || (f && f.host !== hostOf(origin))) return null;
+  return { origin, host: hostOf(origin), id: String(id), scope: `${hostOf(origin)}|${id}` };
+}
+/**
+ * The account a page or frame may read and write: the one it speaks for, once the school has named it. A document that was let in stays in while the
+ * account does (`nx:gen` counts changes and sign-outs), so a note can still be saved when the connection drops; the school is asked again beside it,
+ * and an answer that says otherwise closes everything.
+ */
+async function standing(sender, userId) {
+  const c = await claimOf(sender, userId); if (!c) return null;
+  const key = docId(sender), gen = await generation(), let_in = async () => {
+    const all = (await pageStore.get(DOCS))[DOCS] || {}, now = await generation();
+    if (all[key]?.scope !== c.scope || all[key]?.gen !== now) await pageStore.set({ [DOCS]: Object.fromEntries([...Object.entries(all).filter(([k]) => k !== key).slice(-119), [key, { scope: c.scope, gen: now }]]) });
+    return c.scope;
+  };
+  if ((await said(c.host)) === c.id) return let_in();
+  const was = ((await pageStore.get(DOCS))[DOCS] || {})[key];
+  if (was && was.scope === c.scope && was.gen === gen && (await currentScope()) === c.scope) { if (Date.now() - (failed.get(c.origin) || 0) > 20000) askSchool(c.origin); return c.scope; }
+  return (await prove(c.origin, c.id)) === 'yes' ? let_in() : null;
+}
+/** Found out before a message waits its turn, so that a slow school holds up nobody's note. */
+async function takeStand(message, sender) {
+  const who = whoAsks(sender);
+  if (['startSync', 'nxRefresh', 'nxIndex'].includes(message.type) && (await proveOpen()) !== 'yes' && who === 'frame') { const origin = schoolOrigin(schoolUrl(sender)); if (origin) await askSchool(origin); }
+  if (who !== 'own' && !FREE.has(message.type)) { const scope = await standing(sender, message.userId); stood.set(sender, { scope, turn }); }
+}
+/** What a page or frame may ask without an account: nothing of these reads or changes what is a student's. */
+const FREE = new Set(['nxSettings', 'openPage', 'signedOut', 'nxFeedback', 'nxCommunity', 'nxBackgroundArt', 'nxRefresh']);
+const standOf = (sender) => { const s = stood.get(sender); return s && s.turn === turn ? s.scope : null; };
+// The school is asked while its page is still loading, so that the answer is there when Nexus draws.
+chrome.tabs?.onUpdated?.addListener((id, info, tab) => {
+  if (info.status !== 'loading') return; const origin = schoolOrigin(tab?.url || info.url || ''); if (!origin || /^\/(login|logout|sso)\b/.test(new URL(tab?.url || info.url).pathname)) return;
+  (async () => { const scope = await currentScope(); if (scope && scope.split('|')[0] === hostOf(origin) && (await said(hostOf(origin))) === null) await askSchool(origin); })().catch(() => {});
+});
 
 // ---------- frames
 const FRAMES = 'nx:frames', KINDS = new Set(['workspace', 'palette', 'note', 'welcome']), tickets = new Map();
@@ -103,8 +136,11 @@ Object.assign(globalThis, { guardHandlers: {
     if (tickets.size > 60) return { ok: false };
     const id = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
     let host = ''; try { host = new URL(sender.url || sender.tab.url).host.toLowerCase(); } catch (_) { return { ok: false }; }
-    tickets.set(id, { at: now, tab: sender.tab.id, kind, host, userId: /^\d{1,12}$/.test(String(userId || '')) ? String(userId) : null });
-    return { ok: true, id };
+    // Not named by the school in time: the frame opens for nobody, says so, and is opened again once the answer is there.
+    const agreed = await mayRead(), scope = agreed ? await inTime(standing(sender, userId)) : null;
+    if (scope && scope !== (await currentScope())) await locked(() => trackScope(schoolOrigin(schoolUrl(sender)), scope.split('|')[1])).catch(() => {});
+    tickets.set(id, { at: Date.now(), tab: sender.tab.id, kind, host, userId: scope ? scope.split('|')[1] : null });
+    return { ok: true, id, known: !!scope, agreed };
   },
   async nxFrameHello({ id }, sender) {
     const t = tickets.get(String(id)); tickets.delete(String(id));
@@ -115,14 +151,15 @@ Object.assign(globalThis, { guardHandlers: {
   },
   /** What the page's script may know, and only about the account its page shows: names, dates and marks. No note, history, key or picture of another's. */
   async nxRead({ keys, userId }, sender) {
-    const list = (Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string').slice(0, 80), who = await scopeFor(userId, sender), open = await currentScope(), mine = !!who.scope && who.scope === open;
+    const list = (Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string').slice(0, 80), open = await currentScope(), host = hostOf(schoolUrl(sender)), PRIVATE = (k) => k !== NexusStore.KEYS.settings && k !== 'nx:locked' && k !== 'nx:idHosts',
+      mine = !!open && list.some(PRIVATE) && (await inTime(standing(sender, userId))) === open;
     const K = NexusStore.KEYS, out = {}, want = (k) => list.includes(k), PLAIN = ['nx:gradesState', 'nx:locked', K.settings], OPEN = ['items', 'courses', 'lastSync', 'lastScan', 'origin', 'needsLogin', 'sync'];
     const got = await chrome.storage.local.get([...PLAIN, K.scope, 'nx:idHosts', ...(mine ? OPEN : [])].filter(want));
     for (const k of [...PLAIN, ...OPEN]) if (got[k] !== undefined) out[k] = got[k];
     if (!mine) delete out['nx:gradesState'];
     if (out.sync) out.sync = { running: !!out.sync.running, progress: out.sync.progress };
     if (got[K.scope]) out[K.scope] = mine ? open : 'another|account';
-    if (got['nx:idHosts'] && who.host && got['nx:idHosts'][who.host]) out['nx:idHosts'] = { [who.host]: true };
+    if (got['nx:idHosts'] && host && got['nx:idHosts'][host]) out['nx:idHosts'] = { [host]: true };
     if (!mine) return { ok: true, values: out };
     if (want(K.data(open))) out[K.data(open)] = forPage(await nx.getData(open));
     // Schoology's own grade report says which work is graded or missing: on a course's pages, an assignment's and its own. No other page has a use for it.
@@ -131,6 +168,8 @@ Object.assign(globalThis, { guardHandlers: {
     return { ok: true, values: out };
   },
 } });
+/** A page waits so long for the school and no longer. The answer is told to it when it comes. */
+const inTime = (work) => Promise.race([work, new Promise((done) => { setTimeout(() => done(null), 7000); })]);
 const pathOf = (sender) => { try { return new URL(sender.url || sender.tab.url).pathname; } catch (_) { return ''; } };
 /** An account's record without what only the student should see: that there is a note, not what it says; no history, tasks, scenarios or grades. */
 function forPage(d) {

@@ -1,35 +1,40 @@
-# What to enter under "Privacy practices" (draft)
+# What to enter under "Privacy practices" (ready to paste)
 
-**Single purpose:** see `listing.md`.
+**Single purpose:** Show a student their own Schoology courses, assignments and grades more clearly, on the Schoology pages they already use.
 
 | Permission | Justification |
 |---|---|
-| Host `https://*.schoology.com/*` | Nexus adds its tools to the student's own Schoology pages and reads their courses, assignments and grade report there, after they agree. Every school has its own address under schoology.com. No other site is accessed. |
-| `storage` | Keeps settings, notes, bookmarks, collected assignments and grades on the device. |
-| `alarms` | Continues a slow read of older course pages, retries an unfinished request, and the optional refresh on a timer. |
-| `scripting` | Loads the extension's own packaged screens into a Schoology page when the student first opens one there, so that ordinary pages load less. Only files named in the manifest; no code from anywhere else, no other site. |
-| `offscreen` | Parses the student's own Schoology course pages in a hidden document, since a service worker has no DOM parser. |
-| `nativeMessaging` (optional) | The optional link to the Nexus Desk app on the student's own Mac. Asked for only when they press Connect. |
-| `notifications` (optional) | Grade notifications. Asked for only when they turn them on. |
+| Host `https://*.schoology.com/*` | Nexus adds its interface to the student's own Schoology pages and, after they agree, reads their courses, assignments and grade report there. Every school has its own address under schoology.com, so one fixed address is not possible. No other site is accessed. |
+| `storage` | Keeps the student's settings, notes, bookmarks, calendar, and the courses, assignments and grades that were read, on this device. |
+| `alarms` | Continues a slow read of older course pages in small steps, notices a read that was interrupted, and runs the refresh timer if the student sets one. |
+| `scripting` | Loads parts of the extension's own packaged code into a Schoology page when they are first needed there, so that ordinary pages load less. Only files inside the package, only on the host above. |
+| `offscreen` | Reads the student's own Schoology pages in a hidden document (reason DOM_PARSER), because a service worker cannot parse HTML. |
+| `notifications` (optional) | Tells the student that a grade changed. Off at first; Chrome asks when they switch it on. |
 
-**Remote code:** no. Every script is in the package; the content security policy allows only `'self'`.
+**Remote code:** No, I am not using remote code. Every script is in the package; the content security policy allows scripts from `'self'` only, and connections to the extension itself and schoology.com only.
+
+The store's copy does not ask for `nativeMessaging`. The betas have it as an optional permission for Nexus Desk, which is not public and would not answer the store's copy; asking for what cannot work yet is against the store's rules (`store/manifest.json`, `src/core/util.js`).
+
+**Web-accessible files, if the reviewer asks:** pictures, typefaces and one frame (`src/app/frame.html`), for schoology.com pages only. The frame holds the extension's screens. It shows nothing unless the extension itself opened it.
 
 ## Data usage
-Tick what is handled, although it stays on the device: the store counts data that is only stored locally as well.
+Tick what is handled, although it stays on the device: the store counts data that is only kept locally as well (user data FAQ, question 3).
 
 | Kind of data | Answer | Why |
 |---|---|---|
-| Personally identifiable information | **Yes** | the Schoology account number, used to keep accounts on one browser apart |
-| Website content | **Yes** | courses, assignments, due dates, descriptions, files' names and links, grades |
-| Personal communications | No | messages and comments are not read |
-| Authentication information | No | passwords, cookies and tokens are never read; requests use the browser's own session |
-| User activity, web history | No* | *the list of recently opened Schoology pages is kept on the device for the student ("Recent"); if the form's wording covers it, answer Yes |
-| Health, financial, location | No | |
+| Personally identifiable information | **Yes** | the Schoology account number, which keeps people who share a browser apart |
+| Health information | No | |
+| Financial and payment information | No | |
+| Authentication information | No | passwords, cookies and tokens are never read; requests use the browser's own sign-in |
+| Personal communications | No | messages and teachers' comments are not read |
+| Location | No | |
+| Web history | **Yes** | the list of Schoology pages the student opened recently, kept on the device and shown to them as "Recent". No other site is seen. The listing names it, as the rule on browsing activity asks |
+| User activity | No | no clicks, keys, mouse or scrolling are recorded |
+| Website content | **Yes** | courses, assignments, due dates, descriptions, names and links of files, grades |
 
-Certify only after reading the live wording: not sold or passed to third parties; not used for anything but the single purpose; not used for creditworthiness or lending.
+The three certifications below it are true of this version: data is not sold or passed to third parties outside the approved uses; not used for anything unrelated to the single purpose; not used for creditworthiness or lending. **The owner certifies them, after reading the live wording.**
 
-The wording of these fields can only be seen in the developer dashboard; this table follows the categories in the store's user data FAQ.
+The exact wording of the form can only be seen in the developer dashboard; this follows the categories of the public FAQ.
 
 ## Where the student agrees
-The welcome's first page names the data, the use and where it goes, before anything is read, and has to be pressed ("Agree and continue"); "Not now" reads nothing. Settings › Data and privacy shows the answer and takes it back.
-If what Nexus reads or shares changes, raise `NexusUtil.TERMS` (src/core/util.js): everyone is asked again. Checked in a real Chrome by `tests/e2e/first_run.py`.
+The first page of the welcome names the data, the use and where it goes, before anything is read, and has to be pressed ("Agree and continue"); "Not now" reads nothing. Settings › Data and privacy shows the answer and takes it back. If what Nexus reads or shares changes, raise `NexusUtil.TERMS` (`src/core/util.js`): everyone is asked again. Checked in a real Chrome by `tests/e2e/first_run.py` and, for the store's own words, `tests/e2e/migrate.py`.

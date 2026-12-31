@@ -83,16 +83,27 @@
 
   /** One request: the school's own answer to who is signed in. Read here, where no page's script can put anything into it. */
   async function whoami(origin) {
-    const url = origin + '/home', limits = { timeout: 12000, maxBytes: 3_000_000, stop: stopGrades }; if (!NexusScanner.allowed(url, origin)) return { ok: false, why: 'blocked' };
-    const good = (r) => r.status === 200 && new URL(r.url).origin === origin && !signedOut(r), form = (doc) => !!doc.querySelector('input[type="password"]'); let reply;
-    try { reply = await direct(url, limits); } catch (_) { reply = { status: 0, url, text: '' }; }
+    let quiet = false, out = null;
+    // Its home page says so. Where that names nobody, two others of its pages are looked at, and then it is not known.
+    for (const path of ['/home', '/courses', NexusReport.PATH]) { out = await whoOn(origin, path); if (!out.ok || out.userId) break; quiet = true; }
+    return quiet && !out.ok ? { ...out, why: 'silent' } : out;
+  }
+  async function whoOn(origin, path) {
+    const url = origin + path, limits = { timeout: 6000, maxBytes: 3_000_000, stop: stopGrades }; if (!NexusScanner.allowed(url, origin)) return { ok: false, why: 'blocked' };
+    const atDoor = (r) => /\/(login|sso)\b/.test(new URL(r.url).pathname), good = (r) => r.status === 200 && new URL(r.url).origin === origin && !atDoor(r), form = (doc) => !!doc.querySelector('input[type="password"]'); let reply, tab = false;
+    try { reply = await direct(url, limits); } catch (_) {
+      // A district's sign-in is on another site, which this extension may not ask: that the school sends us away is answer enough.
+      const sent = await fetch(url, { credentials: 'include', redirect: 'manual', signal: AbortSignal.timeout(4000) }).then((r) => r.type === 'opaqueredirect', () => false);
+      reply = { status: 0, url: sent ? origin + '/login' : url, text: '' };
+    }
     let doc = good(reply) ? new DOMParser().parseFromString(reply.text, 'text/html') : null;
     if (!doc || form(doc)) {      // some browser settings keep the sign-in from the extension's own requests; a Schoology tab has it
       const other = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url }).catch(() => null);
-      if (other?.ok) { reply = other; doc = good(reply) ? new DOMParser().parseFromString(reply.text, 'text/html') : null; }
+      if (other?.ok) { tab = true; reply = other; doc = good(reply) ? new DOMParser().parseFromString(reply.text, 'text/html') : null; }
     }
-    if (!doc) return { ok: false, why: reply.status !== 0 && signedOut(reply) ? 'login' : 'network' };
-    return form(doc) ? { ok: false, why: 'login' } : { ok: true, userId: NexusScope.detectUser(doc) };
+    // Being refused (401, 403) is not being signed out: a school that is busy says that too.
+    if (!doc) return { ok: false, tab, why: atDoor(reply) ? 'login' : 'network' };
+    return form(doc) ? { ok: false, tab, why: 'login' } : { ok: true, tab, direct: !tab, userId: NexusScope.detectUser(doc) };
   }
 
   /** One request: Schoology's own grade report, parsed here. The raw page is not sent on or kept. */

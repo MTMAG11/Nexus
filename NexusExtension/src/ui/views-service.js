@@ -168,7 +168,7 @@
   }
   /** Private beta: where the service is being tried out. Only on Nexus's own page; empty means the built-in address, which there is none of yet. */
   function address(ctx, k) {
-    const { h, btn, field } = k; if (ctx.env === 'page') return null; const input = h('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'https://' }), say = h('p', { class: 'small', role: 'status' });
+    const { h, btn, field } = k; if (ctx.env === 'page' || root.NexusUtil.STORE) return null; const input = h('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'https://' }), say = h('p', { class: 'small', role: 'status' });
     ctx.act.service('nxService', {}).then((r) => { if (r && r.ok && r.test) input.value = r.base; });
     const save = btn('Use this address', () => busy(save, async () => { const r = await ask(ctx, 'nxService', { base: input.value.trim() }); say.textContent = r.ok ? (input.value.trim() ? 'Connected.' : 'Removed.') : r.error; if (r.ok) ctx.act.rerender(); }));
     return h('details', { class: 'fillbox' }, h('summary', {}, 'Test service'), h('div', { class: 'stack' }, field('Address', input, 'Only for trying out accounts, feedback and the gallery before they open.'), h('div', { class: 'row' }, save), say));
