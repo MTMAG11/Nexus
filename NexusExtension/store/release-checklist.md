@@ -27,7 +27,7 @@ Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.
 **Decide**
 1. Support address: `nexusdesk.dev@gmail.com`, chosen by the owner on 2026-12-31. It is shown to everybody. The developer account's own e-mail cannot be changed later, so choose that one with care too.
 2. Where the website is hosted, and its address. The store needs a public address for the privacy policy; the homepage and support addresses belong in the listing.
-3. The statement about age and schools, and the policy's date. Neither has been written for you.
+3. The statement about age and schools: chosen by the owner on 2026-12-31, in the policy. The policy's date is the day the website goes up.
 4. The licence of the public repository (`docs/licensing.md`).
 5. Whether to go on with the name "Nexus", which others use in the same field (`docs/licensing.md`).
 

@@ -2,7 +2,7 @@
 
 *For the owner: this text is complete except for what stands in square brackets. The same text is on the website's privacy page.*
 
-Last updated: [date of publication]
+Last updated: December 31, 2026
 
 Nexus for School ("Nexus") is an extension for Chrome that shows a student their own Schoology information more clearly. It reads nothing until you agree inside the extension.
 
@@ -50,7 +50,7 @@ The use of information received by Nexus for School adheres to the Chrome Web St
 Settings › Data and privacy shows what is kept, stops reading, clears each kind, saves everything to a file and erases everything. Removing the extension deletes its storage. To delete feedback you sent, take it back in Nexus first: once the extension is gone, only you can tell us which report was yours.
 
 ## Students and schools
-Nexus works with an account your school gave you, and your school's rules for Schoology still apply. [A statement about age and schools.]
+Nexus works with an account your school gave you, and your school's rules for Schoology still apply. Nexus is meant for students aged 13 and over. It is an independent project and is not affiliated with or approved by any school, Schoology or PowerSchool.
 
 ## Changes
 If what Nexus reads or shares changes, the extension says so and asks again before it does it. This page keeps the date of the last change.
