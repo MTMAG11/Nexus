@@ -1221,3 +1221,5 @@ Request: check eight findings and two small ones against the code, fix what is c
 - **Failed first, and changed:** Chrome gives stored objects back with their keys in another order, so the check of a set-aside copy refused each time. The website's demo closed itself, since nobody vouched for its invented student.
 - **Not checked:** Cloudflare itself, Turnstile and Access with real keys, a real school's page, a real school's filter.
 Owner feedback and approval: asked for the fixes; the result not yet seen by them.
+
+- **Dashboard at launch:** passkeys only, decided by the owner on 2026-12-31. Cloudflare Access stays prepared and off. Documents only; the packages are unchanged.

@@ -86,6 +86,8 @@ python3 -I -B ../Website/build.py --release
 Upload the folder `Website/site` to the Pages project by hand. Free Pages takes 1,000 files of 25 MiB that way; the site has about 600 files.
 
 ## 8. A second door for the dashboard, if you want one
+**Decided on 2026-12-31: the launch is with passkeys only.** Skip this step; it is here for later.
+
 **Cloudflare Access** lets only the email addresses you name reach the dashboard at all, before the passkey. Free for up to 50 people. It is not needed: without a passkey nothing opens. What it adds is that strangers do not even see the sign-in page, and a fault in our own sign-in would not be enough.
 
 It needs you: signing up for Zero Trust means accepting Cloudflare's terms, choosing a team name and perhaps leaving a payment method, on the free plan too. Do steps 1 to 6 first, with two passkeys that work.

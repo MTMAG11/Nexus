@@ -32,7 +32,7 @@ Prepared 2026-12-30. **The service is built and tested on this computer (`Cloud/
 2. Two-step sign-in on the Cloudflare account.
 3. `PEPPER`, `DEV_KEY` and the dashboard's setup word are made new, long and random, and typed by the owner into `wrangler secret put`. None goes into a file.
 4. All switches stay off; one is turned on, tried with invented data, and the next follows.
-5. Access in front of the dashboard, if the owner wants it (`launch.md`, step 8). It is safe without, since only a passkey opens it; two doors are better.
+5. Access in front of the dashboard: not at launch, passkeys only (the owner, 2026-12-31). It can be added later (`launch.md`, step 8). It is safe without, since only a passkey opens it; two doors are better.
 6. On a paid plan first: a notice for spending, and a rate limit for the whole zone.
 
 ### Cost
@@ -56,7 +56,7 @@ So the free plan carries **about 1,100 students a day with extension and phone, 
 | Community lists | D1 (`nexus-community`): entries, revisions, reports, moderation; R2 for artwork, named by content hash | The interface of `theme-format.md`. School schedules follow the same path: bell times and terms only, never a student's classes |
 | Accounts and sync | One Durable Object with SQLite for each account, holding sealed files | Below |
 | Feedback and bug reports | The same Worker into D1, with Turnstile where there is a web page and a rate limit everywhere | The student sees and can edit exactly what is sent. No pictures in the first release |
-| Developer dashboard | A Worker of its own (`nexus-admin`) behind Cloudflare Access, the owner's address only | Moderation, feedback, releases, usage and health. It checks Access's token itself as well |
+| Developer dashboard | A Worker of its own (`nexus-admin`), opened by the owner's passkeys only | Moderation, feedback, releases, usage and health. Cloudflare Access can be put in front later |
 | Downloads and updates | R2 (`nexus-releases`), signed update lists | Programs are 50 to 85 MB; a static file may be 25 MB at most |
 
 Not used: KV (1,000 writes a day), Queues and Analytics Engine (no need yet). The website itself goes to Pages by hand (Direct Upload): free, no Git connection, no Worker (`launch.md`).
