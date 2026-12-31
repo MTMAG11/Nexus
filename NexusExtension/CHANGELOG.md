@@ -2,6 +2,17 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, fourth release candidate of 2026-12-31: Feedback in the side bar (not submitted, not published)
+
+From commit `e68d00a`, in `beta-builds/2026-12-31-e68d00a/`. It replaces the third candidate.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,604,236 bytes, SHA-256 `ab52b46f3a14b55e187a9e6f5ec60f93c9b029f4d5ac47bbd0b7373ef814f5d1`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,616,909 bytes, SHA-256 `7b2bce4db90bae338d29fcb0381bdd9a7105be4ab2209cc6698043779f2cfd52`
+
+Checked: the page suite (193) and a whole visit in a real Chrome (64), on the beta. The other suites were not run again.
+
+- **Feedback** is in the side bar, in the place of Original.
+- **Show original Schoology** is in Settings, Appearance, and still in the popup and the search.
+
 ## 1.5.0, third release candidate of 2026-12-31: after an independent review (not submitted, not published)
 
 From commit `5ea82ce`, in `beta-builds/2026-12-31-5ea82ce/`. It replaces the second candidate. Manifest key kept in the beta and absent in the store's. No new permission.

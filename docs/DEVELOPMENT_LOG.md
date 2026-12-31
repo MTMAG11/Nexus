@@ -1223,3 +1223,5 @@ Request: check eight findings and two small ones against the code, fix what is c
 Owner feedback and approval: asked for the fixes; the result not yet seen by them.
 
 - **Dashboard at launch:** passkeys only, decided by the owner on 2026-12-31. Cloudflare Access stays prepared and off. Documents only; the packages are unchanged.
+
+- **Side bar:** Feedback in the place of Original; "Show original Schoology" is in Settings, Appearance. Asked for by the owner.
