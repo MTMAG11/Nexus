@@ -177,10 +177,11 @@ try:
     quit_app()
     erased = ask({'type': 'nxEraseAll'})
     alarm = c.ev(s, "chrome.alarms.get('nexus-grades').then(a=>JSON.stringify(a?{period:a.periodInMinutes}:null))", await_=True)
-    check('erasing with the app closed keeps the withdrawal and a retry', erased.get('withdrawing') is True and get('nx:deskGradesClear') and alarm != 'null', (erased, get('nx:deskGradesClear'), alarm))
+    waits = [os.path.join(d, 'clear') for d, _, names in os.walk(home) if 'clear' in names]      # the bridge writes it down for the app, or the extension keeps it and tries again
+    check('erasing with the app closed keeps the withdrawal until the app can hear it', erased.get('withdrawing') is True and (bool(waits) or (get('nx:deskGradesClear') and alarm != 'null')), (erased, waits, get('nx:deskGradesClear'), alarm))
     open_app(); time.sleep(4)
     c.ev(s, "chrome.alarms.create('nexus-grades',{when:Date.now()+500}).then(()=>1)", await_=True); time.sleep(8)
-    check('the retry delivers it once the app is open', get('nx:deskGradesClear') is None, get('nx:deskGradesClear'))
+    check('and the app takes it when it opens', get('nx:deskGradesClear') is None and not [w for w in waits if os.path.exists(w)], (get('nx:deskGradesClear'), waits))
     put({'nx:deskGradesSent': {'scope': scope, 'digest': 'x', 'at': 1}})
     again = ask({'type': 'nxEraseAll'})
     time.sleep(6)

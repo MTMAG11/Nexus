@@ -36,7 +36,7 @@
         else if (st.indexStatus === 'done' && ctx.index && ctx.index.evicted) parts.push(btn('Read older materials again', () => ctx.act.index('restart'), { kind: 'quiet', title: 'Some older items were removed to save space. This reads the older folders once more.' }));
         else if (!st.indexStatus && ctx.courseViews.length) parts.push(btn('Search older materials', () => ctx.act.index('resume'), { kind: 'quiet', title: 'Reads older folders in the background, a little at a time' }));
         }
-        if (!opts.quiet && ctx.env === 'app') parts.push(h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', () => { if (ctx.act.confirm('A full scan reads every course and folder, so it can take a long time. You can keep using Nexus meanwhile and cancel at any time. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
+        if (!opts.quiet && ctx.env === 'app') parts.push(h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', async () => { if (await ctx.act.confirm('A full scan reads every course and folder, so it can take a long time. You can keep using Nexus meanwhile and cancel at any time. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
       }
     }
     const missed = !busy && !opts.compact ? root.NexusKit.problems(ctx.lastSync) : [];
@@ -154,6 +154,7 @@
     const wears = artFor(ctx, c), living = root.NexusPicture.isLive(wears), art = living ? '' : wears, pictured = !!(c.cover || wears);      // the icon never sits on a picture
     const always = ctx.settings.images.animate !== 'hover';
     const play = (on) => {
+      if (root.NexusStage) root.NexusStage.point(card, on);      // a cover that is drawn as it moves
       const own = card.querySelector('.cimg'); if (own && own.__play) own.__play(on);
       if (!art || !root.NexusViewsCover.animationOn(ctx.settings, ctx.doc.defaultView)) return;
       const cover = card.querySelector('.cover');

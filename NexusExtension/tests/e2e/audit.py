@@ -20,7 +20,7 @@ JS = r"""(async (views, themes) => {
   const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const ground = (el) => { const stack = []; for (let e = el; e; e = e.parentElement || (e.getRootNode().host || null)) { const s = getComputedStyle(e); if (s.backgroundImage !== 'none') return null; const c = rgb(s.backgroundColor); if (!c) return null; if (c[3] > 0) { stack.push(c); if (c[3] >= .999) break; } if (+s.opacity < 1) return null; } let g = [255, 255, 255, 1]; for (const c of stack.reverse()) g = over(c, g); return g; };
-  const root = () => document.getElementById('nexus-ext-workspace').shadowRoot;
+  const root = () => globalThis.__nexusRoots?.['nexus-ext-workspace'];
   const errors = []; window.addEventListener('error', (e) => errors.push(e.message)); window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
   for (const theme of themes) {
     if (theme) { await chrome.storage.local.set({ 'nx:settings': { ...(await chrome.storage.local.get('nx:settings'))['nx:settings'], themeId: theme } }); await wait(120); }
@@ -54,7 +54,7 @@ PRESS = r"""(async (views) => {
   window.addEventListener('error', (e) => errors.push(e.message)); window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.stack || e.reason)));
   window.confirm = (m) => /without keeping these changes/.test(m); window.alert = () => {}; window.prompt = () => null; window.open = () => null; globalThis.__nexusNavigate = () => {}; HTMLInputElement.prototype.showPicker = () => {};
   document.addEventListener('click', (e) => { const a = e.composedPath().find((x) => x.tagName === 'A'); if (a) e.preventDefault(); if (e.composedPath()[0].type === 'file') e.preventDefault(); }, true);
-  const root = () => document.getElementById('nexus-ext-workspace').shadowRoot;
+  const root = () => globalThis.__nexusRoots?.['nexus-ext-workspace'];
   const go = async (view, params) => { const open = [...root().querySelectorAll('.mk button')].find((b) => b.textContent.trim() === 'Cancel'); if (open) { open.click(); await wait(300); } history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash('search', {})); window.dispatchEvent(new Event('hashchange')); await wait(8); history.replaceState(null, '', location.pathname + location.search + NexusKit.formatHash(view, params)); window.dispatchEvent(new Event('hashchange')); await wait(25); };
   const SEL = views.some((v) => v[1].make) ? '.mk button,.mk select,.mk input,.mk summary' : 'main button,main select,main input,main textarea,main summary';
   // Every press starts from the same stored data: a control pressed earlier must not change what is there to press.
@@ -97,7 +97,7 @@ def walk(job):
             for _ in range(60):
                 time.sleep(.1)
                 try:
-                    if c.ev(s, "location.search.endsWith('fresh=%d') && !!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main button')" % fresh): break
+                    if c.ev(s, "location.search.endsWith('fresh=%d') && !!globalThis.__nexusRoots?.['nexus-ext-workspace']?.querySelector('main button')" % fresh): break
                 except RuntimeError: pass
             r = c.send('Runtime.evaluate', {'expression': PRESS + '(%s)' % json.dumps(rest) if themes is None else JS + '(%s, %s)' % (json.dumps(views), json.dumps(themes)), 'awaitPromise': True, 'returnByValue': True}, s, timeout=180)
             if 'exceptionDetails' in r: return out + [[width, 'the walk itself', 'error', json.dumps(r['exceptionDetails'])[:400]]], pressed

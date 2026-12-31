@@ -53,6 +53,7 @@
     try { u = new URL(url); } catch (_) { return false; }
     if (u.origin !== origin || u.protocol !== 'https:' || u.username || u.password) return false;
     return /^\/courses(\/mycourses)?$/.test(u.pathname)
+      || u.pathname === '/home'                    // whose sign-in this is (offscreen.js, whoami)
       || /^\/grades\/grades$/.test(u.pathname)
       || /^\/course\/\d+\/(materials|calendar_ajax)$/.test(u.pathname)
       || /^\/assignments?\/\d+(\/info)?$/.test(u.pathname)

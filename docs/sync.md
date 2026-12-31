@@ -293,7 +293,8 @@ The sealed files need a place all devices reach. Nobody has to have an account w
 | A server of one's own by WebDAV (Nextcloud, a NAS, Apache) | everything, everywhere | `WebDAVTransport` |
 
 - `SyncTransport` is the only thing the exchange knows; another place is another transport.
-- A server is asked for by https, or by http inside a private network only. Certificates are always checked. The password is kept where the system keeps secrets.
+- The student's own computer (Windows, over the home network) is asked without a password: each visit is signed and holds once. Both sides need a Nexus from 2026-12-31 or later; an older one says that the other cannot be reached.
+- A server is asked for by https, or by http inside a private network only; then its password can be read in that network, and the screen says so. Certificates are always checked. The password is kept where the system keeps secrets.
 - **The setup code can say where the folder is** (`SetupCode.place`), so the other device needs nothing typed. A Nexus from before 2026-12-29 calls such a code damaged.
 - Whoever runs the place sees file names made of random letters, sizes and times, and nothing else.
 

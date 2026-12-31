@@ -85,6 +85,7 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
+    ['1.5.0, December 31, 2026', ['A safer Nexus: on Schoology, your work, notes and grades are now shown where the page itself cannot look.', 'A complete backup can be locked with a password. Your older backups still open.', 'Signing out of Schoology closes Nexus in every tab.'], '2026-12-31'],
     ['1.5.0, December 30, 2026', ['A new collection of moving covers: eight woodblock prints by Hokusai and Hiroshige, with two themes made for them, Floating World and Moonlit Road.', 'Home shows your progress: a ring for each class, for a week, two weeks or a month, with confetti when you finish something. Turn either off with the ⋯ beside it.', 'The to-do list has cards, a Done tab and Add task, for things that are not on Schoology.', 'Your own tasks now travel to Nexus Desk and your phone, and theirs come here.', 'Gardens, Hanami and the other garden themes have their own covers again.', 'Customize always opens Studio. Choosing a cover collection now offers to use it for every class, and keeps the pictures you uploaded.', 'Version numbers start again at 1.5.0 for the beta. This is newer than 1.7.0, and everything you saved is still here.'], '2026-12-30'],
     ['1.7.0 (earlier beta)', ['Finished something? Press the circle beside it. It leaves the list, the next thing moves up, and Undo waits in the message. This is your own mark: nothing is sent to Schoology.', 'Studio has more room: themes fill the whole column, their descriptions can be read, and collections are chosen from a list. Saving, sharing and your earlier looks are under Save or share.', 'Point at any part of your page while customizing and it says what it is. Press it to change it.', 'Past work that Schoology never confirmed can be marked done all at once, in Assignments under Check status.']],
     ['1.6.1 (earlier beta)', ['The side bar no longer covers Studio, or lies in front of a dialog.']],
@@ -282,13 +283,19 @@
     const out = h('div', { class: 'stack', 'aria-live': 'polite' });
     const say = (text, alert) => U.setChildren(out, h('p', { class: alert ? 'notice' : 'small', role: alert ? 'alert' : 'status' }, text));
     const everyone = h('input', { type: 'checkbox' });
-    const stamp = () => new Date().toISOString().slice(0, 10);
+    const stamp = () => new Date().toISOString().slice(0, 10), word = (label) => h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200, 'aria-label': label, placeholder: 'Password' });
+    const one = word('Password for the backup'), two = word('The same password again'); two.placeholder = 'Again';
     const save = async () => {
+      if (one.value !== two.value) return say('The two passwords are not the same.', true);
+      if (one.value && one.value.length < root.NexusLocked.LEAST) return say(`Use at least ${root.NexusLocked.LEAST} characters.`, true);
+      if (!one.value && !await ctx.act.confirm('Save without a password? Anyone who gets this file can read your notes and grades.')) return;
       say('Preparing the backup…');
       const r = await ctx.act.backup(everyone.checked);
       if (!r || !r.ok) return say((r && r.error) || 'The backup could not be made.', true);
-      download(ctx.doc, `nexus-backup-${stamp()}.json`, r.text);
-      say(`Backup saved to your downloads. Keep it somewhere safe: it holds your private notes and grades.${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
+      let text = r.text; const lock = !!one.value; if (lock) try { text = await root.NexusLocked.lock(text, one.value); } catch (e) { return say(String(e.message || e), true); }
+      one.value = two.value = '';
+      download(ctx.doc, `nexus-backup-${stamp()}${lock ? '-locked' : ''}.json`, text);
+      say(`Backup saved to your downloads. ${lock ? 'Keep the password: without it nobody can open the file, not even Nexus.' : 'Keep it somewhere safe: anyone who has it can read your notes and grades.'}${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
       return r;
     };
     const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', tasks: 'tasks of your own', starred: 'prioritized assignments', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
@@ -296,7 +303,7 @@
       const withSettings = h('input', { type: 'checkbox', checked: true });
       const prefer = h('select', { 'aria-label': 'Where this device and the backup differ' }, h('option', { value: 'here' }, 'keep what is on this device'), h('option', { value: 'file' }, 'use what is in the backup'));
       const restore = async () => {
-        if (prefer.value === 'file' && !ctx.act.confirm('Where the two differ, the backup will replace what is on this device. Nothing is deleted and history is combined. Save a backup of this device first if you are unsure. Continue?')) return;
+        if (prefer.value === 'file' && !await ctx.act.confirm('Where the two differ, the backup will replace what is on this device. Nothing is deleted and history is combined. Save a backup of this device first if you are unsure. Continue?')) return;
         say('Restoring…');
         const r = await ctx.act.restore({ text, prefer: prefer.value, settings: withSettings.checked });
         if (!r || !r.ok) return say((r && r.error) || 'Nothing was restored.', true);
@@ -317,17 +324,21 @@
     file.addEventListener('change', async () => {
       const f = file.files && file.files[0];
       if (!f) return;
-      if (f.size > 30_000_000) return say('That file is too large to be a Nexus backup.', true);
+      if (f.size > root.NexusLocked.MOST) return say('That file is too large to be a Nexus backup.', true);
       ctx.ui.restored = '';
       say('Reading…');
-      const text = await f.text(), r = await ctx.act.readBackup(text);
+      const text = await f.text(), lockedFile = root.NexusLocked.read(text), look = async (t) => { const r = await ctx.act.readBackup(t); if (!r || !r.ok) return say((r && r.error) || 'That file could not be read.', true); show(t, r.summary); };
       file.value = '';
-      if (!r || !r.ok) return say((r && r.error) || 'That file could not be read.', true);
-      show(text, r.summary);
+      if (!lockedFile) return look(text);
+      const pass = word('Password of this backup'), wrong = h('p', { class: 'small', role: 'alert' }); pass.autocomplete = 'off'; let busy = false;
+      const open = async () => { if (busy || !pass.value) return; busy = true; wrong.textContent = 'Opening\u2026'; try { await look(await root.NexusLocked.unlock(lockedFile, pass.value)); } catch (e) { wrong.textContent = e.message; } busy = false; };
+      pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); open(); } });
+      U.setChildren(out, h('p', {}, 'This backup has a password.'), h('div', { class: 'row' }, pass, btn('Open', open, { kind: 'primary' }), btn('Cancel', () => U.setChildren(out))), wrong); pass.focus();
     });
     return h('div', { class: 'card stack' }, title,
       h('p', {}, 'A complete backup is one file with your grade history, grades and GPA setup, notes, bookmarks, completion marks, course pictures, calendar, themes and settings. It does not hold the pages collected from Schoology (a refresh brings them back), your password or any sign-in.'),
       h('label', { class: 'row' }, everyone, h('span', {}, 'Include other Schoology accounts saved in this browser')),
+      h('div', { class: 'row' }, one, two, h('span', { class: 'small muted' }, 'With a password, nobody else can open it.')),
       h('div', { class: 'row' }, btn('Export complete backup', save, { kind: 'primary' })),
       h('div', { class: 'row' }, h('span', {}, 'Restore backup: '), file), out,
       ctx.ui.restored ? h('p', { class: 'small', role: 'status' }, ctx.ui.restored) : null);
@@ -348,8 +359,8 @@
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
         h('div', { class: 'row between' }, h('span', { class: 'small' }, U.agreed(ctx.settings) ? 'Nexus reads your Schoology' + (ctx.settings.agreement.at ? ', as you agreed on ' + new Date(ctx.settings.agreement.at).toLocaleDateString() : '') + '.' : 'Nexus is not reading your Schoology.'),
-          U.agreed(ctx.settings) ? btn('Stop reading', () => { if (ctx.act.confirm('Stop reading Schoology? What was read so far stays until you clear or erase it. Themes keep working.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
-        h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', () => { if (ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
+          U.agreed(ctx.settings) ? btn('Stop reading', async () => { if (await ctx.act.confirm('Stop reading Schoology? What was read so far stays until you clear or erase it. Themes keep working.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
+        h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', async () => { if (await ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
         h('details', {}, h('summary', {}, 'How it is kept'), h('ul', { class: 'bullets small' },
           h('li', {}, 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
           h('li', {}, 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
@@ -360,13 +371,13 @@
           h('div', { class: 'stack', style: { gap: '2px' } },
             h('p', { class: 'small muted' }, 'Storage used: ', bytes, '.'),
             h('p', { class: 'small muted' }, root.NexusScope.isVerified(ctx.scope) ? 'Data is kept separately for each Schoology account and school (' + ctx.scope.replace(/\|.*/, '') + ').' : 'No Schoology account is confirmed yet, so no academic data is shown.')),
-          btn('Clear collected pages', () => { if (ctx.act.confirm('Clear what was collected from Schoology? Your notes, completion marks, history, pictures and settings are kept. The next refresh collects it again.')) ctx.act.clearCollected(); }, { kind: 'quiet' })),
+          btn('Clear collected pages', async () => { if (await ctx.act.confirm('Clear what was collected from Schoology? Your notes, completion marks, history, pictures and settings are kept. The next refresh collects it again.')) ctx.act.clearCollected(); }, { kind: 'quiet' })),
         full),
       backups(ctx, k),
       h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
         h('div', { class: 'row' },
           btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
-          btn('Erase everything this extension stores', () => { if (ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched. Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
+          btn('Erase everything this extension stores', async () => { if (await ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched. Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.')) ctx.act.eraseAll(); }, { kind: 'danger' })),
         ),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },
         h('li', {}, 'Read and add to pages on schoology.com, to collect your assignments and apply your theme.'),
@@ -453,7 +464,7 @@
         if (changed.length) body.append(h('p', { class: 'small muted' }, 'Changed in both places while apart. The later choice was kept:'),
           h('ul', { class: 'list small' }, changed.map((o) => h('li', {}, `${(ctx.items[o.id] && ctx.items[o.id].title) || 'An assignment'}: ${o.done ? 'done' : 'not done'}`))));
         body.append(h('div', { class: 'row' }, btn('Sync now', async () => { say.textContent = 'Syncing…'; const r = await ctx.act.deskSync('now'); say.textContent = r && !r.ok && !r.off ? failure(r, '') : ''; render(); }),
-          btn('Disconnect', async () => { if (!ctx.act.confirm('Disconnect from Nexus Desk? Done marks stay as they are in both places, and grades are removed from Nexus Desk.')) return; await ctx.act.deskSync('off'); render(); }, { kind: 'quiet' })));
+          btn('Disconnect', async () => { if (!await ctx.act.confirm('Disconnect from Nexus Desk? Done marks stay as they are in both places, and grades are removed from Nexus Desk.')) return; await ctx.act.deskSync('off'); render(); }, { kind: 'quiet' })));
         return;
       }
       body.append(h('h2', {}, 'Connect to Nexus Desk'),
@@ -528,7 +539,7 @@
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ['desk', 'Nexus Desk'], ...(ctx.service || tab === 'devices' ? [['devices', 'Devices']] : []), ['about', 'About']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, FOLDED.includes(tab) ? shelve(ctx, k, tab, panes[tab](ctx, k)) : panes[tab](ctx, k)),
-      tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', () => { if (ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
+      tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', async () => { if (await ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
   }
 
   /** The ready-made Homes, wherever one is offered. Each says what it is for; the theme and everything else stay. */

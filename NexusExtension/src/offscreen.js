@@ -65,7 +65,8 @@
       const result = await NexusScanner.run({
         ...options,
         fetchPage,
-        parseHTML: (text) => new DOMParser().parseFromString(text, 'text/html'),
+        // Every page says whose it is. Somebody else signed in while this was reading: what comes now is not this account's.
+        parseHTML: (text) => { const doc = new DOMParser().parseFromString(text, 'text/html'), id = options.expect && NexusScope.detectUser(doc); if (id && id !== options.expect) { cancelled = true; throw new Error('account'); } return doc; },
         isCancelled: () => cancelled || running !== run,
         onProgress: (progress) => tell({ type: 'progress', progress }),
         onItems: (items) => tell({ type: 'partial', items }),
@@ -78,6 +79,20 @@
     } finally {
       if (running === run) running = '';
     }
+  }
+
+  /** One request: the school's own answer to who is signed in. Read here, where no page's script can put anything into it. */
+  async function whoami(origin) {
+    const url = origin + '/home', limits = { timeout: 12000, maxBytes: 3_000_000, stop: stopGrades }; if (!NexusScanner.allowed(url, origin)) return { ok: false, why: 'blocked' };
+    const good = (r) => r.status === 200 && new URL(r.url).origin === origin && !signedOut(r), form = (doc) => !!doc.querySelector('input[type="password"]'); let reply;
+    try { reply = await direct(url, limits); } catch (_) { reply = { status: 0, url, text: '' }; }
+    let doc = good(reply) ? new DOMParser().parseFromString(reply.text, 'text/html') : null;
+    if (!doc || form(doc)) {      // some browser settings keep the sign-in from the extension's own requests; a Schoology tab has it
+      const other = await chrome.runtime.sendMessage({ target: 'worker', type: 'tabFetch', url }).catch(() => null);
+      if (other?.ok) { reply = other; doc = good(reply) ? new DOMParser().parseFromString(reply.text, 'text/html') : null; }
+    }
+    if (!doc) return { ok: false, why: reply.status !== 0 && signedOut(reply) ? 'login' : 'network' };
+    return form(doc) ? { ok: false, why: 'login' } : { ok: true, userId: NexusScope.detectUser(doc) };
   }
 
   /** One request: Schoology's own grade report, parsed here. The raw page is not sent on or kept. */
@@ -110,6 +125,7 @@
       grades(message.origin).then(reply, () => reply({ ok: false, why: 'failed' }));
       return true;
     }
+    if (message.type === 'whoami') { whoami(message.origin).then(reply, () => reply({ ok: false, why: 'failed' })); return true; }
     if (message.type === 'who') return reply({ ok: true, reading: running });
     if (message.type === 'run') {
       // The worker decides when a run is over. One it has written off is stopped here, so two never read at once.

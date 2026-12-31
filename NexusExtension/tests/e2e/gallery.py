@@ -14,7 +14,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         try: super().copyfile(a, b)
         except OSError: pass      # the page went away first
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
-JS = """const w=document.getElementById('nexus-ext-workspace').shadowRoot,rail=()=>document.getElementById('nexus-ext-rail').shadowRoot,wait=(n)=>new Promise((r)=>setTimeout(r,n)),
+JS = """const w=globalThis.__nexusRoots?.['nexus-ext-workspace'],rail=()=>globalThis.__nexusRoots?.['nexus-ext-rail'],wait=(n)=>new Promise((r)=>setTimeout(r,n)),
  by=(r,t)=>[...r.querySelectorAll('button')].find((b)=>b.textContent.trim().startsWith(t)),plays=(i)=>{if(i.dataset.live)return NexusStage.shows(i);const s=i.getAttribute('src')||'';return s.endsWith('.gif')||(s.endsWith('.avif')&&!s.endsWith('-still.avif'))},
  inside=(i,g)=>{const a=i.getBoundingClientRect(),b=g?g.getBoundingClientRect():{top:0,bottom:innerHeight};return a.height>0&&a.bottom>b.top+4&&a.top<b.bottom-4},far=(i,g)=>{const a=i.getBoundingClientRect(),b=g?g.getBoundingClientRect():{top:0,bottom:innerHeight};return a.top>b.bottom+4||a.bottom<b.top-4},
  set=async(p)=>{const v=(await chrome.storage.local.get('nx:settings'))['nx:settings'];await chrome.storage.local.set({'nx:settings':{...v,...p}});await wait(500)},spill=(m)=>{const b=m.getBoundingClientRect();return b.left<-1||b.right>innerWidth+1||b.top<-1||b.bottom>innerHeight+1||[...m.querySelectorAll(':scope>*,.cside>*,.lbar,.lgrid')].some((e)=>{const r=e.getBoundingClientRect();return r.width&&(r.left<b.left-1||r.right>b.right+1)})};"""
@@ -31,7 +31,7 @@ def page(url='theme=nexus-light&view=home', w=1280, h=800, less=False):
     for _ in range(80):
         time.sleep(.1)
         try:
-            if c.ev(s, "!!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main h1')&&!!document.getElementById('nexus-ext-rail')?.shadowRoot.querySelector('button')"): break
+            if c.ev(s, "!!globalThis.__nexusRoots?.['nexus-ext-workspace']?.querySelector('main h1')&&!!globalThis.__nexusRoots?.['nexus-ext-rail']?.querySelector('button')"): break
         except RuntimeError: pass
     time.sleep(.4); return s
 run = lambda s, body: c.ev(s, '(async()=>{' + JS + body + '})()')
@@ -40,7 +40,7 @@ try:
     check('the picker fits its window and opens straight on the pictures', run(s, "w.querySelector('.photobtn').click();await wait(900);const m=w.querySelector('.covermodal');return [spill(m),w.querySelectorAll('.coveredit .medpick').length>=30]"), [False, True])
     G = "const g=()=>w.querySelector('.coveredit .lgrid'),pics=()=>[...g().querySelectorAll('.medpick :is(img,canvas)')];"
     check('every picture in sight plays, the ones below are held', run(s, G + "const i=pics().filter((x)=>inside(x,g())),o=pics().filter((x)=>far(x,g()));return [i.length>5,i.every(plays),o.length>5,o.some(plays)]"), [True, True, True, False])
-    check('only what is near is loaded, and scrolling brings all the rest', run(s, G + "await wait(700);const n=pics().length;for(let i=0;i<14;i++){g().scrollTop=g().scrollHeight;await wait(150)}const all=pics().length;const last=g().querySelector('.lmore');g().scrollTop=0;await wait(300);return [n>=30&&n<=90,all,!last]"), [True, 153 + 48, True])
+    check('only what is near is loaded, and scrolling brings all the rest', run(s, G + "await wait(700);const n=pics().length;for(let i=0;i<14;i++){g().scrollTop=g().scrollHeight;await wait(150)}const all=pics().length;const last=g().querySelector('.lmore');g().scrollTop=0;await wait(300);return [n>=30&&n<=90,all,!last]"), [True, 153 + 56, True])
     check('scrolled away it is a still again, and what came into sight plays', run(s, G + "const a=pics()[0];g().scrollTop=700;await wait(500);return [plays(a),pics().filter((x)=>inside(x,g())).every(plays)]"), [False, True])
     check('choosing keeps the place, marks the picture and plays it in the preview', run(s, G + "const p=pics().filter((x)=>inside(x,g()))[4],at=g().scrollTop;p.closest('button').click();await wait(400);const v=w.querySelector('.cpreview .cimg :is(img,canvas)');globalThis.kept=p;return [Math.abs(g().scrollTop-at)<2,p.isConnected,p.closest('button').getAttribute('aria-pressed'),plays(v),v.dataset.live?v.width>20:v.naturalWidth>0,v.dataset.live?v.dataset.live===p.dataset.live:v.src.split('/').pop()===p.src.split('/').pop().replace('-card','')]"), [True, True, 'true', True, True, True])
     check('a redraw from outside keeps the place and the same moving pictures', run(s, G + "const at=g().scrollTop;await chrome.storage.local.set({'nx:settings':{...(await chrome.storage.local.get('nx:settings'))['nx:settings'],nav:{layout:'compact'}}});await wait(700);return [Math.abs(g().scrollTop-at)<2,globalThis.kept.isConnected,plays(globalThis.kept)]"), [True, True, True])

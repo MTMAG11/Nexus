@@ -25,7 +25,7 @@ Nothing here is published to the Mac App Store, the Chrome Web Store or any othe
 - **Yours to control.** Read-only access to Schoology through your own signed-in session, never your password.
 - **Factual, not prescriptive.** Nexus shows what is due and when; it does not score you or tell you what to do.
 - **Safe by default.** Atomic saves, undo, automatic backups, and migrations that keep a copy of the old data.
-- **Private.** See [security notes](NexusDesk/docs/security.md): no tracking, and calendar feed addresses stay in the Keychain.
+- **Private.** See [what protects your data](docs/security.md) and [Desk's notes](NexusDesk/docs/security.md): no tracking, and calendar feed addresses stay in the Keychain.
 
 ## Repository
 

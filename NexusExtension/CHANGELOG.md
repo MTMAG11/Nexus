@@ -2,10 +2,22 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.0, fourth build of 2026-12-31: security (private beta, not released)
+
+Package: recorded with the next commit. Manifest key kept, no new permission. Not published or distributed.
+**This is the one to hand out, and it replaces every earlier one: testers should update.** The look is the same.
+
+- **Your work stays out of the school's page.** On Schoology, Nexus's screens, search and notes are a part of the browser that the page cannot look into.
+- **Whose account it is** is asked of the school itself. When that is not certain, Nexus shows nothing and changes nothing. Signing out closes Nexus in every open tab, also in ones left open.
+- **Backups can be locked with a password.** Without one the screen says that anybody with the file can read it. Older backups open as before.
+- **The keys of a Nexus account** (not open to anybody yet) are kept apart from everything else. Letting a device in, taking one off, new keys and deleting the account ask for the recovery code. A lost device: Change the keys.
+- **Feedback** takes out codes, keys and private addresses before anything leaves, and shows what goes along by itself.
+- **Questions such as "Delete this?"** on Schoology's page are Nexus's own.
+
 ## 1.5.0, third build of 2026-12-31: motion, theme colors, one way in (private beta, not released)
 
 Package: `beta-builds/2026-12-31-cb2b7fe/Nexus-Extension-1.5.0-beta.zip` from commit `cb2b7fe`, 14,578,702 bytes,
-SHA-256 `1b5af9c53570ba81b5056ada0bafb1c456ad0e63e775a56ca753665b9d2d1195`. Manifest key kept, no new permission. Not published or distributed. **This is the one to hand out.**
+SHA-256 `1b5af9c53570ba81b5056ada0bafb1c456ad0e63e775a56ca753665b9d2d1195`. Manifest key kept, no new permission. Not published or distributed.
 Checked: the page suites `ui`, `core`, `page` and `look`, two real Chrome scripts (`parts`, `marks`), the upgrade from `2026-12-31-e8229a3`, and what the moving covers cost. Not checked: the other Chrome scripts and older upgrades, a real school's page.
 
 Asked for by the owner: a last polish before the package. Same layout, more life in small things.

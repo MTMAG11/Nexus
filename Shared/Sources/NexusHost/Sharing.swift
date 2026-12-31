@@ -43,8 +43,9 @@ extension Engine {
         guard key != nil else { if isJoining { return }; throw StoreError("This device no longer has the key your devices share. Stop here, then set it up again.") }
         var failure: Error?
         await exchange.run({
-            guard let account = self.data.syncLink?.account, let key = self.key else { throw CancellationError() }
-            let t = try self.transport(a); await self.watch.begins(t, mine: DeviceExchange.name(store.replica))
+            guard let account = self.data.syncLink?.account else { throw CancellationError() }; try await self.tend(account, a.id)
+            guard self.book.currentID == a.id, let b = self.book.current, let key = self.key else { throw CancellationError() }
+            let t = try self.transport(b); await self.watch.begins(t, mine: DeviceExchange.name(store.replica))
             return try await DeviceExchange(account: account, key: key, name: self.device).run(store, via: t, home: home)          // by the real clock, as the stamps are, also when a test stops the engine's
         }, done: { r in
             guard self.book.currentID == a.id else { return }

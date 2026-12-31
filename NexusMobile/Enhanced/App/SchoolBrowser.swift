@@ -183,6 +183,8 @@ import NexusCore
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let u = a.request.url, let s = u.scheme else { return .cancel }
         if ["about", "blob", "data"].contains(s) { return .allow }
+        // Nexus's own frames on Schoology's pages, and no other extension address. Never as the page itself.
+        if let own = context?.baseURL, s == own.scheme, u.host == own.host { return a.targetFrame?.isMainFrame == false ? .allow : .cancel }
         if ["mailto", "tel"].contains(s) { if a.navigationType == .linkActivated { await UIApplication.shared.open(u) }; return .cancel }
         // Schoology's own page sends a chosen school to its http address: the same place, but only ever sealed.
         if s == "http", place?.isLab != true, let h = u.host, h.hasSuffix(".schoology.com"), var c = URLComponents(url: u, resolvingAgainstBaseURL: false) { c.scheme = "https"; c.port = nil; if a.targetFrame?.isMainFrame != false, let t = c.url { w.load(URLRequest(url: t)) }; return .cancel }

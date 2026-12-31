@@ -5,6 +5,16 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 ## V1.4.4 (done, 2026-12-24)
 - Calendar overhaul.
 
+## Priorities (kept up to date; 2026-12-31)
+1. **Testers move to the hardened extension.** The owner hands out the newest package; older ones are no longer used.
+2. **An outside security review** of extension, accounts and service. Nobody has looked who did not write it.
+3. **A protected copy of the service at Cloudflare,** free plan, behind its key, invented data only (`cloudflare.md`, "Before the first copy"). Needs the owner's yes.
+4. **Chrome Web Store:** the owner's open points in `release-checklist.md` (name, licence, support address, privacy address, statement on age and schools), then a look at the extension on a real school's page.
+5. **Certificates:** Apple's membership (notarized Desk, TestFlight) and one for Windows. Until then every download is unsigned for its system.
+6. **The update key** (`updates.md`), then an end date in signed update lists and a warning when a list is older than it should be.
+7. **Phone and home network:** try the new signed visits between a real Windows computer and a real phone; both need the new build.
+8. Performance scripts adapted to the frame; the measured cost of the frame on a real school page.
+
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
 1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-05).
 2. **Extension 1.5.0 in the Chrome Web Store.** Its look is being designed again (`HANDOFF.md`); 1.4.50 goes to no tester. What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).

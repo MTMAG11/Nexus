@@ -76,6 +76,7 @@ struct ServerCard: View {
             Text("Use my server").font(.title2.weight(.semibold))
             Text("The address of a WebDAV folder: Nextcloud, a NAS or a computer at home. It only ever holds sealed files.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Form { TextField("Address", text: $address); TextField("Name", text: $user); SecureField("Password", text: $password) }.formStyle(.columns)
+            if address.lowercased().hasPrefix("http://") { Label("Over http:// anyone on the same Wi-Fi could see this password. Use one made only for this, or https://.", systemImage: "lock.open").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer(); if busy { ProgressView().controlSize(.small) }

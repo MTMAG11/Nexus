@@ -110,6 +110,9 @@ try:
     s = c.attach(c.send('Target.createTarget', {'url': 'about:blank'})['targetId']); c.send('Page.enable', session=s)
     c.send('Emulation.setDeviceMetricsOverride', {'width': 1280, 'height': 1000, 'deviceScaleFactor': 1, 'mobile': False}, s)
     c.send('Page.navigate', {'url': 'https://test.schoology.com:%d/home#nexus/settings?%s' % (PORT, '%7B%22tab%22%3A%22schedule%22%7D')}, s)
+    end = time.time() + 12
+    while not c.frame(s, 'workspace') and time.time() < end: time.sleep(.1)
+    s = c.frame(s, 'workspace')      # Nexus on a Schoology page is a frame of its own
     until("return all('main').length>0", 12)
     until("return all('button').some((b)=>b.textContent==='Create schedule')"); js("all('button').find((b)=>/^Rotating days/.test(b.textContent)).click()"); time.sleep(.5)
     js("all('button').find((b)=>b.textContent==='Create schedule').click()"); check('a schedule is made on Schoology\'s page', until("return all('.perclass').length===7"))
@@ -117,7 +120,9 @@ try:
     def put(find, v): js("const e=%s;if(!e)return;e.value='%s';e.dispatchEvent(new Event('change',{bubbles:true}))" % (find, v)); time.sleep(.6)
     label = lambda t: "all('[aria-label]').find((x)=>x.getAttribute('aria-label')==='%s')" % t
     under = lambda t: "all('label.field').find((x)=>x.querySelector('span')?.textContent.startsWith('%s')).querySelector('input,select')" % t
-    put("all('input.perclass')[0]", 'Pottery'); put(label('Room for Pottery'), 'B12'); put(label('Color for Pottery'), '#12ab34'); put(under('Name'), 'Second year'); put(under('First day'), '2026-08-26'); put(under('Last day'), '2027-06-10'); put(under('A day with no school'), 'keep')
+    # The page's own first reading brings the courses, and the box becomes a list of them. Wait for that, then type the name of a class that is none of them.
+    until("return all('select.perclass').length===7", 12); put("all('select.perclass')[0]", 'type')
+    put("all('input.perclass')[0]", 'Pottery'); js("for(let d=document;d;d=d.activeElement&&d.activeElement.shadowRoot)if(d.activeElement&&!d.activeElement.shadowRoot){d.activeElement.blur();break}"); time.sleep(.5); put(label('Room for Pottery'), 'B12'); put(label('Color for Pottery'), '#12ab34'); put(under('Name'), 'Second year'); put(under('First day'), '2026-08-26'); put(under('Last day'), '2027-06-10'); put(under('A day with no school'), 'keep')
     t = tt(); check('on Schoology\'s page a class, its room and its color are kept', [(x['name'], x.get('room'), x['colorHex']) for x in t['classes']], [('Pottery', 'B12', '#12ab34')])
     check('and the schedule\'s name, dates and rule', (t['name'], t['start'], t['end'], t['defaultClosure']), ('Second year', '2026-08-26', '2027-06-10', 'keep'))
 finally: c.close(); srv and srv.stop()

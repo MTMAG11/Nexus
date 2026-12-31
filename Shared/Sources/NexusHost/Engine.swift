@@ -26,6 +26,8 @@ import NexusCore
     private let fixedNow: Date?
     var now: Date { fixedNow ?? Date() }
     private var minute = 0
+    /// The account's keys are being changed: nothing is shared for that moment.
+    var isChanging = false
     let exchange = ExchangeRunner(), introductions = Introductions(), watch = ExchangeWatch()
     /// What the service last showed, so that taking one asks nothing again, and feedback that is not sent yet.
     var shown: [Community.Theme] = [], schools: [Community.School] = [], draft: Feedback?

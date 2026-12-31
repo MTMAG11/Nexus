@@ -1,7 +1,7 @@
 // The public side of the service: /v1/… and /dav/…. No cookies anywhere, so no page can act in somebody's name.
-import { Refuse, answer, count, empty, fault, id, json, limit, quick, readJSON, source, today } from './lib.js';
+import { Refuse, alike, answer, shaHex, count, empty, fault, id, json, limit, quick, readJSON, source, today } from './lib.js';
 import * as feedback from './feedback.js'; import * as community from './community.js'; import { open, status, tidy, updates } from './updates.js';
-export { Account } from './account.js';
+import { leave } from './account.js'; export { Account } from './account.js';
 
 const HEX32 = /^[a-f0-9]{32}$/, KEY = /^[A-Za-z0-9_-]{43}$/, TOKEN = /^nx1\.([a-f0-9]{32})\.([a-f0-9]{12})\.([A-Za-z0-9_-]{43})$/, SMALL = /^[a-f0-9]{12}$/;
 const out = () => new Refuse(401, 'signed-out', 'This device is not signed in to a Nexus account.');
@@ -22,35 +22,40 @@ async function account(request, env, path) {
   if (k === 'POST accounts') {
     await open(env, 'accounts'); const who = await source(request, env); await quick(env, 'QUICK', 'a' + who); const v = await readJSON(request, 4000), find = need(v.find, HEX32, 'The recovery code'), proof = need(v.proof, KEY, 'The recovery code');
     await limit(env, 'account', who, 60); /* a whole school is often one address */ await limit(env, 'account', 'all', Number(env.ACCOUNTS_A_DAY) || 300, 'Many people joined today. Please try again tomorrow.');
+    // Not a day's number but all there may be, so that what the service can cost has an upper end.
+    if ((await env.DB.prepare('SELECT count(DISTINCT account) n FROM recoveries').first()).n >= (Number(env.ACCOUNTS_MAX) || 1000)) throw new Refuse(503, 'closed', 'There is no room for new accounts at the moment. Nexus itself keeps working.');
     const a = id(16); if (!(await env.DB.prepare('INSERT INTO recoveries VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING find').bind(find, a, today()).first())) throw new Refuse(409, 'exists', 'This account exists already. Use its recovery code to sign in.');
-    try { const d = await ask(env, a, 'create', proof, v.wrap, v.device); await count(env, 'accounts made'); return json(given(a, d), 201); } catch (e) { await env.DB.prepare('DELETE FROM recoveries WHERE find = ?').bind(find).run(); throw e; }
+    try { const d = await ask(env, a, 'create', a, find, proof, v.wrap, v.device); await count(env, 'accounts made'); return json(given(a, d), 201); } catch (e) { await env.DB.prepare('DELETE FROM recoveries WHERE find = ?').bind(find).run(); throw e; }
   }
   if (k === 'POST recover') {
-    const who = await source(request, env); await quick(env, 'QUICK', 'r' + who); await limit(env, 'recover', who, 120); const v = await readJSON(request, 4000), r = await env.DB.prepare('SELECT account FROM recoveries WHERE find = ?').bind(need(v.find, HEX32, 'The recovery code')).first();
+    await open(env, 'sync'); const who = await source(request, env); await quick(env, 'QUICK', 'r' + who); await limit(env, 'recover', who, 120); const v = await readJSON(request, 4000), r = await env.DB.prepare('SELECT account FROM recoveries WHERE find = ?').bind(need(v.find, HEX32, 'The recovery code')).first();
     if (!r) throw new Refuse(404, 'no-account', 'No account belongs to this recovery code.'); const d = await ask(env, r.account, 'recover', need(v.proof, KEY, 'The recovery code'), v.device); return json({ ...given(r.account, d), wrap: d.wrap });
   }
   if (k === 'POST links/take') {
-    const who = await source(request, env); await quick(env, 'QUICK', 'l' + who); await limit(env, 'recover', who, 120); const v = await readJSON(request, 4000), a = need(v.account, HEX32, 'The code'), d = await ask(env, a, 'take', need(v.link, SMALL, 'The code'), need(v.secret, KEY, 'The code'), v.device); return json({ ...given(a, d), wrap: d.wrap });
+    await open(env, 'sync'); const who = await source(request, env); await quick(env, 'QUICK', 'l' + who); await limit(env, 'recover', who, 120); const v = await readJSON(request, 4000), a = need(v.account, HEX32, 'The code'), d = await ask(env, a, 'take', need(v.link, SMALL, 'The code'), need(v.secret, KEY, 'The code'), v.device); return json({ ...given(a, d), wrap: d.wrap });
   }
-  const t = token(request), call = (name, ...a) => ask(env, t.account, name, t.device, t.secret, ...a); await quick(env, 'QUICK', 't' + t.account);
+  const t = token(request), call = (name, ...a) => ask(env, t.account, name, t.device, t.secret, ...a); await quick(env, 'QUICK', 't' + (await source(request, env)) + t.account);
   if (k === 'GET account') return json(await call('show'));
   if (k === 'GET account/vault') return json(await call('vault'));
   if (k === 'PUT account/vault') { const v = await readJSON(request, 100_000); return json(await call('vault', String(v.vault), v.version)); }
+  if (k === 'POST account/token') { const r = await call('turn'); return json({ token: `nx1.${t.account}.${t.device}.${r.secret}` }); }
+  if (k === 'POST account/prove') { await call('prove', need((await readJSON(request, 1000)).proof, KEY, 'The recovery code')); return json({ done: true }); }
+  if (k === 'POST account/keys') { const v = await readJSON(request, 4000); return json(await call('rotate', need(v.proof, KEY, 'The recovery code'), v.wrap)); }
   if (k === 'POST account/links') { const v = await readJSON(request, 4000); return json({ account: t.account, ...(await call('link', v.wrap)) }, 201); }
   if (k === 'PUT account/recovery') {
-    const v = await readJSON(request, 4000), find = need(v.find, HEX32, 'The recovery code'), proof = need(v.proof, KEY, 'The recovery code'); await call('whoami');
+    const v = await readJSON(request, 4000), find = need(v.find, HEX32, 'The recovery code'), proof = need(v.proof, KEY, 'The recovery code'); await call('maySure');
     // The new one is there before the old one goes: if this stops half way, a code still works. Both find the account; only the one whose proof is kept gets in.
     const r = await env.DB.prepare('INSERT INTO recoveries VALUES (?1, ?2, ?3) ON CONFLICT (find) DO UPDATE SET day = ?3 WHERE account = ?2 RETURNING find').bind(find, t.account, today()).first(); if (!r) throw new Refuse(409, 'exists', 'That recovery code is taken. Make another.');
-    await call('recovery', proof, v.wrap); await env.DB.prepare('DELETE FROM recoveries WHERE account = ? AND find != ?').bind(t.account, find).run(); return json({ done: true });
+    const { was } = await call('recovery', find, proof, v.wrap); if (was) await env.DB.prepare('DELETE FROM recoveries WHERE account = ? AND find = ?').bind(t.account, was).run(); return json({ done: true });
   }
-  if (k === 'DELETE account') { if (request.headers.get('x-nexus-confirm') !== 'delete') throw new Refuse(400, 'confirm', 'Deleting an account has to be confirmed.'); await call('whoami'); await community.forget(env, t.account); await env.DB.prepare('DELETE FROM recoveries WHERE account = ?').bind(t.account).run(); await call('erase'); await count(env, 'accounts deleted'); return json({ gone: true }); }
+  if (k === 'DELETE account') { if (request.headers.get('x-nexus-confirm') !== 'delete') throw new Refuse(400, 'confirm', 'Deleting an account has to be confirmed.'); await call('maySure'); await leave(env, t.account); await call('erase'); await count(env, 'accounts deleted'); return json({ gone: true }); }
   if (k === 'GET account/published') { await call('whoami'); return community.mine(env, t.account); }
   if (path[1] === 'devices' && SMALL.test(path[2] || '') && path.length === 3) { if (m === 'DELETE') { await call('drop', path[2]); return json({ gone: true }); } if (m === 'PATCH') { await call('rename', path[2], (await readJSON(request, 1000)).name); return json({ done: true }); } }
   if (path[1] === 'spaces' && /^[a-f0-9]{16,32}$/.test(path[2] || '') && path.length === 3 && m === 'DELETE') { await call('emptySpace', path[2]); return json({ gone: true }); }
   throw new Refuse(404, 'not-there', 'There is nothing here.');
 }
 async function files(request, env, path) {
-  const t = token(request); await open(env, 'sync'); await quick(env, 'FILES', t.account);
+  const t = token(request); await open(env, 'sync'); await quick(env, 'FILES', (await source(request, env)) + t.account);
   const h = new Headers(request.headers); h.delete('authorization'); h.set('x-dev', t.device); h.set('x-sec', t.secret);
   return at(env, t.account).fetch(new Request('https://account/' + path, { method: request.method, headers: h, body: request.body, ...(request.body ? { duplex: 'half' } : {}) }));
 }
@@ -59,7 +64,9 @@ async function route(request, env) {
   // While it is being built the whole service stands behind a key, in front of the path because the folder of the apps has no place for another header.
   // Without that key it stays shut, so forgetting to set it opens nothing.
   if (env.STAGE === 'dev' && !env.DEV_KEY) return empty(404);
-  if (env.STAGE !== 'production' && env.DEV_KEY) { const k = '/~' + env.DEV_KEY; if (!p.startsWith(k + '/')) return empty(404); p = p.slice(k.length); }
+  if (env.STAGE !== 'production' && env.DEV_KEY) { const m = /^\/~([^/]{1,200})(\/.*)$/.exec(p); if (!m || !alike(await shaHex(m[1]), await shaHex(env.DEV_KEY))) return empty(404); p = m[2]; }
+  // Before anything is looked up: what one connection may ask for in a minute, whatever it asks for and whoever it says it is.
+  await quick(env, 'SOURCE', await source(request, env));
   if (p.startsWith('/dav/')) return files(request, env, p.slice(5));
   if (!p.startsWith('/v1/')) throw new Refuse(404, 'not-there', 'There is nothing here.'); const path = p.slice(4).split('/').filter(Boolean), m = request.method, [a, b, c] = path;
   if (p === '/v1/health') return json({ ok: true });
@@ -68,10 +75,10 @@ async function route(request, env) {
   if (a === 'updates' && m === 'GET' && path.length === 3) return updates(env, b, c);
   if (a === 'feedback') { if (m === 'POST' && !b) { await open(env, 'feedback'); return feedback.send(request, env); } if (HEX32.test(b || '') && !c) { if (m === 'GET') return feedback.status(request, env, b); if (m === 'DELETE') return feedback.takeBack(request, env, b); } }
   if (a === 'themes' || a === 'schedules') {
-    if (m === 'GET' && !b) return community.list(url, env, a); if (m === 'GET' && SMALL.test(b) && path.length <= 3) return community.one(env, a, b, c === undefined ? 0 : /^[1-9]\d{0,5}$/.test(c) ? Number(c) : -1);
-    if ((m === 'POST' && !b) || ((m === 'PUT' || m === 'DELETE') && SMALL.test(b || '') && !c)) { const t = token(request); await quick(env, 'QUICK', 't' + t.account); await ask(env, t.account, 'whoami', t.device, t.secret); if (m === 'DELETE') return community.withdraw(env, a, t.account, b); await open(env, 'publishing'); return community.publish(request, env, a, t.account, b); }
+    if (m === 'GET' && !b) { if (url.searchParams.get('query')) await quick(env, 'QUICK', 'q' + (await source(request, env))); return community.list(url, env, a); } if (m === 'GET' && SMALL.test(b) && path.length <= 3) return community.one(env, a, b, c === undefined ? 0 : /^[1-9]\d{0,5}$/.test(c) ? Number(c) : -1);
+    if ((m === 'POST' && !b) || ((m === 'PUT' || m === 'DELETE') && SMALL.test(b || '') && !c)) { const t = token(request); await quick(env, 'QUICK', 't' + (await source(request, env)) + t.account); await ask(env, t.account, 'whoami', t.device, t.secret); if (m === 'DELETE') return community.withdraw(env, a, t.account, b); await open(env, 'publishing'); return community.publish(request, env, a, t.account, b); }
   }
-  if (p === '/v1/reports' && m === 'POST') return community.report(request, env);
+  if (p === '/v1/reports' && m === 'POST') { await quick(env, 'QUICK', 'p' + (await source(request, env))); return community.report(request, env); }
   if (['accounts', 'account', 'recover', 'links'].includes(a)) return account(request, env, path);
   throw new Refuse(404, 'not-there', 'There is nothing here.');
 }

@@ -18,10 +18,10 @@ window.chrome = { storage: { local: area, onChanged: { addListener: (f) => liste
   runtime: { onMessage: { addListener: (f) => msgListeners.push(f), removeListener: (f) => { const i = msgListeners.indexOf(f); if (i >= 0) msgListeners.splice(i, 1); } }, getManifest: () => ({}), sendMessage: (message, cb) => { sent.push(message); if (message.type === 'nxSettings' && message.patch) setTimeout(() => area.set({ 'nx:settings': NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), 'mode' in message.patch ? { ...message.patch, modeChangedAt: Date.now() } : message.patch) }), 0); cb && cb({ ok: true }); } } };
 globalThis.__nexusTestHost = 'school.schoology.com';
 </script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
+<script src="frames.js"></script><script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/gpa.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script>
 <script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/progress.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script><script src="../src/core/search.js"></script>
 <script src="../src/ui/type.js"></script><script src="../src/ui/styles.js"></script><script src="../src/ui/skins.js"></script><script src="../src/ui/kit.js"></script><script src="../src/ui/model.js"></script><script src="../src/ui/views-home.js"></script><script src="../src/ui/views-calendar.js"></script><script src="../src/ui/views-schedule.js"></script><script src="../src/ui/colorpicker.js"></script><script src="../src/ui/picture.js"></script><script src="../src/ui/stage.js"></script><script src="../src/ui/art-popup.js"></script><script src="../src/ui/art-garden.js"></script><script src="../src/ui/art-glass.js"></script><script src="../src/ui/art-chart.js"></script><script src="../src/ui/art-print.js"></script><script src="../src/ui/art-valley.js"></script><script src="../src/ui/art-marble.js"></script><script src="../src/ui/views-cover.js"></script><script src="../src/ui/views-dashboard.js"></script><script src="../src/ui/voice.js"></script><script src="../src/ui/views-today.js"></script><script src="../src/ui/views-tools.js"></script>
-<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/service.js"></script><script src="../src/core/schoolplan.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-service.js"></script><script src="../src/ui/views-parts.js"></script><script src="../src/ui/views-progress.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/page/recolor.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
+<script src="../src/ui/views-grades.js"></script><script src="../src/ui/views-settings.js"></script><script src="../src/ui/views-library.js"></script><script src="../src/ui/views-studio.js"></script><script src="../src/core/service.js"></script><script src="../src/core/scrub.js"></script><script src="../src/core/locked.js"></script><script src="../src/core/schoolplan.js"></script><script src="../src/core/gallery.js"></script><script src="../src/ui/views-service.js"></script><script src="../src/ui/views-parts.js"></script><script src="../src/ui/views-progress.js"></script><script src="../src/ui/views-make.js"></script><script src="../src/ui/app-core.js"></script><script src="../src/app/frame.js"></script><script src="../src/page/recolor.js"></script><script src="../src/page/whatif.js"></script><script src="fixtures/grade-report.js"></script>
 <script>
 (async () => {
 const results = []; window.__results = results; let failures = 0;
@@ -36,8 +36,8 @@ const apply = async () => { await area.set({ 'nx:settings': mem['nx:settings'] }
 const hex = (c) => { const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(c); return m ? '#' + m.slice(1).map((n) => (+n).toString(16).padStart(2, '0')).join('') : c; };      // a color the browser can blend reads back as rgb()
 const nativeBefore = document.getElementById('schoology-content').outerHTML;
 const hiddenCount = () => document.querySelectorAll('[data-nx-hidden]').length;
-const shadowText = (id) => { const h = document.getElementById(id); return h ? h.shadowRoot.textContent : ''; };
-const sroot = (id) => document.getElementById(id).shadowRoot;
+const shadowText = (id) => { const h = document.getElementById(id); return h ? sroot(id).textContent : ''; };
+const sroot = (id) => __nexusRoots[id];
 const byText = (root, t) => [...root.querySelectorAll('button,a')].find((b) => b.textContent.trim() === t);
 mem.items = { 1: { schoologyId: '1', title: 'Lab report', courseId: '20', courseName: 'Biology', due: '2099-01-01T10:00', url: 'https://school.schoology.com/assignment/1', seenAt: 1 },
   2: { schoologyId: '2', title: 'Lab report', courseId: '20', courseName: 'Biology', due: '2099-01-01T10:00', url: 'https://school.schoology.com/assignment/2', seenAt: 1 } };
@@ -232,7 +232,7 @@ for (let i = 0; i < 6; i++) { settings({ mode: ['classic', 'enhanced', 'redesign
 check('repeated mode and theme changes leave one of each part', IDS.map((id) => document.querySelectorAll('#' + id).length).every((n) => n <= 1), true);
 check('storage listeners do not grow (page script + at most one mounted app)', listeners.length <= base + 1, true);
 globalThis.__nexusController.destroy(); await wait(100);
-check('destroying the page script removes every element, attribute, variable and listener', [ours(), hiddenCount(), varsSet(), html.hasAttribute('data-nexus-mode'), listeners.length], [[], 0, 0, false, 0]);
+check('destroying the page script removes every element, attribute, variable and listener', [ours(), hiddenCount(), varsSet(), html.hasAttribute('data-nexus-mode'), listeners.length, __nexusHeard.size], [[], 0, 0, false, 1, 1]);      // the one left only says, from the second copy above, that it stood aside
 
 // ---- 8. Redesigned pages: dashboard, course header, assignment header
 settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await fresh();
@@ -244,7 +244,7 @@ globalThis.__nexusTestPath = '/assignment/1'; await fresh();
 {
   const chromeHost = document.getElementById('nexus-ext-chrome'), native = document.getElementById('schoology-content');
   check('redesigned assignment page: the summary sits below Schoology’s own content, nothing hidden', [/Lab report/.test(shadowText('nexus-ext-chrome')), hiddenCount(), !!(native.compareDocumentPosition(chromeHost) & Node.DOCUMENT_POSITION_FOLLOWING)], [true, 0, true]);
-  const det = chromeHost.shadowRoot.querySelector('details.notes');
+  const det = sroot('nexus-ext-chrome').querySelector('details.notes');
   check('private notes are collapsed by default and the area is reachable when opened', [!!det, det && det.open, !!(det && det.querySelector('textarea'))], [true, false, true]);
 }
 globalThis.__nexusTestPath = '/course/20/test/5/take'; await fresh();
@@ -344,14 +344,14 @@ mem['nx:idHosts'] = {}; settings({ mode: 'enhanced', themeId: 'nexus-light' }); 
 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await wait(400);
 const pal = document.getElementById('nexus-ext-palette');
 check('Ctrl+K opens the search palette', !!pal, true);
-check('the empty palette offers what can be done here, the page\'s bookmark first', pal.shadowRoot.querySelector('li b').textContent, 'Bookmark this page');
-const input = pal.shadowRoot.querySelector('input'); input.value = 'lab'; input.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
-check('the palette finds collected work without any network request', pal.shadowRoot.textContent.includes('Lab report'), true);
+check('the empty palette offers what can be done here, the page\'s bookmark first', sroot('nexus-ext-palette').querySelector('li b').textContent, 'Bookmark this page');
+const input = sroot('nexus-ext-palette').querySelector('input'); input.value = 'lab'; input.dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
+check('the palette finds collected work without any network request', sroot('nexus-ext-palette').textContent.includes('Lab report'), true);
 input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(100);
 check('Escape closes it', !!document.getElementById('nexus-ext-palette'), false);
 { // the course page itself offers the bookmark, without opening the Nexus menu
   settings({ mode: 'redesigned', themeId: 'nexus-light' }); await fresh();
-  const mark = document.getElementById('nexus-ext-chrome').shadowRoot.querySelector('button.bookmark'), before = sent.length;
+  const mark = sroot('nexus-ext-chrome').querySelector('button.bookmark'), before = sent.length;
   mark.click(); await wait(50);
   const m = sent.slice(before).find((x) => x.type === 'nxOp');
   check('Redesigned: a course page can be bookmarked where it is', [mark.getAttribute('aria-pressed'), m && m.name, m && m.args.url === location.href.split('#')[0], m && m.args.courseId], ['false', 'addBookmark', true, '20']);
@@ -460,6 +460,14 @@ check('every data-changing message names the account of this tab', sent.filter((
 // ---- 14. Loading twice does not double up
 settings({ mode: 'classic' }); await fresh(); await load(); await wait(500);
 check('loading the script a second time does not double up', document.querySelectorAll('#nexus-ext-launcher').length, 1);
+globalThis.__nexusController.destroy();
+
+// ---- 15. An answer that is lost, at the start and later, is asked for again: Nexus neither stays away nor goes
+window.__nexusLose = 2; settings({ mode: 'classic' }); await fresh(); await load(); await wait(300);
+check('unheard at the start, nothing is drawn yet and nothing failed', [document.querySelectorAll('#nexus-ext-launcher').length, globalThis.__nexusController.failed], [0, false]);
+await wait(1800); check('and it is there once the answer comes', document.querySelectorAll('#nexus-ext-launcher').length, 1);
+window.__nexusLose = 4; globalThis.__nexusController.reconcile(); await wait(4800);
+check('unheard for longer, what is drawn stays', [document.querySelectorAll('#nexus-ext-launcher').length, globalThis.__nexusController.failed, window.__nexusLose], [1, false, 0]);
 globalThis.__nexusController.destroy();
 
 document.getElementById('out').removeAttribute('data-nx-hidden'); document.getElementById('out').textContent = results.join('\n') + `\nRESULT: ${results.length} checks, ${failures} failures`;

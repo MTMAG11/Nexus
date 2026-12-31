@@ -18,6 +18,19 @@
     if (options.chrome === 'flow') host.classList.add('flow');
 
     const refreshOp = (mode) => send(env === 'page' ? { type: 'nxRefresh' } : { type: 'startSync', mode });
+    /** Nexus's own question over whatever is open: true or false, or the words when `was` is given. Closed any other way it is a no. */
+    function question(text, was) {
+      return new Promise((done) => {
+        const { h, btn } = root.NexusKit.make(doc), before = (host.getRootNode() || doc).activeElement, words = was === undefined ? null : h('input', { type: 'text', value: was, maxlength: 200, 'aria-label': text });
+        const end = (yes) => { el.remove(); if (before && before.isConnected && before.focus) before.focus(); done(words ? (yes ? words.value : null) : yes); };
+        const ok = btn('OK', () => end(true), { kind: 'primary' }), no = btn('Cancel', () => end(false), { kind: 'quiet' }), stops = [words, no, ok].filter(Boolean);
+        const el = h('div', { class: 'modalback over question', on: { mousedown: (e) => { if (e.target === el) end(false); }, keydown: (e) => {
+          e.stopPropagation(); if (e.key === 'Escape') end(false); else if (e.key === 'Enter' && words && e.target === words) { e.preventDefault(); end(true); }
+          else if (e.key === 'Tab') { e.preventDefault(); const at = stops.indexOf((el.getRootNode() || doc).activeElement); stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus(); }
+        } } }, h('div', { class: 'modal small1', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': text }, h('p', { style: { 'white-space': 'pre-line' } }, text), words, h('div', { class: 'row' }, no, ok)));
+        host.append(el); (words || ok).focus(); if (words) words.select();
+      });
+    }
     const act = {
       // A change that was not saved says so.
       /** Your own events and school schedules (docs/sync.md). Everything goes through the one calendar store. */
@@ -92,8 +105,9 @@
       index: (action) => send({ type: 'nxIndex', action }),
       retryRefresh: async () => { await act.cancelRefresh(); setTimeout(() => act.refresh('quick'), 1500); },
       cancelRefresh: () => send(env === 'page' ? { type: 'nxCancel' } : { type: 'cancelSync' }),
-      confirm: (text) => (options.confirm ? options.confirm(text) : root.confirm(text)),
-      ask: (text, was) => root.prompt(text, was),
+      /** Yes or no. Nexus's own pages ask with the browser's box; inside a Schoology page not every browser lets a frame show one, so Nexus asks itself. */
+      confirm: async (text) => (options.confirm ? options.confirm(text) : env === 'page' ? !!(await question(text)) : root.confirm(text)),
+      ask: async (text, was) => (env === 'page' && !options.confirm ? question(text, was || '') : root.prompt(text, was)),
       /** `way`: [label, run], one thing that can still be done about it, such as Undo. */
       toast(text, way) { for (const old of host.querySelectorAll(':scope>.toast')) old.remove(); const t = U.h(doc, 'div', { class: 'toast', role: 'status' }, text, way ? U.h(doc, 'button', { type: 'button', on: { click: () => { t.remove(); way[1](); } } }, way[0]) : null); host.append(t); life.timeout(() => t.remove(), way ? 8000 : 3500); },
       async bytes() { try { return await c.storage.local.getBytesInUse(null); } catch (_) { return null; } },
@@ -345,7 +359,7 @@
       return h('div', { class: 'card stack', role: 'region', 'aria-label': 'Saved information from an earlier version' }, h('b', {}, 'Saved information from an earlier version'),
         h('p', { class: 'small' }, 'This browser holds notes, pictures, course settings or completion marks that an earlier version saved for this school without knowing which account they belonged to. Add them only if they are yours. Nothing happens until you choose.'),
         h('div', { class: 'row' }, btn('Add to this account', () => run('adopt'), { kind: 'primary' }),
-          btn('Delete them', () => { if (act.confirm('Delete the old saved information for this school? This cannot be undone.')) run('delete'); }, { kind: 'danger' })));
+          btn('Delete them', async () => { if (await act.confirm('Delete the old saved information for this school? This cannot be undone.')) run('delete'); }, { kind: 'danger' })));
     }
 
     /** Shown when this tab's Schoology account cannot be confirmed: no one's data, and a plain way forward. */

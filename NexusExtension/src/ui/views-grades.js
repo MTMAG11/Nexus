@@ -145,10 +145,10 @@
     const row = (rc) => {
       const pick = free.length ? h('select', { 'aria-label': `Course for ${rc.title || 'this report entry'}` }, h('option', { value: '' }, 'Choose its course…'),
         free.map((c) => h('option', { value: c.id }, c.original + (c.section ? ` (${c.section})` : '')))) : null;
-      const link = () => {
+      const link = async () => {
         const course = free.find((c) => c.id === pick.value);
         if (!course) return;
-        if (!ctx.act.confirm(`Show “${rc.title || 'this entry'}” (${B.describe(rc.grade)}) as the grade of ${course.original}? Only do this if you know they are the same course.`)) return;
+        if (!await ctx.act.confirm(`Show “${rc.title || 'this entry'}” (${B.describe(rc.grade)}) as the grade of ${course.original}? Only do this if you know they are the same course.`)) return;
         ctx.act.op('linkReport', { reportId: rc.id, courseId: course.id, heading: rc.title, meta: rc.meta, from: ctx.report.fetchedAt });
       };
       return h('li', { 'data-nx-unlinked': rc.why }, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, rc.title || 'Untitled course')), h('div', { class: 'small muted' }, UNLINKED[rc.why] || UNLINKED.none),
@@ -164,10 +164,10 @@
     const how = ctx.report && ctx.report.how[course.id], rc = root.NexusModel.reportCourse(ctx, course.id);
     if (!how || !rc) return null;
     return h('p', { class: 'small muted row' }, `In your grade report as “${rc.title || 'Untitled course'}”, matched by ${HOW[how.method]}.`,
-      how.method === 'user' ? btn('Remove link', () => {
+      how.method === 'user' ? btn('Remove link', async () => {
         const link = ctx.data.reportLinks[rc.id];
         const n = link ? (ctx.data.gradeHistory || []).filter((e) => e.c === link.c && e.src === 'schoology' && e.at >= link.from).length : 0;
-        if (n && !ctx.act.confirm(`The ${n} grade history reading${n === 1 ? '' : 's'} recorded for this course because of the link will be set aside, not deleted. They come back with whichever course you link this report course to next.`)) return;
+        if (n && !await ctx.act.confirm(`The ${n} grade history reading${n === 1 ? '' : 's'} recorded for this course because of the link will be set aside, not deleted. They come back with whichever course you link this report course to next.`)) return;
         ctx.act.op('unlinkReport', { reportId: rc.id });
       }, { kind: 'quiet' }) : null);
   }
@@ -528,7 +528,7 @@
       h('div', { class: 'row between' },
         h('div', { class: 'row' },
           btn('Add a course by hand', () => ctx.act.op('setGpaCourses', { courses: [...ctx.data.gpaCourses, { id: U.uid('g'), courseId: '', name: 'Course', letter: '', percent: null, credits: 1, level: 'regular', period: '', include: true }] }), { kind: 'quiet' }),
-          overridden.length > 1 ? btn(`Use Schoology grades for all ${overridden.length}`, () => { if (ctx.act.confirm(`Remove the grades you entered for ${overridden.map((r) => r.name).join(', ')} and use Schoology’s? Credits and levels stay.`)) reset(overridden.map((r) => r.courseId)); }, { kind: 'quiet' }) : null),
+          overridden.length > 1 ? btn(`Use Schoology grades for all ${overridden.length}`, async () => { if (await ctx.act.confirm(`Remove the grades you entered for ${overridden.map((r) => r.name).join(', ')} and use Schoology’s? Credits and levels stay.`)) reset(overridden.map((r) => r.courseId)); }, { kind: 'quiet' }) : null),
         btn('Scales…', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })),
       h('div', { class: 'folds' }, advanced, calc.assumptions.length ? k.fold(ctx, 'gpa:how', 'How this is worked out', h('ul', { class: 'bullets small muted' }, calc.assumptions.map((a) => h('li', {}, a)))) : null));
   }
@@ -645,10 +645,10 @@
     const changed = (ctx.data.gradeChanges || []).filter((e) => scope.some((c) => c.id === e.c) && (!period || e.p === period) && inRange(e)).slice(-40).reverse();
     const full = stored.length >= B.HISTORY_MAX, keeping = k.fold(ctx, 'hist:keep', 'What is kept', h('div', { class: 'stack' },
       h('div', { class: 'row between' }, toggle,
-        btn('Clear all grade history', () => { if (ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' })),
+        btn('Clear all grade history', async () => { if (await ctx.act.confirm('Delete every recorded grade observation on this device for this account?')) ctx.act.op('clearGradeHistory', {}); }, { kind: 'danger' })),
       full ? h('p', { class: 'notice small', role: 'status' }, 'Grade history is full, so nothing new is being recorded. Nothing already recorded is removed. Settings can export a complete backup.') : null,
       (ctx.data.setAside || []).length ? h('div', { class: 'row small' }, h('span', { class: 'muted' }, `${ctx.data.setAside.reduce((n, g) => n + g.history.length, 0)} readings from a course link you removed are kept aside. Linking that report course again brings them back.`),
-        btn('Delete them', () => { if (ctx.act.confirm('Delete the set-aside grade history readings for good?')) ctx.act.op('deleteSetAside', {}); }, { kind: 'quiet' })) : null), { open: full });
+        btn('Delete them', async () => { if (await ctx.act.confirm('Delete the set-aside grade history readings for good?')) ctx.act.op('deleteSetAside', {}); }, { kind: 'quiet' })) : null), { open: full });
     return h('div', { class: 'stack' }, controls, chart, h('div', { class: 'folds' },
       changed.length ? k.fold(ctx, 'hist:changes', 'Changes in your grade report',
         h('ul', { class: 'list' }, changed.map((e) => h('li', {}, h('div', { class: 'grow' }, everyCourse ? h('b', {}, (courses.find((c) => c.id === e.c) || {}).name + ': ') : null, root.NexusInsights.sentence(e), e.p ? h('span', { class: 'small muted' }, ' · ' + e.p) : null), h('span', { class: 'small muted' }, new Date(e.at).toLocaleDateString())))), { note: String(changed.length), about: 'Dated when Nexus saw them; it cannot tell when or why your teacher made them.' }) : null,

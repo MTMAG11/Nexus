@@ -1,6 +1,6 @@
 // The owner's dashboard. It reads what students sent on purpose and the daily sums. There is no way from here into an account: this Worker has no binding to them.
 import { Refuse, answer, fault, json, id, oneOf, quick, readJSON, today, unb64, words, DAY } from './lib.js';
-import { gate, session } from './passkeys.js'; import { check } from './community.js'; import { FEEDBACK, PRODUCTS, STATES } from './feedback.js'; import { CHANNELS, UPDATED } from './updates.js';
+import { gate, session, sure } from './passkeys.js'; import { check } from './community.js'; import { FEEDBACK, PRODUCTS, STATES } from './feedback.js'; import { CHANNELS, UPDATED } from './updates.js';
 const all = async (q) => (await q.all()).results, LIST = 50, FREE = { requests: 100_000, rows: 5_000_000, store: 500_000_000 };
 const gone = () => new Refuse(404, 'not-there', 'That is not here any more.');
 
@@ -21,9 +21,12 @@ async function overview(env) {
 }
 const SET = { feedback: { status: (v) => oneOf(v, STATES, 'The state'), priority: (v) => oneOf(v, [0, 1, 2, 3], 'The priority'), tags: (v) => words(v, 120), note: (v) => words(v, 4000, true), reply: (v) => words(v, 1000, true), issue: (v) => { const t = words(v, 200); if (t && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/.test(t)) throw new Refuse(400, 'invalid', 'That is not the address of a GitHub issue.'); return t; } } };
 
+/** What reaches every student, cannot be undone, or changes who gets in. */
+const GRAVE = new Set(['POST releases', 'PATCH releases/x/x', 'PATCH notices/x', 'PATCH flags/x', 'DELETE feedback/x', 'DELETE keys/x', 'DELETE sessions']);
 /** { body, did } for a request of somebody who is signed in. `did`: what goes into the record. */
 async function act(request, env, path, url, me) {
   const db = env.DB, m = request.method, [a, b, c, d] = path, now = Date.now(), q = (k, n = 80) => words(url.searchParams.get(k), n), k = `${m} ${a}` + (b ? '/x' : '') + (c ? '/' + (a === 'feedback' || a === 'keys' ? c : 'x') : '');
+  if (GRAVE.has(k)) sure(me);
   switch (k) {
     case 'GET overview': return { body: await overview(env) };
     case 'GET feedback': {
@@ -32,7 +35,7 @@ async function act(request, env, path, url, me) {
       const l = await all(db.prepare(`SELECT id, made, kind, product, version, platform, substr(text, 1, 200) text, status, priority, tags, contact != '' contact, issue, (SELECT count(*) FROM feedback_files f WHERE f.feedback = feedback.id) pictures FROM feedback WHERE ${w.join(' AND ')} ORDER BY made DESC LIMIT ${LIST + 1}`).bind(...v)); return { body: { items: l.slice(0, LIST), next: l.length > LIST ? l[LIST - 1].made : null } };
     }
     case 'GET feedback/x': { const f = await db.prepare('SELECT id, made, kind, product, version, platform, text, contact, about, status, priority, tags, note, reply, issue, changed, source FROM feedback WHERE id = ?').bind(b).first(); if (!f) throw gone(); const near = f.source ? (await db.prepare('SELECT count(*) n FROM feedback WHERE source = ? AND id != ?').bind(f.source, b).first()).n : 0; delete f.source;
-      return { body: { ...f, about: JSON.parse(f.about), sameSource: near, pictures: await all(db.prepare('SELECT n, type, width, height, length(data) bytes FROM feedback_files WHERE feedback = ? ORDER BY n').bind(b)) } }; }
+      return { body: { ...f, about: JSON.parse(f.about), sameSource: near, pictures: await all(db.prepare('SELECT n, type, width, height, length(data) bytes FROM feedback_files WHERE feedback = ? ORDER BY n').bind(b)) }, did: ['read feedback', b] }; }
     case 'GET feedback/x/files': { const f = await db.prepare('SELECT type, data FROM feedback_files WHERE feedback = ? AND n = ?').bind(b, Number(d)).first(); if (!f) throw gone(); return { raw: new Response(new Uint8Array(f.data), { headers: { 'content-type': f.type, 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' } }) }; }
     case 'PATCH feedback/x': { const v = await readJSON(request, 20_000), set = Object.entries(SET.feedback).filter(([n]) => n in v).map(([n, f]) => [n, f(v[n])]); if (!set.length) throw new Refuse(400, 'invalid', 'Nothing to change.'); const r = await db.prepare(`UPDATE feedback SET ${set.map(([n]) => n + ' = ?').join(', ')}, changed = ? WHERE id = ? RETURNING id`).bind(...set.map((x) => x[1]), now, b).first(); if (!r) throw gone(); return { body: { done: true }, did: ['changed feedback', b, set.map(([n, x]) => (['note', 'reply'].includes(n) ? n : `${n}: ${x}`)).join(', ')] }; }
     case 'DELETE feedback/x': { await db.batch([db.prepare('DELETE FROM feedback_files WHERE feedback = ?').bind(b), db.prepare('DELETE FROM feedback WHERE id = ?').bind(b)]); return { body: { done: true }, did: ['deleted feedback', b] }; }

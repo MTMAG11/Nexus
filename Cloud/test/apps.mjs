@@ -8,7 +8,7 @@ const swift = (names, env) => new Promise((done) => {
 });
 const s = await start({ port: 8797 }), base = 'http://localhost:8797', dir = mkdtempSync(join(tmpdir(), 'nexus-cross-')), f = join(dir, 'link');
 try {
-  assert.ok(await swift(['testThroughTheService', 'testTheWholeWay', 'testAnAccountOnTwoDevices', 'testFeedbackAndWhatOthersMade'], { NEXUS_SERVICE: base }));
+  assert.ok(await swift(['testThroughTheService', 'testWhatALostDeviceCannotDo', 'testTheWholeWay', 'testAnAccountOnTwoDevices', 'testFeedbackAndWhatOthersMade'], { NEXUS_SERVICE: base }));
   const b = await browser({ base, set: { 'nx:settings': { agreement: { terms: 99, at: 1 }, themeId: 'red-fuji' } } }); assert.ok((await b.tell('nxAccount', { action: 'make' })).ok); await b.op('setTask', { id: 'tlongago', patch: { title: 'From the browser', date: '2027-01-12' } }); await b.op('toggleComplete', { id: '55555', done: true }); assert.ok((await b.tell('nxAccount', { action: 'now' })).ok); writeFileSync(f, (await b.tell('nxAccount', { action: 'link' })).text);
   assert.ok(await swift(['testWithABrowserOnTheOtherSide'], { NEXUS_CROSS: f }));
   const r = await b.tell('nxAccount', { action: 'now' }); assert.ok(r.ok, r.error); assert.deepEqual(r.devices.map((d) => d.name), ['Mac']); const t = Object.values((await b.data()).tasks); assert.deepEqual(t.map((x) => [x.title, x.date, !!x.doneAt]).sort(), [['From the Mac', '2027-02-03', false], ['From the browser', '2027-01-12', true]]); console.log('The browser and the Mac agree.');

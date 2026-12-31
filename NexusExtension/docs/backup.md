@@ -11,7 +11,9 @@ picture. By default it holds the account that is signed in; tick the box to incl
 Not in it: pages collected from Schoology and the saved grade report (a refresh reads them again), anything about signing
 in, and the Nexus Desk link's state. **Export preferences only** is settings and themes, and is not a backup.
 
-The file is readable text with your private notes and grades. It is not encrypted. Keep it somewhere safe.
+**With a password** (since 2026-12-31) the file is encrypted (`core/locked.js`: PBKDF2-SHA256 with 600,000 rounds, AES-256-GCM, format `nexus-extension-backup-locked`). At least eight characters; nobody can open it without them, us included. Without a password it is readable text with your private notes and grades, and the screen says so. Backups made before open as they did.
+
+The Nexus account's key and token are in no backup.
 
 From 1.3.6 the settings in a backup include theme changes, saved themes, palettes, library favourites and graph
 choices; library covers are kept as their ids.

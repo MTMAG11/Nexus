@@ -7,7 +7,7 @@
   let timer = null;
 
   /** Nothing is read before the student has agreed to it (the welcome's first page). */
-  const may = async () => globalThis.NexusUtil.agreed((await chrome.storage.local.get('nx:settings'))['nx:settings']);
+  const may = async () => { const r = await chrome.runtime.sendMessage({ type: 'nxRead', keys: ['nx:settings'] }); return !!(r && r.ok) && globalThis.NexusUtil.agreed(r.values['nx:settings']); };
 
   async function scan(report = true) {
     if (!(await may())) return { pageType: 'unsupported', items: [], warnings: [] };
@@ -74,7 +74,7 @@
   }
 
   chrome.runtime.onMessage.addListener((message, sender, reply) => {
-    if (sender.id !== chrome.runtime.id) return;
+    if (sender.id !== chrome.runtime.id || !['fetch', 'scan', 'details'].includes(message.type)) return;
     (async () => {
       if (message.type === 'fetch') {
         // For a sync whose own request wasn't signed in. Only the pages a sync reads.
@@ -113,6 +113,6 @@
     const ensure = async () => { if (told || !(await may())) return; told = true; await chrome.runtime.sendMessage({ type: 'nxEnsure', userId: globalThis.NexusScope ? globalThis.NexusScope.detectUser(document) : null }); };
     setTimeout(() => ensure().catch(() => {}), 1500);
     // Agreed while this page is open: reading begins now, not with the next page.
-    chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c['nx:settings'] && !told) ensure().then(() => scan()).catch(() => {}); });
+    chrome.runtime.onMessage.addListener((m, sender) => { if (sender.id === chrome.runtime.id && m.type === 'nxChanged' && m.keys.includes('nx:settings') && !told) ensure().then(() => scan()).catch(() => {}); });
   }
 })();

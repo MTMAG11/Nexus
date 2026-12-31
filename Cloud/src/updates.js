@@ -2,7 +2,7 @@
 import { Refuse, json, today, DAY } from './lib.js';
 export const CHANNELS = ['stable', 'beta'], UPDATED = ['desk', 'windows', 'android'];
 export const switches = async (env) => Object.fromEntries((await env.DB.prepare('SELECT name, value FROM flags').all()).results.map((f) => [f.name, !!f.value]));
-export async function open(env, name) { const f = await env.DB.prepare('SELECT value FROM flags WHERE name = ?').bind(name).first(); if (f && !f.value) throw new Refuse(503, 'closed', 'This part of the Nexus service is switched off at the moment. Nexus itself keeps working.'); }
+export async function open(env, name) { const f = await env.DB.prepare('SELECT value FROM flags WHERE name = ?').bind(name).first(); if (!f || !f.value) throw new Refuse(503, 'closed', 'This part of the Nexus service is switched off at the moment. Nexus itself keeps working.'); }
 export async function status(env) {
   const now = Date.now(), n = (await env.DB.prepare("SELECT id, level, title, text, products, ends FROM notices WHERE status = 'live' AND starts <= ? AND ends > ? ORDER BY starts DESC LIMIT 5").bind(now, now).all()).results;
   return json({ service: 'ok', notices: n.map((x) => ({ ...x, products: x.products.split(' ').filter(Boolean) })), open: await switches(env) }, 200, { 'cache-control': 'public, max-age=300' });
@@ -21,5 +21,7 @@ export async function tidy(env, now = Date.now()) {
     env.DB.prepare('DELETE FROM sessions WHERE ends < ?').bind(now), env.DB.prepare('DELETE FROM challenges WHERE ends < ?').bind(now), env.DB.prepare('DELETE FROM audit WHERE at < ?').bind(old(400)),
     // Ninety days after it was dealt with, feedback loses its pictures, the way to reach the person and where it came from. Spam goes after thirty.
     env.DB.prepare("DELETE FROM feedback_files WHERE feedback IN (SELECT id FROM feedback WHERE status IN ('done', 'declined', 'spam') AND changed < ?)").bind(old(90)), env.DB.prepare("UPDATE feedback SET contact = '', source = '' WHERE status IN ('done', 'declined') AND changed < ? AND (contact != '' OR source != '')").bind(old(90)),
+    // Whatever became of it: pictures stay half a year at most, words a year after they were dealt with and two years in all.
+    env.DB.prepare('DELETE FROM feedback_files WHERE feedback IN (SELECT id FROM feedback WHERE made < ?)').bind(old(180)), env.DB.prepare("DELETE FROM feedback WHERE (status IN ('done', 'declined') AND changed < ?) OR made < ?").bind(old(365), old(730)), env.DB.prepare("DELETE FROM reports WHERE status = 'done' AND made < ?").bind(old(365)),
     env.DB.prepare("DELETE FROM feedback WHERE status = 'spam' AND changed < ?").bind(old(30)), env.DB.prepare("DELETE FROM items WHERE state = 'withdrawn' AND changed < ?").bind(old(30)), env.DB.prepare('UPDATE reports SET source = id WHERE made < ? AND source != id').bind(old(90))]);
 }

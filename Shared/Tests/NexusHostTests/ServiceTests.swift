@@ -27,6 +27,8 @@ import Foundation
         let shown = try await ask(a, "nexus.link")["code"] as? String, link = try XCTUnwrap(shown)
         try await ask(b, "nexus.enter", ["code": link]);  XCTAssertTrue(b.data.tasks.contains { $0.title == "Bring the atlas" })
         try await ask(b, "nexus.enter", ["code": link], fails: true)
+        // The second device was only let in: what could shut the first one out needs the recovery code.
+        for c in ["nexus.link", "nexus.renew", "nexus.erase"] { let r = try await ask(b, c); XCTAssertEqual(r["prove"] as? Bool, true, c); XCTAssertNil(r["code"], c) }; try await ask(b, "nexus.renew", ["recovery": PairingKey().text], fails: true)
         let v = try await ask(a, "nexus"), devices = v["devices"] as? [[String: Any]] ?? []; XCTAssertEqual(devices.count, 2); XCTAssertFalse("\(devices)".contains("Tablet"))
         // Taken off: it says so, stops, and keeps everything.
         try await ask(a, "nexus.remove", ["id": devices.first { $0["me"] as? Bool != true }!["id"]!])

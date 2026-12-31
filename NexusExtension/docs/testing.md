@@ -93,3 +93,8 @@ to another site, a sign-in page, the account lock and a second account. Syntheti
 ## Backup and restore (V1.3.5)
 - `python3 tests/e2e/backup.py <extracted-package> <shots>`: choose a file on the Settings screen, read it, restore it.
 - `tests/e2e/update.py` also exports the upgraded install and restores it into a clean profile, comparing values.
+
+## Security (2026-12-31)
+- `tests/e2e/boundary.py <package> <out>`: a school page that is not on our side, two students, sign-out in one of two tabs, a school that does not answer, files made to do harm. Run it with every change to `page/`, `guard.js`, `background.js`, `app/frame.*` or `vault.js`.
+- `tests/page.test.html` also loses answers of the worker (`__nexusLose` in `tests/frames.js`): Nexus has to stay and ask again.
+- `tests/e2e/backup.py`: a locked backup, a wrong password, a changed file.

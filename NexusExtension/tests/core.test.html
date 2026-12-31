@@ -9,6 +9,8 @@
 <script src="../src/core/settings.js"></script>
 <script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/progress.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/ops.js"></script>
 <script src="../src/core/backup.js"></script>
+<script src="../src/core/locked.js"></script>
+<script src="../src/core/scrub.js"></script>
 <script src="../src/core/scope.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/core/assignments.js"></script><script src="../src/core/zone-table.js"></script><script src="../src/core/zones.js"></script>
@@ -955,6 +957,10 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   dirty.background = 'https://evil.example/x.png';
   const cleaned = await B.read(JSON.stringify(dirty));
   check('damaged pictures, script addresses and remote backgrounds are left out, and said', [cleaned.ok, cleaned.notes.length, Object.keys(cleaned.backup.accounts[0].images), cleaned.backup.accounts[0].data.bookmarks.length, cleaned.backup.background], [true, 2, [], 1, null]);
+  { const L = NexusLocked, shut = await L.lock(text, 'an invented password'), f = L.read(shut), no = (g, w) => L.unlock(g, w).then(() => 'opened', (e) => /not the password/.test(e.message));
+    check('a backup with a password holds nothing that can be read', [/grade|notes|schoology/i.test(shut.replace(L.FORMAT, '')), (await B.read(shut)).ok, L.read(text)], [false, false, null]);
+    check('and opens with that password only, whole', [(await L.unlock(f, 'an invented password')) === text, await no(f, 'an invented passwore'), await no({ ...f, sealed: 'AAAA' + f.sealed.slice(4) }, 'an invented password'), await no({ ...f, rounds: 600001 }, 'an invented password')], [true, true, true, true]);
+    check('short passwords and files that would keep the computer busy are refused', [await L.lock('x', 'short').then(() => 1, () => 0), L.read(shut.replace('600000', '900000000')), L.read(shut.replace('600000', '1'))], [0, null, null]); }
   check('the summary names schools, never account numbers', /\|\d/.test(JSON.stringify(B.summary(got.backup, [], A1))), false);
 
   // nothing is changed when it cannot all be done

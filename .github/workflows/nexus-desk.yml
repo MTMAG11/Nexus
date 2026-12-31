@@ -51,10 +51,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Versions
         run: sw_vers; swift --version; xcodebuild -version
-      - uses: actions/setup-node@v4      # the service the apps' core is tried against
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4. the service the apps' core is tried against
         with: { node-version: 24, cache: npm, cache-dependency-path: Cloud/package-lock.json }
       - run: npm ci
         working-directory: Cloud
@@ -67,7 +67,7 @@ jobs:
           for z in America/Los_Angeles Asia/Kolkata Pacific/Auckland; do echo "== $z"; TZ=$z python3 -I scripts/swift-tests.py Shared || exit 1; done
       - name: Keep the logs of a failed run
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: swift-test-logs, path: '*/.build/test-logs/', include-hidden-files: true, if-no-files-found: ignore }
       - name: The shared core still compiles for iOS
         if: ${{ !cancelled() }}
@@ -88,7 +88,7 @@ jobs:
       contents: read
       actions: write      # to end its own run as "cancelled" when nothing was tried
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: ./scripts/ci-verdict.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,212 @@
+{
+ "about": "What is taken out of feedback before it is sent (src/core/scrub.js, Scrub.swift, and the service). Keys made for this file only.",
+ "cases": [
+  {
+   "in": "My code is AW4Z-ZX4K-4FZU-H5QP-2RH9-CLMZ-5PL8-MC4H-DEA9-8E37-RZKV-9SL3-A9FW-C and it fails",
+   "out": "My code is [code removed] and it fails",
+   "secret": [
+    "H5QP",
+    "8E37"
+   ]
+  },
+  {
+   "in": "aw4z-zx4k-4fzu-h5qp-2rh9-clmz-5pl8-mc4h-dea9-8e37-rzkv-9sl3-a9fw-c",
+   "out": "[code removed]",
+   "secret": [
+    "h5qp"
+   ]
+  },
+  {
+   "in": "AW4Z ZX4K 4FZU H5QP 2RH9 CLMZ 5PL8 MC4H DEA9 8E37 RZKV 9SL3 A9FW C",
+   "out": "[code removed]",
+   "secret": [
+    "H5QP",
+    "8E37"
+   ]
+  },
+  {
+   "in": "AW4ZZX4K4FZUH5QP2RH9CLMZ5PL8MC4HDEA98E37RZKV9SL3A9FWC",
+   "out": "[code removed]",
+   "secret": [
+    "H5QP",
+    "8E37"
+   ]
+  },
+  {
+   "in": "AW4Z-\nZX4K-\n4FZU-\nH5QP-\n2RH9-\nCLMZ-\n5PL8-\nMC4H-\nDEA9-\n8E37-\nRZKV-\n9SL3-\nA9FW-\nC",
+   "out": "[code removed]",
+   "secret": [
+    "H5QP",
+    "8E37"
+   ]
+  },
+  {
+   "in": "AW4Z–ZX4K–4FZU–H5QP–2RH9–CLMZ–5PL8–MC4H–DEA9–8E37–RZKV–9SL3–A9FW–C",
+   "out": "[code removed]",
+   "secret": [
+    "H5QP",
+    "8E37"
+   ]
+  },
+  {
+   "in": "AW4Z-ZX4K-4FZU-H5QP-2RH9",
+   "out": "[code removed]",
+   "secret": [
+    "H5QP"
+   ]
+  },
+  {
+   "in": "MQF7-CMN9-E9CZ-US3D-DEUW-Q98P-GGXV-Z2N7-P7MX-L4NV-4NW3-LF7R-MWS8-E",
+   "out": "[code removed]",
+   "secret": [
+    "DEUW"
+   ]
+  },
+  {
+   "in": "Token nx1.033379d547cf6d21ebcbc1cdef2775d9.09397fdb4dd5.TX3DH5EZt2s1FQsXOXG_I50t049hSUdbhcUbhwmhTxM.",
+   "out": "Token [code removed]",
+   "secret": [
+    "s1FQsXOXG_I50t049hSUdbhcUbhwmhTxM"
+   ]
+  },
+  {
+   "in": "Authorization: Bearer nx1.033379d547cf6d21ebcbc1cdef2775d9.09397fdb4dd5.TX3DH5EZt2s1FQsXOXG_I50t049hSUdbhcUbhwmhTxM",
+   "out": "Authorization: [removed]",
+   "secret": [
+    "s1FQsXOXG_I50t049hSUdbhcUbhwmhTxM"
+   ]
+  },
+  {
+   "in": "it says Receipt jLwCXtBY9qp0VEpWeLD-YtxsEs6giIaaxARaxkjgjlI",
+   "out": "it says [code removed]",
+   "secret": [
+    "XtBY9qp0VEpWeLD-"
+   ]
+  },
+  {
+   "in": "jLwCXtBY9qp0VEpWeLD-YtxsEs6giIaaxARaxkjgjlI",
+   "out": "[code removed]",
+   "secret": [
+    "XtBY9qp0VEpWeLD-"
+   ]
+  },
+  {
+   "in": "I scanned NEXUS-LINK:1:033379d547cf6d21ebcbc1cdef2775d9:09397fdb4dd5:Bzd92UvTcSXvz8XR8yt53VfnjUkbAwEVP3_VQcNbCc0:CDh-2kzUcibw0MbS9Cx63ljojkocBAIWQIDWQsRcCs4:aHR0cHM6Ly9zZXJ2aWNlLmV4YW1wbGU twice",
+   "out": "I scanned [code removed] twice",
+   "secret": [
+    "VfnjUkbAwEVP3_VQcNbC"
+   ]
+  },
+  {
+   "in": "NEXUS-SETUP:2:ATF300XNax_pyb_L7SVz11Hhh0MV_fsPOXnPO71VA8ehkZez5S2L_4kp36uNhZO38UGnI7VdG-_Z2e8bXbUjp0Hxt5OFjavfKYn_iy3ls5eRoccDVb07z3k5D_v9FUOH4VHXcyXty7_J6R9rzUXTdzEB5-P1HVuv:0A1B2C3D4E NEXUS-AT:AjJ41EbObCDqysDM7iZ02FLiiEQW_vwQOnrQPL5WBMiikpi05i6MAIoq4KyOhpS48kKoJLZeHPDa2vAcXrYkqELyuJSGjqzgKooAjC7mtJiSosgEVr480Ho6",
+   "out": "[code removed]",
+   "secret": [
+    "ez5S2L_4kp36uNhZO38U",
+    "SGjqzgKooAjC7mtJiSosgEVr480Ho6"
+   ]
+  },
+  {
+   "in": "Cookie: SESS0123456789abcdef=Q1w2E3r4; other=1",
+   "out": "Cookie: [code removed] other=1",
+   "secret": [
+    "Q1w2E3r4",
+    "SESS0123"
+   ]
+  },
+  {
+   "in": "SESS0123456789abcdef0123456789abcdef=Q1w2E3r4",
+   "out": "[code removed]",
+   "secret": [
+    "Q1w2E3r4"
+   ]
+  },
+  {
+   "in": "webcal://demo.schoology.com/calendar/feed/ical/123/abc",
+   "out": "[address removed]",
+   "secret": [
+    "abc"
+   ]
+  },
+  {
+   "in": "see https://school.example/x?token=99aa",
+   "out": "see [address removed]",
+   "secret": [
+    "99aa"
+   ]
+  },
+  {
+   "in": "https://me:hunter2@home.example/dav",
+   "out": "[address removed]",
+   "secret": [
+    "hunter2"
+   ]
+  },
+  {
+   "in": "password: hunter2",
+   "out": "password: [removed]",
+   "secret": [
+    "hunter2"
+   ]
+  },
+  {
+   "in": "my password is hunter2",
+   "out": "my password is [removed]",
+   "secret": [
+    "hunter2"
+   ]
+  },
+  {
+   "in": "pwd=hunter2",
+   "out": "pwd=[removed]",
+   "secret": [
+    "hunter2"
+   ]
+  },
+  {
+   "in": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+   "out": "[code removed]",
+   "secret": [
+    "c2lnbmF0dXJl"
+   ]
+  },
+  {
+   "in": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   "out": "[code removed]",
+   "secret": [
+    "456789abcdef0123"
+   ]
+  },
+  {
+   "in": "The calendar is empty on Mondays.",
+   "out": "The calendar is empty on Mondays."
+  },
+  {
+   "in": "My password is not accepted by the school page.",
+   "out": "My password is not accepted by the school page."
+  },
+  {
+   "in": "It would help if the bell schedule had the late-start days, too: 8:30-9:20, 9:25-10:15.",
+   "out": "It would help if the bell schedule had the late-start days, too: 8:30-9:20, 9:25-10:15."
+  },
+  {
+   "in": "Look at https://example.org/help?page=3 for what I mean.",
+   "out": "Look at https://example.org/help?page=3 for what I mean."
+  },
+  {
+   "in": "Week 2 - Unit 4 - Quiz 3 - Part 1 is shown twice",
+   "out": "Week 2 - Unit 4 - Quiz 3 - Part 1 is shown twice"
+  },
+  {
+   "in": "Extraordinarily long-winded-hyphenated-sentences-are-fine-with-me",
+   "out": "Extraordinarily long-winded-hyphenated-sentences-are-fine-with-me"
+  },
+  {
+   "in": "Please keep that same blue card from last week when they open next year.",
+   "out": "Please keep that same blue card from last week when they open next year."
+  },
+  {
+   "in": "Grüße, 日本語, 😀",
+   "out": "Grüße, 日本語, 😀"
+  }
+ ]
+}

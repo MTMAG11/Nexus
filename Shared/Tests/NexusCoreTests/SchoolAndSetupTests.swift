@@ -65,7 +65,15 @@ final class SchoolAndSetupTests: XCTestCase {
         for bad in [String(t.dropLast(9)), plain + " NEXUS-AT:", plain + " NEXUS-AT:e30"] { XCTAssertEqual(problem(bad), .damaged, bad) }
         for a in ["http://8.8.8.8/a/", "http://192.168.1.5/a/ http://evil.example/a/", "ftp://192.168.1.5/a/", ""] { XCTAssertThrowsError(try SyncServer(address: a, user: "a", password: "0123456789abcdef0123456789abcdef01234567"), a) }
         XCTAssertThrowsError(try SyncServer(address: "http://10.0.0.1/a/ http://10.0.0.2/a/", user: "a", password: "short"), "a password somebody thought of")
-        XCTAssertEqual(HomeTransport.proof(user: "ada", password: "0123456789abcdef0123456789abcdef01234567").count, 64)
+        XCTAssertFalse(back.place!.address.contains(way.password))
+    }
+    /// No password goes over a home network. The same example is in the checks of the Windows program, which is the other side.
+    func testWhatIsSaidToAComputerAtHomeIsSigned() throws {
+        let key = HomeTransport.key(user: "ada", password: "0123456789abcdef0123456789abcdef01234567"), h = HomePass.sum(Data("sealed".utf8))
+        XCTAssertEqual(HomePass.mac(key, ["place", String(repeating: "0", count: 32), "9.aa.bb"]), "d82be21673584ae32f04795577c9a6a1b75785bf9481390155ff9da49c6e1755"); XCTAssertEqual(HomePass.mac(key, ["ask", "9.aa.bb", "3", "MOVE", "/ada/.a.part", "/ada/a", h]), "5a6f9a532ec482e93faa065db43755e4edce1ee47bdd46a8eb6438247c22d3ea")
+        let answer = "7f4828b450129fb0f81468e0b533c8a0308f92e3b5c9f6d1736cffc29e47e3ea", pass = HomePass(key: key, visit: "9.aa.bb"); XCTAssertTrue(pass.isFrom(3, 201, Data("sealed".utf8), answer))
+        for (n, c, d, p) in [(4, 201, "sealed", answer), (3, 200, "sealed", answer), (3, 201, "Sealed", answer), (3, 201, "sealed", nil), (3, 201, "sealed", "")] as [(Int, Int, String, String?)] { XCTAssertFalse(pass.isFrom(n, c, Data(d.utf8), p)) }
+        let a = pass.sign("PUT", "/ada/x", "", Data()), b = pass.sign("PUT", "/ada/x", "", Data()); XCTAssertNotEqual(a.header, b.header); XCTAssertFalse(a.header.contains("0123456789abcdef0123"))
     }
     private func problem(_ t: String, used: Set<UUID> = [], at: Date? = nil) -> SetupCode.Problem? { do { _ = try SetupCode(text: t, used: used, now: at ?? now); return nil } catch { return error as? SetupCode.Problem } }
     func testASetupCodeArrivesWhole() throws {

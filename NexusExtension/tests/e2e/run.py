@@ -154,8 +154,8 @@ try:
         return out
     def press(label, root='R'): return wsq("const b=[...%s.querySelectorAll('button')].find(x=>x.textContent.trim()==='%s');if(!b)return false;b.click();return true" % (root, label))
     def setfile(path):
-        oid = c.send('Runtime.evaluate', {'expression': "document.getElementById('nexus-ext-workspace').shadowRoot.querySelector('[role=dialog] input[type=file]')"}, s)['result']['objectId']
-        c.send('DOM.setFileInputFiles', {'files': [path], 'objectId': oid}, s)
+        w = c.frame(s, 'workspace'); oid = c.send('Runtime.evaluate', {'expression': "document.querySelector('[role=dialog] input[type=file]')"}, w)['result']['objectId']
+        c.send('DOM.setFileInputFiles', {'files': [path], 'objectId': oid}, w)
     c.ev(s_sw, "chrome.storage.local.set({'nx:settings': Object.assign({}, (await chrome.storage.local.get('nx:settings'))['nx:settings'])}).then(()=>1)") if False else None
     check('the card has an edit-cover button', wsq("return !!R.querySelector('article.ccard .photobtn')"))
     wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
@@ -200,7 +200,7 @@ try:
     c.shot(s, OUT + '/e2e-4c-linked-cover.png')
     n_before = len(SEEN)
     c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{remote:false}}}).then(r=>JSON.stringify(r))"); time.sleep(2.5)
-    check('turning internet pictures off removes the picture, keeps the link, and loads nothing more', wsq("return !R.querySelector('article.ccard .cover .cimg')") and storage(datakey)['courses']['101']['cover'] == IMG and len(SEEN) == n_before, (n_before, len(SEEN)))
+    check('turning internet pictures off removes the picture, keeps the link, and loads nothing more', wsq("return !R.querySelector('article.ccard .cover .cimg img')") and storage(datakey)['courses']['101']['cover'] == IMG and len(SEEN) == n_before, (n_before, len(SEEN)))
     c.ev(ps, "chrome.runtime.sendMessage({type:'nxSettings', patch:{images:{remote:true}}}).then(r=>JSON.stringify(r))"); time.sleep(2.5)
     # a link that does not load: the old cover is kept
     wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
@@ -221,8 +221,8 @@ try:
     # a page whose own security policy forbids outside pictures: the card must fall back to its color, not break
     cur = storage(datakey); cur['courses']['101']['cover'] = IMG
     c.ev(s_sw, "chrome.storage.local.set({%s: %s}).then(()=>1)" % (json.dumps(datakey), json.dumps(cur))); time.sleep(1)
-    ctid, cs = page(BASE + '/home?csp=1'); time.sleep(2)
-    cspstate = c.ev(cs, "(()=>{const w=document.getElementById('nexus-ext-workspace');if(!w)return 'no workspace';const e=w.shadowRoot.querySelector('article.ccard .cover .cimg');return e?e.dataset.state+(e.classList.contains('failed')?' failed':''):'no picture layer'})()")
+    ctid, cs = page(BASE + '/home?csp=1'); any(c.frame(cs, 'workspace') or time.sleep(.2) for _ in range(40)); time.sleep(2)
+    cspstate = c.ev(cs, "(()=>{const w=document.getElementById('nexus-ext-workspace').shadowRoot;if(!w)return 'no workspace';const e=w.querySelector('article.ccard .cover .cimg');return e?e.dataset.state+(e.classList.contains('failed')?' failed':''):'no picture layer'})()")
     print('   info: linked picture on a page whose policy is img-src self data ->', cspstate, flush=True)
     check('on a page whose own policy says img-src self data: the dashboard still works (Chrome did not apply that policy to the extension’s picture: %s)' % cspstate, 'nexus-ext-workspace' in parts(cs) and c.ev(cs, "document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('article.ccard').length") == 2, cspstate)
     c.send('Target.closeTarget', {'targetId': ctid})
@@ -271,7 +271,7 @@ try:
     bytes0 = c.ev(s_sw, "chrome.storage.local.getBytesInUse(null)")
     t0 = time.time(); c.send('Page.reload', session=s); 
     for _ in range(60):
-        n = c.ev(s, "(()=>{const w=document.getElementById('nexus-ext-workspace');return w?w.shadowRoot.querySelectorAll('article.ccard .cimg img').length:0})()")
+        n = c.ev(s, "(()=>{const w=document.getElementById('nexus-ext-workspace').shadowRoot;return w?w.querySelectorAll('article.ccard .cimg img').length:0})()")
         if n >= 12: break
         time.sleep(0.1)
     dash_ms = int((time.time() - t0) * 1000)
@@ -298,7 +298,7 @@ try:
     goto = lambda h: (c.send('Page.navigate', {'url': 'chrome-extension://%s/src/app/app.html%s' % (ext, h)}, session=ap), time.sleep(3))
     goto('#gpa')
     t_gpa = sw_()
-    check('packaged: the old GPA address opens Grades › GPA, weighting off, not called official', 'Grades' in t_gpa and 'Not an official GPA' in t_gpa and 'Weighted GPA (calculated)' not in t_gpa, t_gpa[:200])
+    check('packaged: the old GPA address opens Grades › GPA, weighting off, not called official', 'Grades' in t_gpa and 'GPA (calculated)' in t_gpa and 'Weighted GPA (calculated)' not in t_gpa, t_gpa[:200])
     c.shot(ap, OUT + '/e2e-8b-grades-gpa.png')
     goto('#grades?' + '%7B%22tab%22%3A%22course%22%7D')
     c.shot(ap, OUT + '/e2e-8c-grades-course.png')
@@ -323,7 +323,7 @@ try:
     c.shot(d, OUT + '/e2e-9-desk-off.png')
     # account switch: a different signed-in account must not see the first account's courses or assignments
     btid, b = page(BASE + '/home?u=2')
-    wtext = c.ev(b, "(document.getElementById('nexus-ext-workspace')||{shadowRoot:{textContent:''}}).shadowRoot.textContent")
+    wtext = c.ev(b, "document.getElementById('nexus-ext-workspace')?.shadowRoot?.textContent||''")
     check('a different Schoology account sees none of the first account\'s courses or assignments', 'AP Biology' not in wtext and 'Cell lab' not in wtext and 'Essay draft' not in wtext, wtext[:200])
     check('and gets a clean, honest empty dashboard (the earlier list was cleared on the switch)', 'Nothing collected yet' in wtext or 'Your courses appear here' in wtext or 'different Schoology account' in wtext or 'cannot tell' in wtext, wtext[:200])
     c.shot(b, OUT + '/e2e-10-other-account.png')

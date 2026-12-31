@@ -1171,3 +1171,15 @@ Request: one polish pass before the package: small animations, class colors and 
 - Cost of Home with seven moving covers: valley 7.9 % of one core, Nocturne 12.7 %, reduced motion 0 (headless Chrome, the owner's Mac). Longest frame in a theme change: 17 ms.
 - Tests: `ui`, `core`, `page`, `look`, `parts.py`, `marks.py`, one upgrade from 2026-12-31-e8229a3. A real Schoology header was not available: the top bar was judged on a simple stand-in.
 Owner feedback and approval: not yet seen by them.
+
+## 2026-12-31: Security milestone (extension 1.5.0, same number; Desk 1.5.0, Mobile 0.10.0, build 70)
+
+Request: an outside audit of the beta found weaknesses. Check each point, harden every product and the service before anything is opened, prove it with tests, publish nothing, and say honestly what is left. What was found is in the report to the owner, not here: this repository is public.
+- **Extension:** the screens on Schoology's page moved into a frame of the extension's own; the worker lists what a page may ask; the school's server says who is signed in; signing out closes every tab; credentials have a store of their own; backups can be locked with a password; "Are you sure?" is Nexus's own dialog there.
+- **Service (not deployed):** all switches off at first; tokens run out and are replaced; what changes an account asks for the recovery code; new keys for a lost device; limits by address, account, day and in all; old accounts and feedback go by themselves; it refuses to run without its secrets.
+- **Apps:** the same account rules; signed visits instead of a password on the home network; words about plain http; workflow actions pinned; the Android toolchain checked by its signature.
+- **Decided:** a frame and not a closed root, since a closed root alone does not keep a page's scripts out. Recovery code and not a second password: no new secret to lose. No promise about cost on a paid plan.
+- **Failed first, and changed:** an answer lost while the worker starts took Nexus off the page until it was loaded again (seen at each cold start on the phone; now it asks again). Browsers may refuse a frame their own dialogs, so each question would have been a silent no. A frame using `tabs` ends Safari's page process; it goes through the background there.
+- **Tests that were wrong, not the program:** the two students share classes in the invented school, so the second one's own reading looked like the first one's data; the schedule script typed into a box that had become a list; the parser page lacked `guard.js`.
+- **Not checked:** Cloudflare itself, a real school, a real phone, a real Windows computer with a phone on one network, anybody else's review.
+Owner feedback and approval: asked for the milestone; the result not yet seen by them.

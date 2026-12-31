@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/devices.js', 'core/account.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js');
+importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -109,7 +109,7 @@ async function remember(found, extra = {}) {
 }
 
 // The Nexus Desk link is an optional module: nothing talks to the Mac app unless it was switched on.
-const nx = NexusStore.create(chrome.storage.local);
+const nx = NexusStore.create(chrome.storage.local, { member: async () => !!(await heldAccount()) });
 // One calendar store per key, so every change to one calendar queues behind the others (see core/calstore.js).
 const calStores = new Map();
 function calAt(key) {
@@ -125,7 +125,7 @@ const calLegacy = () => calAt(NexusCalStore.KEY);
  * been confirmed here (a browser used for the calendar alone). Otherwise null: it is not clear whose it would be.
  */
 async function calHere(userId, sender) {
-  const who = await scopeFor(userId, sender);
+  const who = await writeScope(userId, sender);
   if (who.scope) return { scope: who.scope, store: calOf(who.scope) };
   if (!Object.keys(await idHosts()).length) return { scope: '', store: calLegacy() };
   return null;
@@ -659,7 +659,7 @@ async function startSync({ mode = 'full', ids, only }) {
   try {
     await offscreen();
     const taken = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'run', run, options: {
-      origin: stored.origin, mode, ids, only, cache: stored.items,
+      origin: stored.origin, expect: scope.split('|')[1], mode, ids, only, cache: stored.items,
       courses: stored.courses.filter((c) => c.listed !== false),
       excluded: stored.courses.filter((c) => c.excluded).map((c) => c.id),
       folders: Object.fromEntries(stored.courses.map((c) => [c.id, c.folders || []])),
@@ -729,6 +729,7 @@ async function noteIndex(result, scope, settings) {
 }
 
 async function finishSync(result) {
+  if ((result.skipped || []).some((x) => x.reason === 'account')) { result = { ...result, status: 'login' }; await unvouch(); }      // somebody else is signed in: asked again with the next page
   const before = await state();
   if (!(await sameAccount(before.sync))) {
     // The account changed (or nothing is running any more): this result is not stored, and nothing carries on for the old account.
@@ -794,18 +795,14 @@ const NOT_AGREED = { ok: false, why: 'agreement', error: 'Nexus reads nothing un
  * Files of the extension that not every page loads: the workspace's screens, the grade report's panel. The manifest says which they are and where they belong;
  * a page elsewhere that needs them gets the same files, in the order of the manifest. Only the page that asks, and only by these names.
  */
-const PARTS = { screens: 'src/ui/app-core.js', report: 'src/page/whatif.js', art: 'src/ui/art-marble.js' };
+const PARTS = { report: ['src/page/whatif.js'], art: ['src/ui/stage.js', 'src/ui/art-popup.js', 'src/ui/art-garden.js', 'src/ui/art-glass.js', 'src/ui/art-chart.js', 'src/ui/art-print.js', 'src/ui/art-valley.js', 'src/ui/art-marble.js'] };
 async function putParts(name, sender) {
-  const last = Object.hasOwn(PARTS, name) && PARTS[name], tabId = sender.tab?.id;
-  const set = last && chrome.runtime.getManifest().content_scripts.find((c) => c.js.includes(last));
-  if (!set || tabId === undefined || !chrome.scripting) return false;
-  await chrome.scripting.executeScript({ target: { tabId, frameIds: [sender.frameId || 0] }, files: set.js });
+  const files = Object.hasOwn(PARTS, name) && PARTS[name], tabId = sender.tab?.id;
+  if (!files || tabId === undefined || !chrome.scripting) return false;
+  await chrome.scripting.executeScript({ target: { tabId, frameIds: [sender.frameId || 0] }, files });
   return true;
 }
 
-const PAGE_MESSAGES = new Set(['nxParts', 'scanned', 'signedOut', 'nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'nxShare', 'openPage', 'nxRefresh', 'nxCancel', 'nxEnsure', 'nxIndex', 'nxFeedback', 'nxCommunity']);
-/** Of these, what a Schoology tab may ask for. The rest (what was sent, publishing) belongs to Nexus's own pages. */
-const PAGE_ACTIONS = { nxFeedback: ['list', 'send', 'notices'], nxCommunity: ['find', 'report'] };
 const OWN_PAGES = new Set(['app/app.html', 'manage.html', 'desk.html']);
 
 const handlers = {
@@ -818,10 +815,10 @@ const handlers = {
   },
   async scanned({ result: r, userId }, sender) {
     if (!(await mayRead())) return;
-    const who = await trackScope(schoolOrigin(sender.url || sender.tab?.url || ''), userId);
+    const who = await trackScope(schoolOrigin(schoolUrl(sender)), userId);
     // Cannot tell whose page this is: do not mix it into anyone's collected list.
     if (who.state === 'uncertain') return;
-    await useOrigin(schoolOrigin(sender.url || sender.tab?.url || ''));
+    await useOrigin(schoolOrigin(schoolUrl(sender)));
     const extra = {};
     if (r.pageType !== 'unsupported' && r.pageType !== 'login') {
       extra.lastScan = { at: Date.now(), pageType: r.pageType, course: r.course, found: r.items.length, warnings: r.warnings,
@@ -879,7 +876,7 @@ const handlers = {
    */
   async nxEnsure({ userId }, sender) {
     await ready;
-    const origin = schoolOrigin(sender.url || sender.tab?.url || '');
+    const origin = schoolOrigin(schoolUrl(sender));
     if (!origin) return { ok: false };
     if (!(await mayRead())) return { ok: true, started: false, why: 'agreement' };
     const who = await trackScope(origin, userId);
@@ -1068,7 +1065,7 @@ const handlers = {
   /** Data filed before 1.3.0 under a school's address alone. It is only moved when you say it is yours. */
   async nxAdoptLegacy({ action, userId }, sender) {
     await ready;
-    const who = await scopeFor(userId, sender);
+    const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so nothing was moved.' };
     if (!['adopt', 'delete'].includes(action)) return { ok: false, error: 'Unknown request.' };
     await withRoom(() => nx.legacy(who.scope, action));
@@ -1103,7 +1100,7 @@ const handlers = {
   async nxOp({ name, args, userId }, sender) {
     await ready;
     // The account is the one THIS tab shows, never a globally selected one, so a slow request cannot land in another account.
-    const who = await scopeFor(userId, sender);
+    const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     await withRoom(() => nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args)));
     if (name === 'toggleComplete' || name === 'clearCompleted' || name === 'star' || name === 'clearStarred' || name === 'setCourse' || name === 'reorderCourses' || name === 'setTask' || name === 'clearTasks') shareSoon();
@@ -1114,7 +1111,7 @@ const handlers = {
   async nxCover({ id, change, userId }, sender) {
     await ready;
     if (!/^[\w-]{1,40}$/.test(String(id)) || !NexusUtil.isObject(change)) return { ok: false, error: 'Nothing was saved.' };
-    const who = await scopeFor(userId, sender);
+    const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     try { await nx.setCover(who.scope, String(id), change); await makeRoom(await cacheBudget()); shareSoon(); return { ok: true }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
@@ -1122,7 +1119,7 @@ const handlers = {
   /** Your own pictures, kept until you delete them, whether or not a course shows them. */
   async nxPicture({ add, name, remove, userId }, sender) {
     await ready;
-    const who = await scopeFor(userId, sender);
+    const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     try { const id = add ? await nx.addPicture(who.scope, String(add), name) : await nx.removePicture(who.scope, String(remove)); await makeRoom(await cacheBudget()); return { ok: true, id }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
@@ -1134,7 +1131,7 @@ const handlers = {
   async nxCoverArt({ id, cover, dataUrl, userId }, sender) {
     await ready;
     if (!/^[\w-]{1,40}$/.test(String(id)) || typeof cover !== 'string' || NexusImages.ASSET_RE.test(cover)) return { ok: false };
-    const who = await scopeFor(userId, sender);
+    const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false };
     if (/^lib:px-[a-z0-9-]{1,50}$/.test(cover) && !dataUrl) {
       // a packaged animated GIF: read from the extension's own files, so it stays animated
@@ -1238,7 +1235,7 @@ const handlers = {
   },
   async nxSweepImages({ userId }, sender) {
     await ready;
-    const who = await scopeFor(userId, sender);
+    const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is.' };
     return { ok: true, removed: await nx.sweep(who.scope) };
   },
@@ -1291,6 +1288,7 @@ const handlers = {
     let queue = held[GRADES_CLEAR] || [];
     if (held[GRADES_SENT] && held[GRADES_SENT].scope) queue = NexusGradeShare.enqueue(queue, held[GRADES_SENT].scope, Date.now());
     await chrome.storage.local.clear();
+    await NexusVault.clear(); await pageStore.clear();
     await chrome.storage.local.set({ 'nx:gen': gen + 1, ...(queue.length ? { [GRADES_CLEAR]: queue } : {}) });      // anything still in flight belongs to what was erased
     await nx.init();
     if (queue.length) {
@@ -1312,6 +1310,7 @@ async function currentScope() {
 /** Counts account changes. A result started under an older number is never stored. */
 async function generation() { return (await chrome.storage.local.get('nx:gen'))['nx:gen'] || 0; }
 async function lockAccount() {
+  await unvouch();
   // A page left open from before may have tried to read with a sign-in that is over. That attempt must not hold back the one after signing in.
   await chrome.storage.local.remove(['autoAt', 'needsLogin']);
   if ((await chrome.storage.local.get('nx:locked'))['nx:locked']) return;
@@ -1437,11 +1436,18 @@ async function idHosts() { return ((await chrome.storage.local.get('nx:idHosts')
  * extension's own pages use the account last confirmed. Returns { state, scope } (scope is null when uncertain).
  */
 async function scopeFor(userId, sender) {
-  const url = sender?.url || sender?.tab?.url || '';
-  if (!sender?.tab || url.startsWith(chrome.runtime.getURL(''))) return { state: 'own', scope: await currentScope() };
-  let host = '';
-  try { host = new URL(url).host; } catch (_) { /* uncertain */ }
-  return NexusScope.resolve(await idHosts(), host, userId);
+  const who = whoAsks(sender);
+  if (who === 'own') return { state: 'own', scope: await currentScope() };
+  let host = '', id = userId;
+  if (who === 'frame') { const f = await admitted(sender); if (!f) return { state: 'uncertain', scope: null, host: '' }; host = f.host; id = f.userId; }      // the account it was opened for, whatever it says now
+  else try { host = new URL(sender.url || sender.tab.url).host; } catch (_) { /* uncertain */ }
+  return NexusScope.resolve(await idHosts(), host, id);
+}
+/** The same, for a change: only to the account that is open, or to one the school's own server has named on this browser. */
+async function writeScope(userId, sender) {
+  const who = await scopeFor(userId, sender);
+  if (who.scope && who.state !== 'own' && who.scope !== (await currentScope()) && !(await known(who.scope))) return { state: 'uncertain', scope: null, host: who.host };
+  return who;
 }
 
 /**
@@ -1457,6 +1463,8 @@ async function trackScope(origin, userId) {
   const hosts = await idHosts();
   const who = NexusScope.resolve(hosts, host, userId);
   if (!who.scope) return who;
+  const isLocked = !!(await chrome.storage.local.get('nx:locked'))['nx:locked'];
+  if (!(await believed(who.scope, await nx.getScope(), isLocked))) return { state: 'uncertain', scope: null, host: who.host };
   if (!hosts[who.host]) await chrome.storage.local.set({ 'nx:idHosts': { ...hosts, [who.host]: true } });
   const previous = await nx.getScope();
   await chrome.storage.local.remove('nx:locked');
@@ -1547,11 +1555,7 @@ async function tabFetch(url) {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || message.target === 'offscreen') return;
-  const ownPage = !sender.tab || (sender.url || '').startsWith(chrome.runtime.getURL(''));
-  // Pages' content scripts may only report what they saw; everything else comes from our own pages.
-  // Pages may only report what they saw and make the small requests the in-page interface needs, and only from Schoology.
-  if (!ownPage && !(PAGE_MESSAGES.has(message.type) && NexusUtil.isSchoologyUrl(sender.url || sender.tab?.url || ''))) return;
-  if (!ownPage && PAGE_ACTIONS[message.type] && !PAGE_ACTIONS[message.type].includes(message.action)) return;
+  if (!mayAsk(message, sender)) return;
   if (typeof cloudGlance === 'function' && message.type !== 'nxAccount' && message.target !== 'worker') cloudGlance().catch(() => {});
   if (message.target === 'worker') {
     if (message.type === 'tabFetch') { tabFetch(message.url).then(reply); return true; }
@@ -1560,6 +1564,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   } else if (message.type === 'native') {
     if (message.message?.type !== 'ping') return;
     native(message.message).then(reply);
+  } else if (Object.hasOwn(guardHandlers, message.type)) {
+    ready.then(() => guardHandlers[message.type](message, sender)).then(reply, () => reply({ ok: false }));
   } else if (message.type === 'nxParts') {
     putParts(message.name, sender).then((ok) => reply({ ok }), () => reply({ ok: false }));
   } else if (message.type === 'nxGrades') {
@@ -1570,7 +1576,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       return refreshGrades({ force: !!message.force });
     })().then(reply, () => reply({ ok: false, why: 'failed' }));
   } else if (Object.hasOwn(handlers, message.type)) {
-    locked(() => handlers[message.type](message, sender)).then(
+    // The school is asked first where a page's word about its account matters. It is not waited for under the lock, so a slow school holds up no note.
+    const first = whoAsks(sender) === 'page' && (message.type === 'scanned' || message.type === 'nxEnsure') ? vouch(sender, message.userId).catch(() => 'unsure') : Promise.resolve();
+    first.then(() => locked(() => handlers[message.type](message, sender))).then(
       (result) => reply(result || { ok: true }),
       (error) => reply({ ok: false, error: String(error?.message || error) }));
   } else {

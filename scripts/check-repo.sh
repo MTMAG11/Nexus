@@ -10,6 +10,9 @@ git ls-files | grep -iE '\.(sqlite|sqlite-wal|sqlite-shm|db|nexusbackup|pem|key|
 # A real Schoology calendar address contains a long token; test addresses don't.
 git grep -nIE '(webcal|https?)://[A-Za-z0-9.-]*schoology\.com/calendar/feed/[A-Za-z0-9_-]{10,}' -- . && fail "a calendar feed address is committed"
 git grep -nIE -- '-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}' -- . ':!scripts/check-repo.sh' && fail "a credential is committed"
+git grep -nIE 'AKIA[0-9A-Z]{16}|gh[osu]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abp]-[0-9A-Za-z-]{20,}|CLOUDFLARE_API_TOKEN *[:=] *.?[A-Za-z0-9_-]{30,}' -- . ':!scripts/check-repo.sh' && fail "a key of some service is committed"
+# Somebody else's code that CI runs is named by its exact content, not by a label that can be moved.
+git grep -nE 'uses: ' -- .github/workflows | grep -vE 'uses: [A-Za-z0-9_./-]+@[0-9a-f]{40} # v' && fail "an action is not pinned to a commit"
 # A school's own class codes say who goes there. Invented ones use the numbers 100 and 101.
 git grep -hoIE '[A-Z]{4}[0-9]{3}-S[0-9]-[A-Z]{2}' -- . | grep -vE '^[A-Z]{4}10[01]-' && fail "a real class code is committed"
 # One repository only: no product folder may carry its own .git.

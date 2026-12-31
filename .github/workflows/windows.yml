@@ -17,21 +17,21 @@ jobs:
     env: { DOTNET_NOLOGO: 1, DOTNET_CLI_TELEMETRY_OPTOUT: 1 }
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v5
-      - uses: compnerd/gha-setup-swift@v0.5.1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
         with: { swift-version: swift-6.4.3-release, swift-build: 6.4.3-RELEASE }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with: { dotnet-version: 11.0.x }
       # The engine takes ten minutes and changes seldom: the finished library is kept under the exact content of its sources, and used again only for the same content.
       - id: engine
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with: { path: NexusWindows/engine, key: "windows-dll-6.4.3-${{ hashFiles('Shared/Sources/**', 'Shared/Package.swift', 'Shared/Package.resolved', 'NexusWindows/build.ps1') }}" }
       - name: Build and pack
         id: build
         shell: pwsh
         env: { NEXUS_ENGINE_READY: "${{ steps.engine.outputs.cache-hit }}" }
         run: ./NexusWindows/build.ps1
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: steps.engine.outputs.cache-hit != 'true'
         with: { path: NexusWindows/engine, key: "${{ steps.engine.outputs.cache-primary-key }}" }
       - name: Test on this Windows
@@ -47,8 +47,8 @@ jobs:
         timeout-minutes: 8
         shell: pwsh
         run: ./NexusWindows/installer.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: Nexus-for-Windows, path: NexusWindows/dist/*.*, if-no-files-found: error }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: windows-pictures, path: NexusWindows/dist/pictures, if-no-files-found: warn }

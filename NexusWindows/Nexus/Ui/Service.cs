@@ -33,9 +33,10 @@ static partial class Pages
             all.Add(Panel(Down(0, [.. a.List("devices").Select(d => Row(d.Text("name"), d.Flag("me") ? "This computer" : "Last here " + d.Text("seen"), Ic.Devices, () => _ = Editors.AccountDevice(d))), Row("Add a device", null, Ic.Plus, () => _ = Editors.LinkCode())])));
             if (a.Maybe("room") is { } r) all.Add(Small(r + " MB used").At(4, 8));
             if (a.List("published") is { Length: > 0 } own) all.AddRange([Head("What you published"), Panel(Down(0, [.. own.Select(x => Row(x.Text("name"), x.Text("state"), x.Flag("theme") ? Ic.Look : Ic.School, end: x.Flag("down") ? null : Button("Take down", () => _ = Shell.Sure($"Take down “{x.Text("name")}”?", "Nobody finds it any more. Whoever has it keeps it.", "Take down", () => Shell.Act("nexus.withdraw", ("id", x.Text("id")), ("theme", x.Flag("theme"))))))) ]))]);
-            all.Add(Panel(Down(0, Row("New recovery code", "The old one stops working", Ic.Shield, () => _ = Shell.Sure("Make a new recovery code?", "The old one stops working at once.", "Make a new one", async () => { if ((await Shell.Act("nexus.renew"))?.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c)); })),
+            all.Add(Panel(Down(0, Row("New recovery code", "The old one stops working", Ic.Shield, () => _ = Shell.Sure("Make a new recovery code?", "The old one stops working at once.", "Make a new one", () => Editors.Proved("nexus.renew", r => { if (r.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c)); }))),
+                Row("Change the keys", "For a device that was lost or stolen", Ic.Shield, () => _ = Editors.NewKeys()),
                 Row("Leave the account", null, Ic.Close, () => _ = Shell.Sure("Leave the account?", "Everything on this computer stays. It stops sharing with your other devices.", "Leave", () => Shell.Act("nexus.leave")), ink: L.Danger),
-                Row("Delete the account", null, Ic.Trash, () => _ = Shell.Sure("Delete the account?", "What Nexus keeps for it is deleted and cannot be brought back. Your devices keep everything they have.", "Delete", () => Shell.Act("nexus.erase")), ink: L.Danger))).At(0, 14, 0, 0));
+                Row("Delete the account", null, Ic.Trash, () => _ = Shell.Sure("Delete the account?", "What Nexus keeps for it is deleted and cannot be brought back. Your devices keep everything they have.", "Delete", () => Editors.Proved("nexus.erase")), ink: L.Danger))).At(0, 14, 0, 0));
         }
         all.Add(Text("What is shared is sealed on your devices first. The Nexus service cannot read it, and your Schoology password is never in it.", 13, L.Quiet, wrap: true).At(4, 14)); return Short(Down(0, [.. all]), 720);
     }
@@ -121,12 +122,25 @@ static partial class Editors
     }
     public static async Task LinkCode()
     {
-        if ((await Shell.Act("nexus.link"))?.Maybe("code") is not { } code) return;
+        await Proved("nexus.link", r => { if (r.Maybe("code") is { } c) After(() => Linked(c)); });
+    }
+    /// <summary>What the service only does for somebody who has the recovery code: it is asked for when it is needed.</summary>
+    public static async Task Proved(string what, Action<J>? then = null, params (string, object?)[] more)
+    {
+        if (await Shell.Act(what, more) is not { } r) return; if (!r.Flag("prove")) { then?.Invoke(r); return; }
+        After(() => { var t = Field("", "Recovery code", true); return Shell.Question("Your recovery code", Down(12, Text("Only somebody who has it may do this.", wrap: true), t), "Continue", async () => { if (string.IsNullOrWhiteSpace(t.Text) || await Shell.Act(what, [.. more, ("recovery", t.Text.Trim())]) is not { } x || x.Flag("prove")) return false; then?.Invoke(x); return true; }); });
+    }
+    public static Task NewKeys()
+    {
+        var t = Field("", "Recovery code", true); return Shell.Question("Change the keys of the account?", Down(12, Text("For a device that was lost or stolen. Every other device is taken off and needs a new code. The recovery code stays the same.", wrap: true), t), "Change the keys", async () => !string.IsNullOrWhiteSpace(t.Text) && await Shell.Act("nexus.keys", ("recovery", t.Text.Trim())) != null);
+    }
+    static async Task Linked(string code)
+    {
         await Shell.Question("Add a device", Down(14, Text("In Nexus on the other device, choose “I have an account” and scan this, or paste it.", wrap: true), new Squares(code) { Width = 300, Height = 300, HorizontalAlignment = HorizontalAlignment.Center }, Small("For ten minutes, and for one device. Show it to nobody else.", wrap: true)), "Copy as text", async () => { await Copy(code); return false; }); await Shell.Refresh();
     }
     public static Task AccountDevice(J d)
     {
-        var n = Field(d.Text("name"), "Name"); return Shell.Question("Device", Down(12, Labelled("Name", n), Small("The Nexus service can read this name.", wrap: true)), "Save", async () => await Shell.Act("nexus.rename", ("name", n.Text ?? "")) != null, also: d.Flag("me") ? null : "Remove this device", alsoGo: () => _ = Shell.Sure($"Remove “{d.Text("name")}”?", "It keeps what it has and hears nothing new.", "Remove", () => Shell.Act("nexus.remove", ("id", d.Text("id")))));
+        var n = Field(d.Text("name"), "Name"); return Shell.Question("Device", Down(12, Labelled("Name", n), Small("The Nexus service can read this name.", wrap: true)), "Save", async () => await Shell.Act("nexus.rename", ("name", n.Text ?? "")) != null, also: d.Flag("me") ? null : "Remove this device", alsoGo: () => _ = Shell.Sure($"Remove “{d.Text("name")}”?", "It keeps what it has and hears nothing new.", "Remove", () => Proved("nexus.remove", null, ("id", d.Text("id")))));
     }
 
     /// <summary>Who made a theme from others, and what may be done with it.</summary>

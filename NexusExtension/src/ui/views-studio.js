@@ -157,7 +157,7 @@
       h('div', { class: 'colorgrid' }, Object.keys(COLOR_NAMES).map((key) => colorRow(ctx, k, theme, key))),
       h('div', {}, h('div', { class: 'small muted' }, 'Palettes (course colors are never changed)'), h('div', { class: 'chips' }, palettes.map((p) => h('span', { class: 'palchip' },
         h('button', { type: 'button', class: 'chip', on: { click: () => use(p) } }, h('span', { class: 'swatch', 'aria-hidden': 'true' }, ['bg', 'sidebar', 'accent', 'text'].map((c) => h('i', { style: { background: p.colors[c] || 'transparent', height: '12px' } }))), ' ' + p.name),
-        s.palettes.includes(p) ? btn('×', () => { if (ctx.act.confirm('Delete the palette “' + p.name + '”?')) ctx.act.settings({ palettes: s.palettes.filter((x) => x.id !== p.id) }); }, { kind: 'quiet', aria: 'Delete palette ' + p.name }) : null)))),
+        s.palettes.includes(p) ? btn('×', async () => { if (await ctx.act.confirm('Delete the palette “' + p.name + '”?')) ctx.act.settings({ palettes: s.palettes.filter((x) => x.id !== p.id) }); }, { kind: 'quiet', aria: 'Delete palette ' + p.name }) : null)))),
       h('div', { class: 'row' }, nameIn, btn('Save these colors as a palette', () => ctx.act.settings({ palettes: [...s.palettes, { id: U.uid('pal'), name: nameIn.value.trim() || 'My palette', colors: theme.colors }] }))),
     ], Object.keys(COLOR_NAMES).map((c) => 'colors.' + c));
   }
@@ -217,8 +217,8 @@
       ctx.ui.studioMsg = 'Imported “' + r.theme.name + '”.'; await adopt(ctx, r.theme);
     } } });
     const rename = () => { const v = T().validate({ ...own, name: name.value }); if (!v.ok) return say(v.errors.join(' ')); ctx.ui.studioMsg = 'Renamed.'; ctx.act.settings({ customThemes: s.customThemes.map((t) => (t.id === own.id ? v.theme : t)) }); };
-    const remove = () => {
-      if (!ctx.act.confirm('Delete the theme “' + own.name + '”? Your courses and data are not affected.')) return;
+    const remove = async () => {
+      if (!await ctx.act.confirm('Delete the theme “' + own.name + '”? Your courses and data are not affected.')) return;
       const tweaks = { ...s.themeTweaks }; delete tweaks[own.id];
       ctx.ui.studio = null; ctx.ui.studioMsg = 'Deleted.';
       ctx.act.settings({ customThemes: s.customThemes.filter((t) => t.id !== own.id), themeId: 'system', themeTweaks: tweaks });
@@ -254,8 +254,8 @@
       h('div', { class: 'studiogrid' }, h('div', { class: 'stack' }, colors(ctx, k, theme), ['type', 'layout', 'shape', 'surface'].map((id) => numberSection(ctx, k, theme, id)), background(ctx, k, theme), mine(ctx, k, theme)), sample(ctx, k, theme)),
       warnings.length ? h('ul', { class: 'small', role: 'status' }, warnings.map((w) => h('li', { class: 'badge warn' }, w))) : null,
       h('div', { class: 'row' },
-        changed || dirty ? btn('Restore this theme’s defaults', () => { if (!ctx.act.confirm('Undo every change you made to ' + theme.name + '? Saved themes, palettes and course colors are kept.')) return; const tweaks = { ...s.themeTweaks }; delete tweaks[targetId(ctx)]; ctx.ui.studio = null; ctx.act.settings({ themeTweaks: tweaks, overrides: {} }); }) : null,
-        btn('Go back to the standard look', () => { if (!ctx.act.confirm('Switch to the standard Nexus look, following your system’s light or dark setting? Your saved themes, changes and data are kept.')) return; ctx.ui.studio = null; const tweaks = { ...s.themeTweaks }; delete tweaks['nexus-light']; delete tweaks['nexus-dark']; ctx.act.settings({ themeId: 'system', overrides: {}, themeTweaks: tweaks }); }, { kind: 'quiet' })));
+        changed || dirty ? btn('Restore this theme’s defaults', async () => { if (!await ctx.act.confirm('Undo every change you made to ' + theme.name + '? Saved themes, palettes and course colors are kept.')) return; const tweaks = { ...s.themeTweaks }; delete tweaks[targetId(ctx)]; ctx.ui.studio = null; ctx.act.settings({ themeTweaks: tweaks, overrides: {} }); }) : null,
+        btn('Go back to the standard look', async () => { if (!await ctx.act.confirm('Switch to the standard Nexus look, following your system’s light or dark setting? Your saved themes, changes and data are kept.')) return; ctx.ui.studio = null; const tweaks = { ...s.themeTweaks }; delete tweaks['nexus-light']; delete tweaks['nexus-dark']; ctx.act.settings({ themeId: 'system', overrides: {}, themeTweaks: tweaks }); }, { kind: 'quiet' })));
   }
 
   root.NexusStudioStyles = `

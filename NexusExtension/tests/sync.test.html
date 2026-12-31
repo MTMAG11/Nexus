@@ -47,10 +47,10 @@ const tell = (message, sender = { id: 'x' }) => new Promise((done) => { if (mess
 <script src="../src/scanner.js"></script>
 <script src="../src/shared.js"></script>
 <script src="../src/ui.js"></script>
-<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/tasksync.js"></script><script src="../src/core/sealed.js"></script><script src="../src/core/service.js"></script><script src="../src/core/devices.js"></script><script src="../src/core/account.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/backup.js"></script>
+<script src="../src/core/util.js"></script><script src="../src/core/grades.js"></script><script src="../src/core/art-themes.js"></script><script src="../src/core/live.js"></script><script src="../src/core/worlds.js"></script><script src="../src/core/themes.js"></script><script src="../src/core/settings.js"></script><script src="../src/core/images.js"></script><script src="../src/core/art-list.js"></script><script src="../src/core/media.js"></script><script src="../src/core/gradebook.js"></script><script src="../src/core/report.js"></script><script src="../src/core/whatif.js"></script><script src="../src/core/insights.js"></script><script src="../src/core/schedule.js"></script><script src="../src/core/sync.js"></script><script src="../src/core/timetable.js"></script><script src="../src/core/events.js"></script><script src="../src/core/calsync.js"></script><script src="../src/core/looksync.js"></script><script src="../src/core/tasksync.js"></script><script src="../src/core/sealed.js"></script><script src="../src/core/service.js"></script><script src="../src/core/scrub.js"></script><script src="../src/core/locked.js"></script><script src="../src/core/devices.js"></script><script src="../src/core/account.js"></script><script src="../src/core/calstore.js"></script><script src="../src/core/store.js"></script><script src="../src/core/scope.js"></script><script src="../src/core/ops.js"></script><script src="../src/core/backup.js"></script>
 <script>store["nx:schema"] = 1; store["nx:settings"] = { features: { desk: true } };</script>
 <script src="../src/core/assignments.js"></script>
-<script src="../src/background.js"></script><script src="../src/cloud.js"></script>
+<script src="../src/core/vault.js"></script><script src="../src/guard.js"></script><script src="../src/background.js"></script><script src="../src/cloud.js"></script>
 <script src="fixtures/schoology-pages.js"></script>
 <script src="fixtures/sync-payload.js"></script>
 <script>
@@ -329,11 +329,13 @@ try {
   const lim = await scan({ mode: 'full', limits: { maxPages: 1 } });
   check('a full scan keeps its old meaning: hitting the limit is reported as a gap', [lim.status, lim.skipped.some((x) => /limit/.test(x.reason))], ['partial', true]);
 
+  /** One of Nexus's own frames in a tab, let in with a ticket as in the browser, for the account the page around it shows. */
+  let frames = 0; const frameIn = async (page, userId) => { const f = { id: 'x', tab: { ...page.tab, url: page.url }, frameId: ++frames, url: 'chrome-extension://x/src/app/frame.html' }, t = await tell({ type: 'nxFrameOpen', kind: 'workspace', userId }, page); await tell({ type: 'nxFrameHello', id: t.id }, f); return f; };
   // The service worker.
   const content = { id: 'x', tab: { id: 1 }, url: origin + '/home' };
   // Nothing is read, asked for or kept before the student has agreed: not a page, not the school, not whose account it is.
   {
-    const refused = ['', (await tell({ type: 'startSync', mode: 'full' })).why, (await tell({ type: 'nxRefresh' }, content)).why, (await tell({ type: 'nxGrades', force: true }, content)).why];
+    const inside = await frameIn(content, '1'), refused = ['', (await tell({ type: 'startSync', mode: 'full' })).why, (await tell({ type: 'nxRefresh' }, inside)).why, (await tell({ type: 'nxGrades', force: true }, inside)).why];
     const ensured = await tell({ type: 'nxEnsure', userId: '1' }, content);
     await tell({ type: 'scanned', userId: '1', result: { pageType: 'home', course: '', items: [{ schoologyId: '900001', title: 'Early', url: origin + '/assignment/900001' }], warnings: [], parserVersion: '1.2' } }, content);
     check('before the student agrees nothing is read or kept', [refused, ensured.why, store.origin, store['nx:scope'], Object.keys(store.items || {}).length, store.lastScan], [['', 'agreement', 'agreement', 'account'], 'agreement', undefined, undefined, 0, undefined]);
@@ -535,19 +537,24 @@ try {
   const before2 = JSON.stringify(Object.keys(store.items));
   await scanItems(origin + '/home', null, [{ schoologyId: 'zz1', title: 'Someone else', url: 'u', courseId: '9', courseName: 'X', seenAt: 1 }]);
   check('a page where the account cannot be read (after it was readable) is not stored under anyone', [JSON.stringify(Object.keys(store.items)) === before2, store['nx:scope']], [true, 'school.schoology.com|2']);
-  const refusedOp = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'wrong account?' }, userId: null }, schoologyPage);
+  const refusedOp = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'wrong account?' }, userId: null }, await frameIn(schoologyPage, null));
   check('a write from a tab whose account is unknown is refused', [refusedOp.ok, JSON.stringify(store[keyOf('2')] || {}).includes('wrong account?'), JSON.stringify(store[keyOf('unknown-user')] || {}).includes('wrong account?')], [false, false, false]);
-  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'for account 1' }, userId: '1' }, schoologyPage);
+  const claimed = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'claimed' } }, await frameIn(schoologyPage, '77'));
+  check('an account only the page speaks of, that the school never named here, gets nothing written', [claimed.ok, store[keyOf('77')]], [false, undefined]);
+  check('and the script on a page can write no note at all', await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'by the page' }, userId: '2' }, schoologyPage), 'ignored');
+  store['nx:confirmed'] = { [`school.schoology.com|1`]: 1, 'school.schoology.com|2': 1, 'other.schoology.com|2': 1 };      // as after signing in to each
+  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'for account 1' }, userId: '2' }, await frameIn(schoologyPage, '1'));
   check('a write goes to the account its own tab shows, not the globally selected one', [(store[keyOf('1')].notes['a:1'] || {}).text, ((store[keyOf('2')] || { notes: {} }).notes['a:1'] || {}).text], ['for account 1', undefined]);
-  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:2', text: 'for account 2' }, userId: '2' }, schoologyPage);
+  await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:2', text: 'for account 2' }, userId: '2' }, await frameIn(schoologyPage, '2'));
   check('two tabs for two accounts keep separate notes', [((store[keyOf('1')] || { notes: {} }).notes['a:2'] || {}).text, (store[keyOf('2')].notes['a:2'] || {}).text], [undefined, 'for account 2']);
-  const other = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:3', text: 'other school' }, userId: '2' }, { id: 'x', tab: { id: 5 }, url: 'https://other.schoology.com/home' });
+  const other = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:3', text: 'other school' }, userId: '2' }, await frameIn({ id: 'x', tab: { id: 5 }, url: 'https://other.schoology.com/home' }, '2'));
   check('another school is a different scope even with the same user number', [other.ok, Object.keys(store['nx:data:other.schoology.com|2'].notes), Object.keys(store[keyOf('2')].notes).includes('a:3')], [true, ['a:3'], false]);
+  delete store['nx:confirmed'];
   await scanAs(origin + '/home', '1');
   check('signing in as the other account switches the collected list and clears the previous one', [store['nx:scope'], Object.keys(store.items).length], ['school.schoology.com|1', 0]);
   await scanAs(origin + '/home', '2');
   check('the extension’s own pages use the last confirmed account', (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:9', text: 'from app page' } }, own)).ok && !!store[keyOf('2')].notes['a:9'], true);
-  check('a malformed account id is never accepted as an account', (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:8', text: 'x' }, userId: '../../1' }, schoologyPage)).ok, false);
+  check('a malformed account id is never accepted as an account', (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:8', text: 'x' }, userId: '2' }, await frameIn(schoologyPage, '../../1'))).ok, false);
 
   // ---- grade history is only kept when turned on, and only for observed changes
   store['nx:settings'] = { onboarded: true, features: { desk: true, gradeHistory: false } };
@@ -573,7 +580,7 @@ try {
   check('opening Schoology with nothing saved starts a discovery by itself', [e1.started, e1.mode, toOffscreen.filter((m) => m.type === 'run').at(-1).options.mode, store.sync.scope], [true, 'discover', 'discover', 'school.schoology.com|1']);
   const e2 = await tell({ type: 'nxEnsure', userId: '1' }, pageB);
   check('a second tab does not start another one', [e2.started, e2.why, runs() - r0], [false, 'running', 1]);
-  check('pressing Refresh while it runs is the same run, not an error', await tell({ type: 'nxRefresh' }, pageA), { ok: true, already: true });
+  check('pressing Refresh while it runs is the same run, not an error', await tell({ type: 'nxRefresh' }, await frameIn(pageA, '1')), { ok: true, already: true });
   await tell({ target: 'worker', type: 'courses', courses: [{ id: '7100', name: 'World History', sections: [{ id: '1', name: 'A' }] }] });
   check('course cards are stored as soon as the list is read, while the run is still going', [store.courses.map((c) => c.id), store.sync.running], [['7100'], true]);
   await tell({ target: 'worker', type: 'partial', items: [{ schoologyId: 'n1', title: 'Quiz 1', courseId: '7100', courseName: 'World History', due: '2026-12-18', url: '/assignment/n1' }] });
@@ -628,8 +635,7 @@ try {
   const S1 = 'school.schoology.com|1', gradeKey = 'nx:grades:' + S1;
   const at = (userId) => tell({ type: 'scanned', userId, result: { pageType: 'home', course: '', items: [], warnings: [], parserVersion: '1' } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
   const fetches = () => toOffscreen.filter((m) => m.type === 'grades').length;
-  const ask = (force) => tell({ type: 'nxGrades', force, userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
-  await at('1');
+  await at('1'); const inFrame = await frameIn({ id: 'x', tab: { id: 1 }, url: origin + '/home' }, '1'), ask = (force) => tell({ type: 'nxGrades', force, userId: '1' }, inFrame);
   await tell({ type: 'nxSettings', patch: { features: { gradeHistory: true } } }, own);
   store.courses = [{ id: '7100', name: 'World History' }];
   const reply = (percent) => ({ ok: true, userId: '1', counts: {}, dropped: 0, courses: [{ id: '7100', linkId: '', title: 'x', grade: { percent, percentShown: percent + '%', letter: '' }, periods: [{ id: '900', name: 'S1', weight: 100, grade: { percent, percentShown: percent + '%', letter: '' }, categories: [], items: [] }] }] });
@@ -665,10 +671,10 @@ try {
     [(await tell({ type: 'startSync', mode: 'full' }, own)).ok, (await tell({ type: 'nxGrades', force: true }, own)).why, (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'x' } }, own)).ok, fetches() - before], [false, 'account', false, 0]);
   check('signing out deletes nothing', !!store[gradeKey], true);
   await at('1');
-  check('the same account signing in again unlocks it', [store['nx:locked'], (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'mine' }, userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' })).ok], [undefined, true]);
+  check('the same account signing in again unlocks it', [store['nx:locked'], (await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'mine' }, userId: '1' }, inFrame)).ok], [undefined, true]);
   // ---- V1.3.2: report numbers that differ from the course list's
   {
-    const origin2 = origin, sender = { id: 'x', tab: { id: 1 }, url: origin2 + '/home' };
+    const origin2 = origin, sender = inFrame;
     const course = (id, title, percent) => ({ id, linkId: '', title, grade: { percent, percentShown: percent + '%', letter: '' }, periods: [] });
     store.courses = [{ id: '7301', name: 'Chemistry', section: 'S-1' }, { id: '7401', name: 'Advisory', section: 'H' }, { id: '7402', name: 'Advisory', section: 'H' }];
     delete store['nx:gradesState'];
@@ -701,7 +707,7 @@ try {
   check('old school-only data is never assigned to whoever signs in', Object.keys(store['nx:data:' + S1].notes), ['a:1']);
   const picture = 'nx:img:school.schoology.com|unknown-user:abcdef0123456789abcdef01';
   store[picture] = 'data:image/gif;base64,AAAA'; store[old].courses = { 7100: { nickname: 'Bio', cover: 'asset:abcdef0123456789abcdef01' } };
-  await tell({ type: 'nxAdoptLegacy', action: 'adopt', userId: '1' }, { id: 'x', tab: { id: 1 }, url: origin + '/home' });
+  await tell({ type: 'nxAdoptLegacy', action: 'adopt', userId: '1' }, inFrame);
   check('course settings and pictures come across too', [store['nx:data:' + S1].courses['7100'].nickname, store['nx:img:' + S1 + ':abcdef0123456789abcdef01'], picture in store], ['Bio', 'data:image/gif;base64,AAAA', false]);
   check('adding it on request keeps what the account already had', [Object.keys(store['nx:data:' + S1].notes).sort(), store['nx:data:' + S1].notes['a:1'].text, old in store], [['a:1', 'a:2'], 'mine', false]);
   }
@@ -725,13 +731,13 @@ try {
     const realSet = window.chrome.storage.local.set;
     let full = true;
     window.chrome.storage.local.set = async (values) => { if (full && Object.keys(values).some((k) => k.startsWith('nx:data:'))) throw new Error('QUOTA_BYTES quota exceeded'); return realSet(values); };
-    const refused = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, page);
+    const refused = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, await frameIn({ id: 'x', tab: { id: 1 }, url: origin + '/home' }, '1'));
     check('a note that cannot be saved is reported as not saved', [refused.ok, /full/i.test(refused.error)], [false, true]);
     store.items = Object.fromEntries(Array.from({ length: 4000 }, (_, i) => [String(i), { schoologyId: String(i), title: 'x'.repeat(900), courseId: '1', seenAt: i }]));
     let calls = 0;
     window.chrome.storage.local.set = async (values) => { if (Object.keys(values).some((k) => k.startsWith('nx:data:')) && !calls++) throw new Error('QUOTA_BYTES quota exceeded'); return realSet(values); };
     store['nx:index'] = { scope: 'school.schoology.com|1', status: 'done', queue: [], seen: [] };
-    const saved = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, page);
+    const saved = await tell({ type: 'nxOp', name: 'setNote', args: { key: 'a:1', text: 'keep me' }, userId: '1' }, await frameIn({ id: 'x', tab: { id: 1 }, url: origin + '/home' }, '1'));
     check('collected pages give way so that your note is saved', [saved.ok, Object.keys(store.items).length < 4000, store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, true, 'keep me']);
     check('and the indexing record says some older items were removed', store['nx:index'].evicted > 0, true);
     window.chrome.storage.local.set = realSet;
@@ -933,7 +939,7 @@ try {
     check('a schedule with an impossible date is refused', (await call('saveTimetable', { timetable: { ...t, start: '2026-13-40' } })).ok, false);
     await call('prefs', { patch: { view: 'agenda', hide: ['school', 'nonsense'], dayStart: 99 } });
     check('set-up choices are kept and cleaned', [cal().prefs.view, cal().prefs.hide, cal().prefs.dayStart <= 12], ['agenda', ['school'], true]);
-    const fromPage = await call('saveEvent', { event: { title: 'From the workspace', start: '2027-03-01', end: '2027-03-01', allDay: true } }, { id: 'x', tab: { id: 1 }, url: origin + '/home' }, store['nx:scope'].split('|')[1]);
+    const fromPage = await call('saveEvent', { event: { title: 'From the workspace', start: '2027-03-01', end: '2027-03-01', allDay: true } }, await frameIn({ id: 'x', tab: { id: 1 }, url: origin + '/home' }, store['nx:scope'].split('|')[1]));
     {
       // Events belong to the account that made them; the calendar kept before that is only ever offered.
       const scopeA = store['nx:scope'], idA = scopeA.split('|')[1], host = scopeA.split('|')[0], scopeB = host + '|' + (Number(idA) + 1000);
@@ -943,8 +949,9 @@ try {
       store['nx:cal'] = NexusCalStore.sanitize({ events: { '11111111-1111-4111-8111-111111111111': { id: '11111111-1111-4111-8111-111111111111', title: 'Older event', start: '2027-04-01T10:00', end: '2027-04-01T11:00', allDay: false, category: 'other' } } });
       const unclaimedBefore = JSON.stringify(store['nx:cal']);
       check('older events are not in an account until the account takes them', Object.values(cal().events).some((e) => e.title === 'Older event'), false);
-      const other = await call('saveEvent', { event: { title: 'Private to A', start: '2027-05-01', end: '2027-05-01', allDay: true } }, page, idA);
-      const second = await call('saveEvent', { event: { title: 'Only B', start: '2027-05-01', end: '2027-05-01', allDay: true } }, page, String(Number(idA) + 1000));
+      store['nx:confirmed'] = { [scopeA]: 1, [scopeB]: 1 };
+      const other = await call('saveEvent', { event: { title: 'Private to A', start: '2027-05-01', end: '2027-05-01', allDay: true } }, await frameIn(page, idA));
+      const second = await call('saveEvent', { event: { title: 'Only B', start: '2027-05-01', end: '2027-05-01', allDay: true } }, await frameIn(page, String(Number(idA) + 1000)));
       check('a page showing a second account writes to that account only, never the first', [second.ok, Object.values(store[keyB].events).map((e) => e.title), Object.values(store[keyA].events).some((e) => e.title === 'Only B')], [true, ['Only B'], false]);
       delete store[keyB];
       check('what one account saved is under that account only', [other.ok, Object.values(store[keyA].events).some((e) => e.title === 'Private to A'), Object.values(store['nx:cal'].events).some((e) => e.title === 'Private to A')], [true, true, false]);

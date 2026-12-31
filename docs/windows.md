@@ -59,8 +59,8 @@ A server without a graphics chip is not a laptop: compare the rows with each oth
 A Windows computer and an Android phone have no folder in common: OneDrive and Drive do not offer their folders to other Android apps. So the program can keep the folder itself and give it to the phone over the home network (`Platform/HomeServer.cs`).
 
 - **Off until switched on** (Settings, Devices, Keep it on this computer). Port 47615, or the next one.
-- It speaks the seven words of WebDAV that `WebDAVTransport` uses. It answers private addresses only, one folder per account, with a password of 160 random bits that nobody types: it travels inside the setup code. Names are letters, numbers, dots and hyphens, so there is no way out of the folder.
-- **The network sees sealed files and that password, unencrypted.** Someone on the same Wi-Fi who listens could delete or replace the files, not read or forge them. That is as far as it goes without a certificate, and why it is meant for a home and not for a school's network.
+- It speaks the seven words of WebDAV that `WebDAVTransport` uses. It answers private addresses only, one folder per account, with a key of 160 random bits that nobody types: it travels inside the setup code. Names are letters, numbers, dots and hyphens, so there is no way out of the folder.
+- **Nothing readable goes over the network, the key neither** (since 2026-12-31). The computer proves itself first, then every request and every answer is signed and holds once (`HomePass`, `HomeServer.cs`). Somebody on the same Wi-Fi sees that sealed files go by, and can hold them up. Phone and computer have to be updated together.
 - The code carries every address of the computer and its name. The phone uses the first that proves to be this computer (`HomeTransport`), without sending the password to a machine that only has the number now.
 - Windows asks once whether private networks may reach Nexus. Without that yes the phone finds nothing.
 

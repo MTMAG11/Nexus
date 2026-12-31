@@ -56,7 +56,7 @@ export async function withdraw(env, plural, account, item) {
   const r = await env.DB.prepare("UPDATE items SET state = 'withdrawn', changed = ? WHERE id = ? AND kind = ? AND owner = ? RETURNING id").bind(Date.now(), item, KIND[plural], await owner(env, account)).first(); if (!r) throw new Refuse(404, 'not-there', 'That is not one of yours.'); return json({ gone: true });
 }
 /** An account that goes takes its things along. */
-export async function forget(env, account) { await env.DB.prepare('DELETE FROM items WHERE owner = ?').bind(await owner(env, account)).run(); }
+export async function forget(env, account, ...also) { await env.DB.batch([env.DB.prepare('DELETE FROM items WHERE owner = ?').bind(await owner(env, account)), ...also]); }
 export async function report(request, env) {
   const v = await readJSON(request, 4000), who = await source(request, env); if (!REASONS.includes(v.reason)) throw new Refuse(400, 'invalid', 'Choose what is wrong with it.'); await limit(env, 'report', who, 20);
   const i = await env.DB.prepare("SELECT id FROM items WHERE id = ? AND live IS NOT NULL").bind(words(v.id, 20)).first(); if (!i) throw new Refuse(404, 'not-there', 'That is not here.');

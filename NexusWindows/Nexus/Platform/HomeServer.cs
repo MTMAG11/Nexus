@@ -7,17 +7,33 @@ using System.Text;
 namespace Nexus;
 
 /// <summary>This computer as the place the student's devices share: the folder of sealed files, given out over the home network as the shared core asks for one (WebDAV, the seven words it uses).
-/// Only while the student has it on, only to addresses of a home network, only with a password no person chose, and only files with the exchange's own kind of name. What is in them this program cannot be tricked into reading: they are sealed.</summary>
+/// Only while the student has it on, only to addresses of a home network, and only files with the exchange's own kind of name. There is no https between two devices at home, so the password in the setup code is never sent: this computer proves itself for a number the other one makes up, every request is signed with what it asks for and what it carries and holds once, and every answer is signed. The files themselves are sealed. The other half is HomeTransport in Shared/; the checks of both hold the same example.</summary>
 sealed class HomeServer : IDisposable
 {
     public const int Port = 47615; const int Most = 40_000_000, Files = 400; const long Room = 600_000_000;
-    readonly TcpListener listener; readonly CancellationTokenSource end = new(); readonly SemaphoreSlim places = new(8); readonly string root, user, login, proof;
+    readonly TcpListener listener; readonly CancellationTokenSource end = new(); readonly SemaphoreSlim places = new(8); readonly string root, user; readonly byte[] key, own = RandomNumberGenerator.GetBytes(32); readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> used = new();
     public int At => ((IPEndPoint)listener.LocalEndpoint).Port;
     HomeServer(string root, string user, string password, int port)
     {
-        this.root = root; this.user = user; login = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password)); proof = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"Nexus place\n{user}\n{password}")));
-        listener = new TcpListener(IPAddress.Any, port); listener.Start(16); _ = Task.Run(Listen);
+        this.root = root; this.user = user; key = Key(user, password);
+        listener = new TcpListener(IPAddress.Any, port); listener.Start(64); _ = Task.Run(Listen);
     }
+    static byte[] Key(string user, string password) => SHA256.HashData(Encoding.UTF8.GetBytes($"Nexus home 2\n{user}\n{password}"));
+    static string Mac(byte[] key, params string[] parts) => Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(string.Join('\n', parts))));
+    static bool Alike(string a, string b) => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+    static string Sum(byte[] b) => Convert.ToHexStringLower(SHA256.HashData(b));
+    const int Visit = 600;
+    /// <summary>A visit says itself until when it holds, so one that is asked for and never used costs nothing here.</summary>
+    string Begin() { var v = $"{DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Visit}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}"; return v + "." + Mac(own, v)[..32]; }
+    bool Holds(string visit) { var p = visit.Split('.'); return p.Length == 3 && Alike(p[2], Mac(own, p[0] + "." + p[1])[..32]) && long.TryParse(p[0], out var ends) && ends >= DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }
+    /// <summary>Signed by a device that has the password, for just this request, and not seen before.</summary>
+    string[]? Signed(string head, string what, string path, string to)
+    {
+        var p = head.Split(' '); if (p.Length != 5 || p[0] != "Nexus" || p[2].Length > 9 || p[3].Length != 64 || !Holds(p[1]) || !Alike(p[4], Mac(key, "ask", p[1], p[2], what, path, to, p[3]))) return null;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); if (!used.TryAdd(p[1] + " " + p[2], now + Visit)) return null; if (used.Count > 2000) foreach (var x in used) if (x.Value < now) used.TryRemove(x.Key, out _); return p;
+    }
+    /// <summary>For the checks: the same example is in the tests of the shared core.</summary>
+    public static (string Place, string Ask, string Answer) Example(string user, string password, string mine, string visit, string number, string what, string path, string to, byte[] body, string code) { var k = Key(user, password); return (Mac(k, "place", mine, visit), Mac(k, "ask", visit, number, what, path, to, Sum(body)), Mac(k, "answer", visit, number, code, Sum(body))); }
     public void Dispose() { end.Cancel(); listener.Stop(); }
     async Task Listen()
     {
@@ -41,27 +57,29 @@ sealed class HomeServer : IDisposable
         var b = new byte[16384]; int n = 0, cut; while ((cut = b.AsSpan(0, n).IndexOf("\r\n\r\n"u8)) < 0) { if (n == b.Length) { await Say(s, 431, t: t); return; } var got = await s.ReadAsync(b.AsMemory(n), t); if (got == 0) return; n += got; }
         var lines = Encoding.ASCII.GetString(b, 0, cut).Split("\r\n"); var first = lines[0].Split(' '); if (first.Length != 3) { await Say(s, 400, t: t); return; }
         var h = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); foreach (var l in lines.Skip(1)) { var i = l.IndexOf(':'); if (i <= 0 || !h.TryAdd(l[..i], l[(i + 1)..].Trim())) { await Say(s, 400, t: t); return; } }
-        var (what, path) = (first[0], first[1]); if (what == "GET" && Last(path) == ".nexus-place" && Mine(path)) { await Say(s, 200, Encoding.ASCII.GetBytes(proof), t: t); return; }
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(h.GetValueOrDefault("Authorization", "")), Encoding.UTF8.GetBytes(login))) { await Task.Delay(400, t); await Say(s, 401, more: "WWW-Authenticate: Basic realm=\"Nexus\"\r\n", t: t); return; }
-        if (h.ContainsKey("Transfer-Encoding")) { await Say(s, 411, t: t); return; } var length = 0; if (h.TryGetValue("Content-Length", out var cl) && (!int.TryParse(cl, System.Globalization.NumberStyles.None, null, out length) || length > Most)) { await Say(s, 413, t: t); return; }
+        var (what, path) = (first[0], first[1]); var q = path.IndexOf('?'); if (what == "GET" && q > 0 && path[..q] == Base + ".nexus-place" && path[(q + 1)..] is { Length: 32 } mine && mine.All(char.IsAsciiHexDigitLower)) { var v = Begin(); await Say(s, 200, Encoding.ASCII.GetBytes(v + " " + Mac(key, "place", mine, v)), t: t); return; }
+        var toward = h.TryGetValue("Destination", out var dest) && Uri.TryCreate(dest, UriKind.Absolute, out var du) ? du.AbsolutePath : ""; var by = Signed(h.GetValueOrDefault("Authorization", ""), what, path, toward);
+        if (by == null) { await Task.Delay(400, t); await Say(s, 401, t: t); return; }
+        async Task Reply(Stream s, int code, byte[]? body = null, string more = "", CancellationToken t = default) => await HomeServer.Say(s, code, body, more + $"X-Nexus-Proof: {Mac(key, "answer", by[1], by[2], code.ToString(System.Globalization.CultureInfo.InvariantCulture), Sum(body ?? []))}\r\n", t);
+        if (h.ContainsKey("Transfer-Encoding")) { await Reply(s, 411, t: t); return; } var length = 0; if (h.TryGetValue("Content-Length", out var cl) && (!int.TryParse(cl, System.Globalization.NumberStyles.None, null, out length) || length > Most)) { await Reply(s, 413, t: t); return; }
         if (h.GetValueOrDefault("Expect", "").Equals("100-continue", StringComparison.OrdinalIgnoreCase)) await s.WriteAsync("HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray(), t);
-        if (!Mine(path)) { await Say(s, 404, t: t); return; }
-        var name = Last(path); var body = new byte[length]; var have = Math.Min(length, n - cut - 4); b.AsSpan(cut + 4, have).CopyTo(body); await s.ReadExactlyAsync(body.AsMemory(have), t);
-        if (name == "" ? what is not ("PROPFIND" or "MKCOL") : !Good(name)) { await Say(s, 403, t: t); return; }
+        if (!Mine(path)) { await Reply(s, 404, t: t); return; }
+        var name = Last(path); var body = new byte[length]; var have = Math.Min(length, n - cut - 4); b.AsSpan(cut + 4, have).CopyTo(body); await s.ReadExactlyAsync(body.AsMemory(have), t); if (!Alike(Sum(body), by[3])) { await Reply(s, 400, t: t); return; }
+        if (name == "" ? what is not ("PROPFIND" or "MKCOL") : !Good(name)) { await Reply(s, 403, t: t); return; }
         try
         {
             var f = Path.Combine(root, name); switch (what)
             {
-                case "MKCOL": await Say(s, 405, t: t); break;
-                case "PROPFIND": await Say(s, 207, Encoding.UTF8.GetBytes(List(path)), "Content-Type: application/xml; charset=utf-8\r\n", t); break;
-                case "GET": if (File.Exists(f)) await Say(s, 200, await Read(f, t), "Content-Type: application/octet-stream\r\n", t); else await Say(s, 404, t: t); break;
-                case "PUT": var all = new DirectoryInfo(root).GetFiles(); if (all.Length >= Files || all.Sum(Size) + length > Room) { await Say(s, 507, t: t); break; } await Write(f, body, t); await Say(s, 201, t: t); break;
-                case "MOVE": var to = Uri.TryCreate(h.GetValueOrDefault("Destination"), UriKind.Absolute, out var u) && Mine(u.AbsolutePath) ? Last(u.AbsolutePath) : ""; if (!Good(to)) { await Say(s, 403, t: t); break; } if (!File.Exists(f)) { await Say(s, 404, t: t); break; } await Patient(() => File.Move(f, Path.Combine(root, to), true)); await Say(s, 201, t: t); break;
-                case "DELETE": if (!File.Exists(f)) { await Say(s, 404, t: t); break; } await Patient(() => File.Delete(f)); await Say(s, 204, t: t); break;
-                default: await Say(s, 405, t: t); break;
+                case "MKCOL": await Reply(s, 405, t: t); break;
+                case "PROPFIND": await Reply(s, 207, Encoding.UTF8.GetBytes(List(path)), "Content-Type: application/xml; charset=utf-8\r\n", t); break;
+                case "GET": if (File.Exists(f)) await Reply(s, 200, await Read(f, t), "Content-Type: application/octet-stream\r\n", t); else await Reply(s, 404, t: t); break;
+                case "PUT": var all = new DirectoryInfo(root).GetFiles(); if (all.Length >= Files || all.Sum(Size) + length > Room) { await Reply(s, 507, t: t); break; } await Write(f, body, t); await Reply(s, 201, t: t); break;
+                case "MOVE": var to = Mine(toward) ? Last(toward) : ""; if (!Good(to)) { await Reply(s, 403, t: t); break; } if (!File.Exists(f)) { await Reply(s, 404, t: t); break; } await Patient(() => File.Move(f, Path.Combine(root, to), true)); await Reply(s, 201, t: t); break;
+                case "DELETE": if (!File.Exists(f)) { await Reply(s, 404, t: t); break; } await Patient(() => File.Delete(f)); await Reply(s, 204, t: t); break;
+                default: await Reply(s, 405, t: t); break;
             }
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or IOException && !t.IsCancellationRequested) { await Say(s, (e.HResult & 0xFFFF) is 112 or 28 ? 507 : 500, t: t); }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException && !t.IsCancellationRequested) { await Reply(s, (e.HResult & 0xFFFF) is 112 or 28 ? 507 : 500, t: t); }
     }
     string Base => "/" + user + "/"; bool Mine(string p) => p.StartsWith(Base, StringComparison.Ordinal) && !p[Base.Length..].Contains('/'); static string Last(string p) => Uri.UnescapeDataString(p[(p.LastIndexOf('/') + 1)..]);
     /// <summary>A file may be gone again between being listed and being looked at.</summary>
@@ -98,7 +116,8 @@ sealed class HomeServer : IDisposable
     {
         if (running == null || where != id) throw new Refused(Problem ?? "This computer does not keep the folder."); var all = NetworkInterface.GetAllNetworkInterfaces().Where(x => x.OperationalStatus == OperationalStatus.Up && x.NetworkInterfaceType != NetworkInterfaceType.Loopback).OrderByDescending(x => x.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)))
             .SelectMany(x => x.GetIPProperties().UnicastAddresses).Select(x => x.Address).Where(x => x.AddressFamily == AddressFamily.InterNetwork && Near(x)).Select(x => x.ToString()).Distinct().Take(3).ToList();
-        if (all.Count == 0) throw new Refused("This computer is in no home network right now."); var name = new string(Dns.GetHostName().Split('.')[0].Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray()); if (name != "") all.Add(name + ".local"); var u = id.ToLowerInvariant();
+        if (all.Count == 0) throw new Refused("This computer is in no home network right now."); var name = new string(Dns.GetHostName().Split('.')[0].Where(c => char.IsAsciiLetterOrDigit(c) || c == '-').ToArray()); if (name != "") all.Add(name + ".local"); if (all.Count == 1) all.Add(all[0]);      // two at least: that is how the other side knows it is a Nexus and not some server
+        var u = id.ToLowerInvariant();
         return (string.Join(" ", all.Select(a => $"http://{a}:{running.At}/{u}/")), u, Word(id));
     }
     /// <summary>For the checks: one on a free port with a folder of its own.</summary>

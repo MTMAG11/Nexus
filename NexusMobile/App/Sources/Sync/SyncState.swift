@@ -11,6 +11,8 @@ struct SyncState {
     /// The device this phone was set up from, once it has handed over the key.
     var partner: Device?
     var usesServer = false
+    /// The account's keys are being changed: nothing is shared for that moment.
+    var isChanging = false
     var isOn: Bool { folderName != nil }
     /// Something it wrote has been read.
     var foundPartner: Bool { partner.map { p in report?.seen.contains { $0.replica == p.replica } == true } ?? false }
@@ -71,6 +73,17 @@ extension MobileModel {
         let place = try a.place(for: school); try await a.schools(adding: school); if sync.isOn { await stopSync() }
         try Secrets.write(a.kept, .account, id); try Secrets.write(place.key.text, .pairing, id)
         do { try await startSync(server: place.server) } catch { try? Secrets.write(nil, .account, id); try? Secrets.write(nil, .pairing, id); throw error }
+    }
+    /// The account as it is from now on, with everything that follows from its key.
+    private func keep(_ a: NexusAccount, _ school: SyncAccount, _ id: UUID) throws { let p = try a.place(for: school); try Secrets.write(a.kept, .account, id); try Secrets.write(p.key.text, .pairing, id); try Secrets.write(p.server.kept, .server, id) }
+    /// This device's own key changes once a week, and one that was on its way when something broke off is settled.
+    private func tend(_ school: SyncAccount, _ id: UUID) async throws {
+        guard let a = SyncState.account(id), a.isDue() else { return }; guard !sync.isChanging else { throw CancellationError() }
+        let t = try await a.tended(); guard book.currentID == id, SyncState.account(id) == a, !sync.isChanging else { throw CancellationError() }; try keep(t, school, id)
+    }
+    func newKeys(_ code: String) async throws {
+        guard let id = book.currentID, let a = SyncState.account(id), let school = data.syncLink?.account else { return }; sync.isChanging = true; defer { sync.isChanging = false }; await exchange.stop()
+        let t = try await a.newKeys(code) { try keep($0, school, id) }; try keep(t, school, id); try await t.schools(adding: school); sync.isChanging = false; await syncDevices()
     }
     /// Stops here only, at once, and returns when an exchange that was running has really ended. What this phone put in the folder stays sealed
     /// there, for the student to delete.
@@ -180,7 +193,8 @@ extension MobileModel {
         sync.isRunning = true
         let kinds = await reminders.kinds; if book.currentID == id { try? store.mutate(stamping: false) { DeviceSync.announce(kinds, in: &$0, replica: store.replica, now: Date()) } }
         await exchange.run({
-            guard let account = self.data.syncLink?.account, let key = self.pairingKey, SyncState.hasPlace(id) else { throw CancellationError() }
+            guard let account = self.data.syncLink?.account else { throw CancellationError() }; try await self.tend(account, id)
+            guard let key = self.pairingKey, SyncState.hasPlace(id), self.book.currentID == id else { throw CancellationError() }
             return try await self.inFolder(id) { await self.watch.begins($0, mine: DeviceExchange.name(store.replica)); return try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }
         }, done: { result in
             guard self.book.currentID == id else { return }

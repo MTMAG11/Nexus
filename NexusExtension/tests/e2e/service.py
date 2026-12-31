@@ -37,6 +37,12 @@ class Browser:
     def has(self, text, limit=12): return self.until("document.body.innerText.includes(%s)" % json.dumps(text), limit)
     def shot(self, name):
         if OUT: time.sleep(.5); self.c.shot(self.s, os.path.join(OUT, 'service-%s-%s.png' % (name, self.name)))
+    def prove(self, code, wrong=None):      # what could shut the student out asks for the recovery code, when it was not given a moment ago
+        if not self.until("[...document.querySelectorAll('.modal h2,.modal h3,.modal b')].some((x)=>x.textContent==='Enter your recovery code')||(document.querySelector('.modal')?.textContent||'').includes('Enter your recovery code')", 3): return False
+        for t in [w for w in (wrong, code) if w]:
+            self.js("(()=>{const i=document.querySelector('.modal textarea');i.value=%s;i.dispatchEvent(new Event('input',{bubbles:true}))})()" % json.dumps(t)); self.press('Continue', '.modal')
+            if t == wrong: self.refused = self.until("document.querySelector('.modal [role=status]').textContent.length>5")
+        return self.until("!document.querySelector('.modal textarea')")
     def tell(self, **m): return self.js('chrome.runtime.sendMessage(%s)' % json.dumps(m))
 a = b = None
 try:
@@ -49,7 +55,7 @@ try:
     code = a.js("document.querySelector('.bigcode').textContent"); check('it cannot be waved away before it is kept', a.js("[...document.querySelectorAll('.modal button')].find((x)=>x.textContent==='Done').disabled")); a.js("window.__saved='';const u=URL.createObjectURL;URL.createObjectURL=(b)=>{b.text().then((t)=>{__saved=t});return u.call(URL,b)};0"); a.press('Save as a file', '.modal'); check('it can be saved as a file', a.until('__saved.includes(%s)' % json.dumps(code)))
     a.js("document.querySelector('.modal input[type=checkbox]').click()"); a.press('Done', '.modal')
     check('then the devices are listed', a.has('This browser')); check('the code is nowhere in this browser', a.js("chrome.storage.local.get(null).then((r)=>JSON.stringify(r).includes(%s))" % json.dumps(code)), False); a.shot('devices')
-    a.js("window.prompt=()=>'Desk at home';0"); a.press('Rename'); check('this browser can be given a name', a.has('Desk at home'))
+    a.js("window.prompt=()=>'Desk at home';0"); any(a.press('Rename') or time.sleep(.2) for _ in range(40)); check('this browser can be given a name', a.has('Desk at home'))
     check('a code for another device', a.press('Add a device') and a.until("document.querySelector('.linkcode')")); link = a.js("document.querySelector('.linkcode').value"); a.shot('add'); a.press('×', '.modal')
     b.view('settings', tab='devices'); b.has('You have one already?'); b.fill('Code', link); b.press('Use this code'); check('the second browser is in', b.has('Last here')); b.shot('joined')
     check('and takes the look of the first, having none of its own', b.until("chrome.storage.local.get('nx:settings').then?1:0") and any(time.sleep(.3) or (b.get('nx:settings') or {}).get('themeId') == 'midnight' for _ in range(40)))
@@ -75,11 +81,16 @@ try:
     check('it is sent for review', a.tell(type='nxCommunity', action='publish', what='schedules', item={'plan': plan['plan']})['ok']); ask('approve')
     b.view('settings', tab='schedule'); check('the setup offers to find a school', b.until("[...document.querySelectorAll('.nx button')].some((x)=>x.offsetParent&&x.textContent.trim()==='Find your school')")); b.press('Find your school'); b.until("document.querySelector('.modal input[type=search]')"); b.js("(()=>{const i=document.querySelector('.modal input[type=search]');i.value='invented';i.dispatchEvent(new Event('input',{bubbles:true}))})()"); check('found', b.has('Invented High School')); b.shot('school'); b.press('Use', '.modal'); b.press('Create schedule')
     check('and filled in, on the right day', b.has('Period 5') and b.js("/Today is Day|Winter break/.test(document.body.innerText)")); b.shot('schedule')
-    a.view('settings', tab='about'); check('what was published is listed', a.has('Invented High School') and a.has('Published')); a.shot('about')
+    a.view('settings', tab='about'); a.until("[...document.querySelectorAll('.nx details,.nx [aria-expanded=false]')].filter((x)=>x.textContent.includes('What you published')).map((x)=>x.tagName==='DETAILS'?(x.open=true):(x.click(),true)).length", 6); check('what was published is listed', a.has('Invented High School') and a.has('Published')); a.shot('about')
     # ---- the end
-    a.view('settings', tab='devices'); a.has('Last here'); a.press('Remove'); check('a device taken off is told so and keeps everything', any(time.sleep(.3) or b.tell(type='nxAccount', action='now').get('removed') or not b.get('nx:account') for _ in range(10)) and any(t['name'] == 'Harbor at dusk' for t in b.get('nx:settings')['customThemes']))
+    a.view('settings', tab='devices'); a.has('Last here'); a.press('Remove'); a.prove(code); check('a device taken off is told so and keeps everything', any(time.sleep(.3) or b.tell(type='nxAccount', action='now').get('removed') or not b.tell(type='nxAccount', action='status').get('signedIn') for _ in range(10)) and any(t['name'] == 'Harbor at dusk' for t in b.get('nx:settings')['customThemes']))
     b.view('home'); b.view('settings', tab='devices'); b.has('You have one already?'); b.fill('Code', code); b.press('Use this code'); check('the recovery code brings it back', b.has('Last here'))
-    a.press('Delete the account'); check('deleted: nothing here is lost', a.has('The same Nexus everywhere') and any(t['name'] == 'Harbor at dusk' for t in a.get('nx:settings')['customThemes']))
+    # the credentials are where no page's script can be given them, and a browser left signed in cannot take the account away by itself
+    kept = a.js("chrome.storage.local.get(null).then((r)=>JSON.stringify(r))"); check('no key or token of the account is in the storage pages could be let into', [w in kept for w in ('"token"', '"master"', 'nx1.')], [False] * 3)
+    a.view('home'); a.view('settings', tab='devices'); a.has('Last here'); a.press('Change the keys'); a.prove(code)
+    check('the keys are changed: the other browser is out, with all it had', [any(time.sleep(.4) or not b.tell(type='nxAccount', action='now').get('ok') and not b.tell(type='nxAccount', action='status').get('signedIn') for _ in range(15)), any(t['name'] == 'Harbor at dusk' for t in b.get('nx:settings')['customThemes'])], [True, True])
+    check('and this one goes on', any(time.sleep(.4) or a.tell(type='nxAccount', action='now').get('ok') for _ in range(10)))
+    a.view('home'); a.view('settings', tab='devices'); a.has('Last here'); a.press('Delete the account'); a.prove(code); check('deleted: nothing here is lost', a.has('The same Nexus everywhere') and any(t['name'] == 'Harbor at dusk' for t in a.get('nx:settings')['customThemes']))
 except Exception as e:
     failures += 1; print('FAIL stopped: %r' % e, flush=True)
     for x in (a, b):

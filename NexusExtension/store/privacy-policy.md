@@ -22,7 +22,7 @@ It is kept in this browser's extension storage on your computer. It is not encry
 It leaves the browser only through things that are off until you turn them on:
 - **Nexus Desk.** When you connect the app on your own Mac, your assignments, calendar, looks and finished marks are shared with it, and your grades, with their recorded history, only if you allow that separately. If you pair your own phone or tablet with Nexus Desk, they receive the same from the Mac, encrypted, over your network or your own iCloud Drive. Turning grade sharing off removes the grades from Desk.
 - **Pictures from the internet.** When you use a web address as a course picture, your browser loads it from that website, which can then see your internet address. Nexus tells it nothing about you or your school.
-- **Files you save yourself**, such as a complete backup. They hold your notes and grades; keep them somewhere safe.
+- **Files you save yourself**, such as a complete backup. They hold your notes and grades; you can lock a backup with a password when you save it. Keep them somewhere safe.
 
 ## Limited use
 The use of information received by Nexus Extension adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements.

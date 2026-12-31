@@ -12,14 +12,14 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with: { dotnet-version: 11.0.x }
       - name: Build
         shell: pwsh
         run: foreach ($n in "wpf","winui","avalonia","webview") { dotnet publish "experiments/windows-frameworks/$n" -c Release -o "out/$n" 2>&1 | Select-String "error|Elapsed" | Select-Object -Unique -First 12 }; exit 0
       - run: ./experiments/windows-frameworks/measure.ps1 -Out out
         shell: pwsh
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: always()
         with: { name: windows-frameworks, path: "out/*.png\nout/result.json", retention-days: 14 }

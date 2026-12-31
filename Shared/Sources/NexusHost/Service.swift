@@ -33,14 +33,15 @@ extension Engine {
             let r = try await NexusAccount.make(at: open(), name: plainName, kind: kind); do { try await enter(r.account) } catch { try? await r.account.erase(); throw error }; try? await shareNow(); return ["code": r.code]
         case "nexus.enter":
             let t = (q.text("code") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let a = NexusAccount.isLink(t) ? try await NexusAccount.join(t, name: plainName, kind: kind) : try await NexusAccount.recover(t, at: open(), name: plainName, kind: kind)
+            let a = NexusAccount.isLink(t) ? try await NexusAccount.join(t, at: ProcessInfo.processInfo.environment["NEXUS_SERVICE"] ?? book.service, name: plainName, kind: kind) : try await NexusAccount.recover(t, at: open(), name: plainName, kind: kind)
             do { try await enter(a) } catch { try? await a.leave(); throw error }; try? await shareNow()
-        case "nexus.link": let l = try await mine().linkCode(); return ["code": l.text, "until": l.until.timeIntervalSince1970]
-        case "nexus.remove": if let id = q.text("id") { try await mine().remove(id) }
+        case "nexus.link": return try await sure(q) { let l = try await $0.linkCode(); return ["code": l.text, "until": l.until.timeIntervalSince1970] }
+        case "nexus.remove": if let id = q.text("id") { return try await sure(q) { try await $0.remove(id); return [:] } }
         case "nexus.rename": if let n = q.text("name")?.trimmingCharacters(in: .whitespaces), !n.isEmpty { try await mine().rename(n) }
-        case "nexus.renew": return ["code": try await mine().newRecoveryCode()]
+        case "nexus.renew": return try await sure(q) { ["code": try await $0.newRecoveryCode()] }
+        case "nexus.keys": try await newKeys(q.text("recovery") ?? "")
         case "nexus.leave": let a = try mine(); try? await a.leave(); try await stopSharing()
-        case "nexus.erase": let a = try mine(); try await a.erase(); try await stopSharing()
+        case "nexus.erase": return try await sure(q) { try await $0.erase(); try await self.stopSharing(); return [:] }
         case "nexus.withdraw": if let id = q.text("id") { try await Community.withdraw(.init(id: id, isTheme: q.flag("theme") == true), as: mine()) }
 
         // Feedback
@@ -101,13 +102,28 @@ extension Engine {
         let p = try a.place(for: school); try await a.schools(adding: school); if book.current?.folder != nil { try await stopSharing() }
         try keep(a.kept, .account, id); try keep(p.key.text, .pairing, id); try edit(id) { $0.folder = p.server.address; $0.folderName = "Nexus account" }; sharingProblem = nil
     }
+    /// What the service only does for somebody who has the recovery code: `prove` in the answer asks for it, and it comes back as `recovery` with the same question.
+    private func sure(_ q: Ask, _ work: (NexusAccount) async throws -> Answer) async throws -> Answer {
+        let a = try mine(); if let c = q.text("recovery"), !c.isEmpty { try await a.prove(c) }; do { return try await work(a) } catch where NexusAccount.needsCode(error) { return ["prove": true] }
+    }
+    /// The account as it is from now on, with everything that follows from its key.
+    private func keep(_ a: NexusAccount, _ school: SyncAccount, _ id: UUID) throws { let p = try a.place(for: school); try keep(a.kept, .account, id); try keep(p.key.text, .pairing, id); try edit(id) { $0.folder = p.server.address } }
+    /// This device's own key changes once a week, and one that was on its way when something broke off is settled.
+    func tend(_ school: SyncAccount, _ id: UUID) async throws {
+        guard let a = nexusAccount, a.isDue() else { return }; guard !isChanging else { throw CancellationError() }
+        let t = try await a.tended(); guard book.currentID == id, nexusAccount == a, !isChanging else { throw CancellationError() }; try keep(t, school, id)
+    }
+    private func newKeys(_ code: String) async throws {
+        let a = try mine(); guard let id = book.currentID, let school = book.current?.school ?? data.syncLink?.account else { return }; isChanging = true; defer { isChanging = false }; await exchange.stop()
+        let t = try await a.newKeys(code) { try keep($0, school, id) }; try keep(t, school, id); try await t.schools(adding: school); isChanging = false; try? await shareNow()
+    }
     private func accountView() async throws -> Answer {
         guard let a = nexusAccount else { return answer(["open": service != nil, "on": false, "first": data.syncLink == nil || (book.current?.kind == .sample && ProcessInfo.processInfo.environment["NEXUS_SERVICE"] == nil) ? "Sign in to Schoology first, so Nexus knows whose work this is." : nil, "other": book.current?.folderName]) }
         do {
             let r = try await a.members(), own = (try? await Community.mine(a)) ?? []
             return answer(["open": true, "on": true, "room": "\(max(1, r.bytes * 10 / 1_000_000)) of \(r.limit * 10 / 1_000_000)", "devices": r.devices.sorted { $0.isMe && !$1.isMe }.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "seen": LocalDate($0.seen).map(shortDay) ?? "", "me": $0.isMe] },
                            "published": own.map { ["id": $0.id, "theme": $0.isTheme, "name": $0.title, "state": [$0.state, $0.reason].filter { !$0.isEmpty }.joined(separator: ". "), "down": $0.state == "Taken down"] }])
-        } catch let e as NexusService.Refused where e.code == "signed-out" { try await stopSharing(); sharingProblem = "This device was taken off the account on another device. Everything here stayed."; return answer(["open": true, "on": false, "problem": sharingProblem]) }
+        } catch let e as NexusService.Refused where ["signed-out", "stale"].contains(e.code) { try await stopSharing(); sharingProblem = e.code == "stale" ? e.message : "This device was taken off the account on another device. Everything here stayed."; return answer(["open": true, "on": false, "problem": sharingProblem]) }
         catch { return answer(["open": true, "on": true, "problem": (error as? StoreError)?.message ?? "The Nexus service could not be reached."]) }
     }
 }

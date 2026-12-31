@@ -256,7 +256,7 @@
       U.setChildren(own, list.length ? list.map((p) => {
         const img = ctx.doc.createElement('img'); img.alt = ''; img.src = p.url; img.loading = 'lazy';
         return h('div', { class: 'lcell wide' }, h('button', { type: 'button', class: 'lpick medpick', 'aria-label': p.name || 'Your picture', on: { click: () => openStage(ctx, { asset: p.id, src: p.url }) } }, img, h('span', { class: 'lname over' }, inUse.get(p.id) || p.name || '')),
-          p.kept ? h('button', { type: 'button', class: 'medstar', 'aria-label': 'Delete ' + (p.name || 'this picture'), on: { click: async () => { if (!inUse.has(p.id) && !ctx.act.confirm('Delete this picture?')) return; await ctx.act.picture({ remove: p.id }); ctx.act.rerender(); } } }, '×') : null);
+          p.kept ? h('button', { type: 'button', class: 'medstar', 'aria-label': 'Delete ' + (p.name || 'this picture'), on: { click: async () => { if (!inUse.has(p.id) && !await ctx.act.confirm('Delete this picture?')) return; await ctx.act.picture({ remove: p.id }); ctx.act.rerender(); } } }, '×') : null);
       }) : h('button', { type: 'button', class: 'dropzone', on: { click: () => input.click() } }, k.ico('camera', 22), h('strong', {}, 'Add your own picture or GIF')));
     }).catch(() => U.setChildren(own));
     return h('div', { class: 'stack' },

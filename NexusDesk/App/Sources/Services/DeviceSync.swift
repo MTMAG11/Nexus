@@ -67,6 +67,7 @@ import NexusArt
         introductions.ask((try? Self.read(.join)).flatMap { $0 }.flatMap(JoinRequest.init(text:)))
     }
 
+    private var isChanging = false
     private static func key() throws -> PairingKey? { try read(.key).flatMap(PairingKey.init(text:)) }
     private static let name = Host.current().localizedName ?? "Mac"
     private func me(_ model: AppModel) -> Device { Device(replica: model.store.replica, name: Self.name) }
@@ -81,6 +82,17 @@ import NexusArt
         let place = try a.place(for: school); try await a.schools(adding: school); try await place.server.check(); if isOn { try await stop() }
         try Self.write(a.kept, .account); try Self.write(place.server.kept, .server)
         do { try begin(place.server.name, nil, model) { Place(bookmark: Data(), account: $0, server: place.server.name) }; try Self.write(place.key.text, .key); account = a } catch { try? await stop(); throw error }
+    }
+    /// The account as it is from now on, with everything that follows from its key.
+    private func keep(_ a: NexusAccount, _ school: SyncAccount) throws { let p = try a.place(for: school); try Self.write(a.kept, .account); try Self.write(p.key.text, .key); try Self.write(p.server.kept, .server); account = a }
+    /// This Mac's own key changes once a week, and one that was on its way when something broke off is settled.
+    private func tend(_ school: SyncAccount) async throws {
+        guard let a = account, a.isDue() else { return }; guard !isChanging else { throw CancellationError() }
+        let t = try await a.tended(); guard account == a, isOn, !isChanging else { throw CancellationError() }; try keep(t, school)
+    }
+    func newKeys(_ code: String, model: AppModel) async throws {
+        guard let a = account, let school = model.data.syncLink?.account else { return }; isChanging = true; defer { isChanging = false }; await runner.stop()
+        let t = try await a.newKeys(code) { try keep($0, school) }; try keep(t, school); try await t.schools(adding: school); isChanging = false; await exchange(model)
     }
     private func begin(_ name: String, _ code: SetupCode?, _ model: AppModel, _ made: (String) throws -> Place) throws {
         guard let account = code?.account ?? model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first, or use a code from your iPhone. Devices recognise each other by the Schoology account.") }
@@ -163,7 +175,7 @@ import NexusArt
         lastTry = Date(); isRunning = true
         let home = AppPaths.root, store = model.store
         await runner.run({
-            guard let key = try Self.key() else { throw StoreError("The key your devices share is no longer in the keychain. Stop here, then set this Mac up again.") }
+            try await self.tend(account); guard let key = try Self.key() else { throw StoreError("The key your devices share is no longer in the keychain. Stop here, then set this Mac up again.") }
             let place = try self.meeting()
             await self.watch.begins(place, mine: DeviceExchange.name(store.replica))
             return try await DeviceExchange(account: account, key: key, name: self.me(model).name).run(store, via: place, home: home)
@@ -253,7 +265,7 @@ extension SettingsView {
         }
         private var door: AccountDoor {
             AccountDoor(account: sync.account, name: "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn ? sync.folderName : nil, first: nil,
-                        enter: { try await sync.enter($0, model: model) }, leave: { try await sync.stop() }, now: { await sync.exchange(model) })
+                        enter: { try await sync.enter($0, model: model) }, leave: { try await sync.stop() }, now: { await sync.exchange(model) }, newKeys: { try await sync.newKeys($0, model: model) })
         }
         private func answer(_ change: () throws -> Void) {
             do { try change(); problem = nil } catch { problem = error.localizedDescription }

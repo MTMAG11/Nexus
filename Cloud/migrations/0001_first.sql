@@ -23,12 +23,13 @@ CREATE TABLE reports (id TEXT PRIMARY KEY, item TEXT NOT NULL REFERENCES items (
 -- What programs ask about: versions (signed elsewhere, see docs/updates.md), notices and switches.
 CREATE TABLE releases (product TEXT NOT NULL, channel TEXT NOT NULL, build INTEGER NOT NULL, version TEXT NOT NULL, manifest TEXT NOT NULL, signature TEXT NOT NULL, rollout INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft', made INTEGER NOT NULL, PRIMARY KEY (product, channel, build));
 CREATE TABLE notices (id TEXT PRIMARY KEY, level TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, products TEXT NOT NULL DEFAULT '', starts INTEGER NOT NULL, ends INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'draft', made INTEGER NOT NULL);
+-- Every one is off until the owner switches it on in the dashboard, and one that is missing counts as off.
 CREATE TABLE flags (name TEXT PRIMARY KEY, value INTEGER NOT NULL, about TEXT NOT NULL DEFAULT '', changed INTEGER NOT NULL) WITHOUT ROWID;
-INSERT INTO flags VALUES ('feedback', 1, 'Feedback can be sent', 0), ('publishing', 1, 'Themes and schedules can be sent in', 0), ('accounts', 1, 'New accounts can be made', 0), ('sync', 1, 'Devices can exchange sealed files', 0);
+INSERT INTO flags VALUES ('feedback', 0, 'Feedback can be sent', 0), ('publishing', 0, 'Themes and schedules can be sent in', 0), ('accounts', 0, 'New accounts can be made', 0), ('sync', 0, 'Devices can sign in and exchange sealed files', 0);
 
 -- The dashboard: whose passkeys, which sessions, and what was done. The record is only ever added to.
 CREATE TABLE keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, public TEXT NOT NULL, counter INTEGER NOT NULL, transports TEXT NOT NULL DEFAULT '', made INTEGER NOT NULL, used INTEGER NOT NULL);
-CREATE TABLE sessions (hash TEXT PRIMARY KEY, key TEXT NOT NULL, made INTEGER NOT NULL, ends INTEGER NOT NULL, agent TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+CREATE TABLE sessions (hash TEXT PRIMARY KEY, key TEXT NOT NULL, made INTEGER NOT NULL, ends INTEGER NOT NULL, agent TEXT NOT NULL DEFAULT '', used INTEGER NOT NULL DEFAULT 0, sure INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
 CREATE TABLE challenges (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, ends INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE audit (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
 CREATE TRIGGER audit_stays BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'the record is not changed'); END;

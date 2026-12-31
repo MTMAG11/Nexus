@@ -17,6 +17,7 @@ public struct NexusService: Sendable, Equatable {
     public init?(_ given: String? = nil) {
         guard let b = [given ?? "", Self.home].compactMap(Self.usable).first else { return nil }; base = b
     }
+    static func isHere(_ base: String) -> Bool { base.hasPrefix("http://") }
     static func usable(_ t: String) -> String? {
         var t = t.trimmingCharacters(in: .whitespacesAndNewlines); while t.hasSuffix("/") { t.removeLast() }
         guard let u = URL(string: t), let h = u.host?.lowercased(), u.query == nil, u.fragment == nil, u.user == nil, u.scheme == "https" || u.scheme == "http" && (h == "localhost" || h == "127.0.0.1") else { return nil }; return t
@@ -49,11 +50,15 @@ extension JSONValue {
 /// student's devices share, and only they hold it; the recovery code opens a sealed copy of it that the service keeps and cannot open. To the exchange
 /// it is a server in the folder's place. The same rules as the extension's src/core/sealed.js; Contracts/account-vectors.json holds both to them.
 public struct NexusAccount: Codable, Equatable, Sendable {
-    public let base: String, id: String, device: String, token: String
-    let master: Data
+    public let base: String, id: String, device: String
+    public private(set) var token: String
+    private(set) var master: Data
+    /// When this device's key was made, and new keys for the account that are on their way: kept before the service knows of them.
+    private var turned: Date?, next: Next?
+    struct Next: Codable, Equatable, Sendable { var master: Data, epoch: Int }
     public init?(kept: String) { guard let a = try? JSONDecoder().decode(Self.self, from: Data(kept.utf8)) else { return nil }; self = a }
     public var kept: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
-    init(base: String, id: String, device: String, token: String, master: Data) { self.base = base; self.id = id; self.device = device; self.token = token; self.master = master }
+    init(base: String, id: String, device: String, token: String, master: Data) { self.base = base; self.id = id; self.device = device; self.token = token; self.master = master; turned = Date() }
 
     public struct Member: Equatable, Sendable, Identifiable { public var id: String, name: String, kind: String, seen: String, isMe: Bool }
 
@@ -109,8 +114,10 @@ public struct NexusAccount: Codable, Equatable, Sendable {
         }
     }
     public static func isLink(_ text: String) -> Bool { text.contains(Link.mark) }
-    public static func join(_ text: String, name: String, kind: String) async throws -> NexusAccount {
+    /// `at`: the address this program uses when it is not the built-in one. A code that names another is refused, whoever shows it.
+    public static func join(_ text: String, at allowed: String? = nil, name: String, kind: String) async throws -> NexusAccount {
         guard let l = Link(text), let s = NexusService(l.base) else { throw StoreError("That code is not complete. Copy all of it.") }
+        if let ours = NexusService(allowed) { guard ours.base == l.base else { throw StoreError("That code belongs to another service than the one this Nexus uses.") } } else if !NexusService.isHere(l.base) { throw StoreError("There is no Nexus service yet.") }
         let r = try await s.ask("POST", "/v1/links/take", body: .object(["account": .string(l.account), "link": .string(l.link), "secret": .string(l.secret), "device": me(name, kind)]))
         guard let m = unwrap(l.key, r["wrap"]?.text, "link"), m.count == 32 else { throw StoreError("That code is not complete. Copy all of it.") }; return try kept(l.base, r, m)
     }
@@ -122,9 +129,29 @@ public struct NexusAccount: Codable, Equatable, Sendable {
         let key = PairingKey().bytes, r = try await ask("POST", "/v1/account/links", .object(["wrap": .string(Self.wrap(key, master, "link"))])); guard let l = r["link"]?.text, let s = r["secret"]?.text else { throw StoreError("The Nexus service gave no code.") }
         return (Link(account: id, link: l, secret: s, key: key, base: base).text, r["ends"]?.amount.map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date().addingTimeInterval(600))
     }
-    /// The one before it opens nothing from then on.
+    /// The one before it opens nothing from then on. An answer that gets lost is asked for once more with the same code.
     public func newRecoveryCode() async throws -> String {
-        let code = PairingKey(), k = Self.recovery(code); _ = try await ask("PUT", "/v1/account/recovery", .object(["find": .string(k.find), "proof": .string(k.proof), "wrap": .string(Self.wrap(k.wrap, master, "wrap"))])); return code.text
+        let code = PairingKey(), k = Self.recovery(code), o = JSONValue.object(["find": .string(k.find), "proof": .string(k.proof), "wrap": .string(try Self.wrap(k.wrap, master, "wrap"))])
+        do { _ = try await ask("PUT", "/v1/account/recovery", o) } catch let e as NexusService.Refused where e.status > 0 && e.status < 500 { throw e } catch { do { _ = try await ask("PUT", "/v1/account/recovery", o) } catch let e as NexusService.Refused where e.status > 0 && e.status < 500 { throw e } catch { throw StoreError("The service did not answer, so it is not sure which code counts. Keep the old one, and this one too: \(code.text)") } }
+        return code.text
+    }
+    private static func reads(_ text: String) throws -> (find: String, proof: String, wrap: Data) { guard let c = PairingKey(text: text) else { throw StoreError("That code has a mistake in it. Check it letter by letter.") }; return recovery(c) }
+    /// What could shut the student out, or let somebody in for good, is refused with this until the recovery code was entered here. It then holds for ten minutes.
+    public static func needsCode(_ e: Error) -> Bool { (e as? NexusService.Refused)?.code == "prove" }
+    public func prove(_ text: String) async throws { _ = try await ask("POST", "/v1/account/prove", .object(["proof": .string(Self.reads(text).proof)])) }
+    /// A device's key is changed once a week; the service takes none older than thirty days. The one before it holds until the new one was used, so the new one is kept first.
+    public func isDue(now: Date = Date()) -> Bool { next != nil || now.timeIntervalSince(turned ?? .distantPast) > 7 * 86400 || (turned ?? now) > now.addingTimeInterval(86400) }
+    /// The account as it is to be kept from now on. `keep` it before anything else is asked.
+    public func tended() async throws -> NexusAccount {
+        var a = self
+        if let n = a.next { let e = Int(try await ask("GET", "/v1/account")["epoch"]?.amount ?? 0); if e == n.epoch { a.master = n.master }; a.next = nil }
+        if a.isDue(), let t = try? await a.ask("POST", "/v1/account/token")["token"]?.text, t.split(separator: ".").count == 4 { a.token = t; a.turned = Date() }
+        return a
+    }
+    /// Another key for the whole account under the same recovery code, and every other device out: for one that was lost or stolen. What it knows opens nothing new.
+    public func newKeys(_ text: String, keep: (NexusAccount) throws -> Void) async throws -> NexusAccount {
+        let k = try Self.reads(text), e = Int(try await ask("GET", "/v1/account")["epoch"]?.amount ?? 0) + 1; var a = self; a.next = Next(master: PairingKey().bytes, epoch: e); try keep(a)
+        _ = try await ask("POST", "/v1/account/keys", .object(["proof": .string(k.proof), "wrap": .string(Self.wrap(k.wrap, a.next!.master, "wrap"))])); a.master = a.next!.master; a.next = nil; return a
     }
     public func members() async throws -> (devices: [Member], bytes: Int, limit: Int) {
         let r = try await ask("GET", "/v1/account"); return (r["devices"]?.list.compactMap { d in d["id"]?.text.map { Member(id: $0, name: d["name"]?.text ?? "", kind: d["kind"]?.text ?? "", seen: d["seen"]?.text ?? "", isMe: d["me"] == .bool(true)) } } ?? [], Int(r["bytes"]?.amount ?? 0), Int(r["limit"]?.amount ?? 0))
@@ -132,7 +159,7 @@ public struct NexusAccount: Codable, Equatable, Sendable {
     /// What the others see this device as. The service can read it, so nobody's name is in the one it gets at first.
     public func rename(_ name: String) async throws { _ = try await ask("PATCH", "/v1/account/devices/\(device)", .object(["name": .string(String(name.prefix(40)))])) }
     public func remove(_ member: String) async throws { _ = try await ask("DELETE", "/v1/account/devices/\(member)") }
-    public func leave() async throws { do { try await remove(device) } catch let e as NexusService.Refused where e.code == "signed-out" || e.code == "not-there" { } }
+    public func leave() async throws { do { try await remove(device) } catch let e as NexusService.Refused where ["signed-out", "stale", "not-there"].contains(e.code) { } }
     public func erase() async throws { _ = try await ask("DELETE", "/v1/account", headers: ["x-nexus-confirm": "delete"]) }
     /// Which Schoology accounts are kept here, sealed. With `adding`, that one is written down too.
     @discardableResult public func schools(adding new: SyncAccount? = nil) async throws -> [SyncAccount] {

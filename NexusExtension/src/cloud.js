@@ -1,7 +1,8 @@
 // The worker's side of the Nexus service: the optional account and the rounds with the student's other devices, feedback, and what others
 // published. Part of the background worker; nothing here runs, and nothing is asked of the service, before the student uses one of them.
 const CLOUD = 'nx:cloud', ACCOUNT = NexusAccount.KEY, area = chrome.storage.local;
-const heldAccount = async () => (await area.get(ACCOUNT))[ACCOUNT] || null;
+/** Never in storage a page's script could be given (core/vault.js). */
+const heldAccount = async () => (await NexusVault.get(ACCOUNT, area)) || null, keepAccount = (a) => (a ? NexusVault.set(ACCOUNT, a) : NexusVault.remove(ACCOUNT));
 const deviceName = () => { const os = (navigator.userAgentData?.platform || '').replace('macOS', 'Mac') || 'this computer', b = navigator.userAgentData?.brands?.find((x) => /Edge|Brave|Opera/.test(x.brand)); return { name: `${b ? b.brand.replace('Microsoft ', '') : 'Chrome'} on ${os}`, kind: 'browser' }; };
 let cloudQueue = Promise.resolve(), cloudTimer = null;
 /** One round after another, beside the queue the rest of the worker uses: a slow connection holds up nobody's note. */
@@ -17,7 +18,7 @@ async function cloudAlarm(on) { if (!on) return chrome.alarms?.clear('nexus-clou
 function leaveQuietly(a) { if (a) NexusAccount.drop(a, a.device).catch(() => {}); }
 
 async function stopSync() {
-  await area.remove([ACCOUNT, CLOUD]); await cloudAlarm(false);
+  await keepAccount(null); await area.remove(CLOUD); await cloudAlarm(false);
   for (const key of Object.keys(await area.get(null))) if (key.startsWith('nx:data:')) await nx.mutateData(key.slice(8), (d) => { delete d.shared.account; if (!d.shared.linked) d.shared = NexusSync.empty(); }, { quiet: true }).catch(() => {});
 }
 /** The grades this browser gives the others, only while the student shares them. The time on them moves only when they do. */
@@ -26,12 +27,20 @@ async function gradesFor(a, scope, data, was) {
   const held = heldOfficials((await area.get('nx:deskFacts'))['nx:deskFacts']), snapshot = NexusGradeShare.build(data, Date.now(), held && held.scope === scope ? held.map : {}), digest = NexusGradeShare.digest(snapshot);
   if (was && was.shared && was.digest === digest) return was; const at = Math.max(Date.now(), was ? was.at + 1 : 0); return { shared: true, at, digest, snapshot: { ...snapshot, at } };
 }
+/** Looks after this browser's own key, one at a time and in the same queue as the rounds: changed once a week, and settled if a change of the account's keys was cut off. */
+async function tended() {
+  let a = await heldAccount(); if (!a) return a;
+  if (a.next) { const was = a.master; a = await NexusAccount.settle(a); await keepAccount(a); if (a.master !== was) for (const s of a.scopes || []) await NexusAccount.vault(a, accountOf(s)).catch(() => {}); }
+  if (NexusAccount.old(a)) { try { a = await NexusAccount.turn(a); await keepAccount(a); } catch (e) { if (e.status && e.status !== 429 && e.status < 500) throw e; } }
+  return a;
+}
 async function oneRound() {
-  await ready; const a = await heldAccount(); if (!a) { await cloudAlarm(false); return { ok: false, off: true }; } await cloudAlarm(true);
+  await ready; let a = await heldAccount(); if (!a) { await cloudAlarm(false); return { ok: false, off: true }; } await cloudAlarm(true);
   const scope = await currentScope(), all = (await area.get(CLOUD))[CLOUD] || {}, note = (v) => area.set({ [CLOUD]: { ...all, ...v } });
   if (!scope || !(a.scopes || []).includes(scope)) return { ok: false, why: scope ? 'other' : 'account' };
-  const gen = await generation(), still = async () => gen === (await generation()) && scope === (await currentScope()) && (await heldAccount())?.token === a.token, host = accountOf(scope).host, replica = await nx.replica(), cal = calOf(scope), memory = (all.memory || {})[scope] || {}, first = !memory.said, how = { agree: false };
+  const gen = await generation(), still = async () => gen === (await generation()) && scope === (await currentScope()) && (await heldAccount())?.device === a.device, host = accountOf(scope).host, replica = await nx.replica(), cal = calOf(scope), memory = (all.memory || {})[scope] || {}, first = !memory.said, how = { agree: false };
   try {
+    a = await tended(); if (!a) return { ok: false, off: true };
     // Kept until the first round is through: one that broke off must not leave this browser's look apart for good.
     const was = all.share || (await nx.getSettings()).share;
     if (first) {
@@ -74,25 +83,33 @@ Object.assign(handlers, {
     if (base !== undefined) { const v = NexusService.usable(words(base, 300)); if (base && !v) return { ok: false, error: 'That is not an address that can be used. It starts with https://.' }; if (v) await area.set({ [NexusService.KEY]: v }); else await area.remove(NexusService.KEY); }
     return { ok: true, base: await NexusService.base(area), test: !!(await area.get(NexusService.KEY))[NexusService.KEY] };
   },
-  async nxAccount({ action, text, id, on }) {
+  async nxAccount({ action, text, id, on, code }) {
     await ready; const base = await NexusService.base(area), scope = await currentScope(); let a = await heldAccount();
-    const keep = async (made) => { a = { ...made, name: deviceName().name, grades: false, scopes: scope ? [scope] : [] }; await area.set({ [ACCOUNT]: a }); await area.remove(CLOUD); if (scope) await NexusAccount.vault(a, accountOf(scope)).catch(() => {}); cloudRound(); };
+    const keep = async (made) => { a = { ...made, name: deviceName().name, grades: false, scopes: scope ? [scope] : [] }; await keepAccount(a); await area.remove(CLOUD); if (scope) await NexusAccount.vault(a, accountOf(scope)).catch(() => {}); cloudRound(); };
     try {
       switch (action) {
         case 'status': { const s = (await area.get(CLOUD))[CLOUD] || {}, { memory, ...state } = s; return { ok: true, open: !!base, signedIn: !!a, scope: !!scope, here: !!a && (a.scopes || []).includes(scope), grades: !!a?.grades, state }; }
         case 'make': { if (a) return { ok: false, error: 'This browser is in an account already.' }; if (!base) return { ok: false, error: 'Accounts are not open yet.' }; const m = await NexusAccount.make(base, deviceName()); await keep(m.account); return { ok: true, code: m.code }; }
-        case 'recover': case 'join': { if (a) return { ok: false, error: 'This browser is in an account already.' }; if (action === 'recover' && !base) return { ok: false, error: 'Accounts are not open yet.' }; await keep((action === 'join' ? await NexusAccount.join(text, deviceName()) : await NexusAccount.recover(base, text, deviceName())).account); return { ok: true }; }
+        case 'recover': case 'join': { if (a) return { ok: false, error: 'This browser is in an account already.' }; if (!base) return { ok: false, error: 'Accounts are not open yet.' }; await keep((action === 'join' ? await NexusAccount.join(text, deviceName(), base) : await NexusAccount.recover(base, text, deviceName())).account); return { ok: true }; }
       }
       if (!a) return { ok: false, error: 'This browser is not in an account.' };
+      if (action !== 'now' && (a.next || NexusAccount.old(a))) { const later = cloudQueue.then(tended, tended); cloudQueue = later.catch(() => {}); a = await later; if (!a) return { ok: false, error: 'This browser is not in an account.' }; }
+      if (code && action !== 'keys') await NexusAccount.prove(a, words(code, 200));
       switch (action) {
         case 'now': return await cloudRound();
-        case 'here': if (scope && !a.scopes.includes(scope)) { a = { ...a, scopes: [...a.scopes, scope] }; await area.set({ [ACCOUNT]: a }); await NexusAccount.vault(a, accountOf(scope)); } return await cloudRound();
-        case 'grades': await area.set({ [ACCOUNT]: { ...a, grades: on === true } }); return await cloudRound();
+        case 'here': if (scope && !a.scopes.includes(scope)) { a = { ...a, scopes: [...a.scopes, scope] }; await keepAccount(a); await NexusAccount.vault(a, accountOf(scope)); } return await cloudRound();
+        case 'grades': await keepAccount({ ...a, grades: on === true }); return await cloudRound();
         case 'show': return { ok: true, ...(await NexusAccount.show(a)) };
         case 'link': return { ok: true, ...(await NexusAccount.link(a)) };
-        case 'renew': return { ok: true, code: await NexusAccount.renew(a) };
+        case 'renew': return { ok: true, ...(await NexusAccount.renew(a)) };
+        // The same as signing out every other device, and what they still know opens nothing that comes after.
+        case 'keys': {
+          if (!code) return { ok: false, code: 'prove', error: 'Enter your recovery code to do this.' };
+          const work = cloudQueue.then(async () => { const n = await NexusAccount.rekey(a, words(code, 200), keepAccount); await keepAccount(n); const all = (await area.get(CLOUD))[CLOUD] || {}; await area.set({ [CLOUD]: { ...all, memory: Object.fromEntries(Object.entries(all.memory || {}).map(([k, m]) => [k, { said: 'other keys', grades: m.grades }])) } }); for (const s of n.scopes || []) await NexusAccount.vault(n, accountOf(s)).catch(() => {}); });
+          cloudQueue = work.catch(() => {}); await work; return await cloudRound();
+        }
         case 'drop': await NexusAccount.drop(a, words(id, 12)); return { ok: true };
-        case 'rename': { const name = words(text, 40); await NexusAccount.rename(a, a.device, name); await area.set({ [ACCOUNT]: { ...a, name } }); cloudRound(); return { ok: true }; }
+        case 'rename': { const name = words(text, 40); await NexusAccount.rename(a, a.device, name); await keepAccount({ ...a, name }); cloudRound(); return { ok: true }; }
         case 'leave': await NexusAccount.drop(a, a.device); await stopSync(); return { ok: true };
         case 'erase': await NexusAccount.erase(a); await stopSync(); return { ok: true };
       }
@@ -107,15 +124,15 @@ const FEEDBACK = 'nx:feedback';
 Object.assign(handlers, {
   /** Sends what the student wrote, and what they saw listed under it, nothing else. Sent twice (a lost answer), it is still one. */
   async nxFeedback({ action, item, id }, sender) {
-    const base = await NexusService.base(area), mine = async () => (await area.get(FEEDBACK))[FEEDBACK] || [], keep = (l) => area.set({ [FEEDBACK]: l.slice(0, 40) });
+    const base = await NexusService.base(area), mine = async () => (await NexusVault.get(FEEDBACK, area)) || [], keep = (l) => NexusVault.set(FEEDBACK, l.slice(0, 40));
     if (action === 'list') return { ok: true, open: !!base, items: sender.tab && !(sender.url || '').startsWith(chrome.runtime.getURL('')) ? [] : (await mine()).map(({ receipt, ...x }) => x) };
     // What the people who make Nexus want everybody to know. Asked only where somebody would look for it.
     if (action === 'notices') { try { const r = base ? await NexusService.call(base, '/v1/status') : {}; return { ok: true, items: (r.notices || []).filter((n) => !n.products.length || n.products.includes('extension')).map((n) => ({ title: words(n.title, 120), text: words(n.text, 600) })) }; } catch (_) { return { ok: true, items: [] }; } }
     if (!base) return { ok: false, error: 'Feedback cannot be sent from here yet.' };
     try {
       if (action === 'send') {
-        const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...item, product: 'extension', version: chrome.runtime.getManifest().version }, wait: 60000 });
-        await keep([{ id: r.id, receipt: r.receipt, kind: item.kind, text: words(item.text, 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
+        const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...item, text: NexusScrub.scrub(words(item.text, 5000)), contact: NexusScrub.scrub(words(item.contact, 120)), product: 'extension', version: chrome.runtime.getManifest().version }, wait: 60000 });
+        await keep([{ id: r.id, receipt: r.receipt, kind: item.kind, text: words(NexusScrub.scrub(words(item.text, 5000)), 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
       }
       const one = (await mine()).find((x) => x.id === id);
       if (action === 'check') { const l = await mine(); for (const x of l.slice(0, 10)) { if (['done', 'declined', 'gone'].includes(x.status) && x.reply) continue; try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); x.status = words(r.status, 20); x.reply = words(r.reply, 2000); } catch (e) { if (e.status !== 404) throw e; x.status = 'gone'; } } await keep(l); return { ok: true, items: l.map(({ receipt, ...x }) => x) }; }

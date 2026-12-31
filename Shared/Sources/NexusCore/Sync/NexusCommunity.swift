@@ -18,8 +18,8 @@ public struct Feedback: Sendable {
     public var facts: [String] { ([platform.isEmpty ? nil : "System: \(platform)"] + about.sorted { $0.key < $1.key }.map { $0.value.isEmpty ? nil : "\(Self.names[$0.key] ?? $0.key): \($0.value)" }).compactMap { $0 } }
     /// Sent twice, after an answer that got lost, it is still one: the number is made here.
     public func send(to s: NexusService, facts: Bool, home: URL) async throws {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines); guard t.count >= 5 else { throw StoreError("Write a few words first.") }
-        var o: [String: JSONValue] = ["id": .string(id), "receipt": .string(receipt), "kind": .string(kind.rawValue), "product": .string(product), "version": .string(version), "text": .string(String(t.prefix(4000))), "contact": .string(String(contact.prefix(120))),
+        let t = Scrub.clean(text).trimmingCharacters(in: .whitespacesAndNewlines); guard t.count >= 5 else { throw StoreError("Write a few words first.") }
+        var o: [String: JSONValue] = ["id": .string(id), "receipt": .string(receipt), "kind": .string(kind.rawValue), "product": .string(product), "version": .string(version), "text": .string(String(t.prefix(4000))), "contact": .string(String(Scrub.clean(contact).prefix(120))),
             "pictures": .array(pictures.prefix(3).map { .string("data:image/jpeg;base64," + $0.base64EncodedString()) })]
         if facts { o["platform"] = .string(platform); o["about"] = .object(about.mapValues { .string($0) }) }
         _ = try await s.ask("POST", "/v1/feedback", body: .object(o)); var l = Self.sent(home); l.removeAll { $0.id == id }; l.insert(Sent(id: id, receipt: receipt, kind: kind.rawValue, text: String(t.prefix(90)), at: Date()), at: 0); try Self.keep(l, home)

@@ -19,7 +19,7 @@ files in the repository.
 - Upgrade from the integration-only build: an existing install with sent/collected data gets `features.desk = true` and mode `classic`, so nothing changes until the student chooses.
 
 ## Messages
-Pages may send only `scanned`, `nxOp`, `nxSettings`, `openPage`, `nxRefresh`, and only from `*.schoology.com`. Everything else (erase, background picture, custom sync, Desk calls) is accepted only from the extension's own pages. Operations are named, validated again and re-sanitised in `NexusStore.sanitizeData`.
+`guard.js` lists what may be asked and by whom (`PAGE_MESSAGES`, `PAGE_OPS`, `PAGE_SETTINGS`, `FRAME_MESSAGES`); a page's list is short and holds nothing private. The workspace, palette, notes and welcome on a Schoology page are `app/frame.html`, a frame of the extension's own (`docs/security.md`). Everything else (erase, background picture, custom sync, Desk calls) is accepted only from the extension's own pages. Operations are named, validated again and re-sanitised in `NexusStore.sanitizeData`.
 
 ## Failure handling
 `page.js` wraps setup in try/catch and removes every node, attribute, variable and stylesheet it added on any exception. The redesigned home is made visible only after the first successful draw and is discarded after 6 s if that never happens. It never hides native elements: it covers them.

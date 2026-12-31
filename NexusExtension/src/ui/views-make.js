@@ -51,7 +51,7 @@
     if (back && back.leave) { ctx.act.rerender(); back.leave(); return; }
     if (back) ctx.act.comeBack(back); else ctx.act.rerender();
   }
-  function leave(ctx) { if (touched(ctx) && !ctx.act.confirm('Leave without keeping these changes?')) return; ctx.ui.studio = null; close(ctx); }
+  async function leave(ctx) { if (touched(ctx) && !await ctx.act.confirm('Leave without keeping these changes?')) return; ctx.ui.studio = null; close(ctx); }
 
   const SHAPES = [['Square', { radius: 0, cardRadius: 0, cardShape: 'plain' }, 'square'], ['Crisp', { radius: 4, cardRadius: 6, cardShape: 'plain' }, 'crisp'], ['Soft', { radius: 9, cardRadius: 12, cardShape: 'plain' }, 'soft'], ['Round', { radius: 18, cardRadius: 26, cardShape: 'plain' }, 'round'], ['Arch', { radius: 9, cardRadius: 12, cardShape: 'arch' }, 'arch']];
   const PAIRS = [['display', 'system'], ['story', 'humanist'], ['tech', 'tech'], ['pixel', 'soft'], ['soft', 'soft'], ['editorial', 'editorial'], ['geometric', 'grotesk'], ['mono', 'mono'], ['typewriter', 'humanist'], ['display', 'soft'], ['story', 'system']];
@@ -150,7 +150,7 @@
       const F = T().FONTS[now(ctx).headingFont], same = (a, b) => ['bg', 'accent', 'sidebar', 'text'].every((x) => !b[x] || a[x] === b[x]);
       return [...Object.entries(L().COLORS).map(([id, c]) => { const l = L().themeColors(id); return { key: 'color-' + id, fav: 'color-' + id, name: c.name, tags: c.tags, dark: !!c.dark, pic: (x) => swatch(root.NexusKit.make(x.doc).h, l, F, c.hues.slice(0, 5)), on: (x) => same(now(x).colors, l), do: (x) => setTweak(x, { colors: { ...l }, paint: id }) }; }),
         ...[...ctx.settings.palettes, ...T().PALETTES].map((p) => { const own = ctx.settings.palettes.includes(p), full = { ...now(ctx).colors, ...p.colors }; return { key: 'color-' + p.id, fav: 'color-' + p.id, name: p.name, tags: own ? 'mine yours' : p.base || '', dark: (p.base || '') === 'dark', pic: (x) => swatch(root.NexusKit.make(x.doc).h, full, F, [full.accent, full.surface2 || full.surface, full.textMuted || full.text]), on: (x) => same(now(x).colors, p.colors), do: (x) => { setTweak(x, { colors: p.colors }); const d = S().draft(x); delete d.paint; },
-          bin: own ? (x) => { if (x.act.confirm('Delete the colors “' + p.name + '”?')) x.act.settings({ palettes: x.settings.palettes.filter((y) => y.id !== p.id) }); } : null }; })];
+          bin: own ? async (x) => { if (await x.act.confirm('Delete the colors “' + p.name + '”?')) x.act.settings({ palettes: x.settings.palettes.filter((y) => y.id !== p.id) }); } : null }; })];
     },
     fonts: (ctx) => {
       const F = T().FONTS, role = ctx.ui.make.role; if (root.NexusType) root.NexusType.need(ctx.doc, Object.values(F).join());

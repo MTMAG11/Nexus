@@ -11,6 +11,8 @@ Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobi
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The extension will be public before Desk and Mobile and without waiting for them. 1.5.0 is its beta; the public version and its date are the owner's to say.
 - **The extension stays 1.5.0** until the owner approves a public release (`versioning.md`). The numbers were counted again after 1.7.0, so 1.5.0 is the newest. Builds: `beta-builds/<date>-<commit>/`, made by `NexusExtension/scripts/archive.sh`.
+- **Security comes first (2026-12-31).** Read `security.md` before touching anything between Nexus and a page, an account, a file or the service. In short: private screens are drawn in `app/frame.html`, never in the school's page; a page may only ask what `guard.js` lists; who is signed in is what the school's server says; credentials are in `vault.js`; what changes an account asks for the recovery code; the service's switches start off. `act.confirm` and `act.ask` are **awaited** now. The repository is public: no commit, comment or test explains how to use a fault.
+  The Chrome tests reach the frame with `cdp.py`'s `frame()` and closed roots with `__nexusRoots` (tests only). `tests/perf/*` and `scripts/perf-baseline.py` were not adapted to the frame yet.
 - **Progress and tasks (2026-12-30):** `core/progress.js` says what counts, `ui/views-progress.js` draws ring, confetti and Recent feedback. The owner asked for BetterCampus's exact look there: do not redesign it back. `handedAt` on an item (`shared.js`) is stamped only when an empty drop box was seen to fill; `nx:cheered` is this browser's memory of what was celebrated. Own tasks: `data.tasks`, op `setTask`; not shared with Desk or Mobile.
 - **Less text, more fun (2026-12-31):** `k.fold` (`kit.js`) is the one dropdown and `k.popup` the one small menu; `NexusViewsToday.beside` puts the side column by other pages (`dashboard.bar`); `gpaCard` in `views-dashboard.js` (`dashboard.gpaCard`: '', first, last). `--ink` on a card is the class's color made readable.
 - **One valley and the what-if (2026-12-31):** `ui/art-valley.js`; `NexusWorlds.wear` (browser) hands it to plain themes, `dress` stays the contract the apps share. The set is marked `web` in `live.js`: **the apps have no films of it**, so their plain themes still wear the painted families, and a valley picture chosen by hand is unknown there. Next: `Artwork/living.py` for `valley`, then the contract. The what-if panel is in `courseTab` (`views-grades.js`), painted in place by `paint()` while typing. `.arrive` (`app-core.js`) marks the first drawing of a screen.
@@ -73,6 +75,7 @@ Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobi
 | The engine for other languages | `architecture.md`, "The other platforms" |
 | Defects found and fixed | `audit-mobile-alpha.md` |
 | The optional service: how it is run, its limits and cost; accounts; updates | `Cloud/README.md`, `cloudflare.md`, `accounts.md`, `updates.md` |
+| What protects a student's data, who is not trusted, the known limits, the tests that guard it | `security.md` |
 | How fast and how hungry each product is, and how to measure it again | `performance.md` |
 | Agreement before anything is read; two copies in one Chrome; the store's ID | `NexusExtension/store/`, `src/core/util.js` (`agreed`, `TERMS`) |
 
@@ -165,6 +168,7 @@ Last updated: 2026-12-31, with extension 1.5.0 (beta, held at that number), Mobi
 
 ## Waiting for the owner
 
+- **Security:** every tester gets the newest package and stops using the older ones. On GitHub: private vulnerability reports and dependency alerts, both off today. A review by somebody else before the service is opened (`security.md`).
 - **The service:** `npx wrangler login` in `Cloud/` (one press on Allow), two-step sign-in on Cloudflare, the domain. **Updates:** the yes to make the release key (`updates.md`), once.
 - **The beta for Windows and Android:** sending it. **A copy of `~/.nexus-signing`** somewhere safe. The first sign-in on a real Android phone tells whether a school that uses Google can be read there. Then signing for Windows; the Widgets board and a quiet SmartScreen depend on it.
 - **The phone:** build 69, then the new things on it (`phone-session.md`, "New in build 68"); the list at the end of `phone-session.md`; the passcode, once, for `scripts/device.sh home`.

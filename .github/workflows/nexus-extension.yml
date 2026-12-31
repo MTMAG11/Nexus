@@ -39,7 +39,7 @@ jobs:
     env:
       CHROME_FLAGS: --no-sandbox
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Extension checks, tests and packaging
         run: ./scripts/test.sh
         working-directory: NexusExtension
@@ -48,7 +48,7 @@ jobs:
         working-directory: NexusExtension
       - name: Keep the package
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nexus-extension-package
           path: NexusExtension/build/*.zip

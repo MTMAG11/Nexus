@@ -663,7 +663,7 @@
 .nx .agday .time{font-size:.8em;color:var(--nx-text-muted);font-variant-numeric:tabular-nums}
 .nx .agday .ag .ev,.nx .agday .ag .due{margin-top:0;font-size:.88em}
 .nx .agday .clsrow{display:flex;gap:8px;align-items:center;font-size:.88em;color:var(--nx-text-muted);padding:2px 0}.nx .agday .clsrow i{width:3px;height:15px;background:var(--c);border-radius:2px;flex:none}
-.nx .evmodal{width:min(560px,100%)}.nx .modal.scope{width:min(380px,100%)}
+.nx .evmodal{width:min(560px,100%)}.nx .modal.scope{width:min(380px,100%)}.nx .question .modal{width:min(420px,100%)}.nx .question .modal p{margin:0;overflow-wrap:anywhere}.nx .question .row{justify-content:flex-end}
 .nx .quick{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);width:min(540px,calc(100% - 28px));background:var(--nx-card,var(--nx-surface));border:1px solid var(--nx-border);border-radius:var(--rl);box-shadow:0 18px 48px rgba(0,0,0,.34);padding:12px;z-index:2147482000;display:flex;flex-direction:column;gap:10px}
 .nx .quick input{background:var(--nx-surface2);border:1px solid var(--nx-border);border-radius:var(--r);padding:9px 10px;color:var(--nx-text);width:100%}
 .nx .caltoast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147482500;background:var(--nx-text);color:var(--nx-bg);padding:8px 14px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:.9em;display:flex;gap:6px;align-items:center}

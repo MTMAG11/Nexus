@@ -15,7 +15,8 @@ public enum ServicePlace {
     private static let key = "serviceAddress"
     /// The test address, in the private beta.
     public static var typed: String { get { UserDefaults.standard.string(forKey: key) ?? "" } set { let t = newValue.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set(t, forKey: key) } } }
-    public static var service: NexusService? { NexusService(ProcessInfo.processInfo.environment["NEXUS_SERVICE"] ?? typed) }
+    static var address: String { ProcessInfo.processInfo.environment["NEXUS_SERVICE"] ?? typed }
+    public static var service: NexusService? { NexusService(address) }
     static func say(_ e: Error) -> String { (e as? StoreError)?.message ?? e.localizedDescription }
     @MainActor static func copy(_ t: String, until: Date? = nil) {
         #if canImport(UIKit)
@@ -48,10 +49,12 @@ struct MainButton: View {
     /// What has to be done first, if anything.
     public var first: String?
     public var enter: (NexusAccount) async throws -> Void, leave: () async throws -> Void, now: () async -> Void
+    /// Changes the account's key with the recovery code; every other device is out then.
+    public var newKeys: (String) async throws -> Void
     /// The camera, on a device that has one: a view that hands over what it read.
     public var scanner: ((@escaping (String) -> Void) -> AnyView)?
-    public init(account: NexusAccount?, name: String, kind: String, status: String, isTrouble: Bool, other: String?, first: String?, enter: @escaping (NexusAccount) async throws -> Void, leave: @escaping () async throws -> Void, now: @escaping () async -> Void) {
-        self.account = account; self.name = name; self.kind = kind; self.status = status; self.isTrouble = isTrouble; self.other = other; self.first = first; self.enter = enter; self.leave = leave; self.now = now
+    public init(account: NexusAccount?, name: String, kind: String, status: String, isTrouble: Bool, other: String?, first: String?, enter: @escaping (NexusAccount) async throws -> Void, leave: @escaping () async throws -> Void, now: @escaping () async -> Void, newKeys: @escaping (String) async throws -> Void) {
+        self.account = account; self.name = name; self.kind = kind; self.status = status; self.isTrouble = isTrouble; self.other = other; self.first = first; self.enter = enter; self.leave = leave; self.now = now; self.newKeys = newKeys
     }
 }
 
@@ -93,9 +96,13 @@ public struct AccountSections: View {
     @State private var named = ""
     @State private var scanning = false
     @State private var switching: (() -> Void)?
-    private enum Ask: Identifiable { case remove(NexusAccount.Member), renew, leave, erase; var id: String { switch self { case .remove(let m): m.id; case .renew: "renew"; case .leave: "leave"; case .erase: "erase" } } }
+    @State private var proving: ((String) async throws -> Void)?
+    @State private var proof = ""
+    private enum Ask: Identifiable { case remove(NexusAccount.Member), renew, keys, leave, erase; var id: String { switch self { case .remove(let m): m.id; case .renew: "renew"; case .keys: "keys"; case .leave: "leave"; case .erase: "erase" } } }
     public init(_ door: AccountDoor, cards: AccountCards) { self.door = door; self.cards = cards }
     public var body: some View { ServiceNotices(product: door.kind); if let a = door.account { inside(a) } else { outside } }
+    /// What the service only does for somebody who has the recovery code: it is asked for when it is needed, and holds for ten minutes.
+    private func sure(_ a: NexusAccount, _ work: @escaping () async throws -> Void) { run { do { try await work() } catch where NexusAccount.needsCode(error) { proof = ""; proving = { try await a.prove($0); try await work() } } } }
     private func run(_ work: @escaping () async throws -> Void) { problem = nil; busy = true; Task { do { try await work() } catch { problem = ServicePlace.say(error) }; busy = false } }
 
     @ViewBuilder private var outside: some View {
@@ -116,7 +123,7 @@ public struct AccountSections: View {
     private func changing(_ work: @escaping () async throws -> Void) { if door.other != nil { switching = { run(work) } } else { run(work) } }
     private func use() async throws {
         let t = code.trimmingCharacters(in: .whitespacesAndNewlines), a: NexusAccount
-        if NexusAccount.isLink(t) { a = try await NexusAccount.join(t, name: door.name, kind: door.kind) }
+        if NexusAccount.isLink(t) { a = try await NexusAccount.join(t, at: ServicePlace.address, name: door.name, kind: door.kind) }
         else { guard let s = ServicePlace.service else { throw StoreError("There is no Nexus service yet.") }; a = try await NexusAccount.recover(t, at: s, name: door.name, kind: door.kind) }
         do { try await door.enter(a) } catch { try? await a.leave(); throw error }; code = ""; await door.now()
     }
@@ -130,37 +137,44 @@ public struct AccountSections: View {
                         .alert("Name this device", isPresented: $naming) { TextField("Name", text: $named); Button("Cancel", role: .cancel) {}; Button("Save") { let n = named.trimmingCharacters(in: .whitespaces); if !n.isEmpty { run { try await a.rename(n); await look(a) } } } } }
                     if !m.isMe { Button("Remove", role: .destructive) { asks = .remove(m) }.buttonStyle(.borderless).accessibilityLabel("Remove \(m.name)") } }
             }
-            Button("Add a device") { run { let l = try await a.linkCode(); cards.link = .init(text: l.text, until: l.until) } }.accessibilityIdentifier("account-add")
+            Button("Add a device") { sure(a) { let l = try await a.linkCode(); cards.link = .init(text: l.text, until: l.until) } }.accessibilityIdentifier("account-add")
             Button("Sync now") { run { await door.now(); await look(a) } }.disabled(busy).accessibilityIdentifier("account-now")
             if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("account-problem") }
         } header: { Text("Your devices") } footer: { if !room.isEmpty { Text(room) } }
         .task(id: a.device) { await look(a) }
         Section("Nexus account") {
             Button("New recovery code") { asks = .renew }.accessibilityIdentifier("account-renew")
+                .alert("Your recovery code", isPresented: Binding { proving != nil } set: { if !$0 { proving = nil } }) {
+                    TextField("Recovery code", text: $proof).autocorrectionDisabled(); Button("Cancel", role: .cancel) {}
+                    Button("Continue") { let t = proof, work = proving; proof = ""; run { try await work?(t) } }
+                } message: { Text("Only somebody who has it may do this.") }
+            Button("Change the keys") { proof = ""; asks = .keys }.accessibilityIdentifier("account-keys")
             Button("Leave on this device") { asks = .leave }.accessibilityIdentifier("account-leave")
             Button("Delete the account", role: .destructive) { asks = .erase }.accessibilityIdentifier("account-erase")
         }
         PublishedSection(a)
         .confirmationDialog(title, isPresented: Binding { asks != nil } set: { if !$0 { asks = nil } }, titleVisibility: .visible, presenting: asks) { q in
             switch q {
-            case .remove(let m): Button("Remove", role: .destructive) { run { try await a.remove(m.id); await look(a) } }
-            case .renew: Button("Make a new one") { run { cards.recovery = .init(code: try await a.newRecoveryCode(), isNew: false) } }
+            case .remove(let m): Button("Remove", role: .destructive) { sure(a) { try await a.remove(m.id); await look(a) } }
+            case .renew: Button("Make a new one") { sure(a) { cards.recovery = .init(code: try await a.newRecoveryCode(), isNew: false) } }
+            case .keys: Button("Change the keys") { proof = ""; proving = { try await door.newKeys($0) } }
             case .leave: Button("Leave") { run { try? await a.leave(); try await door.leave() } }
-            case .erase: Button("Delete", role: .destructive) { run { try await a.erase(); try await door.leave() } }
+            case .erase: Button("Delete", role: .destructive) { sure(a) { try await a.erase(); try await door.leave() } }
             }
         } message: { q in
             switch q {
             case .remove: Text("It gets nothing new from then on. What it already has stays on it.")
             case .renew: Text("The one you have now stops working.")
+            case .keys: Text("For a device that was lost or stolen. Every other device is taken off and needs a new code. The recovery code stays the same.")
             case .leave: Text("Everything here stays, and your other devices go on.")
             case .erase: Text("The sealed copy and everything you published are deleted. What is on your devices stays on them. This cannot be undone.")
             }
         }
     }
-    private var title: String { switch asks { case .remove(let m): "Remove “\(m.name)”?"; case .renew: "Make a new recovery code?"; case .leave: "Leave the account on this device?"; case .erase: "Delete your Nexus account?"; case nil: "" } }
+    private var title: String { switch asks { case .remove(let m): "Remove “\(m.name)”?"; case .renew: "Make a new recovery code?"; case .keys: "Change the keys of the account?"; case .leave: "Leave the account on this device?"; case .erase: "Delete your Nexus account?"; case nil: "" } }
     private func look(_ a: NexusAccount) async {
         do { let r = try await a.members(); devices = r.devices.sorted { $0.isMe && !$1.isMe }; room = "\(max(0.1, Double(r.bytes) / 1e6).formatted(.number.precision(.fractionLength(1)))) MB of \(r.limit / 1_000_000) MB used." }
-        catch let e as NexusService.Refused where e.code == "signed-out" { try? await door.leave(); problem = "This device was taken off the account on another device. Everything here stayed." } catch { problem = ServicePlace.say(error) }
+        catch let e as NexusService.Refused where ["signed-out", "stale"].contains(e.code) { try? await door.leave(); problem = e.code == "stale" ? e.message : "This device was taken off the account on another device. Everything here stayed." } catch { problem = ServicePlace.say(error) }
     }
     private static func last(_ day: String) -> String { let d = LocalDate(day), t = LocalDate(Date(), zone: TimeZone(identifier: "UTC")!); guard let d else { return "" }; return d >= t ? "Used today" : d.adding(days: 1) == t ? "Used yesterday" : "Last used \(d.instant(minute: 720, in: .current).formatted(.dateTime.month(.abbreviated).day()))" }
     static func symbol(_ kind: String) -> String { ["mac": "macbook", "iphone": "iphone", "ipad": "ipad", "extension": "globe", "windows": "pc", "android": "candybarphone"][kind] ?? "display" }

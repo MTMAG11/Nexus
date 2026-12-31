@@ -20,7 +20,7 @@ sed -i.bak "s/^  const BUILD = '';/  const BUILD = '$BUILD';/" "$STAGE/src/ui/vi
 grep -q "const BUILD = '$BUILD'" "$STAGE/src/ui/views-settings.js" || { echo "FAIL: the build could not be written into the package"; exit 1; }
 ( cd "$STAGE" && zip -qr "$OLDPWD/$OUT" manifest.json src icons $([ $STORE = 1 ] || echo INSTALL.txt) )
 LIST="$(unzip -Z1 "$OUT")"
-for need in manifest.json src/background.js src/content.js src/parser.js src/page/page.js src/app/app.html icons/icon128.png; do
+for need in manifest.json src/background.js src/content.js src/parser.js src/page/page.js src/guard.js src/app/app.html src/app/frame.html icons/icon128.png; do
   echo "$LIST" | grep -qx "$need" || { echo "FAIL: $need is missing from the package"; exit 1; }
 done
 if echo "$LIST" | grep -qE '(^|/)(tests|scripts|build|docs|store)/|\.(md|sh|svg|map|test\.html)$|(^|/)\.'; then echo "FAIL: development files are in the package"; exit 1; fi

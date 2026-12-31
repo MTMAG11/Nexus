@@ -124,7 +124,7 @@
    * area: a chrome.storage-like object (get/set/remove). All writes go through one queue so two tabs cannot
    * overwrite each other.
    */
-  function create(area) {
+  function create(area, { member = async () => false } = {}) {
     let queue = Promise.resolve();
     let newer = false;            // data written by a later version is read, never rewritten by this one
     const locked = (work) => (queue = queue.then(work, work));
@@ -290,7 +290,7 @@
       const next = root.NexusSettings.sanitize(typeof change === 'function' ? change(current) || current : { ...current, ...change });
       const writes = { [K.settings]: next };
       // While the Desk link is on, a change to the look (theme, tweaks, presets) is stamped so it can travel.
-      if (!quiet && root.NexusLookSync && root.NexusSync && (next.features.desk || current.features.desk || (await get(K.account)))) {
+      if (!quiet && root.NexusLookSync && root.NexusSync && (next.features.desk || current.features.desk || (await member()))) {
         const look = await getLook();
         root.NexusLookSync.captureSettings(look, current, next, await replicaName(), Date.now(), { keepPresets });
         writes[K.look] = look;
@@ -331,7 +331,7 @@
       if (what !== 'theme' && what !== 'art') return { ok: false };
       const L = root.NexusLookSync, was = root.NexusSettings.sanitize(await get(K.settings)), next = root.NexusSettings.sanitize({ ...was, share: { ...was.share, [what]: on } }), at = Date.now();
       if (was.share[what] === on) return { ok: true };
-      if (!on || !(was.features.desk || (await get(K.account)))) { await area.set({ [K.settings]: next }); return { ok: true }; }
+      if (!on || !(was.features.desk || (await member()))) { await area.set({ [K.settings]: next }); return { ok: true }; }
       if (what === 'theme') {
         const look = await getLook();
         if (how === 'ask' && L.themeDiffers(look.values, was)) return { ok: true, differs: true };

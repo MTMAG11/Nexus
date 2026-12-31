@@ -107,9 +107,9 @@
     const nameField = field('Name', h('input', { type: 'text', value: t.name, maxlength: 80, on: { change: ({ target: { value } }) => edit((c) => { c.name = value.trim() || c.name; }) } }));
     const closureField = rot ? field('A day with no school', h('select', { on: { change: ({ target: { value } }) => edit((c) => { c.defaultClosure = value; }) } },
       h('option', { value: 'pause', selected: t.defaultClosure !== 'keep' }, 'Waits: next school day keeps same type'), h('option', { value: 'keep', selected: t.defaultClosure === 'keep' }, 'Counts: rotation moves on')), 'Default for new days off') : null;
-    const fill = field('Fill in from a school', h('select', { on: { change: (e) => { const p = T.PRESETS.find((x) => x.id === e.target.value); if (!p) return;
-      if (ctx.act.confirm(`Use the timetable of ${p.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) { ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPreset(p.id, today, c)); }); } else e.target.value = ''; } } }, h('option', { value: '' }, 'Choose…'), T.PRESETS.map((x) => h('option', { value: x.id }, x.name))));
-    const others = ctx.service ? h('div', { class: 'row' }, btn('Find your school', () => root.NexusViewsService.schools(ctx, k, (plan) => { if (!ctx.act.confirm(`Use the timetable of ${plan.school.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) return; ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPlan(plan, today, c)); }); })),
+    const fill = field('Fill in from a school', h('select', { on: { change: async ({ target }) => { const p = T.PRESETS.find((x) => x.id === target.value); if (!p) return;
+      if (await ctx.act.confirm(`Use the timetable of ${p.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) { ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPreset(p.id, today, c)); }); } else target.value = ''; } } }, h('option', { value: '' }, 'Choose…'), T.PRESETS.map((x) => h('option', { value: x.id }, x.name))));
+    const others = ctx.service ? h('div', { class: 'row' }, btn('Find your school', () => root.NexusViewsService.schools(ctx, k, async (plan) => { if (!await ctx.act.confirm(`Use the timetable of ${plan.school.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) return; ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPlan(plan, today, c)); }); })),
       btn('Share this one with your school', () => (ctx.env === 'page' ? ctx.act.openPage('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'schedule' }))) : root.NexusViewsService.publish(ctx, k, 'schedules', t)), { kind: 'quiet' })) : null;
     return h('div', { class: 'card stack' }, h('h2', {}, 'This schedule'), fill, others,
       closureField ? h('div', { class: 'grid2' }, nameField, closureField) : nameField,
@@ -234,8 +234,8 @@
       h('div', { class: 'row between' },
         h('div', { class: 'row' }, kindSel, btn('Add to this day', () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); const last = (tpl.blocks || []).slice().sort((a, b) => b.endMinute - a.endMinute)[0]; const start = Math.min(1380, last ? last.endMinute : 720); const kind = kindSel.value; tpl.blocks.push({ id: T.uuid(), label: (KINDS.find((x) => x[0] === kind) || [0, 'Other'])[1], kind, startMinute: start, endMinute: start + 30 }); }), { kind: 'quiet' }),
           missing.length ? btn(`Put back ${missing.map((p) => 'period ' + p.label).join(', ')}`, () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); for (const p of missing) { const last = (tpl.blocks || []).slice().sort((a, b) => b.endMinute - a.endMinute)[0]; const s = last ? last.endMinute + 5 : 480; tpl.blocks.push({ id: T.uuid(), label: 'Period ' + p.label, kind: 'classPeriod', startMinute: Math.min(s, 1380), endMinute: Math.min(s + 50, 1439), period: p.label }); } }), { kind: 'quiet' }) : null),
-        !cur.special && templates.filter((x) => !x.special).length > 1 ? btn('Use these times on every day', () => { const days = T.copyTimes(t, cur.id).filter((x) => !x.special && low(x.id) !== low(cur.id)).map((x) => `${x.name}: ${T.periodsOf(x).join(' ')}`);
-          if (!ctx.act.confirm(`Use ${cur.name}’s times on every day? Periods will be:\n${days.join('\n')}`)) return; edit((c) => { c.templates = T.copyTimes(c, cur.id); }); }, { kind: 'quiet' }) : null));
+        !cur.special && templates.filter((x) => !x.special).length > 1 ? btn('Use these times on every day', async () => { const days = T.copyTimes(t, cur.id).filter((x) => !x.special && low(x.id) !== low(cur.id)).map((x) => `${x.name}: ${T.periodsOf(x).join(' ')}`);
+          if (!await ctx.act.confirm(`Use ${cur.name}’s times on every day? Periods will be:\n${days.join('\n')}`)) return; edit((c) => { c.templates = T.copyTimes(c, cur.id); }); }, { kind: 'quiet' }) : null));
   }
   const findBlock = (c, tplId, blockId) => { const tpl = c.templates.find((x) => low(x.id) === low(tplId)); return tpl && tpl.blocks.find((b) => b.id === blockId); };
 
@@ -315,7 +315,7 @@
         h('input', { type: 'text', value: x.name, maxlength: 60, 'aria-label': 'Term name', on: { change: (e) => editTerm(x, (c) => { c.name = e.target.value.trim() || c.name; }) } }),
         h('span', { class: 'termdates' }, h('input', { type: 'date', value: x.start, 'aria-label': 'First day', on: { change: (e) => e.target.value && editTerm(x, (c) => { c.start = e.target.value; }) } }), h('input', { type: 'date', value: x.end || '', 'aria-label': 'Last day', on: { change: (e) => e.target.value && editTerm(x, (c) => { c.end = e.target.value; }) } })),
         h('span', { class: 'small muted' }, x.ownDays ? 'own days' : x.restartRotation ? 'restarts rotation' : ''),
-        btn(k.ico('close', 14), () => { if (ctx.act.confirm(`Remove ${x.name}? The year’s schedule still applies on those days.`)) ctx.act.cal('removeTimetable', { id: x.id }); }, { kind: 'quiet', aria: `Remove ${x.name}` })))) : h('p', { class: 'muted small' }, 'No terms.'),
+        btn(k.ico('close', 14), async () => { if (await ctx.act.confirm(`Remove ${x.name}? The year’s schedule still applies on those days.`)) ctx.act.cal('removeTimetable', { id: x.id }); }, { kind: 'quiet', aria: `Remove ${x.name}` })))) : h('p', { class: 'muted small' }, 'No terms.'),
       !terms.length ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Split the year into'), Object.entries({ twoSemesters: 'Two semesters', threeTrimesters: 'Three trimesters', fourQuarters: 'Four quarters' }).map(([id, n]) => btn(n, () => split(id), { kind: 'quiet' }))) : null,
       h('details', { class: 'fillbox' }, h('summary', {}, 'Add one term'), h('div', { class: 'stack' },
         h('div', { class: 'grid3' }, field('Name', h('input', { type: 'text', value: f.name, maxlength: 60, placeholder: 'Semester 2', on: { input: (e) => { f.name = e.target.value; } } })), field('From', h('input', { type: 'date', value: f.start, on: { change: (e) => { f.start = e.target.value; } } })), field('To', h('input', { type: 'date', value: f.end, on: { change: (e) => { f.end = e.target.value; } } }))),
@@ -329,7 +329,7 @@
     return h('div', { class: 'card stack' }, h('h2', {}, 'Remove this schedule'),
       h('p', { class: 'small muted' }, 'Events and other schedules stay. If you share schedules with Nexus Desk, it is removed there too.'),
       h('div', { class: 'row' }, btn(`Remove “${t.name}”`, async () => {
-        if (!ctx.act.confirm(`Remove “${t.name}” and its terms? Your events stay.`)) return;
+        if (!await ctx.act.confirm(`Remove “${t.name}” and its terms? Your events stay.`)) return;
         const live = root.NexusCalStore.active(ctx.cal).timetables, kids = live.filter((x) => low(x.parentID) === low(t.id));
         const before = [t, ...kids].map(clone);
         for (const x of [...kids, t]) await ctx.act.cal('removeTimetable', { id: x.id });
@@ -370,7 +370,7 @@
       const waiting = s.waiting || 0;
       body.append(h('p', { class: 'small', role: 'status' }, waiting ? `Waiting for Nexus Desk: ${count(waiting, 'change')} to send. Open the app.` : 'On. Changes in either place appear in both.'),
         h('div', { class: 'row' }, btn('Sync now', async () => { await busy(() => ctx.act.deskSync('now')); show(); }),
-          btn('Turn off', async () => { if (!ctx.act.confirm('Stop sharing events and schedules? What is in each place stays as it is.')) return; await busy(() => ctx.act.deskSync('calendarOff')); show(); }, { kind: 'quiet' })));
+          btn('Turn off', async () => { if (!await ctx.act.confirm('Stop sharing events and schedules? What is in each place stays as it is.')) return; await busy(() => ctx.act.deskSync('calendarOff')); show(); }, { kind: 'quiet' })));
     };
     const preview = async () => { const p = await busy(() => ctx.act.deskSync('calendarPreview')); if (!p || !p.ok) return; ctx.ui.calPreview = p; show(); };
     const choose = (p) => {

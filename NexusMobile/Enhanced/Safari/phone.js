@@ -87,8 +87,9 @@ html[data-nexus-app][data-nexus-mode] body,html[data-nexus-app][data-nexus-rail]
 .nx .rail .logo,.nx .rail .grow{display:none}.nx .rail .ritem{flex:1 0 56px;min-height:48px;justify-content:center}
 .nx .rail .ritem span{position:static;width:auto;height:auto;clip:auto;font-size:10px;white-space:nowrap}
 .nx .lookpop{left:8px!important;right:8px;bottom:calc(64px + env(safe-area-inset-bottom))!important;max-width:none}}`;
-  const TOUCH = (inApp ? '.nx .nx-visit{display:none}' : '') + '@media (max-width:760px){.nx input,.nx select,.nx textarea{font-size:16px}.nx .btn,.nx .chip{min-height:40px}.nx .status[data-nx-status]{width:100%;justify-content:space-between}}';   // smaller text makes iOS zoom the page
-  const dress = (id, css) => { const s = document.getElementById(id)?.shadowRoot; if (!s || s.__nexusPhone) return; s.__nexusPhone = true; const e = new CSSStyleSheet(); e.replaceSync(css); s.adoptedStyleSheets = [...s.adoptedStyleSheets, e]; };      // after the extension's own, so these win
+  // What Nexus shows of its own is in frames, which get the same from src/app/frame.html (scripts/safari-extension.py). These are the small things on the page itself.
+  const TOUCH = '@media (max-width:760px){.nx input,.nx select,.nx textarea{font-size:16px}.nx .btn,.nx .chip{min-height:40px}.nx .status[data-nx-status]{width:100%;justify-content:space-between}}';   // smaller text makes iOS zoom the page
+  const dress = (id, css) => { const s = globalThis.__nexusRoots?.[id]; if (!s || s.__nexusPhone) return; s.__nexusPhone = true; const e = new CSSStyleSheet(); e.replaceSync(css); s.adoptedStyleSheets = [...s.adoptedStyleSheets, e]; };      // after the extension's own, so these win
   // Schoology's header drops its menus where a wide screen has room. One that would hang over the edge is given the width of the phone instead.
   const menus = () => {
     const head = document.getElementById('header'); if (!head || window.innerWidth > 760) return;

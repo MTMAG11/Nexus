@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/cache@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with: { path: Shared/.build, key: "linux-swift-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "linux-swift-${{ hashFiles('Shared/Package.swift') }}-" }
       - run: swift --version
       - name: Build
@@ -34,17 +34,17 @@ jobs:
       FLAGS: --build-system native -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v5
-      - uses: compnerd/gha-setup-swift@v0.5.1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
         with: { swift-version: swift-6.4.3-release, swift-build: 6.4.3-RELEASE }
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with: { path: Shared/.build, key: "windows-swift-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}", restore-keys: "windows-swift-${{ hashFiles('Shared/Package.swift') }}-" }
       - run: swift --version
       - name: Build
         shell: bash
         run: cd Shared && swift build --build-tests $FLAGS 2>&1 | tee build.log | grep -E "error:|Complete|complete" | head -80; exit ${PIPESTATUS[0]}
       # Kept even when a test fails later: building is the long part.
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with: { path: Shared/.build, key: "windows-swift-${{ hashFiles('Shared/Package.swift') }}-${{ github.sha }}" }
       - name: Test
         shell: bash

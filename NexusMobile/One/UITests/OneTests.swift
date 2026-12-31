@@ -8,7 +8,7 @@ final class OneTests: PhoneCase {
     private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); app.webViews.buttons["Sign in"].tap() }
     private func enter(_ who: String = "alice") { chooseSchool(); signIn(who); see("read-now", 15); press("read-now"); tab("Tasks"); see("row-Map quiz prep", 40) }
     private func web(_ t: String, _ s: TimeInterval = 20, _ why: String = "", file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.waitForExistence(timeout: s), "“\(t)” is not on the page. \(why)", file: file, line: line) }
-    private func more(_ n: String) { press("school-more"); let b = app.buttons[n]; XCTAssertTrue(b.waitForExistence(timeout: 5), n); b.tap() }
+    private func more(_ n: String) { press("school-more"); let all = app.buttons.matching(NSPredicate(format: "label == %@", n)), b = app.collectionViews.buttons[n].firstMatch; XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 5), n); if b.exists { b.tap() } else { all.firstMatch.tap() } }      // the page has a button of the same name
 
     func testOneSignInAndOneSetOfMarks() {
         enter(); tab("Schoology"); XCTAssertFalse(app.webViews.textFields["Username"].waitForExistence(timeout: 4), "nobody is asked to sign in again")

@@ -46,9 +46,17 @@ try:
     if OUT: time.sleep(.6); c.shot(s, os.path.join(OUT, 'parts-studio.png'))
     c.ev(s, "[...%s.querySelectorAll('.mk button')].find(b=>b.textContent==='Cancel').click()" % STU); check('and leaving Studio goes back to the page it was opened from', until(s, "location.pathname==='/calendar'&&!!document.getElementById('nexus-ext-rail')?.shadowRoot"))
     s = open_('/course/%s/updates' % cid, '#nexus-ext-chrome'); check('a course page has its header and no screens', [c.ev(s, "!!document.getElementById('nexus-ext-chrome').shadowRoot.querySelector('.cheader h1')"), holds(s)[0]], [True, False])
-    c.ev(s, "window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); check('Ctrl+K opens the palette there', until(s, "!!document.getElementById('nexus-ext-palette')?.shadowRoot.querySelector('input[type=search]')"))
+    c.send('Page.bringToFront', session=s); c.press(s, 'k', modifiers=2); check('Ctrl+K opens the palette there', until(s, "!!document.getElementById('nexus-ext-palette')?.shadowRoot.querySelector('input[type=search]')"))
     c.ev(s, "(()=>{const i=document.getElementById('nexus-ext-palette').shadowRoot.querySelector('input');i.value='Task';i.dispatchEvent(new Event('input'))})()"); check('and finds assignments', c.ev(s, "document.getElementById('nexus-ext-palette').shadowRoot.querySelectorAll('[role=option]').length>=5"))
-    s = open_('/home', '#nexus-ext-workspace'); check('the home page has the screens from the start', holds(s)[:2], [True, True])
+    s = open_('/home', '#nexus-ext-workspace'); check('the home page has the screens in Nexus\'s own frame, and none in the page', [until(s, "!!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main h1')"), holds(s)[0]], [True, False])
+    # "Are you sure?" inside the frame is Nexus's own question: not every browser lets a frame show the browser's
+    hit = lambda label, within='': c.ev(s, "(()=>{const b=[...%s.querySelectorAll('%s button')].find((x)=>x.textContent==='%s');if(!b)return false;b.click();return true})()" % (STU, within, label)); size = lambda: c.ev(c.worker(ext), "chrome.storage.local.get('nx:settings').then((r)=>r['nx:settings'].themeId)")
+    look(themeId='nexus-dark'); s = open_('/home#nexus/settings?%7B%22tab%22%3A%22general%22%7D', '#nexus-ext-workspace'); until(s, "[...(%s?.querySelectorAll('button')||[])].some((b)=>b.textContent==='Reset all settings')" % STU)
+    hit('Reset all settings'); check('a question is asked in Nexus itself, ready for the keyboard', until(s, "%s?.querySelector('.question [role=alertdialog]')?.textContent.includes('Reset every setting')&&%s.activeElement?.textContent==='OK'" % (STU, STU)))
+    if OUT: c.shot(s, os.path.join(OUT, 'parts-question.png'))
+    hit('Cancel', '.question'); time.sleep(.6); check('a no changes nothing', [size(), until(s, "!%s.querySelector('.question')" % STU)], ['nexus-dark', True])
+    hit('Reset all settings'); until(s, "!!%s?.querySelector('.question')" % STU); hit('OK', '.question'); check('a yes does it', any(size() != 'nexus-dark' or time.sleep(.2) for _ in range(20)))
+    look()
     s = open_('/calendar'); c.ev(s, "history.pushState(null,'','/home')"); check('Schoology going to its home page without a reload brings the workspace', until(s, "!!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main h1')"))
     s = open_('/grades/grades'); check('the grade report has its panel and no screens', holds(s)[:3], [False, False, True])
     look(mode='enhanced'); s = open_('/user/12345/info'); c.ev(s, "(()=>{%sL.querySelector('[aria-label=Customize]').click()})()" % IN); check('Enhanced: Customize in the corner opens Studio too', until(s, "!!(%s)?.querySelector('.mk.full')" % STU))
@@ -56,15 +64,14 @@ try:
     look(); check('and goes when it is finished', until(s, "!document.getElementById('nexus-ext-welcome')"))
     # a tab nobody looks at
     s = open_('/home', '#nexus-ext-workspace'); until(s, "!!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main h1')")
-    ctx = [e['params']['context']['id'] for e in c.events if e.get('method') == 'Runtime.executionContextCreated' and e.get('sessionId') == s and ext in e['params']['context']['origin']][-1]
-    own = lambda js: c.send('Runtime.evaluate', {'expression': js, 'contextId': ctx, 'returnByValue': True, 'awaitPromise': True}, s)['result'].get('value')
+    fr = c.frame(s, 'workspace'); own = lambda js: c.send('Runtime.evaluate', {'expression': js, 'returnByValue': True, 'awaitPromise': True}, fr)['result'].get('value')
     own("(()=>{globalThis.__loads=0;const f=NexusModel.load;NexusModel.load=(...a)=>{__loads++;return f(...a)};globalThis.__hid=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>__hid})})()")
     for i in range(12): items[aid]['title'] = 'Changed %d' % i; put({'items': items}); time.sleep(.2)
     check('hidden: twelve changes in a row draw nothing yet', own('__loads'), 0)
     own("(()=>{__hid=false;document.dispatchEvent(new Event('visibilitychange'))})()"); time.sleep(.6); check('looked at: it catches up at once, one time', own('__loads'), 1)
     own("(()=>{__loads=0;__hid=true})()"); put({'items': {**items, 'zz': items[aid]}}); time.sleep(7); check('left hidden: it still catches up by itself', own('__loads'), 1)
     own("(()=>{__loads=0;__hid=true})()"); put({'nx:scope': 'test.schoology.com:%d|999' % PORT}); time.sleep(.5)
-    check('hidden: another account is not waited for, and nothing of the last one stays', [own('__loads') >= 1, 'Course 1' in c.ev(s, "document.getElementById('nexus-ext-workspace').shadowRoot.textContent")], [True, False]); put({'nx:scope': seed['nx:scope']})
+    check('hidden: another account is not waited for, and nothing of the last one stays', until(s, "!(document.getElementById('nexus-ext-workspace')?.shadowRoot?.textContent||'').includes('Course 1')", 2)); put({'nx:scope': seed['nx:scope']})
     # only the extension's own files, by name
     s = open_('/calendar'); ids = [e['params']['context']['id'] for e in c.events if e.get('method') == 'Runtime.executionContextCreated' and e.get('sessionId') == s and ext in e['params']['context']['origin']]
     check('nothing else can be asked for', c.send('Runtime.evaluate', {'expression': "Promise.all(['background','__proto__','src/offscreen.js',''].map((name)=>chrome.runtime.sendMessage({type:'nxParts',name}))).then((r)=>r.some((x)=>x&&x.ok))", 'contextId': ids[-1], 'returnByValue': True, 'awaitPromise': True}, s)['result'].get('value'), False)

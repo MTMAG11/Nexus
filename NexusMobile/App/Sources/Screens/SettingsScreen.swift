@@ -213,7 +213,7 @@ struct SyncScreen: View {
     @ViewBuilder private var grades: some View { Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off erases them from your other devices.") } }
     private var door: AccountDoor {
         var d = AccountDoor(account: model.nexusAccount, name: UIDevice.current.model, kind: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", status: model.sync.problem ?? (model.sync.isRunning ? "Syncing…" : model.sync.last.map { "Up to date, \($0.formatted(.relative(presentation: .named)))." } ?? "Getting ready…"), isTrouble: model.sync.problem != nil, other: model.sync.isOn ? model.sync.folderName : nil, first: nil,
-                            enter: { try await model.enter($0) }, leave: { await model.stopSync() }, now: { await model.syncDevices() })
+                            enter: { try await model.enter($0) }, leave: { await model.stopSync() }, now: { await model.syncDevices() }, newKeys: { try await model.newKeys($0) })
         if Scanner.isThere { d.scanner = { found in AnyView(Scanner(found: found)) } }; return d
     }
     private func choose() { if let u = Launch.value("folder") { start(URL(fileURLWithPath: u, isDirectory: true)) } else { picking = true } }
@@ -238,7 +238,7 @@ struct ServerSheet: View {
                     TextField("Address of the folder", text: $address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("server-address")
                     TextField("Name", text: $user).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("server-user")
                     SecureField("Password", text: $password).textContentType(.password).accessibilityIdentifier("server-password")
-                } footer: { Text("WebDAV: Nextcloud, a NAS or a computer at home. It only ever holds sealed files.") }
+                } footer: { Text(address.lowercased().hasPrefix("http://") ? "Over http:// anyone on the same Wi-Fi could see this password. Use one made only for this, or https://." : "WebDAV: Nextcloud, a NAS or a computer at home. It only ever holds sealed files.") }
                 if let problem { Section { Text(problem).foregroundStyle(look.danger).accessibilityIdentifier("server-problem") } }
             }
             .formScreen(look).navigationTitle("My server").navigationBarTitleDisplayMode(.inline)

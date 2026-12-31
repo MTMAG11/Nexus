@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, time, tempfile, base64, select, shutil, atexit, signal
+import json, os, re, subprocess, sys, time, tempfile, base64, select, shutil, atexit, signal
 # Everything a script writes to a temporary place goes into one folder of its own, which is removed however the script ends: done, failed, cut off
 # or out of time. After a hard kill the next script (or scripts/storage.sh) removes it. Left alone, such profiles once came to 47 GB.
 def _alive(pid):
@@ -37,7 +37,7 @@ class CDP:
         if deadline and hasattr(signal, 'SIGALRM'):
             def late(*_): print('TIMEOUT: test run exceeded %d s' % deadline, flush=True); self._kill(); leave(); os._exit(124)
             signal.signal(signal.SIGALRM, late); signal.alarm(deadline)
-        self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []
+        self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []; self.watched = set(); self.worlds = set()
     def send(self, method, params=None, session=None, timeout=30):
         r = self._send(method, params, session, timeout)
         if method == 'Extensions.loadUnpacked': self._awake(r['id'])
@@ -84,8 +84,43 @@ class CDP:
         return json.loads(line)
     def attach(self, target_id):
         return self.send('Target.attachToTarget', {'targetId': target_id, 'flatten': True})['sessionId']
-    def ev(self, session, expr, await_=True):
-        r = self.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': await_, 'returnByValue': True}, session)
+    # The workspace, search, notes and the welcome are frames of the extension's own and everything else of Nexus sits in closed roots, so a page's script sees
+    # none of it. The tests look from where the extension does: `document.getElementById('nexus-ext-…').shadowRoot` is answered in the frame, or in the
+    # extension's own world on the page. ev(..., raw=True) stays in the page's world, as a page's script would.
+    FRAMED = r"document\.getElementById\('nexus-ext-(workspace|palette|welcome)'\)\??\.shadowRoot"
+    CLOSED = r"document\.getElementById\('(nexus-ext-(?:rail|launcher|chrome|pill|clash))'\)\??\.shadowRoot"
+    def frame(self, session, kind):
+        if session not in self.watched:
+            self.watched.add(session); self.send('Target.setAutoAttach', {'autoAttach': True, 'waitForDebuggerOnStart': False, 'flatten': True}, session)
+        self.send('Runtime.evaluate', {'expression': '1'}, session)      # what happened since is only heard while asking
+        gone = {e['params']['sessionId'] for e in self.events if e.get('method') == 'Target.detachedFromTarget'}
+        for e in reversed(self.events):
+            if e.get('method') != 'Target.attachedToTarget' or e.get('sessionId') != session or e['params']['targetInfo']['type'] != 'iframe': continue
+            sid = e['params']['sessionId']
+            if sid in gone: continue
+            try: r = self._send('Runtime.evaluate', {'expression': "(document.getElementById('nexus-frame')||{}).className", 'returnByValue': True}, sid, 5)
+            except (RuntimeError, TimeoutError): continue
+            if ('frame-' + kind) in str(r.get('result', {}).get('value')): return sid
+        return None
+    def world(self, session):
+        if session not in self.worlds: self.worlds.add(session); self.send('Runtime.enable', session=session)
+        self.send('Runtime.evaluate', {'expression': '1'}, session); found = None
+        for e in self.events:
+            if e.get('sessionId') != session: continue
+            if e.get('method') == 'Runtime.executionContextsCleared': found = None
+            if e.get('method') == 'Runtime.executionContextCreated' and e['params']['context']['origin'].startswith('chrome-extension://') and e['params']['context'].get('auxData', {}).get('type') == 'isolated': found = e['params']['context']['id']
+        return found
+    def press(self, session, key, code=0, modifiers=0):      # a key as a student presses it: a page's script cannot make one
+        for t in ('keyDown', 'keyUp'): self.send('Input.dispatchKeyEvent', {'type': t, 'key': key, 'code': 'Key' + key.upper() if len(key) == 1 else key, 'windowsVirtualKeyCode': code or ord(key.upper()[0]), 'modifiers': modifiers}, session)
+    def ev(self, session, expr, await_=True, raw=False):
+        where = {}
+        if not raw and (m := re.search(self.FRAMED, expr)):
+            if re.search(self.CLOSED, expr): raise RuntimeError('one question about a frame and the page: ask twice')
+            sid = self.frame(session, m.group(1)); expr = re.sub('(%s)(\\??\\.)textContent' % self.FRAMED, r'\1\3body.textContent', expr) if sid else expr      # a document has no words of its own, its body does
+            expr = re.sub(self.FRAMED, 'document' if sid else 'undefined', expr); session = sid or session
+        elif not raw and re.search(self.CLOSED, expr):
+            ctx = self.world(session); expr = re.sub(self.CLOSED, lambda m: "(document.getElementById('%s')?globalThis.__nexusRoots?.['%s']:null)" % (m.group(1), m.group(1)), expr); where = {'contextId': ctx} if ctx else {}
+        r = self.send('Runtime.evaluate', {'expression': expr, 'awaitPromise': await_, 'returnByValue': True, **where}, session)
         if 'exceptionDetails' in r: raise RuntimeError(json.dumps(r['exceptionDetails'])[:400])
         return r['result'].get('value')
     def shot(self, session, path):

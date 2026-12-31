@@ -20,6 +20,28 @@ final class NexusAccountTests: XCTestCase {
         XCTAssertNotNil(A.Link("Copy this:\n" + v.linkText.prefix(60) + "\n " + v.linkText.dropFirst(60))); for bad in ["", "NEXUS-LINK:1", String(v.linkText.dropLast(30)), v.linkText.replacingOccurrences(of: ":1:", with: ":2:")] { XCTAssertNil(A.Link(bad), bad) }
         XCTAssertTrue(String(decoding: try XCTUnwrap(A.unwrap(master, v.vault, "vault")), as: UTF8.self).contains("4242"))
     }
+    /// Also `NEXUS_SERVICE=…`: what a device that was only let in may not do by itself, its own key that changes, and new keys after one was lost.
+    @MainActor func testWhatALostDeviceCannotDo() async throws {
+        guard let s = NexusService(ProcessInfo.processInfo.environment["NEXUS_SERVICE"]) else { throw XCTSkip("no service here") }
+        let (a, code) = try await A.make(at: s, name: "Mac", kind: "mac"), lost = try await A.join(try await a.linkCode().text, at: s.base, name: "iPhone", kind: "phone"); try await a.schools(adding: me)
+        for what in [{ _ = try await lost.linkCode() }, { _ = try await lost.newRecoveryCode() }, { try await lost.remove(a.device) }, { try await lost.erase() }] as [() async throws -> Void] { do { try await what(); XCTFail("allowed") } catch { XCTAssertTrue(A.needsCode(error), "\(error)") } }
+        do { try await lost.prove(PairingKey().text); XCTFail("any code") } catch { XCTAssertFalse(A.needsCode(error)) }
+        XCTAssertFalse(a.isDue()); XCTAssertTrue(a.isDue(now: Date().addingTimeInterval(8 * 86400)))
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(a.kept.utf8)) as? [String: Any]); old["turned"] = nil; let due = try XCTUnwrap(A(kept: String(decoding: JSONSerialization.data(withJSONObject: old), as: UTF8.self))); XCTAssertTrue(due.isDue())
+        let t = try await due.tended(); XCTAssertNotEqual(t.token, a.token); XCTAssertFalse(t.isDue()); _ = try await a.members(); _ = try await t.members()
+        // The answer got lost: what was kept before asking finds out by itself which keys count.
+        let was = try t.place(for: me); try await was.server.transport().write("mac.nexus-sync", Data("sealed".utf8)); var before: A?; do { _ = try await t.newKeys(PairingKey().text) { before = $0 }; XCTFail("any code") } catch {}
+        let undone = try await XCTUnwrap(before).tended(); XCTAssertEqual(undone.master, t.master)
+        let n = try await undone.newKeys(code) { before = $0 }, found = try await XCTUnwrap(before).tended(); XCTAssertEqual(found.master, n.master); XCTAssertNotEqual(n.master, t.master); XCTAssertFalse(found.isDue())
+        do { _ = try await lost.members(); XCTFail("still in") } catch let e as NexusService.Refused { XCTAssertEqual(e.code, "signed-out") }; let now = try n.place(for: me); XCTAssertNotEqual(now.key, was.key); let left = try await now.server.transport().names(); XCTAssertEqual(left, [])
+        let again = try await A.recover(code, at: s, name: "iPad", kind: "ipad"); XCTAssertEqual(again.master, n.master); try await again.erase()
+    }
+    func testACodeForAnotherServiceIsRefused() async { let v = try? vectors(); do { _ = try await A.join(v?.linkText ?? "", at: "https://another.example", name: "x", kind: "mac"); XCTFail("taken") } catch { XCTAssertTrue("\((error as? StoreError)?.message ?? "")".contains("another service")) } }
+    func testWhatLooksLikeASecretIsTakenOut() throws {
+        struct C: Decodable { var `in`: String, out: String }; struct F: Decodable { var cases: [C] }
+        let d = try Data(contentsOf: URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().appendingPathComponent("../../../Contracts/scrub-vectors.json").standardizedFileURL); let all = try (try? JSONDecoder().decode(F.self, from: d))?.cases ?? JSONDecoder().decode([C].self, from: d); XCTAssertGreaterThan(all.count, 25)
+        for c in all { XCTAssertEqual(Scrub.clean(c.in), c.out); XCTAssertEqual(Scrub.clean(c.out), c.out) }
+    }
     func testOnlySafeAddresses() { for (t, ok) in [("https://a.example/~k/", true), ("http://localhost:8787", true), ("http://a.example", false), ("https://a.example/?x=1", false), ("https://me@a.example", false), ("file:///x", false), ("", false)] { XCTAssertEqual(NexusService.usable(t) != nil, ok, t) } }
     func testToTheExchangeItIsAServer() throws {
         let a = A(base: "https://a.example/~k", id: String(repeating: "a", count: 32), device: "0123456789ab", token: "nx1.\(String(repeating: "a", count: 32)).0123456789ab.\(String(repeating: "s", count: 43))", master: Data(repeating: 7, count: 32)), p = try a.place(for: me)
@@ -29,7 +51,7 @@ final class NexusAccountTests: XCTestCase {
     @MainActor func testThroughTheService() async throws {
         guard let s = NexusService(ProcessInfo.processInfo.environment["NEXUS_SERVICE"]) else { throw XCTSkip("no service here") }
         let (a, code) = try await A.make(at: s, name: "Mac", kind: "mac"); let found = try await a.schools(adding: me); XCTAssertEqual(found, [me])
-        let link = try await a.linkCode().text, b = try await A.join(link, name: "iPhone", kind: "phone"); do { _ = try await A.join(link, name: "Other", kind: "phone"); XCTFail("twice") } catch {}
+        let link = try await a.linkCode().text, b = try await A.join(link, at: s.base, name: "iPhone", kind: "phone"); do { _ = try await A.join(link, at: s.base, name: "Other", kind: "phone"); XCTFail("twice") } catch {}
         let t = try a.place(for: me), u = try b.place(for: me); XCTAssertEqual(t.key, u.key); try await t.server.check(); try await t.server.transport().write("mac.nexus-sync", Data("sealed".utf8)); let got = try await u.server.transport().read("mac.nexus-sync"); XCTAssertEqual(got, Data("sealed".utf8)); let g = try await u.server.transport().glance(except: "x"); XCTAssertNotNil(g)
         let two = try await a.members(); XCTAssertEqual(two.devices.map(\.name).sorted(), ["Mac", "iPhone"]); let c = try await A.recover(code, at: s, name: "iPad", kind: "tablet"); let there = try await c.schools(); XCTAssertEqual(there, [me])
         try await a.remove(b.device); do { _ = try await u.server.transport().names(); XCTFail("still in") } catch {}

@@ -1,5 +1,7 @@
 # Security and privacy notes (Nexus Extension)
 
+**The rules in force and who may do what: [docs/security.md](../../docs/security.md) (2026-12-31).** Sections below that name a version tell how it was in that version; where they differ from that page, that page is right.
+
 ## Permissions
 Required: `storage`, `alarms` (optional automatic refresh), `offscreen` (hidden page for background reading), host access only to `https://*.schoology.com/*`. Optional, each requested only when the student turns the matching feature on, from an extension page: `notifications` (grade notifications) and `nativeMessaging` (the Nexus Desk link). No `tabs`, `history`, `cookies`, `webRequest`, `scripting`, `declarativeNetRequest`; no `web_accessible_resources`; no remote code. Since V1.3.0 a content security policy limits the extension pages' own requests to the extension and `*.schoology.com`.
 
@@ -22,7 +24,7 @@ Schoology page text is treated as data: DOM is built with `textContent`/text nod
 Import/export format `nexus-theme` v1 contains only validated colours (#rgb/#rrggbb), a font from a fixed list, density, radius, text size and background opacity/blur. Colours are applied as CSS custom properties; no CSS text from a file is ever used. Imported themes always get a new id. Background pictures stay local (resized, ≤ ~1 MB) and are excluded from exports.
 
 ## Honest limits
-Account separation depends on reading the signed-in user's id from Schoology's page header; without it nothing personal is shown or saved. Dark mode on the original page uses a colour-inversion approximation. No security audit by a third party has been done.
+Account separation depends on reading the signed-in user's id from Schoology's page header; without it nothing personal is shown or saved. Dark mode on the original page uses a colour-inversion approximation. An audit the owner had made was checked point by point on 2026-12-31 and its points were worked through; nobody outside has looked at the result yet.
 
 ## V1.0.1: account isolation and rendering
 

@@ -25,9 +25,9 @@ if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms', 'scripti
     sys.exit("the extension asks for more than it needs")
 if m.get('optional_host_permissions'):
     sys.exit("no extra host access is expected")
-# Only the packaged pixel-art pictures, and only to Schoology pages, where course cards show them.
-if m.get('web_accessible_resources') != [{'resources': ['src/media/pixel/*', 'src/media/art/*', 'src/media/type/*'], 'matches': ['https://*.schoology.com/*']}]:
-    sys.exit("web-accessible resources must be exactly the packaged pictures, for Schoology only")
+# Only the packaged pictures and the one frame that shows nothing without a ticket (src/guard.js), and only to Schoology pages.
+if m.get('web_accessible_resources') != [{'resources': ['src/media/pixel/*', 'src/media/art/*', 'src/media/type/*'], 'matches': ['https://*.schoology.com/*']}, {'resources': ['src/app/frame.html'], 'matches': ['https://*.schoology.com/*']}]:
+    sys.exit("web-accessible resources must be exactly the packaged pictures and the frame, for Schoology only")
 if any(not f.endswith(('.gif', '.png')) for f in os.listdir('src/media/pixel')):
     sys.exit("src/media/pixel is web-accessible and may hold pictures only")
 if any(not f.endswith('.avif') for f in os.listdir('src/media/art')):
@@ -62,9 +62,13 @@ for f in files:
     if not os.path.exists(f): sys.exit("content script missing: " + f)
 if len(files) != len(set(files)): sys.exit('a content script is loaded twice')
 # whatever puts files into a page may only put the extension's own there
-if len(re.findall(r'executeScript\(', open('src/background.js').read())) != 1 or 'files: set.js' not in open('src/background.js').read(): sys.exit('only named files of the extension may be put into a page')
-# the dashboard on Schoology's page works out the defaults the app shows too (course pictures, colours, time zone)
-if 'src/ui/deskfacts.js' not in files: sys.exit("the dashboard on Schoology's page must load src/ui/deskfacts.js")
+if len(re.findall(r'executeScript\(', open('src/background.js').read())) != 1 or 'frameIds: [sender.frameId || 0] }, files });' not in open('src/background.js').read(): sys.exit('only named files of the extension may be put into a page')
+parts = re.search(r"const PARTS = \{(.*)\};", open('src/background.js').read()).group(1)
+for f in re.findall(r"'([^']+)'", parts):
+    if not os.path.exists(f): sys.exit('a part is missing: ' + f)
+# the screens are the extension's own frame, never scripts beside the page's; the dashboard there works out the defaults the app shows too
+if any(f.startswith(('src/ui/views-', 'src/ui/app-core')) for f in files): sys.exit('the screens belong in the frame, not in the page')
+if 'ui/deskfacts.js' not in open('src/app/frame.html').read(): sys.exit("the dashboard on Schoology's page must load src/ui/deskfacts.js")
 for root, _, names in os.walk('src'):
     for n in names:
         if not n.endswith('.html'): continue
@@ -86,5 +90,12 @@ grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core s
 if ! grep -q "const BASE = ''," src/core/service.js && grep -q 'const TERMS = 1;' src/core/util.js; then fail "a built-in service address needs new terms"; fi
 grep -rnE 'NexusService\.call|NexusAccount\.call|nxAccount.*PAGE|core/(account|sealed|devices)\.js' src/ui src/page src/app src/popup.js src/content.js manifest.json && fail "the account belongs to the background worker" 
 
+# The line between Nexus and the page (docs/security.md): no script on a page opens the extension's storage, no root is open to the page, no frame listens to
+# messages any window can send, and what proves the account is never beside the settings.
+grep -nE 'storage\.(local|session|sync|onChanged)' src/page/*.js src/content.js && fail "a script on the page may not use the extension's storage"
+grep -rnE "mode: *'open'" src --include='*.js' && fail "a shadow root the page can open"
+grep -rnE "postMessage\([^)]*'\*'|addEventListener\('message'" src --include='*.js' && fail "messages between windows are not used"
+grep -q "TRUSTED_CONTEXTS" src/guard.js || fail "the storage must be closed to scripts on pages"
+grep -nE 'area\.set\(\{ \[(ACCOUNT|FEEDBACK)\]' src/cloud.js && fail "keys and receipts belong in core/vault.js"
 [ $failed = 0 ] && echo "Extension static checks passed."
 exit $failed

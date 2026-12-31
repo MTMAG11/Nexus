@@ -15,7 +15,8 @@
     const stored = raw[K().scope] || 'local|unknown-user';
     let scope = stored, restricted = false, why = '';
     // The extension's own pages show an account only while it is confirmed.
-    if (!identity && (raw['nx:locked'] || (raw[K().scope] && !root.NexusScope.isVerified(raw[K().scope])))) { restricted = true; why = 'unconfirmed'; scope = null; }
+    // Signed out: nothing is shown anywhere, also not in a tab left open from before, until the school has named somebody again.
+    if (raw['nx:locked'] || (!identity && raw[K().scope] && !root.NexusScope.isVerified(raw[K().scope]))) { restricted = true; why = 'unconfirmed'; scope = null; }
     if (identity) {
       const who = root.NexusScope.resolve(raw['nx:idHosts'] || {}, identity.host, identity.userId);
       scope = who.scope;

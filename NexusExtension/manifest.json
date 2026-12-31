@@ -22,7 +22,8 @@
     "service_worker": "src/background.js"
   },
   "web_accessible_resources": [
-    { "resources": ["src/media/pixel/*", "src/media/art/*", "src/media/type/*"], "matches": ["https://*.schoology.com/*"] }
+    { "resources": ["src/media/pixel/*", "src/media/art/*", "src/media/type/*"], "matches": ["https://*.schoology.com/*"] },
+    { "resources": ["src/app/frame.html"], "matches": ["https://*.schoology.com/*"] }
   ],
   "content_scripts": [
     {
@@ -71,55 +72,6 @@
         "src/ui/model.js",
         "src/ui/picture.js",
         "src/page/recolor.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://*.schoology.com/",
-        "https://*.schoology.com/home*"
-      ],
-      "js": [
-        "src/ui/stage.js",
-        "src/ui/art-popup.js",
-        "src/ui/art-garden.js",
-        "src/ui/art-glass.js",
-        "src/ui/art-chart.js",
-        "src/ui/art-print.js",
-        "src/ui/art-valley.js",
-        "src/ui/art-marble.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://*.schoology.com/",
-        "https://*.schoology.com/home*"
-      ],
-      "js": [
-        "src/core/gpa.js",
-        "src/core/insights.js",
-        "src/core/progress.js",
-        "src/core/zone-table.js",
-        "src/core/zones.js",
-        "src/core/search.js",
-        "src/ui/views-home.js",
-        "src/ui/views-calendar.js",
-        "src/ui/views-schedule.js",
-        "src/ui/colorpicker.js",
-        "src/ui/views-cover.js",
-        "src/ui/views-dashboard.js",
-        "src/ui/deskfacts.js",
-        "src/ui/voice.js",
-        "src/ui/views-today.js",
-        "src/ui/views-tools.js",
-        "src/ui/views-grades.js",
-        "src/ui/views-settings.js",
-        "src/ui/views-library.js",
-        "src/ui/views-studio.js",
-        "src/core/service.js", "src/core/schoolplan.js", "src/core/gallery.js", "src/ui/views-parts.js", "src/ui/views-service.js",
-        "src/ui/views-progress.js", "src/ui/views-make.js",
-        "src/ui/app-core.js"
       ],
       "run_at": "document_idle"
     },

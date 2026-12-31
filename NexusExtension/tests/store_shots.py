@@ -28,7 +28,7 @@ try:
     shot('2-courses.png', V + 'theme=hanami&view=courses')
     shot('3-grades.png', V + 'theme=nexus-light&view=grades')
     shot('4-calendar.png', V + 'theme=nexus-dark&view=calendar&calview=week')
-    shot('5-themes.png', V + 'theme=neon-alley&view=settings', act="[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('button')].find((b)=>b.textContent.trim()==='Dark').click()")
+    shot('5-themes.png', V + 'theme=neon-alley&view=settings', act="[...globalThis.__nexusRoots['nexus-ext-workspace'].querySelectorAll('button')].find((b)=>b.textContent.trim()==='Dark').click()")
     # The tiles hold the icon, the name and the extension's own artwork: no Schoology name or mark, and little text, as the store asks.
     TILE = "document.body.innerHTML='';document.documentElement.style.background='#120a18';document.body.style.cssText='margin:0;height:100vh;overflow:hidden;background:url(/src/media/pixel/%s.png) center/cover;image-rendering:pixelated';const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:%dpx;background:rgba(10,8,24,.45);color:#fff;font:700 %dpx -apple-system,sans-serif;letter-spacing:-.02em';d.innerHTML='<img src=/icons/icon128.png width=%d height=%d>Nexus';document.body.append(d)"
     shot('tile-small.png', '/tests/blank.html', 440, 280, .6, TILE % ('aurora', 18, 60, 72, 72))

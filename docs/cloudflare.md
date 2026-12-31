@@ -22,8 +22,16 @@ Prepared 2026-12-30. **The service is built and tested on this computer (`Cloud/
 - **Production cannot start by accident:** no push deploys anything, `workers_dev` is off, there is no address, and without `PEPPER` and Turnstile's secret it refuses.
 - **The dashboard signs in with a passkey of its own,** so it needs neither Access nor a payment method. Access can still stand in front of it later.
 - **Pictures in feedback** lie in D1 (three of 1.5 MB at most), taken apart and rebuilt without place, camera or anything hidden. R2 is not needed for that.
-- **Limits:** 1,000 reports and 300 new accounts a day in all, fewer for one address; 60 MB, 64 files and 12 devices an account. When the free day is used up, requests fail and every Nexus goes on with what it has.
+- **Limits** (`Cloud/api/wrangler.jsonc`): 500 reports and 300 new accounts a day in all, 2,000 accounts in all, 20 GB moved a day, 1,200 requests a minute from one address; less on the development copy. 60 MB, 64 files and 12 devices an account. When the free day is used up, requests fail and every Nexus goes on with what it has.
 - **To begin on Cloudflare** (`wrangler login` needs the owner's click): `wrangler d1 create nexus-dev`, its number into the three files, `wrangler d1 migrations apply`, the secrets, then `wrangler deploy --env dev` for each. The setup word of the dashboard is used up by the first passkey.
+
+### Before the first copy
+1. Stay on the **free plan**: too much traffic then means that it stops answering until midnight UTC, never a bill. The limits above are ours and approximate; a refused request is still a request that Cloudflare counts.
+2. Two-step sign-in on the Cloudflare account.
+3. `PEPPER`, `DEV_KEY` and the dashboard's setup word are made new, long and random, and typed by the owner into `wrangler secret put`. None goes into a file.
+4. All switches stay off; one is turned on, tried with invented data, and the next follows.
+5. Access in front of the dashboard, once a payment method is there. It is safe without, since only a passkey opens it; two doors are better.
+6. On a paid plan first: a notice for spending, and a rate limit for the whole zone.
 
 ### Cost
 Today: nothing. Development: nothing. Public: what counts is requests, 100,000 a day free for all students together. Estimated, not measured on real students:

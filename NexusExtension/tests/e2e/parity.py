@@ -13,7 +13,7 @@ JS = r"""(async (view, params) => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), names = new Set();
   window.confirm = () => false; window.alert = () => {}; window.prompt = () => null; window.open = () => null; globalThis.__nexusNavigate = () => {}; HTMLInputElement.prototype.showPicker = () => {};
   document.addEventListener('click', (e) => { const a = e.composedPath().find((x) => x.tagName === 'A'); if (a) e.preventDefault(); if (e.composedPath()[0].type === 'file') e.preventDefault(); }, true);
-  const roots = () => ['nexus-ext-workspace', 'nexus-ext-rail'].map((i) => document.getElementById(i)).filter(Boolean).map((x) => x.shadowRoot);
+  const roots = () => ['nexus-ext-workspace', 'nexus-ext-rail'].map((i) => (globalThis.__nexusRoots && document.getElementById(i) ? __nexusRoots[i] : document.getElementById(i)?.shadowRoot)).filter(Boolean);
   const root = () => roots()[0], clean = (s) => (s || '').replace(/\s+/g, ' ').replace(/\d+/g, '#').trim().slice(0, 70);
   const nameOf = (e) => clean(e.getAttribute('aria-label') || (e.labels && [...e.labels].map((l) => l.textContent).join(' ')) || (e.tagName === 'SELECT' ? '' : e.textContent) || e.title || e.placeholder || e.type);
   const SEL = 'button,a[href],input,select,textarea,summary,[role=button]';
@@ -43,7 +43,7 @@ def listing(folder, out, views):
         for _ in range(80):
             time.sleep(.1)
             try:
-                if c.ev(s, "location.search.endsWith('n=%d') && !!document.getElementById('nexus-ext-workspace')?.shadowRoot.querySelector('main button')" % n): break
+                if c.ev(s, "location.search.endsWith('n=%d') && !!(globalThis.__nexusRoots?.['nexus-ext-workspace']||document.getElementById('nexus-ext-workspace')?.shadowRoot)?.querySelector('main button')" % n): break
             except RuntimeError: pass
         r = c.send('Runtime.evaluate', {'expression': JS + '(%s,%s)' % (json.dumps(view), json.dumps(params)), 'awaitPromise': True, 'returnByValue': True}, s, timeout=300)
         name = view + ('/' + str(params.get('tab') or ('make' if params.get('make') else '')) if params.get('tab') or params.get('make') else '')

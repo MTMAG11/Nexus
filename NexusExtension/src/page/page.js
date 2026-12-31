@@ -9,6 +9,8 @@
 //    content is hidden only after the workspace has drawn, only with one reversible attribute, and is restored by one
 //    function that every "Show original Schoology" control uses.
 //  - It does no network requests of its own and never reads more than the page already shows.
+//  - The page is not trusted. What is private (the workspace, notes, search, the welcome) is drawn in frames of the extension's own (src/app/frame.js),
+//    which a page's scripts can neither read nor press, and this script cannot open the extension's storage: it asks the worker (src/guard.js).
 (() => {
   'use strict';
   if (globalThis.__nexusExtensionPage) return;
@@ -30,6 +32,16 @@
   const identity = () => ({ host: globalThis.__nexusTestHost || location.host, userId: NexusScope.detectUser(document) });   // the override exists only so tests can stand in for a school
   /** Every request that changes data says which account THIS tab shows, so a slow request cannot land in another account. */
   const send = (message) => sendRaw(message.type === 'nxOp' ? { ...message, userId: identity().userId } : message);
+  const alive = () => { try { return !!chrome.runtime.id; } catch (_) { return false; } };
+  /** Something that may be asked twice. An answer can be lost while the worker starts, and one that never comes must not leave the page waiting for good. */
+  async function askFor(message) {
+    for (const wait of [250, 1000, 3000, 0]) {
+      let late; const r = await Promise.race([sendRaw(message()), new Promise((done) => { late = setTimeout(done, 8000); })]); clearTimeout(late);
+      if (r && r.ok) return r; if (!wait || !alive()) return null; await new Promise((go) => setTimeout(go, wait));
+    }
+  }
+  /** What is kept, as far as this page may know it. An answer that does not come is not an empty answer. */
+  const area = { async get(keys) { const r = await askFor(() => ({ type: 'nxRead', keys: [].concat(keys), userId: identity().userId })); if (!r) throw Object.assign(new Error('Nexus did not answer.'), { quiet: alive() }); return r.values; } };
 
   const ctl = { settings: S.sanitize(undefined), parts: new Map(), href: '', recorded: '', busy: false, again: false, failed: false, sheet: null, life: U.life() };
   globalThis.__nexusController = ctl;     // read by the tests
@@ -79,7 +91,7 @@
   const keep = (v) => { try { if (v) sessionStorage.setItem(BACK, JSON.stringify(v)); else sessionStorage.removeItem(BACK); } catch (_) { /* private mode: Studio then ends on Home */ } };
   const kept = () => { try { const v = JSON.parse(sessionStorage.getItem(BACK)); return v && typeof v.url === 'string' && /^\/(?!\/)/.test(v.url) ? v : null; } catch (_) { return null; } };
   function openStudio() {
-    const space = ctl.parts.get('workspace'); if (space) return space.app.customize();
+    const space = ctl.parts.get('workspace'); if (space) return space.customize();
     keep({ url: here(), y: window.scrollY, original: originalShown() }); openNexus('home', { make: 1 });
   }
   /** For Studio: how to go back to the page that asked for it, if one of Schoology's did. */
@@ -90,10 +102,9 @@
   function arrive() { const v = kept(); if (!v || !v.arrive) return; keep(null); if (v.url === here()) { const go = () => window.scrollTo(0, Number(v.y) || 0); go(); if (document.readyState !== 'complete') window.addEventListener('load', go, { once: true }); } }
 
   // ---- what is not on every page
-  // The manifest puts the workspace's screens on Schoology's home page and the what-if panel on the grade report. Anywhere else they are fetched from
-  // the extension itself the first time something needs them, so that an ordinary page does not carry them.
-  const HERE = { art: () => !!globalThis.NexusStage && Object.keys(NexusLive.SETS).every((set) => NexusStage.sets[set]), screens: () => !!globalThis.NexusApp, report: () => !!globalThis.NexusWhatIfPage };
-  const NEEDS = { workspace: 'screens', onboarding: 'screens', whatif: 'report' };
+  // The living pictures and the what-if panel are fetched from the extension itself the first time something needs them, so that an ordinary page does not carry them.
+  const HERE = { art: () => !!globalThis.NexusStage && Object.keys(NexusLive.SETS).every((set) => NexusStage.sets[set]), report: () => !!globalThis.NexusWhatIfPage };
+  const NEEDS = { whatif: 'report' };
   const coming = new Map();
   function load(name) {
     if (HERE[name]()) return Promise.resolve(true);
@@ -101,13 +112,44 @@
     return coming.get(name);
   }
 
+  // ---- the extension's own frames
+  // The frame gets a ticket that works once; when it is in, it opens a line to this script that Chrome gives to nothing else on the page.
+  const frames = new Map();
+  function framed(kind, { title, css, start, on }) {
+    if (globalThis.__nexusFrame) return globalThis.__nexusFrame(kind, { title, css, start, on, who: identity() });      // tests draw it without Chrome's own frame
+    const el = document.createElement('iframe'); el.title = title; el.allow = 'clipboard-write';
+    el.setAttribute('style', 'border:0;display:block;width:100%;background:transparent;color-scheme:light;' + css);
+    const f = { el, line: null, of: null, dead: false, tries: 0, post(m) { if (f.line) try { f.line.postMessage(m); } catch (_) { /* it is going */ } },
+      async open() {
+        if (f.dead) return; if (f.id) frames.delete(f.id); if (f.line) { const was = f.line; f.line = null; try { was.disconnect(); } catch (_) { /* gone */ } }
+        const turn = f.turn = (f.turn || 0) + 1; let who; const r = await askFor(() => ({ type: 'nxFrameOpen', kind, userId: (who = identity()).userId })); if (f.dead || f.turn !== turn || !r) return;
+        f.id = r.id; f.of = who.userId; f.up = false; frames.set(r.id, f); el.src = `${chrome.runtime.getURL('src/app/frame.html')}?${++f.tries}#${r.id}`;
+        setTimeout(() => { if (!f.dead && !f.up && f.id === r.id && f.tries < 6) f.open(); }, 2500 * f.tries);      // cut off before it could say it was there: its ticket is spent, so it needs another
+      },
+      /** The page shows somebody else now, or says only now who it is: what was open belonged to another. */
+      check() { if (f.of !== null || f.tries) if (identity().userId !== f.of && f.tries < 30) f.open(); },
+      destroy() { f.dead = true; frames.delete(f.id); if (f.line) try { f.line.disconnect(); } catch (_) { /* gone */ } el.remove(); }, start, on };
+    f.open();
+    return f;
+  }
+  function onLine(line) {
+    const f = /^nexus-frame:/.test(line.name) && line.sender && line.sender.id === chrome.runtime.id && frames.get(line.name.slice(12)); if (!f || f.line) { try { line.disconnect(); } catch (_) { /* gone */ } return; }
+    f.line = line;
+    line.onMessage.addListener((m) => { if (f.line !== line || !m) return; f.up = true; if (Object.hasOwn(f.on, m.type)) f.on[m.type](m); });
+    line.onDisconnect.addListener(() => { if (f.line !== line) return; f.line = null; if (!f.dead && f.tries < 6) setTimeout(() => f.open(), 400); });      // moved about in the page, a frame starts again
+    f.post({ ...f.start(), app: document.documentElement.hasAttribute('data-nexus-app'), type: 'start' });
+  }
+  if (chrome.runtime.onConnect) { chrome.runtime.onConnect.addListener(onLine); ctl.life.add(() => { try { chrome.runtime.onConnect.removeListener(onLine); } catch (_) { /* gone */ } }); }
+
+  /** Our own roots, for the other scripts of this extension on the page. They live in the extension's world, which the page cannot see into. */
+  const roots = globalThis.__nexusRoots = {};
   /** A shadow-DOM host for our own interface, so Schoology's CSS can't reach in and ours can't leak out. */
   function shadowHost(id, style) {
     document.getElementById(id)?.remove();
     const host = document.createElement('div');
     host.id = id;
     host.setAttribute('style', 'all:initial;' + style);
-    const shadow = host.attachShadow({ mode: 'open' });
+    const shadow = host.attachShadow({ mode: 'closed' }); roots[id] = shadow;
     const inner = document.createElement('div');
     shadow.append(inner);
     NexusStyles.install(shadow);
@@ -146,6 +188,7 @@ html:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="f
 html[data-nexus-rail="top"] body{margin-top:56px!important}
 html[data-nexus-over="studio"] #nexus-ext-rail{display:none!important}
 html[data-nexus-over="dialog"] #nexus-ext-rail{z-index:-1!important}
+html[data-nexus-space]{overflow:hidden!important}
 [${HIDDEN}]{display:none!important}
 /* Schoology's bar is the top edge of the same frame as the side bar: one color, the theme's type, the same touch under the pointer, and a page with a rounded corner set into it. */
 html[data-nexus-bar] #header :is(a,button)[data-nx-barink]{font-family:var(--nx-font)!important;border-radius:min(var(--nx-radius),12px);transition:background-color .15s,opacity .15s}
@@ -247,12 +290,10 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   }
 
   // ---- launcher button and panel
-  function noteBox(k, ctx, row) {
-    const { h, btn } = k;
-    const existing = ctx.data.notes[row.key];
-    const area = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 5000 });
-    area.value = existing ? existing.text : '';
-    return h('div', { class: 'stack' }, area, btn('Save note', () => send({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: area.value } })));
+  /** The private note of this assignment, in a frame: the page never holds its words. It takes the height it asks for. */
+  function noteFrame(line) {
+    const f = framed('note', { title: 'Private notes', css: 'height:' + (line ? 24 : 120) + 'px;', start: () => ({ line, assignment: assignmentId() }), on: { height: (m) => { const h = Number(m.height); if (h >= 0) f.el.style.height = Math.min(h, 600) + 'px'; } } });
+    return f;
   }
 
   /** The bookmark of the page you are on, if there is one; and the one press that adds or removes it. */
@@ -262,45 +303,46 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     return send({ type: 'nxOp', ...(saved ? { name: 'removeBookmark', args: { id: saved.id } } : { name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }) });
   }
 
-  /** What Nexus can do with the page you are on. `bar`: opened from the side bar, which has the places, Customize, Settings and Original already. */
-  function quickPanel(k, ctx, close, style, bar) {
-    const { h, btn, chip } = k, f = ctx.settings.features, aid = assignmentId(), row = aid ? ctx.rows.find((r) => r.id === aid) : null, saved = !!bookmarkHere(ctx), kind = pageKind();
-    const pinned = bar ? [] : ctx.courseViews.filter((c) => c.pinned && !c.hidden).slice(0, 6), small = (t) => h('div', { class: 'small muted' }, t);
-    return h('div', { class: 'stack pagepop' + (bar ? ' bar' : ''), style, role: 'dialog', 'aria-label': bar ? 'This page' : 'Nexus' },
-      h('div', { class: 'row between' }, h('b', {}, bar ? 'This page' : 'Nexus'), btn('Close', close, { kind: 'quiet' })),
-      h('div', { class: 'stack' },
+  /** What Nexus can do with the page you are on. `bar`: opened from the side bar, which has the places, Customize, Settings and Original already. It is drawn again in place, so that a note being written stays. */
+  function quickPanel(k, close, style, bar) {
+    const { h, btn, chip } = k, aid = assignmentId(), kind = pageKind(), small = (t) => h('div', { class: 'small muted' }, t), stack = () => h('div', { class: 'stack' });
+    const top = stack(), spot = h('div'), end = stack(), rest = stack(); let note = null;
+    const el = h('div', { class: 'stack pagepop' + (bar ? ' bar' : ''), style, role: 'dialog', 'aria-label': bar ? 'This page' : 'Nexus' }, h('div', { class: 'row between' }, h('b', {}, bar ? 'This page' : 'Nexus'), btn('Close', close, { kind: 'quiet' })), h('div', { class: 'stack' }, top, spot, end), rest);
+    return { el, destroy() { if (note) note.destroy(); el.remove(); }, draw(ctx) {
+      const f = ctx.settings.features, row = aid ? ctx.rows.find((r) => r.id === aid) : null, saved = !!bookmarkHere(ctx), pinned = bar ? [] : ctx.courseViews.filter((c) => c.pinned && !c.hidden).slice(0, 6);
+      U.setChildren(top,
         bar ? null : btn('Open Nexus', () => { close(); openNexus('home'); }, { kind: 'primary' }),
         !bar && f.search ? btn('Search  (Ctrl/⌘ K)', () => { close(); openPalette(); }) : null,
         f.bookmarks && kind !== 'home' ? btn(saved ? 'Bookmarked ✓ (remove)' : 'Bookmark this page', () => toggleBookmark(ctx)) : null,
         row && f.assignments ? btn(row.completedLocal ? 'Marked done ✓ (undo)' : 'Mark done', () => send({ type: 'nxOp', name: 'toggleComplete', args: { id: row.id, done: !row.completedLocal } }), { title: 'This does not submit anything to Schoology.' }) : null,
-        row && f.assignments ? k.star(row, (name, args) => send({ type: 'nxOp', name, args }), true) : null,
-        row && f.notes ? noteBox(k, ctx, row) : null,
+        row && f.assignments ? k.star(row, (name, args) => send({ type: 'nxOp', name, args }), true) : null);
+      spot.hidden = !(row && f.notes); if (!spot.hidden && !note) { note = noteFrame(false); spot.append(note.el); }
+      U.setChildren(end,
         f.grades ? btn(ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } }), { title: 'Everywhere in Nexus. They are still read and kept.' }) : null,
-        bar ? null : [btn('Customize', () => { close(); openStudio(); }), btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))]),
-      f.navigation && pinned.length ? h('div', {}, small('Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
-      f.navigation && ctx.data.recent.length ? h('div', {}, small('Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
-      h('div', {}, small('Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(S.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
-      bar ? null : h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })));
+        bar ? null : [btn('Customize', () => { close(); openStudio(); }), btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))]);
+      U.setChildren(rest,
+        f.navigation && pinned.length ? h('div', {}, small('Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
+        f.navigation && ctx.data.recent.length ? h('div', {}, small('Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
+        h('div', {}, small('Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(S.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
+        bar ? null : h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })));
+    } };
   }
 
   function launcherPart(ctx0) {
-    const { host, shadow, inner } = fixedHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
-    let ctx = ctx0, open = false;
-    const k = NexusKit.make(document); const { h, ico } = k;
+    const { host, inner } = fixedHost('nexus-ext-launcher', 'position:fixed;right:16px;bottom:16px;z-index:2147483000;');
+    let ctx = ctx0, quick = null;
+    const k = NexusKit.make(document); const { h, ico } = k, above = h('div'), row = h('div', { class: 'row', style: { 'justify-content': 'flex-end' } });
+    const toggle = (on) => { if (quick) { quick.destroy(); quick = null; } if (on) { quick = quickPanel(k, () => toggle(false), { 'margin-bottom': '8px' }); above.append(quick.el); } draw(); };
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const mark = NexusKit.mark(document, 14); mark.style.cssText = 'display:inline-block;vertical-align:-2px;margin-right:7px'; mark.lastChild.style.fill = 'currentColor';
-      U.setChildren(inner,
-        open ? quickPanel(k, ctx, () => { open = false; draw(); }, { 'margin-bottom': '8px' }) : null,
-        h('div', { class: 'row', style: { 'justify-content': 'flex-end' } },
-          ctx.settings.mode === 'enhanced' ? h('button', { type: 'button', class: 'btn', 'aria-label': 'Customize', title: 'Themes, colors, covers and layout', style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: openStudio } }, ico('brush', 18)) : null,
-          h('button', { type: 'button', class: 'btn primary', 'aria-label': 'Nexus menu', 'aria-expanded': String(open), style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: () => { open = !open; draw(); } } }, mark, 'Nexus')));
+      if (quick) quick.draw(ctx);
+      U.setChildren(row,
+        ctx.settings.mode === 'enhanced' ? h('button', { type: 'button', class: 'btn', 'aria-label': 'Customize', title: 'Themes, colors, covers and layout', style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: openStudio } }, ico('brush', 18)) : null,
+        h('button', { type: 'button', class: 'btn primary', 'aria-label': 'Nexus menu', 'aria-expanded': String(!!quick), style: { 'border-radius': '999px', 'box-shadow': '0 2px 10px rgba(0,0,0,.3)' }, on: { click: () => toggle(!quick) } }, mark, 'Nexus'));
     };
-    draw();
-    return {
-      update(next) { Object.assign(next, { doc: document }); ctx = next; if (!(shadow.activeElement && shadow.activeElement.tagName === 'TEXTAREA')) draw(); },
-      destroy() { host.remove(); },
-    };
+    U.setChildren(inner, above, row); draw();
+    return { update(next) { Object.assign(next, { doc: document }); ctx = next; draw(); }, destroy() { if (quick) quick.destroy(); host.remove(); } };
   }
 
   // ---- the workspace: Nexus views in the page flow
@@ -320,40 +362,43 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
 
   function workspacePart(ctx0) {
     const { host, shadow, inner } = shadowHost('nexus-ext-workspace', 'display:block;');
-    const header = nativeHeader();
+    const header = nativeHeader(), html = document.documentElement;
     if (header && header.parentElement) header.after(host); else document.body.prepend(host);
-    ensureSheet();
-    let drawn = false, dead = false;
-    const life = U.life();
-    const start = route();
-    const app = NexusApp.mount({
-      doc: document, host: inner, styleTarget: shadow, env: 'page', chrome: 'flow', onboarding: false, send, area: chrome.storage.local,
-      view: start ? start.view : 'home', params: start ? start.params : {},
-      identity, userId: () => identity().userId, scroller: document.scrollingElement || document.documentElement,
-      leave: () => { clearRoute(); reconcile(); if (pageKind() === 'home' && ctl.settings.mode === 'redesigned') showOriginal(true); },
-      cameFrom,
-      onRoute: (view, params, replace) => { writeRoute(view, params, replace); const rail = ctl.parts.get('rail'); if (rail) rail.draw(); },
+    inner.remove(); ensureSheet();
+    let drawn = false, dead = false, over = '', at = route() || { view: 'home', params: {} }, back = null;
+    const life = U.life(), asking = () => { if (at.params.make && !back) back = cameFrom(); return !!back; };
+    // Waiting, the frame lies over the page unseen, in the size it will have. Then the page's own content goes and it takes the place.
+    const size = () => {
+      const z = Number(getComputedStyle(document.body).zoom) || 1, box = host.getBoundingClientRect(), top = Math.max(0, box.top + (drawn ? 0 : window.scrollY));
+      f.el.style.cssText = 'border:0;display:block;color-scheme:light;' + (over === 'studio' ? `position:fixed;left:0;top:0;width:${window.innerWidth / z}px;height:${window.innerHeight / z}px;z-index:2147483000;`
+        : `width:100%;height:${Math.max(200, (window.innerHeight - top) / z)}px;` + (drawn ? '' : 'position:absolute;left:0;opacity:0;pointer-events:none;'));
+      host.style.setProperty('position', drawn ? 'relative' : 'static'); host.style.setProperty('z-index', over ? '2147483000' : 'auto');
+      host.style.setProperty('box-shadow', over === 'dialog' ? '0 0 0 100vmax rgba(0,0,0,.5)' : 'none');      // the shade behind a dialog covers the bars around the frame as well
+    };
+    const unseen = () => { html.removeAttribute('data-nexus-over'); html.removeAttribute('data-nexus-space'); };
+    const f = framed('workspace', { title: 'Nexus', css: 'position:absolute;opacity:0;pointer-events:none;', start: () => ({ view: at.view, params: at.params, from: asking() }), on: {
+      drawn: () => { if (drawn || dead) return; drawn = true; hideNative(host); html.setAttribute('data-nexus-space', ''); host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); size(); },
+      over: (m) => { over = ['studio', 'dialog'].includes(m.over) ? m.over : ''; if (over) html.setAttribute('data-nexus-over', over); else html.removeAttribute('data-nexus-over'); size(); },
+      route: (m) => { if (dead) return; at = { view: String(m.view), params: U.isObject(m.params) ? m.params : {} }; writeRoute(at.view, at.params, m.replace); const rail = ctl.parts.get('rail'); if (rail) rail.draw(); },
       // A theme being tried on in the workspace is worn by the whole page, so what is seen is what Apply keeps.
-      onTry: (theme, ctx, tried) => { if (!theme && !ctl.trying) return; ctl.trying = theme; ctl.tried = tried; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update(ctx, ctl.settings); if (rail) rail.draw(); },
-      refreshButton: (ctx, k) => k.btn('Refresh', () => send({ type: 'nxRefresh' })),
-      // Schoology keeps its page in a layer of its own, and the workspace with it, so nothing in there can rise above the bar, whatever its z-index says.
-      // The bar steps back instead: gone under Studio (the page on the stage has its own), and behind a dialog's shade.
-      afterDraw: () => { const has = (q) => !dead && shadow.querySelector(q), over = has('.mk:not(.bye)') ? 'studio' : has('.modalback,.palette') ? 'dialog' : ''; if (over) document.documentElement.setAttribute('data-nexus-over', over); else document.documentElement.removeAttribute('data-nexus-over');
-        if (!drawn && !dead) { drawn = true; hideNative(host); inner.style.minHeight = `calc(100vh - ${Math.max(0, Math.round(host.getBoundingClientRect().top + window.scrollY))}px)`; host.setAttribute('role', 'region'); host.setAttribute('aria-label', 'Nexus'); } },
-    });
-    // If it has not drawn in a few seconds, nothing was hidden and the original page stays.
+      try: (m) => { ctl.trying = m.theme || null; ctl.tried = m.tried || null; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update({ prefersDark: matchMedia('(prefers-color-scheme: dark)').matches }, ctl.settings); if (rail) rail.draw(); },
+      leave: () => { clearRoute(); reconcile(); if (pageKind() === 'home' && ctl.settings.mode === 'redesigned') showOriginal(true); },
+      back: () => { const go = back; back = null; if (go) go(); }, palette: () => openPalette(),
+    } });
+    shadow.append(f.el); size();
+    const same = (r) => r.view === at.view && JSON.stringify(r.params) === JSON.stringify(at.params);
+    const go = (r) => { if (same(r)) return; at = r; f.post({ type: 'go', view: r.view, params: r.params, from: asking() }); };
+    life.listen(window, 'resize', size); if (header && globalThis.ResizeObserver) { const w = new ResizeObserver(size); w.observe(header); life.add(() => w.disconnect()); }
+    // Until it has drawn, nothing is hidden and the original page stays. It gets the time its frame may take to be asked for again.
     // A page that was only busy gets one more moment to finish what it began.
     const late = () => { if (!drawn && !dead) { dead = true; ctl.failedWorkspace = true; reconcile(); } };
-    life.timeout(() => { if (!drawn) life.timeout(late, 1500); }, 6000);
-    const follow = () => { const r = route(), rail = ctl.parts.get('rail'); if (!r) { reconcile(); return; } app.act.go(r.view, r.params, false, true); if (rail) rail.draw(); };      // Back, Forward and plain links: the side bar goes along
+    life.timeout(() => { if (!drawn) life.timeout(late, 1500); }, 26000);
+    const follow = () => { const r = route(), rail = ctl.parts.get('rail'); if (!r) { reconcile(); return; } go(r); if (rail) rail.draw(); };      // Back, Forward and plain links: the side bar goes along
     life.listen(window, 'hashchange', follow); life.listen(window, 'popstate', follow);
     return {
-      app,
-      update() {      // the app listens to storage itself; here it only follows the address (the side rail changes it from outside)
-        const r = route(); const view = r ? r.view : 'home'; const params = r ? r.params : {};
-        if (app.state.view !== view || JSON.stringify(app.state.params) !== JSON.stringify(params)) app.act.go(view, params, false, true);
-      },
-      destroy() { dead = true; life.dispose(); app.destroy(); showNative(); host.remove(); document.documentElement.removeAttribute('data-nexus-over'); ctl.parts.delete('workspace'); dropSheet(); },
+      frame: f, customize: () => f.post({ type: 'customize' }),
+      update() { f.check(); size(); go(route() || { view: 'home', params: {} }); },      // the frame listens to storage itself; here it only follows the address (the side rail changes it from outside)
+      destroy() { dead = true; life.dispose(); f.destroy(); ctl.trying = ctl.tried = null; showNative(); host.remove(); unseen(); ctl.parts.delete('workspace'); dropSheet(); },
     };
   }
 
@@ -375,7 +420,9 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     ensureSheet();
     const life = U.life();
     const k = NexusKit.make(document); const { h, ico, btn } = k;
-    let ctx = ctx0, menu = false, more = false, quick = false;
+    let ctx = ctx0, menu = false, more = false, quick = null;
+    const bar = h('div', { style: { display: 'contents' } }), beside = h('div', { style: { display: 'contents' } }); U.setChildren(inner, bar, beside);
+    const panel = (on) => { if (quick) { quick.destroy(); quick = null; } if (on) { quick = quickPanel(k, () => { panel(false); draw(); }, null, true); beside.append(quick.el); } };
     const glide = NexusKit.glider();
     const worn = () => ctl.trying || T.resolve(ctx.settings, ctx.prefersDark);
     // The theme's own way of navigating, unless the settings ask for a narrow bar or none.
@@ -395,33 +442,35 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       const theme = worn(), art = T.choices(theme).tone === 'art' && layoutOf() !== 'hidden' && inkedArt(ctx, theme, draw);
       NexusStyles.themeElement(inner, theme); place();
       if (layoutOf() === 'hidden' && !menu) {
-        U.setChildren(inner, h('button', { type: 'button', class: 'btn menutoggle floating', 'aria-label': 'Nexus menu', 'aria-expanded': 'false', on: { click: () => { menu = true; draw(); } } }, '☰ Nexus'));
+        panel(false); U.setChildren(bar, h('button', { type: 'button', class: 'btn menutoggle floating', 'aria-label': 'Nexus menu', 'aria-expanded': 'false', on: { click: () => { menu = true; draw(); } } }, '☰ Nexus'));
         return;
       }
-      const cur = current(), bare = !ctl.parts.has('workspace') && !route(); if (!bare) quick = false;
+      const cur = current(), bare = !ctl.parts.has('workspace') && !route(); if (!bare) panel(false);
       const link = (id, label, icon, params) => h('a', { class: 'ritem', href: base + NexusKit.formatHash(id, params), title: label, 'aria-current': id === cur ? 'page' : null,
         on: { click: (e) => { if (plain(e)) { e.preventDefault(); menu = false; openNexus(id, params || {}); draw(); } } } }, ico(icon, 22), h('span', {}, label));
       const lctx = Object.assign({}, ctx, { doc: document, act: { settings: (patch) => send({ type: 'nxSettings', patch }) } });
       const worn2 = ctl.tried ? { ...ctx, settings: ctl.tried } : ctx;      // an order being tried in Customize shows here before it is kept
-      U.setChildren(inner,
+      if (quick) quick.draw(ctx);
+      U.setChildren(bar,
         NexusKit.rail(k, worn2, { layout: layoutOf(), cur, more, onMore: () => { more = !more; draw(); }, href: (id) => base + NexusKit.formatHash(id), course: (c) => `${location.origin}/course/${c.id}/materials`,
           go: (e, id) => { if (plain(e)) { e.preventDefault(); menu = false; openNexus(id, {}); draw(); } }, art: art ? NexusPicture.behind(lctx, theme) : null,
           close: layoutOf() === 'hidden' ? h('button', { type: 'button', class: 'ritem', title: 'Close menu', on: { click: () => { menu = false; draw(); } } }, ico('close', 22), h('span', {}, 'Close')) : null,
-          foot: [bare && !ctx.restricted ? h('button', { type: 'button', class: 'ritem', title: 'Bookmark, hide grades and more for the page you are on', 'aria-haspopup': 'dialog', 'aria-expanded': String(quick), on: { click: () => { quick = !quick; draw(); } } }, ico('more', 22), h('span', {}, 'This page')) : null,
+          foot: [bare && !ctx.restricted ? h('button', { type: 'button', class: 'ritem', title: 'Bookmark, hide grades and more for the page you are on', 'aria-haspopup': 'dialog', 'aria-expanded': String(!!quick), on: { click: () => { panel(!quick); draw(); } } }, ico('more', 22), h('span', {}, 'This page')) : null,
             h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', on: { click: () => { menu = false; draw(); openStudio(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
           link('settings', 'Settings', 'settings'),
-          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))] }),
-        quick ? quickPanel(k, ctx, () => { quick = false; draw(); }, null, true) : null);
+          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))] }));
       glide(inner);
       if (globalThis.NexusStage) NexusStage.adopt(inner);
     };
-    life.listen(document, 'mousedown', (e) => { if ((menu || quick) && !e.composedPath().includes(host)) { menu = quick = false; draw(); } }, true);
-    life.listen(window, 'keydown', (e) => { if ((menu || quick) && e.key === 'Escape') { menu = quick = false; draw(); } }, true);
+    const shut = () => { menu = false; panel(false); draw(); };
+    life.listen(document, 'mousedown', (e) => { if ((menu || quick) && e.target !== host) shut(); }, true);
+    life.listen(window, 'blur', () => { if (menu && document.activeElement && document.activeElement !== host && document.activeElement.id === 'nexus-ext-workspace') shut(); });      // a press inside the workspace is not told to the page
+    life.listen(window, 'keydown', (e) => { if ((menu || quick) && e.key === 'Escape') shut(); }, true);
     draw();
     return {
-      draw, busy: () => quick,
-      update(next) { Object.assign(next, { doc: document }); ctx = next; const at = inner.getRootNode().activeElement; if (!(at && at.tagName === 'TEXTAREA')) draw(); },
-      destroy() { life.dispose(); host.remove(); document.documentElement.removeAttribute('data-nexus-rail'); document.documentElement.style.removeProperty('--nx-rail-w'); ctl.parts.delete('rail'); dropSheet(); },
+      draw, busy: () => !!quick,
+      update(next) { Object.assign(next, { doc: document }); ctx = next; draw(); },
+      destroy() { life.dispose(); panel(false); host.remove(); document.documentElement.removeAttribute('data-nexus-rail'); document.documentElement.style.removeProperty('--nx-rail-w'); ctl.parts.delete('rail'); dropSheet(); },
     };
   }
 
@@ -439,7 +488,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     } else if (header && header.parentElement) header.after(host); else document.body.prepend(host);
     inner.classList.add('flow');
     const k = NexusKit.make(document); const { h, btn, badge, ico } = k;
-    let ctx = ctx0, notesOpen = false;
+    let ctx = ctx0, note = null; const summary = h('div', { class: 'stack' }), spot = h('div'), shell = h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' }, summary, spot));
     const dueText = (r) => (r.due ? NexusKit.dueLabel(r.due) : 'No due date');
     const bookmarkButton = () => { if (!ctx.settings.features.bookmarks) return null; const on = !!bookmarkHere(ctx);
       return h('button', { type: 'button', class: 'btn quiet bookmark', 'aria-pressed': String(on), title: on ? 'Remove this bookmark' : 'Bookmark this page', on: { click: () => toggleBookmark(ctx) } }, ico('bookmark', 16), on ? 'Bookmarked' : 'Bookmark'); };
@@ -474,85 +523,47 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       const r = ctx.rows.find((x) => x.id === assignmentId());
       if (!r) return null;
       const f = ctx.settings.features;
-      const existing = ctx.data.notes[r.key];
-      const noteLine = existing && existing.text ? existing.text.replace(/\s+/g, ' ').slice(0, 80) : '';
-      // Notes start collapsed; what you chose stays across redraws. A saved note is previewed on the closed line.
-      const notes = h('details', { class: 'notes', open: notesOpen || null, on: { toggle: (e) => { notesOpen = e.target.open; } } },
-        h('summary', {}, 'Private notes', existing ? h('span', { class: 'small muted' }, ' \u00b7 ' + (noteLine || 'saved') + (existing.text.length > 80 ? '\u2026' : '')) : null),
-        h('div', { class: 'stack', style: { 'padding-top': '8px' } }, noteBox(k, ctx, r)));
-      return h('section', { class: 'page', 'aria-label': 'Assignment summary', style: { 'padding-bottom': '0' } }, h('div', { class: 'card stack' },
+      // The card stays and its words are drawn anew: the frame with the note must not be taken out of the page, or what is being written is lost.
+      U.setChildren(summary,
         h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'small muted row' }, k.dot(r.courseColor), r.courseName), h('h2', {}, r.title)),
           h('div', { class: 'row' }, NexusAssignments.labels(r, ctx.settings.grades.hidden).map(([t, kind]) => badge(t, kind)), f.assignments ? k.star(r, (name, args) => send({ type: 'nxOp', name, args }), true) : null, bookmarkButton())),
         h('p', { class: 'small' }, dueText(r), ' \u00b7 ', h('span', { class: 'muted' }, NexusAssignments.why(r))),
-        f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done (does not submit anything)') : null,
-        f.notes ? notes : null));
+        f.assignments ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: r.completedLocal, on: { change: (e) => send({ type: 'nxOp', name: 'toggleComplete', args: { id: r.id, done: e.target.checked } }) } }), 'Mark done (does not submit anything)') : null);
+      spot.hidden = !f.notes; if (f.notes && !note) { note = noteFrame(true); spot.append(note.el); }
+      return shell;
     };
 
     const draw = () => {
       NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
       const kind = pageKind();
-      if (ctx.restricted) { U.setChildren(inner); return; }
+      if (note) note.check();
+      if (ctx.restricted) { U.setChildren(inner); if (note) { note.destroy(); note = null; } return; }
       tinted(ctx, T.resolve(ctx.settings, ctx.prefersDark));
-      U.setChildren(inner,
-        kind === 'course' ? courseHeader() : null, kind === 'assignment' ? assignmentHeader() : null);
+      if (kind === 'assignment') { const card = assignmentHeader(); if (!card) U.setChildren(inner); else if (card.parentNode !== inner) U.setChildren(inner, card); }
+      else U.setChildren(inner, kind === 'course' ? courseHeader() : null);
       if (globalThis.NexusStage) NexusStage.adopt(inner);
     };
     draw();
-    return { update(next) { Object.assign(next, { doc: document }); ctx = next; if (!(shadow.activeElement && /TEXTAREA|INPUT/.test(shadow.activeElement.tagName))) draw(); }, destroy() { host.remove(); } };
+    return { update(next) { Object.assign(next, { doc: document }); ctx = next; if (!(shadow.activeElement && shadow.activeElement.tagName === 'INPUT' && shadow.activeElement.type === 'search')) draw(); }, destroy() { if (note) note.destroy(); host.remove(); } };
   }
 
   // ---- the welcome tour (every mode). Its position is in the settings, so redraws never reset it.
-  function onboardingPart(ctx0) {
-    const { host, shadow, inner } = fixedHost('nexus-ext-welcome', 'position:fixed;inset:0;z-index:2147483500;');
-    let ctx = ctx0, sig = '';
-    const act = { settings: (patch) => send({ type: 'nxSettings', patch }), rerender: () => {}, go: (view, params) => openNexus(view, params) };
-    const draw = () => { NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark)); Object.assign(ctx, { doc: document, act, ui: {}, clash: ctl.clash }); U.setChildren(inner, NexusViewsSettings.onboarding(ctx)); if (staged(ctx, T.resolve(ctx.settings, ctx.prefersDark), draw)) NexusStage.adopt(inner); };
-    draw();
-    return {
-      update(next) {
-        const s = JSON.stringify([next.settings.mode, next.settings.themeId, next.settings.onboardingStep, next.settings.features, next.prefersDark, ctl.clash]);
-        ctx = next; if (s === sig) return; sig = s; draw();
-      },
-      destroy() { host.remove(); },
-    };
+  function onboardingPart() {
+    const { host, shadow, inner } = fixedHost('nexus-ext-welcome', 'position:fixed;inset:0;z-index:2147483500;'); inner.remove(); let clash = ctl.clash;
+    const f = framed('welcome', { title: 'Welcome to Nexus', css: 'height:100%;', start: () => ({ clash: ctl.clash || '' }), on: { open: (m) => openNexus(m.view, U.isObject(m.params) ? m.params : {}), drawn: () => f.el.focus() } });
+    shadow.append(f.el);
+    return { update() { f.check(); if (clash !== ctl.clash) { clash = ctl.clash; f.post({ type: 'clash', clash }); } }, destroy() { f.destroy(); host.remove(); } };
   }
 
   // ---- command palette (opened on demand; not a standing part)
-  async function openPalette() {
-    if (ctl.parts.has('palette') || !(await load('screens')) || ctl.parts.has('palette')) return;
-    const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity()); Object.assign(ctx, { doc: document });
-    const { host, inner } = fixedHost('nexus-ext-palette', 'position:fixed;inset:0;z-index:2147483600;');
-    NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark));
-    const { h } = NexusKit.make(document);
-    const index = NexusViewsTools.searchIndex(ctx);
-    const here = ctx.settings.features.bookmarks && !ctx.restricted ? [[bookmarkHere(ctx) ? 'Remove the bookmark of this page' : 'Bookmark this page', () => toggleBookmark(ctx)]] : [];
-    const commands = [...here, ['Open Nexus', () => openNexus('home')], ['Open Nexus settings', () => send({ type: 'openPage', path: 'app/app.html#settings' })],
-      ...(ctx.settings.features.grades ? [[ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } })]] : []),
-      ...S.MODES.map((m) => ['Look: ' + S.MODE_INFO[m][0], () => send({ type: 'nxSettings', patch: { mode: m } })]), ['Show original Schoology (this tab)', () => showOriginal(true)]];
-    let results = [], at = 0;
-    const list = h('ul', { role: 'listbox', 'aria-label': 'Results' });
-    const input = h('input', { type: 'search', placeholder: 'Search courses, assignments, files… or type a command', 'aria-label': 'Search Nexus' });
-    const part = { destroy() { host.remove(); } };
-    const close = () => { ctl.parts.delete('palette'); part.destroy(); };
-    const choose = (r) => { close(); if (r.run) r.run(); else if (r.url) navigate(U.safeUrl(r.url, location.origin) || location.href); };
-    const draw = () => {
-      const q = input.value;
-      const found = NexusSearch.query(index, q, { limit: 8 }).results;
-      const cmds = commands.filter(([name]) => name.toLowerCase().includes(q.trim().toLowerCase())).map(([title, run]) => ({ title, extra: 'Command', run }));
-      results = [...cmds, ...found]; at = Math.min(at, Math.max(0, results.length - 1));
-      U.setChildren(list, results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, 'Nothing found in what has been collected.')]);
-    };
-    input.addEventListener('input', () => { at = 0; draw(); });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.min(results.length - 1, at + 1); draw(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(0, at - 1); draw(); }
-      else if (e.key === 'Enter' && results[at]) { e.preventDefault(); if (input.value.trim() && !results[at].run) send({ type: 'nxOp', name: 'addSearch', args: { q: input.value } }); choose(results[at]); }
-    });
-    inner.append(h('div', { class: 'palette', on: { click: (e) => { if (e.target.classList.contains('palette')) close(); } } }, h('div', { class: 'box stack', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' }, input, list,
-      h('p', { class: 'small muted' }, NexusSearch.coverage(ctx.courseViews, ctx.rows, ctx.lastSync && ctx.lastSync.at, ctx.index).text))));
-    ctl.parts.set('palette', part);
-    draw(); input.focus();
+  function openPalette() {
+    if (ctl.parts.has('palette')) return;
+    const { host, shadow, inner } = fixedHost('nexus-ext-palette', 'position:fixed;inset:0;z-index:2147483600;'); inner.remove();
+    const page = { title: document.title.slice(0, 200), url: location.href.split('#')[0], courseId: courseId() || '' };
+    const part = { destroy() { f.destroy(); host.remove(); } }, close = () => { if (ctl.parts.get('palette') !== part) return; ctl.parts.delete('palette'); part.destroy(); };
+    const f = framed('palette', { title: 'Search', css: 'height:100%;', start: () => ({ page }), on: { close, drawn: () => { f.el.focus(); f.post({ type: 'focus' }); }, original: () => showOriginal(true), open: (m) => openNexus(m.view, U.isObject(m.params) ? m.params : {}), navigate: (m) => navigate(U.safeUrl(m.url, location.origin) || location.href) } });
+    shadow.append(f.el); ctl.parts.set('palette', part);
+    ctl.life.timeout(() => { if (ctl.parts.get('palette') === part && !f.line && !globalThis.__nexusFrame) close(); }, 6000);      // an unseen layer must not stay over the page
   }
 
   /**
@@ -613,7 +624,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     if (ctl.busy) { ctl.again = true; return; }
     ctl.busy = true;
     try {
-      const raw = await chrome.storage.local.get(KEY);
+      const raw = await area.get(KEY);
       const prev = ctl.settings;
       ctl.settings = S.sanitize(raw[KEY]);
       // Picking a look (popup, launcher or settings) is an explicit choice: it ends "Show original" for this tab.
@@ -622,7 +633,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       const want = wanted(ctl.settings);
       for (const name of [...ctl.parts.keys()]) if (name !== 'palette' && !want.has(name)) drop(name);
       if (want.size) {
-        const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
+        const ctx = await NexusModel.load(area, Date.now(), identity());
         Object.assign(ctx, { doc: document, clash: ctl.clash });
         for (const name of want) {
           const part = ctl.parts.get(name);
@@ -632,7 +643,9 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         }
         recordVisit(ctx);
       }
+      ctl.unheard = 0;
     } catch (error) {
+      if (error && error.quiet && (ctl.unheard = (ctl.unheard || 0) + 1) < 6) { ctl.life.timeout(reconcile, 5000); return; }      // Nexus is busy or starting: what is drawn stays, and it is asked again
       // Anything unexpected: remove everything we added so Schoology is untouched.
       ctl.failed = true; ctl.lastError = String(error && error.stack || error);
       for (const name of [...ctl.parts.keys()]) drop(name);
@@ -665,9 +678,10 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   // One storage listener for the whole script: settings changes reconcile; data changes refresh the parts that show data.
   const catchUp = U.gather(document, async () => {      // quiet for 0.4 s, but never later than 1.5 s after the first change
     const live = [...ctl.parts].filter(([n, p]) => (n === 'rail' && p.busy()) || n === 'launcher' || n === 'chrome' || n === 'onboarding');
-    if (!live.length || ctl.busy) return;
-    const ctx = await NexusModel.load(chrome.storage.local, Date.now(), identity());
+    if ((!live.length && !ctl.parts.has('workspace')) || ctl.busy) return;
+    const ctx = await NexusModel.load(area, Date.now(), identity()).catch(() => null); if (!ctx) return;
     for (const [, p] of live) p.update(ctx, ctl.settings);
+    const w = ctl.parts.get('workspace'); if (w) w.frame.check();
   }, 400, 1500);
   const onStorage = (changes, area) => {
     if (area !== 'local') return;
@@ -676,13 +690,18 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       if (U.accountMoved(changes)) catchUp.now(); else catchUp.soon();
     }
   };
-  chrome.storage.onChanged.addListener(onStorage);
-  ctl.life.add(() => { chrome.storage.onChanged.removeListener(onStorage); catchUp.stop(); });
+  // The worker says what changed, by name only.
+  const onWorker = (m, sender) => { if (m && m.type === 'nxChanged' && (!sender || !sender.tab) && Array.isArray(m.keys)) onStorage(Object.fromEntries(m.keys.map((k) => [k, true])), 'local'); return false; };
+  if (chrome.runtime.onMessage) chrome.runtime.onMessage.addListener(onWorker);
+  ctl.life.add(() => { try { chrome.runtime.onMessage.removeListener(onWorker); } catch (_) { /* gone */ } catchUp.stop(); });
+  // Schoology may say only later whose page it is.
+  for (const ms of [1000, 2500, 5000, 9000]) ctl.life.timeout(() => { const w = ctl.parts.get('workspace'); if (w && w.frame.of === null) w.frame.check(); }, ms);
 
   // Schoology moving to another page without a reload, or the account changing under us.
   ctl.href = location.href;
   ctl.life.interval(() => { if (location.href.split('#')[0] !== ctl.href.split('#')[0]) { ctl.href = location.href; ctl.failedWorkspace = false; reconcile(); } }, 1000);
   ctl.life.listen(window, 'keydown', (e) => {
+    if (!e.isTrusted && !globalThis.__nexusTestHost) return;      // only the student's own keys
     if (!((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k')) return;
     if (!ctl.settings.features.search || !S.active(ctl.settings, pageKind()) || originalShown() || ctl.parts.has('palette') || !ctl.parts.size) return;
     e.preventDefault(); e.stopPropagation();

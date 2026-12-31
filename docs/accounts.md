@@ -12,7 +12,7 @@ The same tasks, done marks, stars, events, school schedule, course looks and the
 | A random account number and a random number for each device | The student's name, school, email or Schoology account |
 | Sealed files: their size and time | What is in them. The key never leaves the devices |
 | The name given to a device ("Chrome on Mac", "iPhone"; never the name the system gives, which often holds a person's; the student can change it) | Grades, unless shared by the student, and then only sealed |
-| The hash of each device's token | The token, the recovery code or the key |
+| The hash of each device’s token; the master key, sealed with a key that only the recovery code gives | The token, the recovery code or the master key |
 | Requests, counted by a daily hash of the address, to stop abuse | A log of addresses |
 
 Cloudflare, like any host, sees the internet address of whoever connects.
@@ -25,7 +25,10 @@ Cloudflare, like any host, sees the internet address of whoever connects.
 
 ## Joining, leaving, losing
 - **Another device**: a code that works once, for ten minutes. It carries the service's address, a one-time secret and the key to what the first device left sealed for it. Whoever has it in that time can read what is shared: the screens say so.
-- **A device taken off**: its token stops at once. It keeps what it already had, and the master key is not changed, so someone who copied that key *and* gets hold of the sealed files elsewhere could still open them. The service gives those files to nobody without a token. For a stolen device: delete the account and make a new one; nothing on the other devices is lost. A device that is in can also remove the others and change the recovery code, so do it soon.
+- **What asks for the recovery code** (since 2026-12-31): letting a device in, taking one off, a new recovery code, new keys, deleting the account. Once given it holds for ten minutes on that device. A device that is only signed in cannot do any of it.
+- **Tokens** are replaced every 30 days by themselves. A device not seen for 180 days is out; an account nobody used for 400 days is deleted.
+- **A device taken off**: its token stops at once, also in the middle of an upload. It keeps what it already had, and the key stays the same.
+- **A lost or stolen device: Change the keys.** Every other device is out, the service throws away what it held, and this device seals it anew with a key the lost one does not have. The recovery code stays. The other devices join again; nothing on them is lost.
 - **Every device lost**: the recovery code. Without it nobody can open the account, us included.
 - **A new recovery code** makes the old one useless.
 - **Leaving or deleting** never removes anything from a device. Deleting removes the sealed files and everything published.
@@ -40,6 +43,8 @@ To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`,
 
 ## Checked
 `Cloud/test/*.test.mjs` (the service, and several whole extension workers against it: offline changes, conflicts, deletions, interruption, removal, recovery, account change), `NexusAccountTests` and `ExtensionTaskTests` in Shared, `Cloud/test/apps.mjs` (a browser and the shared core in one account), `NexusExtension/tests/e2e/service.py` (two real Chromes through every screen).
+
+`Cloud/test/security.test.mjs` tries what somebody without the right to it would. The whole: `security.md`.
 
 Not checked: a real network, real load, a review by somebody else. **A security review by a person who did not write it comes before the service is opened.**
 

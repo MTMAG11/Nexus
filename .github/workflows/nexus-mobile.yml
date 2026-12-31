@@ -36,7 +36,7 @@ jobs:
       LAB: '1'
       TEST_RUNNER_PATIENCE: '4'      # this Mac needs four seconds where a developer's needs a tenth; tests wait longer here, for the same things
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Versions
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
@@ -55,7 +55,7 @@ jobs:
           python3 -I lab/server.py 8765 > school.log 2>&1 &      # the invented school the tests sign in to
           for i in 1 2 3 4 5 6 7 8 9 10; do nc -z 127.0.0.1 8765 && break; sleep 1; done
           xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobile -destination "id=$id" -derivedDataPath DD -only-testing:NexusMobileTests -resultBundlePath mobile.xcresult
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: mobile-tests
@@ -73,7 +73,7 @@ jobs:
       contents: read
       actions: write      # to end its own run as "cancelled" when nothing was tried
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: ./scripts/ci-verdict.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
         env:
           GH_TOKEN: ${{ github.token }}
