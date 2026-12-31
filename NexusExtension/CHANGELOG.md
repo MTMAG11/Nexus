@@ -4,7 +4,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, fourth build of 2026-12-31: security (private beta, not released)
 
-Package: recorded with the next commit. Manifest key kept, no new permission. Not published or distributed.
+Package: `beta-builds/2026-12-31-e62f9ff/Nexus-Extension-1.5.0-beta.zip` from commit `e62f9ff`, 14,598,525 bytes,
+SHA-256 `0fc1d03f9df0cf4fe5734e82d640ef20ab746ee023a603550db812340fe07839`. Manifest key kept, no new permission. Not published or distributed.
+Checked: all page suites, the real Chrome scripts for the boundary, accounts, backups, first start, grades, history, schedule, calendar, gallery, marks, links and both exchanges with Desk, 1,398 controls pressed with nothing newly broken, and the upgrade from `2026-12-31-cb2b7fe` with every value compared. Not checked: a real school's page, upgrades from older packages, the speed scripts.
 **This is the one to hand out, and it replaces every earlier one: testers should update.** The look is the same.
 
 - **Your work stays out of the school's page.** On Schoology, Nexus's screens, search and notes are a part of the browser that the page cannot look into.

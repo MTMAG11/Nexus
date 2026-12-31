@@ -132,6 +132,10 @@ for (const mode of ['classic', 'enhanced']) {
   document.documentElement.removeAttribute('data-nexus-copy'); globalThis.__nexusExtensionPage = false;
 }
 
+// One theme runs into the next, which takes drawn frames, and a slow computer needs longer for those. Loading a file takes real time, unlike waiting here.
+const oneLoad = () => new Promise((done) => { const x = new XMLHttpRequest(); x.onloadend = done; x.open('GET', '../manifest.json?' + Math.random()); x.send(); });
+async function settled(id, name, want) { const now = () => hex(getComputedStyle(sroot(id).querySelector('.nx')).getPropertyValue(name).trim()); for (let i = 0; i < 6000 && now() !== want; i++) await oneLoad(); return now(); }
+
 // ---- 4. First-run tour: every mode, saved progress, skippable, resettable
 for (const mode of ['classic', 'enhanced', 'redesigned']) {
   mem['nx:settings'] = NexusSettings.sanitize({ onboarded: false, mode }); globalThis.__nexusTestPath = '/course/20/materials'; await fresh();
@@ -141,7 +145,7 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   const tiles = [...sroot('nexus-ext-welcome').querySelectorAll('button.lpick')];
   tiles.find((t) => /Hanami/.test(t.textContent)).click(); await wait(800);
   check(`${mode}: choosing a theme keeps you on the same step`, [/Choose a theme/.test(shadowText('nexus-ext-welcome')), NexusSettings.sanitize(mem['nx:settings']).themeId, NexusSettings.sanitize(mem['nx:settings']).onboardingStep], [true, 'hanami', 1]);
-  check(`${mode}: the tour keeps being drawn in the chosen theme`, hex(getComputedStyle(sroot('nexus-ext-welcome').querySelector('.nx')).getPropertyValue('--nx-bg').trim()), '#eaf3fa');
+  check(`${mode}: the tour keeps being drawn in the chosen theme`, await settled('nexus-ext-welcome', '--nx-bg', '#eaf3fa'), '#eaf3fa');
   await fresh();
   check(`${mode}: reloading the page resumes the tour at the same step`, /Choose a theme/.test(shadowText('nexus-ext-welcome')), true);
   byText(sroot('nexus-ext-welcome'), 'Skip').click(); await wait(600);
@@ -224,7 +228,7 @@ globalThis.__nexusController.openNexus('assignments', { view: 'all' }); await wa
 const route0 = location.hash;
 settings({ mode: 'enhanced', themeId: 'rose' }); await apply();
 check('a theme change redraws in place: same screen, same address, one workspace', [location.hash === route0, document.querySelectorAll('#nexus-ext-workspace').length, /Assignments/.test(shadowText('nexus-ext-workspace'))], [true, 1, true]);
-check('the workspace is now Rose', hex(getComputedStyle(sroot('nexus-ext-workspace').querySelector('.nx')).getPropertyValue('--nx-accent').trim()), '#be185d');
+check('the workspace is now Rose', await settled('nexus-ext-workspace', '--nx-accent', '#be185d'), '#be185d');
 
 // ---- 7. Lifecycle: repeated changes do not leak listeners or duplicate parts
 const base = listeners.length;

@@ -24,7 +24,8 @@ jobs:
         run: |
           # Signed by the Swift project, and by this key of theirs and no other.
           cd "$RUNNER_TEMP"; at="https://download.swift.org/swift-$SWIFT-release/ubuntu2404/swift-$SWIFT-RELEASE/swift-$SWIFT-RELEASE-ubuntu24.04.tar.gz"; curl -fsSL -o swift.tar.gz "$at"; curl -fsSL -o swift.sig "$at.sig"
-          export GNUPGHOME="$RUNNER_TEMP/keys"; mkdir -m 700 "$GNUPGHOME"; curl -fsSL https://www.swift.org/keys/all-keys.asc | gpg --quiet --import; gpg --status-fd 1 --verify swift.sig swift.tar.gz 2>/dev/null | grep -q "^\[GNUPG:\] VALIDSIG .*$SIGNER"
+          export GNUPGHOME="$RUNNER_TEMP/keys"; mkdir -m 700 "$GNUPGHOME"; gpg --quiet --import "$GITHUB_WORKSPACE/.github/swift-keys.asc"      # swift.org/keys/all-keys.asc, 2026-12-31
+          gpg --status-fd 1 --verify swift.sig swift.tar.gz 2>/dev/null | grep -q "^\[GNUPG:\] VALIDSIG .*$SIGNER"
           tar xzf swift.tar.gz; rm swift.tar.gz; cd "$GITHUB_WORKSPACE"
           swift="$RUNNER_TEMP/swift-$SWIFT-RELEASE-ubuntu24.04/usr/bin/swift"; "$swift" sdk install "https://download.swift.org/swift-$SWIFT-release/android-sdk/swift-$SWIFT-RELEASE/swift-$SWIFT-RELEASE_android.artifactbundle.tar.gz" --checksum "$KIT"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$NDK" > /dev/null
