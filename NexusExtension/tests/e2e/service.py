@@ -15,7 +15,7 @@ srv = subprocess.Popen(['node', 'test/serve.mjs'], cwd=ROOT + '/../Cloud', stdin
 def ask(word): srv.stdin.write(word + '\n'); srv.stdin.flush(); return srv.stdout.readline().strip()
 class Browser:
     def __init__(self, name, theme):
-        self.name = name; self.c = c = CDP(tempfile.mkdtemp()); self.ext = c.send('Extensions.loadUnpacked', {'path': pkg})['id']; self.sw = c.worker(self.ext); now = int(time.time() * 1000)
+        self.name = name; self.c = c = CDP(tempfile.mkdtemp()); self.ext = c.send('Extensions.loadUnpacked', {'path': pkg})['id']; self.sw = c.worker(self.ext); c.vouch = True; now = int(time.time() * 1000)
         self.put({'items': {}, 'courses': [{'id': '77001', 'name': 'Biology', 'section': '1'}, {'id': '77002', 'name': 'Art', 'section': '2'}], 'origin': 'https://demo.schoology.com', 'nx:scope': 'demo.schoology.com|4242', 'lastSync': {'at': now, 'status': 'done', 'mode': 'quick', 'new': 0, 'changed': 0, 'unchanged': 0}, 'autoAt': now,
                   'nx:settings': {'onboarded': True, 'agreement': {'v': 1, 'at': now}, 'mode': 'redesigned', 'themeId': theme}})
         self.s = c.attach(c.send('Target.createTarget', {'url': 'chrome-extension://%s/src/app/app.html' % self.ext})['targetId']); c.send('Page.enable', session=self.s); c.send('Emulation.setFocusEmulationEnabled', {'enabled': True}, self.s)
@@ -48,7 +48,7 @@ a = b = None
 try:
     check('the service is up', srv.stdout.readline().strip(), 'ready')
     a = Browser('a', 'midnight'); b = Browser('b', 'system')
-    a.view('settings', tab='about'); check('before it is open, nothing of it is on the screen', a.js("[...document.querySelectorAll('.nx button')].some((x)=>/^(Devices|Send feedback)$/.test(x.textContent.trim()))"), False)
+    a.view('settings', tab='about'); check('before it is open, no account is on the screen', a.js("[...document.querySelectorAll('.nx button')].some((x)=>/^(Devices|What you published)$/.test(x.textContent.trim()))"), False)
     for x in (a, b):
         x.view('settings', tab='about'); x.js("[...document.querySelectorAll('.nx summary')].find((s)=>s.textContent==='Test service').click()"); x.fill('Address', 'http://localhost:8787'); x.press('Use this address'); check('a test address is taken: ' + x.name, x.until("[...document.querySelectorAll('.nx [role=tab],.nx button')].some((q)=>q.textContent.trim()==='Devices')"))
     a.view('settings', tab='devices'); check('what an account is, before there is one', a.has('The same Nexus everywhere')); a.shot('none'); check('making one', a.press('Make an account')); check('the recovery code is shown', a.until("document.querySelector('.bigcode')")); a.shot('code')
@@ -63,7 +63,7 @@ try:
     # ---- feedback
     a.view('settings', tab='about'); check('feedback is offered', a.until("[...document.querySelectorAll('.nx button')].some((x)=>x.offsetParent&&x.textContent.trim()==='Send feedback')")); a.press('Send feedback'); a.until("document.querySelector('.modal textarea')"); a.fill('Your message', 'The clock on Home is an hour off.', '.modal')
     a.js("(async()=>{const c=document.createElement('canvas');c.width=2400;c.height=1500;const g=c.getContext('2d');g.fillStyle='#247';g.fillRect(0,0,2400,1500);const f=new File([await new Promise((r)=>c.toBlob(r,'image/png'))],'x.png',{type:'image/png'}),d=new DataTransfer();d.items.add(f);const i=document.querySelector('.modal input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))})()")
-    check('a picture is shown before it goes', a.until("document.querySelector('.fbpics img')?.naturalWidth===1800")); a.js("document.querySelector('.modal details').open=true"); a.shot('feedback'); a.press('Send', '.modal'); check('sent, and the box is gone', a.until("!document.querySelector('.modal')&&document.body.innerText.includes('The clock on Home')"))
+    check('a picture is shown before it goes', a.until("document.querySelector('.fbpics img')?.naturalWidth===1800")); a.js("document.querySelector('.fbpics input[type=checkbox]').click()"); a.shot('feedback'); a.press('Send', '.modal'); a.has('It arrived'); a.press('Done', '.modal'); check('sent, and the box is gone', a.until("!document.querySelector('.modal')&&document.body.innerText.includes('The clock on Home')"))
     got = json.loads(ask('feedback')); check('it arrived once, with what was listed and nothing private', [len(got), got[0]['kind'], got[0]['product'], any(w in json.dumps(got) for w in ('4242', 'demo.schoology', 'Biology', '77001'))], [1, 'bug', 'extension', False])
     twice = {'id': 'ab' * 16, 'receipt': 'A' * 43, 'kind': 'feature', 'text': 'A second clock.'}; check('sent again after a lost answer, it is still one', [a.tell(type='nxFeedback', action='send', item=twice)['ok'], a.tell(type='nxFeedback', action='send', item=twice)['ok'], len(json.loads(ask('feedback')))], [True, True, 2])
     # ---- themes

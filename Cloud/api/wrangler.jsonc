@@ -1,5 +1,5 @@
 {
-  // The public service. Nothing here is deployed by a push: see docs/cloudflare.md. No secret is in this file (PEPPER, DEV_KEY, TURNSTILE_SECRET are set with `wrangler secret put`).
+  // The public service. Nothing here is deployed by a push: see docs/launch.md. No secret is in this file (PEPPER, DEV_KEY, TURNSTILE_SECRET are set with `wrangler secret put`).
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "nexus-api", "main": "../src/api.js", "compatibility_date": "2026-12-01", "workers_dev": false, "preview_urls": false,
   "observability": { "enabled": true, "head_sampling_rate": 0.1, "logs": { "enabled": true, "invocation_logs": false } },
@@ -12,10 +12,11 @@
       "ratelimits": [{ "name": "QUICK", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }, { "name": "FILES", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } }, { "name": "SOURCE", "namespace_id": "1003", "simple": { "limit": 1200, "period": 60 } }],
       "triggers": { "crons": ["17 9 * * *"] }
     },
-    // Filled in when the owner has chosen the domain and said yes. Until then there is no address to deploy to.
+    // The first public release: feedback only (CLOSED: the rest does not exist here, whatever the dashboard's switches say). Its address, nexus-api.nexusdesk-dev.workers.dev, is built into the
+    // extension (src/core/service.js) and the website (site.json). SITE_ORIGINS gets the website's address once it has one. `npm run ready` says what is missing.
     "production": {
-      "name": "nexus-api", "workers_dev": false,
-      "vars": { "STAGE": "production", "SITE_ORIGINS": "chrome-extension://dnbacdgjknkfkiokddeebkfkaeeblbdd ", "FEEDBACK_A_DAY": "500", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
+      "name": "nexus-api", "workers_dev": true,
+      "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "SITE_ORIGINS": "", "FEEDBACK_A_DAY": "500", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
       "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }],
       "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] }, "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } }, { "name": "FILES", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } }, { "name": "SOURCE", "namespace_id": "2003", "simple": { "limit": 1200, "period": 60 } }],

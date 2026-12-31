@@ -20,7 +20,8 @@
   }
   const LOOKS = { classic: 'Classic', enhanced: 'Enhanced', redesigned: 'Redesigned' };
 
-  send({ type: 'nxWho' });      // is it still this student who is signed in?
+  // How much work there is is a student's own: it is shown once the school has said that this student is the one signed in.
+  let known = false; send({ type: 'nxWho' }).then((r) => { known = !!(r && r.ok && (r.scope || r.none)); draw(); });
   async function draw() {
     const raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]);
     const s = NexusSettings.sanitize(raw[K.settings]);
@@ -50,10 +51,10 @@
             h('i', { style: { background: t.colors.accent } }))))),
         h('div', { class: 'row' }, running ? btn('Cancel', () => send({ type: 'cancelSync' })) : btn('Refresh', async () => { const r = await send({ type: 'startSync', mode: 'quick' }); if (!r || !r.ok) alert((r && r.error) || 'Could not start.'); }, { kind: 'primary', disabled: !raw.origin }),
           btn('Open Nexus', () => open('app/app.html')), raw.origin ? null : btn('Find my school', () => chrome.tabs.create({ url: 'https://app.schoology.com/login' }).then(() => window.close()), { kind: 'primary' })),
-        h('p', { class: 'small muted', role: 'status' }, running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignment${count === 1 ? '' : 's'} · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
+        h('p', { class: 'small muted', role: 'status' }, !known ? '' : running ? NexusUI.progressText(raw.sync.progress) : raw.lastSync ? `${count} assignment${count === 1 ? '' : 's'} · refreshed ${NexusKit.ago(raw.lastSync.at)}${Date.now() - raw.lastSync.at > 86400000 ? ' (may be out of date)' : ''}` : `${count} assignments collected so far`),
         !NexusUtil.agreed(s) ? h('div', { class: 'notice small row between' }, h('span', {}, 'Nexus is not reading your Schoology yet.'), btn('See what it reads', () => open('app/app.html'))) : null,
         raw.needsLogin ? h('p', { class: 'notice small' }, 'Sign in to Schoology, then refresh.') : null,
-        h('div', { class: 'links' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Grades', () => open('app/app.html#grades')), btn('Search', () => open('app/app.html#search')), btn('Settings', () => open('app/app.html#settings'))),
+        h('div', { class: 'links' }, btn('Assignments', () => open('app/app.html#assignments')), btn('Grades', () => open('app/app.html#grades')), btn('Search', () => open('app/app.html#search')), btn('Settings', () => open('app/app.html#settings')), btn('Feedback', () => open('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'about', feedback: true }))))),
         tab && !tab.copy && !original ? btn('Show original Schoology on this tab', async () => { await tabState('original'); draw(); }) : null,
         s.features.grades ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.grades.hidden, on: { change: (e) => patch({ grades: { hidden: e.target.checked } }) } }), h('span', {}, 'Hide grades ', h('span', { class: 'small muted' }, '(everywhere in Nexus)'))) : null,
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !s.enabled, on: { change: (e) => patch({ enabled: !e.target.checked }) } }), h('span', {}, 'Turn Nexus off everywhere ', h('span', { class: 'small muted' }, '(Schoology exactly as your school made it)'))),

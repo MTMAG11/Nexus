@@ -121,6 +121,22 @@ try:
     signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); mine_ = c.attach(c.send('Target.createTarget', {'url': BASEX + 'src/app/app.html'})['targetId']); has = lambda: 'Course 1' in (c.ev(mine_, "document.body.innerText", raw=True) or '')
     check('the extension\'s own page shows the student who is signed in', until(has, 12)); srv.answer = 'away'; late(); c.ev(mine_, "location.reload();0", raw=True)
     check('and closes when the school sends everybody to its sign-in, also one on another site', until(lambda: get('nx:locked') is True and not has(), 12)); srv.answer = ''
+    # ---- the extension's own page and its button: no Schoology page around them says whose they are, so nothing is there before the school has said it
+    signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked'))
+    page_ = lambda path='src/app/app.html': c.attach(c.send('Target.createTarget', {'url': BASEX + path})['targetId']); words = lambda x: c.ev(x, "document.body?document.body.innerText:''", raw=True) or ''
+    m1 = page_(); check('opened by the student who is signed in, it has everything', until(lambda: 'Course 1' in words(m1), 12))
+    forget(); srv.down = True; time.sleep(.3); m2 = page_(); seen = []; end = time.time() + 9
+    while time.time() < end: seen.append('Course 1' in words(m2) or SECRET in words(m2)); time.sleep(.05)
+    check('opened while the school cannot be asked, it shows nothing at any moment, and says why', [any(seen), 'cannot tell which account' in words(m2)], [False, True])
+    check('one that was open keeps what it shows', 'Course 1' in words(m1)); m3 = page_('src/popup.html'); time.sleep(1.5); check('the button\'s window does not say how much work there is', 'assignment' in words(m3).replace('Assignments', ''), False)
+    srv.down = False; c.send('Page.bringToFront', session=m2); check('looked at again once the school answers, it opens by itself', until(lambda: 'Course 1' in words(m2), 15))
+    signed_in(None); forget(); m4 = page_(); check('after the session ran out nothing opens, and what was open closes', [until(lambda: get('nx:locked') is True), until(lambda: not any('Course 1' in words(x) for x in (m1, m2, m4)))], [True, True])
+    # Signing out may end on another site, without one more page of the school's.
+    signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); check('signed in again it is all there', until(lambda: 'Course 1' in words(m1), 15))
+    signed_in(None); c.send('Page.navigate', {'url': 'data:text/html,elsewhere'}, session=s8); check('leaving the school signed out closes everything at once, though it was named a moment ago', [until(lambda: get('nx:locked') is True), until(lambda: 'Course 1' not in words(m1))], [True, True])
+    signed_in(ANN); s8 = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); c.ev(s8, "(()=>{const a=document.createElement('a');a.href='/logout?x=1';a.textContent='Out';a.id='out';a.style='position:fixed;left:0;top:0;width:90px;height:40px;z-index:2147483647;background:#fff';a.addEventListener('click',(e)=>e.preventDefault());document.documentElement.append(a)})()", raw=True)
+    c.send('Page.bringToFront', session=s8); [c.send('Input.dispatchMouseEvent', {'type': t, 'x': 20, 'y': 15, 'button': 'left', 'clickCount': 1}, session=s8) for t in ('mousePressed', 'mouseReleased')]; check('pressing Sign out closes it before the school has answered', until(lambda: get('nx:locked') is True, 3))
+    for x in (m1, m2, m3, m4): c.ev(x, "window.close()", raw=True)
     signed_in(ANN); s = open_('/home', '#nexus-ext-workspace'); until(lambda: not get('nx:locked')); check('nothing of the student\'s was lost by any of it', [until(lambda: get('nx:scope') == SCOPE(ANN)), get('nx:data:' + SCOPE(ANN))['notes']['a:' + aid]['text'], len(get('nx:data:' + SCOPE(ANN))['gradeHistory'])], [True, SECRET, 1]); drawn(s)
     until(lambda: get('items') and not (get('sync') or {}).get('running'))
 

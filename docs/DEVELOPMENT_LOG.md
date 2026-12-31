@@ -1195,3 +1195,16 @@ Request: prepare the first public release of the extension as "Nexus for School"
 - **Tests that were wrong, not the program:** the sync page read with Chrome's fast clock stopped half done; in real time it passes, as `scripts/test.sh` runs it.
 - **Not checked:** a real school's page, the store's dashboard and its live wording, Schoology's terms, a lawyer's view, the phone and Mac apps (not touched; the Safari copy was only built).
 Owner feedback and approval: asked for the preparation; the result not yet seen by them.
+
+## 2026-12-31: Release review, feedback and the dashboard (extension 1.5.0, same number)
+
+Request: first a last review before the store (who is signed in, storage and the store's rules, Schoology's terms, the name, the package, two dependency alerts, the website for Cloudflare Pages). Then feedback from the extension and the website, and the first real version of the owner's dashboard, both to work at the first public release. Nothing deployed, bought, accepted or published.
+- **Storage:** the store's user data FAQ asks for strong encryption at rest. The store's copy now does that (AES-256-GCM). The key lies in the same browser profile, and the documents say so. The betas stay as they are, so the daily copy keeps opening in older ones.
+- **Who is signed in:** closed the ways in which an answer for one student could still count for the next. The price: a Nexus page opened anew while the school is unreachable shows nothing until it answers.
+- **Feedback:** one form in the extension, one on the website, no account. Each thing beyond the words needs a tick; the last error goes as its kind and a place in our own files. What looks private is taken out before sending, and the student sees the result first. The list of what was sent belongs to one student, not to the browser.
+- **Dashboard:** overview, inbox with groups, notes, answers and priorities, feature requests, versions, service, notices, switches, record, access. What is not open yet is on a shelf of its own.
+- **Decided:** the service's address on workers.dev, since a domain costs money; it is in the package, so changing it needs a new one. Direct Upload for the website, since a Git connection would publish every push. No analytics, not even counts by student.
+- **Failed first, and changed:** signing in again left the dashboard on the page of the visit before; "Check for answers" showed with nothing to check; a fresh service called its first cleaning a fault.
+- **Tests that were wrong, not the program:** the exchange with Nexus Desk could not find its own copy of the app through a link and left it open; two scripts still expected the store's copy to name no service.
+- **Not checked:** Cloudflare itself, Turnstile with a real key, a real passkey device, a real school's page, the store's dashboard, the general terms of Schoology and PowerSchool (behind a check for robots, not circumvented).
+Owner feedback and approval: asked for both milestones; the result not yet seen by them.

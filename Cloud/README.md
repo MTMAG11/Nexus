@@ -7,6 +7,7 @@ Optional. Nexus works without it, and nothing here is deployed. Why it is built 
 | `src/api.js` | the public side: `/v1/…` and the sealed files under `/dav/…` |
 | `src/account.js` | one account, a Durable Object with its own database |
 | `src/admin.js`, `src/passkeys.js`, `admin/public/` | the owner's dashboard |
+| `src/inbox.js`, `src/usage.js` | the dashboard's inbox, groups, notes and requests; health, usage and limits |
 | `src/community.js`, `src/feedback.js`, `src/image.js`, `src/updates.js` | themes and schedules, feedback, attached pictures, releases and notices |
 | `src/shared-core.js` | the extension's own checks for themes and schedules, so there is one truth |
 | `src/site.js` | the password in front of the website while it is being built |
@@ -27,4 +28,4 @@ npm run dev
 
 To try it with the programs: the extension takes `http://localhost:8787` in `chrome.storage.local` under `nx:service`; the apps take it from the environment (`NEXUS_SERVICE`), or on Windows and Android under Settings, Report a problem, Test service.
 
-`npm run check` builds all three the way they would be sent, and sends nothing. The secrets (`PEPPER`, `DEV_KEY`, `TURNSTILE_SECRET`, `ADMIN_BOOTSTRAP`) are set with `wrangler secret put` and are never written down here.
+`npm run ready` says what the files still lack before the first public release ([docs/launch.md](../docs/launch.md)). `npm run check` builds all three the way they would be sent, and sends nothing. The secrets (`PEPPER`, `DEV_KEY`, `TURNSTILE_SECRET`, `ADMIN_BOOTSTRAP`, and if wanted `CF_TOKEN`, `CF_ACCOUNT`) are set with `wrangler secret put` and are never written down here.

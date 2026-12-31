@@ -38,7 +38,7 @@ def check(name, ok, detail=''):
 
 folder = tempfile.mkdtemp(prefix='nexus-installed-')
 zipfile.ZipFile(OLD).extractall(folder)
-c = CDP(tempfile.mkdtemp())
+c = CDP(tempfile.mkdtemp()); c.vouch = True
 try:
     ext = c.send('Extensions.loadUnpacked', {'path': folder})['id']
     check('the old beta loads from the folder with the usual id', ext == 'dnbacdgjknkfkiokddeebkfkaeeblbdd', ext)

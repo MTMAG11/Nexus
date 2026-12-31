@@ -8,7 +8,9 @@
     "dev": { "name": "nexus-admin-dev", "workers_dev": true, "vars": { "STAGE": "dev", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "", "RP_ID": "" },
       "ratelimits": [{ "name": "QUICK", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }],
       "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000" }] },
-    "production": { "name": "nexus-admin", "vars": { "STAGE": "production", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "", "RP_ID": "" },
+    // The passkeys belong to this address: at another one they do not work and are added anew. API is asked for its health only.
+    "production": { "name": "nexus-admin", "workers_dev": true, "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "https://nexus-admin.nexusdesk-dev.workers.dev", "RP_ID": "nexus-admin.nexusdesk-dev.workers.dev" },
+      "services": [{ "binding": "API", "service": "nexus-api" }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "2004", "simple": { "limit": 60, "period": 60 } }],
       "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "00000000-0000-0000-0000-000000000000" }] }
   }

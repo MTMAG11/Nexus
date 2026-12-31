@@ -38,7 +38,12 @@ class CDP:
             def late(*_): print('TIMEOUT: test run exceeded %d s' % deadline, flush=True); self._kill(); leave(); os._exit(124)
             signal.signal(signal.SIGALRM, late); signal.alarm(deadline)
         self.w = a_w; self.r = b_r; self.buf = b''; self.id = 0; self.events = []; self.watched = set(); self.worlds = set()
+    vouch = False      # True in scripts without a pretend Schoology: what the school would have said of the stored account just before one of Nexus's own pages opens (guard.js)
+    def vouched(self, ext, scope=None):
+        self._send('Runtime.evaluate', {'awaitPromise': True, 'expression': "chrome.storage.local.get('nx:scope').then((r)=>{const [h,i]=(" + json.dumps(scope) + "||r['nx:scope']||'|').split('|');return h&&chrome.storage.session.set({'nx:said':{[h]:{id:i,at:Date.now()}}})})"}, self.worker(ext))
     def send(self, method, params=None, session=None, timeout=30):
+        if self.vouch and method in ('Target.createTarget', 'Page.navigate') and '/src/' in params['url'] and params['url'].startswith('chrome-extension://'): self.ownpage = params['url'].split('/')[2]; self.vouched(self.ownpage)
+        elif self.vouch and method == 'Page.reload' and getattr(self, 'ownpage', None): self.vouched(self.ownpage)
         r = self._send(method, params, session, timeout)
         if method == 'Extensions.loadUnpacked': self._awake(r['id'])
         return r

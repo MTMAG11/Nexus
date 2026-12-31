@@ -1,6 +1,6 @@
 // The public side of the service: /v1/… and /dav/…. No cookies anywhere, so no page can act in somebody's name.
 import { Refuse, alike, answer, shaHex, count, empty, fault, id, json, limit, quick, readJSON, source, today } from './lib.js';
-import * as feedback from './feedback.js'; import * as community from './community.js'; import { open, status, tidy, updates } from './updates.js';
+import * as feedback from './feedback.js'; import * as community from './community.js'; import { closed, open, status, tidy, updates } from './updates.js';
 import { leave } from './account.js'; export { Account } from './account.js';
 
 const HEX32 = /^[a-f0-9]{32}$/, KEY = /^[A-Za-z0-9_-]{43}$/, TOKEN = /^nx1\.([a-f0-9]{32})\.([a-f0-9]{12})\.([A-Za-z0-9_-]{43})$/, SMALL = /^[a-f0-9]{12}$/;
@@ -67,6 +67,8 @@ async function route(request, env) {
   if (env.STAGE !== 'production' && env.DEV_KEY) { const m = /^\/~([^/]{1,200})(\/.*)$/.exec(p); if (!m || !alike(await shaHex(m[1]), await shaHex(env.DEV_KEY))) return empty(404); p = m[2]; }
   // Before anything is looked up: what one connection may ask for in a minute, whatever it asks for and whoever it says it is.
   await quick(env, 'SOURCE', await source(request, env));
+  // What this copy does not have at all is not looked at any further: accounts and sealed files, and what others published.
+  if (closed(env).includes('sync') && /^\/(dav|v1\/(live|accounts?|recover|links))(\/|$)/.test(p) || closed(env).includes('publishing') && /^\/v1\/(themes|schedules|reports)(\/|$)/.test(p)) throw new Refuse(404, 'not-there', 'There is nothing here.');
   if (p.startsWith('/dav/')) return files(request, env, p.slice(5));
   if (!p.startsWith('/v1/')) throw new Refuse(404, 'not-there', 'There is nothing here.'); const path = p.slice(4).split('/').filter(Boolean), m = request.method, [a, b, c] = path;
   if (p === '/v1/health') return json({ ok: true });
@@ -82,8 +84,9 @@ async function route(request, env) {
   if (['accounts', 'account', 'recover', 'links'].includes(a)) return account(request, env, path);
   throw new Refuse(404, 'not-there', 'There is nothing here.');
 }
-/** Pages that may ask from a browser: the website. The extension asks with a permission of its own, the apps have no such rule. */
-const allowed = (request, env) => { const o = request.headers.get('origin'); return o && (env.SITE_ORIGINS || '').split(' ').includes(o) ? o : ''; };
+/** Pages that may ask from a browser: the website for everything, an extension only for feedback and whether it is open. This is no lock (there are no cookies here, and a program needs no such leave);
+ *  it saves Nexus from asking Chrome for one more site. Which extension it is, is only known once the store has given it a name. */
+const allowed = (request, env) => { const o = request.headers.get('origin'); return o && ((env.SITE_ORIGINS || '').split(' ').includes(o) || (/^chrome-extension:\/\/[a-p]{32}$/.test(o) && /\/v1\/(feedback|status)(\/[a-f0-9]{32})?$/.test(new URL(request.url).pathname))) ? o : ''; };
 export default {
   async fetch(request, env, ctx) {
     const origin = allowed(request, env), cors = origin ? { 'access-control-allow-origin': origin, vary: 'origin', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match, x-nexus-confirm', 'access-control-expose-headers': 'etag, retry-after', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, PROPFIND', 'access-control-max-age': '86400' } : null;

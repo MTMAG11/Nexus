@@ -8,8 +8,9 @@
    * identity: { host, userId } for a Schoology page (the account that page shows), or nothing for the extension's own
    * pages (the account last confirmed). When the page's account cannot be told, or is not the account the collected
    * list belongs to, no personal data is returned at all (`restricted`).
+   * proven: for the extension's own pages, the account the school has just named ('' for none, null while it is asked). Anything else stays closed.
    */
-  async function load(area, now = Date.now(), identity) {
+  async function load(area, now = Date.now(), identity, proven) {
     const raw = await area.get(['items', 'courses', 'lastSync', 'lastScan', 'sync', 'origin', 'needsLogin', 'nx:idHosts', 'nx:index', 'indexRun', 'nx:locked', 'nx:gradesState', 'nx:cheered', K().settings, K().scope, K().bg, root.NexusCalStore.KEY]);
     const settings = root.NexusSettings.sanitize(raw[K().settings]);
     const stored = raw[K().scope] || 'local|unknown-user';
@@ -17,6 +18,7 @@
     // The extension's own pages show an account only while it is confirmed.
     // Signed out: nothing is shown anywhere, also not in a tab left open from before, until the school has named somebody again.
     if (raw['nx:locked'] || (!identity && raw[K().scope] && !root.NexusScope.isVerified(raw[K().scope]))) { restricted = true; why = 'unconfirmed'; scope = null; }
+    if (!restricted && !identity && proven !== undefined && root.NexusScope.isVerified(stored) && proven !== stored) { restricted = true; why = proven === null ? 'asking' : 'unconfirmed'; scope = null; }
     if (identity) {
       const who = root.NexusScope.resolve(raw['nx:idHosts'] || {}, identity.host, identity.userId);
       scope = who.scope;

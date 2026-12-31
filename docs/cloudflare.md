@@ -1,5 +1,7 @@
 # Cloudflare: architecture, setup and order of work
 
+**What opens first, and how: [launch.md](launch.md)** (feedback and the dashboard, 2026-12-31). Where the two differ, that one is newer.
+
 Prepared 2026-12-30. **The service is built and tested on this computer (`Cloud/`). Nothing is deployed, bought or switched on.** Limits are from Cloudflare's own documentation that day; read them again before relying on one.
 
 ## Rules this has to keep
@@ -19,7 +21,7 @@ Prepared 2026-12-30. **The service is built and tested on this computer (`Cloud/
 | `nexus-site` | the website | files only |
 
 - **Development stays shut:** the service lies behind `/~<DEV_KEY>/`, the site behind a password, the dashboard behind its passkeys. A development service whose key was forgotten answers 404 to everything.
-- **Production cannot start by accident:** no push deploys anything, `workers_dev` is off, there is no address, and without `PEPPER` and Turnstile's secret it refuses.
+- **Production cannot start by accident:** no push deploys anything, the database has no number yet, and without `PEPPER` and Turnstile's secret it refuses. Accounts, sync and publishing are closed in the configuration (`CLOSED`), above any switch.
 - **The dashboard signs in with a passkey of its own,** so it needs neither Access nor a payment method. Access can still stand in front of it later.
 - **Pictures in feedback** lie in D1 (three of 1.5 MB at most), taken apart and rebuilt without place, camera or anything hidden. R2 is not needed for that.
 - **Limits** (`Cloud/api/wrangler.jsonc`): 500 reports and 300 new accounts a day in all, 2,000 accounts in all, 20 GB moved a day, 1,200 requests a minute from one address; less on the development copy. 60 MB, 64 files and 12 devices an account. When the free day is used up, requests fail and every Nexus goes on with what it has.
@@ -57,7 +59,7 @@ So the free plan carries **about 1,100 students a day with extension and phone, 
 | Developer dashboard | A Worker of its own (`nexus-admin`) behind Cloudflare Access, the owner's address only | Moderation, feedback, releases, usage and health. It checks Access's token itself as well |
 | Downloads and updates | R2 (`nexus-releases`), signed update lists | Programs are 50 to 85 MB; a static file may be 25 MB at most |
 
-Not used: KV (1,000 writes a day), Queues and Analytics Engine (no need yet), Pages (Workers with static files do the same).
+Not used: KV (1,000 writes a day), Queues and Analytics Engine (no need yet). The website itself goes to Pages by hand (Direct Upload): free, no Git connection, no Worker (`launch.md`).
 
 ### Accounts and encryption
 Nexus's devices already exchange sealed files (AES-GCM, one key shared by scanning a code) through a folder or WebDAV: `sync.md`, `mobile.md`. **Cloudflare becomes one more `SyncTransport`**; the values,

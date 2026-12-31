@@ -39,7 +39,8 @@ MAKE IT YOURS
 
 PRIVATE
 • Nexus shows you what it would read, and reads nothing until you agree
-• What it reads stays in your browser. No Nexus account, no server, no ads, no analytics
+• What it reads stays in your browser, encrypted. No Nexus account, no ads, no analytics
+• Found a bug or have an idea? Write to us inside Nexus. You see everything that is sent, and only when you press Send
 • It never hands in work and changes nothing at your school
 • Save everything to a file whenever you like, locked with a password if you want
 
@@ -70,6 +71,7 @@ Nexus works on pages of a school's Schoology (`https://*.schoology.com`), which 
 1. The toolbar button opens Nexus's own page. The first screen says what would be read, and nothing is read until "Agree and continue".
 2. After agreeing, Settings, Studio (themes, covers, layout), the calendar, the GPA calculator and Data and privacy work without Schoology.
 3. The demo on our website is the same code with an invented student.
+4. Settings › About and feedback › Send feedback is the only thing that sends anything to us. It works without Schoology.
 With a Schoology account: open its home page. Nexus shows the courses and reads them in the background. "Original" at the bottom of the side bar shows Schoology's own page again.
 
 ## Only the owner can fill in

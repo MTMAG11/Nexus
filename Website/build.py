@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Puts the website together: python3 -I Website/build.py [--release] [--service=http://localhost:8787]. Nothing is uploaded.
 pages/*.html are the texts; every page gets the same head, menu and foot. The result is in Website/site/ (not in Git). To look at it: python3 -m http.server 8090 --bind 127.0.0.1 -d Website/site
-site.json has the addresses. Without a service the pages that need one are not made, and what the texts say about it follows (<!--service--> … <!--without--> … <!--end-->).
+site.json has the addresses. The page for feedback needs only `feedback`; without a service the others that need one are not made, and what the texts say about it follows (<!--service--> … <!--without--> … <!--end-->).
 --release refuses while anything is still marked as the owner's to fill in."""
 import html, json, os, re, shutil, sys
 from html.parser import HTMLParser
 W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.dirname(W)
-SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|address|turnstile|store)=', a)); SERVICE = SITE['service'].rstrip('/')
-if SERVICE and not re.fullmatch(r'(https://[a-z0-9.-]+|http://(localhost|127\.0\.0\.1):\d+)(/~?[A-Za-z0-9_/-]+)?', SERVICE) or SITE['address'] and not re.fullmatch(r'https://[a-z0-9.-]+', SITE['address']) or '--release' in sys.argv and SERVICE.startswith('http:'): sys.exit('site.json: an address is not usable')
+SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|feedback|address|turnstile|store)=', a)); SERVICE = SITE['service'].rstrip('/'); FEEDBACK = SERVICE or SITE['feedback'].rstrip('/')
+if any(u and not re.fullmatch(r'(https://[a-z0-9.-]+|http://(localhost|127\.0\.0\.1):\d+)(/~?[A-Za-z0-9_/-]+)?', u) for u in (SERVICE, FEEDBACK)) or SITE['address'] and not re.fullmatch(r'https://[a-z0-9.-]+', SITE['address']) or '--release' in sys.argv and FEEDBACK.startswith('http:'): sys.exit('site.json: an address is not usable')
 LIVE = ['community', 'feedback', 'status']  # need the service, and a script of ours to ask it
 NAV = [('demo', 'Try it'), ('themes', 'Themes'), *([('community', 'Community')] if SERVICE else []), ('downloads', 'Get Nexus'), ('support', 'Support')]
-FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), ('privacy', 'Privacy'), *([('feedback', 'Feedback'), ('status', 'Service status')] if SERVICE else [])]
+FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), ('privacy', 'Privacy'), *([('feedback', 'Feedback')] if FEEDBACK else []), *([('status', 'Service status')] if SERVICE else [])]
 MEDIA = R + '/NexusExtension/src/media/art'; ART = json.load(open(R + '/Artwork/catalog.json', encoding='utf8'))
 REEL = ['noodle-bar', 'hanami', 'galleon', 'event-horizon', 'hearth', 'mixtape']
 # The worlds the front page can be: theme, the picture around the screen, its name here. Colours, corners and type are the themes' own.
@@ -58,13 +58,13 @@ def policy_html():
 STORE = SITE['store']
 if STORE and not re.fullmatch(r'https://chromewebstore\.google\.com/detail/[a-z0-9-]+/[a-p]{32}', STORE): sys.exit('store: the address of the listing')
 def either(t, word, on): return re.sub(r'<!--%s-->((?:(?!<!--).)*)(?:<!--without-->((?:(?!<!--).)*))?<!--end-->' % word, lambda m: m.group(1) if on else m.group(2) or '', t, flags=re.S)
-def chosen(t): return serviced(either(t, 'store', STORE).replace('"STORE"', f'"{STORE}"').replace('\nPOLICY\n', '\n' + policy_html() + '\n'))
+def chosen(t): return serviced(either(either(t, 'store', STORE), 'feedback', FEEDBACK).replace('"STORE"', f'"{STORE}"').replace('\nPOLICY\n', '\n' + policy_html() + '\n'))
 def serviced(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--end-->', lambda m: m.group(1) if SERVICE else m.group(2) or '', t, flags=re.S)
 def page(name):
     t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
-    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; origin = '/'.join(SERVICE.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
+    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; at = FEEDBACK if name == 'feedback' else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
     foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
-    head = (f'<link rel="canonical" href="{SITE["address"]}/{"" if name == "index" else name + ".html"}"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(about)}"><meta property="og:image" content="{SITE["address"]}/images/icon.png">' if SITE['address'] else '') + (f'<meta name="nexus-service" content="{SERVICE}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
+    head = (f'<link rel="canonical" href="{SITE["address"]}/{"" if name == "index" else name + ".html"}"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(about)}"><meta property="og:image" content="{SITE["address"]}/images/icon.png">' if SITE['address'] else '') + (f'<meta name="nexus-service" content="{at}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
     return f'''<!doctype html>
 <html lang="en"{f' data-person="{SITE["turnstile"]}"' if person else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
@@ -113,10 +113,10 @@ def demo():
 <link rel="stylesheet" href="demo.css"></head><body><div id="root"></div>{''.join(f'<script src="{x}"></script>' for x in src)}</body></html>
 """); needs = ['src/' + x for l in re.findall(r'^importScripts\((.*)\)', open(D + '/src/background.js', encoding='utf8').read(), re.M) for x in re.findall(r"'([^']+)'", l)]; return [x for x in src + needs if not os.path.exists(f'{D}/{x}')]
 missing = demo()
-seen = {}; bad = ['demo lacks ' + x for x in missing]; todo = []
-if SERVICE: shutil.copy(W + '/live.js', OUT)
+seen = {}; bad = ['demo lacks ' + x for x in missing]; todo = [] if SITE['turnstile'] or not FEEDBACK else ['site.json: turnstile, the public key of the check on the feedback form (docs/launch.md). Without it the service takes nothing from the website']
+if FEEDBACK: shutil.copy(W + '/live.js', OUT)
 for f in sorted(os.listdir(W + '/pages')):
-    if f[:-5] in LIVE and not SERVICE: continue
+    if f[:-5] in LIVE and not (FEEDBACK if f == 'feedback.html' else SERVICE): continue
     n = f[:-5]; t = page(n); open(f'{OUT}/{f}', 'w', encoding='utf8').write(t); l = Look(); l.feed(t); seen[f] = l
     bad += [f + ': ' + b for b in l.bad]; todo += [f + ': ' + re.sub('<.*?>', '', x) for x in re.findall(r'class="todo">(.*?)</span>', t)]
     if l.h.count(1) != 1 or any(b - a > 1 for a, b in zip(l.h, l.h[1:])): bad.append(f + ': headings out of order ' + str(l.h))
@@ -126,6 +126,11 @@ for f, l in seen.items():
         p, _, frag = u.partition('#'); p = p.split('?')[0]
         if ':' in p or p.startswith('/') or (p and not os.path.exists(f'{OUT}/{p}')): bad.append(f'{f}: {tag} {u}')
         elif frag and (p or f) in seen and frag not in seen[p or f].ids: bad.append(f'{f}: no place called {u}')
+# The host shows this one at whatever address was not found, also deeper ones, so its own links start at the top.
+t = open(OUT + '/404.html', encoding='utf8').read(); open(OUT + '/404.html', 'w', encoding='utf8').write(re.sub(r'(href|src)="(?![a-z]+:|#|/)', r'\1="/', t))
+files = [os.path.join(d, f) for d, _, fs in os.walk(OUT) for f in fs]      # what may be dropped into Cloudflare Pages by hand: 1,000 files of 25 MiB each
+if len(files) > 990: bad.append('%d files are too many to upload by hand' % len(files))
+bad += ['too large: ' + f for f in files if os.path.getsize(f) > 25 * 2 ** 20]
 # What the host sends with every page: nobody may frame the site but the site, and pictures may be kept for a week.
 open(OUT + '/_headers', 'w', encoding='utf8').write('''/*
   X-Content-Type-Options: nosniff

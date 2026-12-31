@@ -31,8 +31,10 @@ Every page of a school's site and every script on it; words, files and pictures 
 - **Schoology's passwords, cookies, pages and handed-in work have no way there.** No program of ours reads or keeps them.
 
 ## Feedback
-`Contracts/scrub-vectors.json` holds what has to be taken out before a word leaves: Nexus's own codes and keys in their real shapes, sign-ins, cookies, private addresses. The extension, the shared core and the service run the same cases. What is sent along by itself is listed under "Sent with it" and can be switched off. Pictures and the way to reach somebody go 90 days after a report is closed, pictures after half a year whatever became of it, the words a year after it is closed and two years in all; spam after 30 days (`tidy` in `updates.js`). The dashboard opens with a passkey only, shows text as text, and writes down what was done in it.
+`Contracts/scrub-vectors.json` holds what has to be taken out before a word leaves: Nexus's own codes and keys in their real shapes, sign-ins, cookies, private addresses. The extension, the shared core and the service run the same cases. On top of that, email, school addresses, telephone and long numbers are taken out of the words, before sending and again on arrival. What is sent along by itself is listed under "Sent with it"; pictures, an email address and the set-up each need a tick. The last error is kept in memory only, as its kind and a place in our own files, never its words (`core/trouble.js`). Pictures and the way to reach somebody go 90 days after a report is closed, pictures after half a year whatever became of it, the words a year after it is closed and two years in all; spam after 30 days (`tidy` in `updates.js`). The dashboard opens with a passkey only, shows text as text, ends a session after an hour without use, asks for the passkey again before anything that cannot be undone, and writes down what was done in it. Each report has a random number and a receipt; without the receipt nobody can ask about it. Two students in one browser see only what was sent under their own account.
 **A program's name proves nothing:** limits do not depend on which product somebody says it is.
+
+**In the first public release** feedback is the only open part. The extension's manifest allows one address beside the school's, and nothing asks it before the student presses Send or Check for answers.
 
 ## The apps
 - Keys and passwords lie in the system's own store (Keychain, Windows' DPAPI, Android Keystore).
@@ -41,6 +43,7 @@ Every page of a school's site and every script on it; words, files and pictures 
 - Web views open the school's addresses; what else a page wants to open goes to the browser. Updates are accepted only with our signature (`updates.md`); the key for that is not made yet, so nothing updates itself.
 
 ## Limits we know
+- The store's copy of the extension encrypts what it keeps (`core/atrest.js`), with a key in the same browser profile: a copied file says nothing by itself, an open profile does.
 - Whoever can use the unlocked computer or browser profile can read what Nexus keeps there. FileVault, BitLocker and a screen lock are the answer to that.
 - A page can cover our frame, draw something that looks like it, or remove it. It cannot read it.
 - What a removed device already had stays on it. A lost recovery code cannot be replaced: leave, and make a new account; nothing on the devices is lost.
@@ -52,6 +55,8 @@ Every page of a school's site and every script on it; words, files and pictures 
 |---|---|
 | A hostile page, two students, sign-out, a page that lies about who it is, a school that is silent, hostile files | `NexusExtension/tests/e2e/boundary.py` |
 | Two browsers through the whole account, with codes, removal, new keys | `NexusExtension/tests/e2e/service.py` |
+| Feedback from both forms to the dashboard: failures, repeats, hostile words, strangers | `NexusExtension/tests/e2e/feedback.py`, `Cloud/test/inbox.test.mjs` |
+| Encryption at rest | `NexusExtension/tests/e2e/atrest.py` |
 | Tokens, limits, other people's accounts, races, storage, what an upload may hold | `Cloud/test/security.test.mjs`, `account`, `admin`, `public`, `devices` |
 | The Mac's and phone's side against the real service | `Cloud/test/apps.mjs` |
 | Signed visits on the home network | `Shared` (`SchoolAndSetupTests`), `NexusWindows` own check |

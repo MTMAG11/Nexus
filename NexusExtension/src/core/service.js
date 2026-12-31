@@ -4,9 +4,12 @@
   'use strict';
   /** Where it is. Empty until the owner opens it to the public: everything that needs it is then not shown at all. */
   const BASE = '', KEY = 'nx:service';
+  /** Where feedback goes when the student presses Send. Nothing else is asked of it, and nothing before that. The store's manifest allows exactly this address. */
+  const FEEDBACK = 'https://nexus-api.nexusdesk-dev.workers.dev';
   const usable = (v) => { try { const u = new URL(v); return (u.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(u.hostname)) && !u.search && !u.hash && !u.username ? (u.origin + u.pathname).replace(/\/+$/, '') : ''; } catch (_) { return ''; } };
   /** A test address entered in Settings comes before the built-in one. */
   const base = async (area) => (root.NexusUtil && root.NexusUtil.STORE ? '' : usable((await area.get(KEY))[KEY] || '')) || usable(BASE);
+  const feedback = async (area) => (await base(area)) || usable(FEEDBACK);
   class Refused extends Error { constructor(status, code, message, again) { super(message); this.status = status; this.code = code; this.again = again; } }
   const SAY = { offline: 'The Nexus service could not be reached. Check the connection and try again.', busy: 'The Nexus service is busy. Nothing was lost; try again later.' };
   async function call(at, path, { method = 'GET', token, body, raw, headers = {}, basic, wait = 25000 } = {}) {
@@ -17,5 +20,5 @@
     const e = v && v.error, message = e && typeof e.message === 'string' ? e.message.slice(0, 300) : r.status === 429 || r.status >= 500 ? SAY.busy : 'The Nexus service did not accept this.';
     throw new Refused(r.status, e && typeof e.code === 'string' ? e.code : 'refused', message, Number(r.headers.get('retry-after')) || 0);
   }
-  root.NexusService = { BASE, KEY, usable, base, call, Refused };
+  root.NexusService = { BASE, FEEDBACK, KEY, usable, base, feedback, call, Refused };
 })(globalThis);

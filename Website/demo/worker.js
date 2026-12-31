@@ -21,10 +21,12 @@ importScripts('../clock.js');
   const message = (m) => new Promise((ok) => {
     // Reading the school is the one thing with nothing behind it.
     if (['startSync', 'nxRefresh', 'openPage'].includes(m && m.type)) return ok({ ok: false, error: 'This student is invented, so there is no Schoology to read.' });
+    if (m && m.type === 'nxFeedback') return ok(m.action === 'list' ? { ok: true, open: true, items: [] } : { ok: false, error: 'This is only the demo. Use the Feedback page of this website.' });
+    if (m && m.type === 'nxWho') return ok({ ok: true, scope: demoScope });      // the invented student is always the one who is signed in
     let later = false; for (const f of heard) if (f(m, sender, ok) === true) later = true; if (!later) setTimeout(() => ok(undefined), 0);
   });
   onmessage = async ({ data: { n, what, value } }) => { await seeded; let r; try { r = what === 'message' ? await message(value) : await local[what](value); } catch (e) { r = what === 'message' ? { ok: false, error: String(e && e.message) } : {}; } postMessage({ n, value: r }); };
-  globalThis.demoReady = (all) => { Object.assign(mem, copy(all)); ready(); };
+  let demoScope = ''; globalThis.demoReady = (all) => { demoScope = all['nx:scope']; Object.assign(mem, copy(all)); ready(); };
 })();
 importScripts('background.js', 'core/gpa.js', '../student.js');
 demoReady(demoStudent());

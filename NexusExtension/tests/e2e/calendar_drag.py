@@ -14,7 +14,7 @@ results = []
 def check(name, ok, detail=''):
     results.append(bool(ok)); print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> ' + str(detail)), flush=True)
 HOUR = 48
-c = CDP(tempfile.mkdtemp())
+c = CDP(tempfile.mkdtemp()); c.vouch = True
 try:
     ext = c.send('Extensions.loadUnpacked', {'path': EXT})['id']; time.sleep(1.5)
     url = 'chrome-extension://%s/src/app/app.html#calendar' % ext
@@ -40,7 +40,7 @@ try:
     def times(title): e = one(title); return (e['start'], e['end'])
     def open_week(d=day):
         ev('location.hash=%s;1' % json.dumps('calendar?' + json.dumps({'view': 'week', 'date': d}, separators=(',', ':')).replace('{', '%7B').replace('}', '%7D').replace('"', '%22')))
-        ev('location.reload();1'); time.sleep(2.5)
+        c.vouched(ext); ev('location.reload();1'); time.sleep(2.5)
     def box(sel, i=0):
         ev("document.querySelectorAll(%s)[%d]?.scrollIntoView({block:'center'});1" % (json.dumps(sel), i)); time.sleep(.2)
         return js("(()=>{const e=document.querySelectorAll(%s)[%d];if(!e)return null;const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()" % (json.dumps(sel), i))

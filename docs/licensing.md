@@ -22,13 +22,13 @@ The extension contains no third-party code, only the fonts. How far purely AI-ma
 | Theme and picture once named after a 1995 computer desktop | no logo or copied icon in it | **"Beige Box" since then** |
 | "Y2K", "Arcade", "Dungeon", "Mainframe" and the rest | ordinary words | keep |
 | "Schoology" | PowerSchool's trademark | only to say what Nexus works with, never first in a name or in an icon, always with the sentence that Nexus is independent. "Enhanced Schoology" and "Nexus for Schoology" must not become public product names |
-| "Nexus for School" | the extension's name in the store (owner, 2026-12-31); the brand stays Nexus. Longer than "Nexus" alone, but the weak word is still in it | nothing more to do before the draft; the official registers are still unread |
+| "Nexus for School" | the extension's name in the store (owner, 2026-12-31); the brand stays Nexus. Longer than "Nexus" alone, but the weak word is still in it | no product of exactly this name turned up on 2026-12-31. It still contains the crowded word |
 | "Nexus" | **crowded, in the same classes.** See the search below | "Nexus" alone is the weak spot. Decide before the first upload: a longer name used everywhere ("Nexus Desk" is one; the extension and the phone app have none), or another name |
 
 ### What a first search found (2026-12-28; copies of the US register at Justia and Markinton, not the register itself, and no lawyer)
 | Mark | Classes | State as shown there |
 |---|---|---|
-| NEXUS, Nexus Tech, LLC, no. 8231839 | 9 and 42: software as a service, event planning, messaging | registered 28 April 2026. **The closest one** |
+| NEXUS, Nexus Tech, LLC, no. 8231839 | 9 and 42: software as a service, event planning, messaging | registered 28 April 2026, live. **The closest one.** Seen in the [official register](https://tsdr.uspto.gov/statusview/rn8231839) on 2026-12-31 |
 | CAMPUSNEXUS | software for schools and colleges | not checked further; same field |
 | CONNEXUS, Connections Education, no. 3982753 | 42, school platform | registered 2011; sounds alike, same field |
 | NEXUS, Imagesource, no. 7693269 | 41, conferences | registered 2025 |
@@ -43,7 +43,7 @@ Only the shown names would change: ids stay, since people's courses point at the
 
 ## Schoology's terms
 Apple's guideline 5.2.2 asks that an app showing a third-party service's content be **permitted by that service's terms**, and that proof can be given on request. The Chrome store has similar rules about other people's sites. PowerSchool publishes terms for developers who use its
-programming interface (developer.schoology.com/terms); Nexus does not use that interface. The public address of the general terms led to a product page on 2026-12-28, so they have not been read.
+programming interface (developer.schoology.com/terms); Nexus does not use that interface. On 2026-12-31 the developer terms (in force since 15 April 2022) were read: they bind whoever has a developer account or uses that interface, so they do not appear to apply directly; they forbid using the marks, keeping data outside the United States, and advertising. The general terms at powerschool.com and schoology.com stand behind a check for robots, which was not circumvented, so they have not been read. Whether they allow an extension that reads a student's own pages is **open, and a legal question**.
 **To do before submitting anything:** read the terms shown inside Schoology and the school's own rules, and consider asking PowerSchool in writing. This is the largest open question for the App Store; no technical work answers it.
 
 ## A licence for the public repository

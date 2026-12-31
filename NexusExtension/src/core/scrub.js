@@ -24,5 +24,12 @@
     [/(?<![\w-])(?=[\w+/-]*\d)[\w+/-]{32,}={0,2}(?![\w-])/g, '[code removed]'],
   ];
   const scrub = (t) => RULES.reduce((s, [r, to]) => s.replace(r, to), String(t ?? ''));
-  root.NexusScrub = { scrub };
+  /** And what says who somebody is: email addresses, school addresses, telephone and student numbers. Taken out of what is written, not out of the field for an email address. */
+  const PERSONAL = [
+    [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email removed]'],
+    [/(?:\b[a-z]+:\/\/)?\b(?:[\w-]+\.)+(?:schoology\.com|k12\.[a-z]{2}\.us|edu)(?![\w-])(?:[/?#]\S*)?/gi, '[school address removed]'],
+    [/(?<![\w.])\+?(?:\d{1,2}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]\d{4}(?![\w])/g, '[number removed]'],
+    [/(?<![\w.])\d{7,}(?![\w])/g, '[number removed]'],
+  ], personal = (t) => PERSONAL.reduce((s, [r, to]) => s.replace(r, to), String(t ?? ''));
+  root.NexusScrub = { scrub, personal };
 })(globalThis);

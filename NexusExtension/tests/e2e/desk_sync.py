@@ -64,7 +64,7 @@ def desk_change(change):
     r = subprocess.run(['swift', 'test', '--filter', 'testEndToEndDeskChange'], cwd=REPO + '/Shared', env=env, capture_output=True, text=True)
     if r.returncode or 'Executed 1 test' not in r.stdout + r.stderr: print(r.stdout[-2000:], r.stderr[-2000:]); raise SystemExit('the Desk change did not run')
 
-c = CDP(profile)
+c = CDP(profile); c.vouch = True
 try:
     open_app()
     check('the test app opens on its own empty data', records('assignment') == [])
@@ -137,7 +137,7 @@ try:
     put({'pending': {}})      # a real account switch clears what was on its way
     refused = ask({'type': 'send', 'ids': ['9001'], 'parserVersion': '1', 'complete': True, 'warnings': []})
     check('and refuses its assignments', refused.get('ok') is False and 'different' in (refused.get('error') or ''), refused)
-    put({'nx:scope': scope}); sync()
+    c.vouched(ext, scope); put({'nx:scope': scope}); sync()
     check('the first account carries on unchanged', done() == ['9002', '9003'] and desk_done() == ['9002', '9003'], (done(), desk_done()))
     check('no record was lost or doubled', len(records('assignment')) == 3, len(records('assignment')))
 

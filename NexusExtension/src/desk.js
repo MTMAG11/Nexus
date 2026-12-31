@@ -15,6 +15,8 @@ async function currentCourse() {
 }
 
 async function refresh() {
+  const who = await send({ type: 'nxWho' }).catch(() => null);
+  if (!who || !(who.scope || who.none)) { $('school').textContent = 'Nexus cannot tell who is signed in to Schoology. Open Schoology, then come back.'; return; }
   const stored = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'needsLogin']);
   const running = !!stored.sync?.running && Date.now() - stored.sync.heartbeat < 90000;
   $('running').hidden = !running;

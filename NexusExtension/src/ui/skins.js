@@ -77,7 +77,7 @@
 & .btn.quiet{color:var(--nx-accent)}& .btn.primary,& .chip[aria-pressed=true]{background:var(--nx-accent);color:var(--nx-on-accent)}
 & .btn.primary::before,& .btn.primary::after,& .chip[aria-pressed=true]::before,& .chip[aria-pressed=true]::after{color:inherit}
 & .btn:disabled{opacity:.45}
-& input[type=text],& input[type=search],& input[type=number],& input[type=date],& input[type=time],& input[type=url],& input:not([type]),& select,& textarea{background:transparent;border:0;border-bottom:1px solid var(--nx-border);padding:2px 0;color:var(--nx-text);caret-color:var(--nx-accent)}
+& input[type=text],& input[type=search],& input[type=number],& input[type=date],& input[type=time],& input[type=url],& input[type=email],& input:not([type]),& select,& textarea{background:transparent;border:0;border-bottom:1px solid var(--nx-border);padding:2px 0;color:var(--nx-text);caret-color:var(--nx-accent)}
 & input:focus,& select:focus,& textarea:focus{border-bottom-color:var(--nx-accent)}
 & input[type=checkbox],& input[type=radio]{appearance:none;-webkit-appearance:none;width:3ch;height:1.3em;border:0;background:none;margin:0;display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer;accent-color:var(--nx-accent)}
 & input[type=checkbox]::before{content:"[ ]";color:var(--nx-text-muted)}& input[type=checkbox]:checked::before{content:"[x]";color:var(--nx-accent)}

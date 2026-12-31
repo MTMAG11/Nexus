@@ -5,8 +5,9 @@
   "description": "The optional service behind Nexus: feedback, community, updates, accounts and sealed sync. Nexus works without it.",
   "scripts": {
     "test": "node --test --test-concurrency=3 \"test/*.test.mjs\"",
-    "check": "wrangler deploy --dry-run -c api/wrangler.jsonc --env dev --outdir .build/api && wrangler deploy --dry-run -c admin/wrangler.jsonc --env dev --outdir .build/admin && wrangler deploy --dry-run -c site/wrangler.jsonc --env dev --outdir .build/site",
-    "dev": "node dev.mjs"
+    "check": "wrangler deploy --dry-run -c api/wrangler.jsonc --env dev --outdir .build/api && wrangler deploy --dry-run -c admin/wrangler.jsonc --env dev --outdir .build/admin && wrangler deploy --dry-run -c site/wrangler.jsonc --env dev --outdir .build/site && wrangler deploy --dry-run -c api/wrangler.jsonc --env production --outdir .build/live-api && wrangler deploy --dry-run -c admin/wrangler.jsonc --env production --outdir .build/live-admin",
+    "dev": "node dev.mjs",
+    "ready": "node ready.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "14.2.1"
@@ -16,5 +17,8 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

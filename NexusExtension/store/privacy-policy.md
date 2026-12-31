@@ -11,27 +11,41 @@ Nexus for School ("Nexus") is an extension for Chrome that shows a student their
 - **Your Schoology account number,** only to keep people who share a browser apart.
 - **What you add:** notes, bookmarks, finished marks, tasks, calendar events, your timetable, calculator entries, course names, colors, pictures and settings.
 - **What you used recently:** the Schoology pages and Nexus searches you opened last, so you can find them again. Nexus does not see any other website.
+- **Feedback,** only if you write it and press Send. See below.
 
 Nexus never sees or stores your password, and does not read cookies or sign-in tokens. It uses the sign-in your browser already has.
 
 ## What it is used for
-Only to show, search, calculate and remind you inside Nexus. Not for advertising, profiling, credit or any other purpose. No person reads it.
+Only to show, search, calculate and remind you inside Nexus, and feedback only to answer it and to make Nexus better. Not for advertising, profiling, credit or any other purpose. No person sees what Nexus reads from Schoology.
 
 ## Where it goes
-It is kept in this browser's extension storage on your computer. Nexus does not encrypt it there: somebody who can use your browser profile can read it. Nexus has no server and no analytics. Nothing is sent to the developer, sold, or given to anybody.
+Your school information, and what you add to it, is kept in this browser's extension storage on your computer. It is encrypted there (AES-256) with a key kept in the same browser profile. That protects a copy of the files, not a computer that is open: somebody who can use your browser profile can use Nexus in it. None of it is sent to us, sold, or given to anybody. There is no analytics.
 
-Nexus talks to one place, your school's Schoology, over an encrypted connection. Something leaves your browser only through what you do yourself:
+Nexus talks to your school's Schoology over an encrypted connection. Something leaves your browser for another place only through what you do yourself:
+- **Feedback you send.** It goes to our service, over an encrypted connection.
 - **Files you save,** such as a complete backup. They hold your notes and grades. You can lock a backup with a password when you save it. Keep them somewhere safe.
 - **Pictures from the internet.** When you use a web address as a course picture, your browser loads it from that website, which can then see your internet address. Nexus tells it nothing about you or your school. This is off until you allow it.
 
-## How long it is kept
+## Feedback
+You can write to us in Nexus or on our website, without an account. Nothing is sent before you press Send.
+- **Always sent, and shown in the form:** your message, what it is about, the part of Nexus, the version, your browser and system with their versions, and the time. With a bug report from Nexus also the last error inside Nexus itself: its kind and the place in our program, nothing from your screen.
+- **Only if you add and tick it:** up to three pictures, an email address for an answer, and how Nexus is set up (window size, scale, theme, animation, language).
+- **Never added by Nexus:** your name, school, account number, courses, grades, schoolwork or the pages you visited.
+
+What looks like a password, code, email address, school address or telephone number in the message is taken out before it is sent, and once more when it arrives. No program finds everything, so please leave such things out.
+
+Only the maker of Nexus reads feedback, in a private dashboard, to fix problems, plan and answer. An email address is used for that answer and nothing else. Ninety days after a report is dealt with, its pictures and email address are deleted. Pictures go after 180 days in any case. The words go a year after the report is dealt with, and everything goes two years after you sent it at the latest. In Nexus, Settings › About and feedback shows what you sent and takes it back, which deletes it at once. Copies the database keeps for repairs are gone 30 days later at the latest.
+
+Our service runs at Cloudflare, which handles it for us and, like every host, sees the internet address of whoever connects. We do not keep that address. To stop abuse, reports are counted for a day under a code made from it, and that code is deleted from the report after thirty days.
+
+## How long the rest is kept
 Until you delete it. What was read from Schoology is replaced as it is read again; notes, history and everything else you made stay until you remove them.
 
 ## Limited use
 The use of information received by Nexus for School adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements.
 
 ## Your choices
-Settings › Data and privacy shows what is kept, stops reading, clears each kind, saves everything to a file and erases everything. Removing the extension deletes its storage.
+Settings › Data and privacy shows what is kept, stops reading, clears each kind, saves everything to a file and erases everything. Removing the extension deletes its storage. To delete feedback you sent, take it back in Nexus first: once the extension is gone, only you can tell us which report was yours.
 
 ## Students and schools
 Nexus works with an account your school gave you, and your school's rules for Schoology still apply. [A statement about age and schools.]
@@ -40,6 +54,6 @@ Nexus works with an account your school gave you, and your school's rules for Sc
 If what Nexus reads or shares changes, the extension says so and asks again before it does it. This page keeps the date of the last change.
 
 ## Contact
-[Support address]
+The feedback form in Nexus or on our website. [Support address]
 
 Nexus for School is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. Schoology and PowerSchool are trademarks of their owners.

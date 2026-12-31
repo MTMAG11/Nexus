@@ -43,10 +43,16 @@ store = '--store' in sys.argv
 if store:
     if 'key' in m: sys.exit('the store package must not contain a key')
     if m['name'] != 'Nexus for School' or len(m['name']) > 75 or len(m['description']) > 132: sys.exit('name or description')
-    if sorted(m['permissions'] + m['optional_permissions']) != ['alarms', 'notifications', 'offscreen', 'scripting', 'storage']: sys.exit('the store package asks for more than works in it')
+    if sorted(m['permissions'] + m['optional_permissions']) != ['alarms', 'notifications', 'offscreen', 'scripting', 'storage', 'unlimitedStorage']: sys.exit('the store package asks for more than works in it')
+    # One address besides the school's: where feedback goes. It stands in core/service.js and in the manifest, the same in both, and nowhere else.
+    service = z.read('src/core/service.js').decode(); feedback = re.findall(r"const FEEDBACK = '(https://[a-z0-9.-]+)';", service)
+    if len(feedback) != 1 or "const BASE = ''," not in service: sys.exit('only feedback may be open')
+    policy = m['content_security_policy']['extension_pages']
+    if policy != "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* " + feedback[0]: sys.exit('the manifest allows other addresses than the school and ' + feedback[0])
+    host = feedback[0].split('//')[1].encode()
     for n in names:
-        if re.search(rb'nexusdesk-dev|localhost:8787', z.read(n)): sys.exit('a test address is in the store package: ' + n)
-    if b"const BASE = ''," not in z.read('src/core/service.js'): sys.exit('the online service is not off')
+        rest = z.read(n).replace(host, b'') if n in ('manifest.json', 'src/core/service.js') else z.read(n)
+        if host in rest or re.search(rb'workers\.dev|localhost:\d|127\.0\.0\.1:\d', rest): sys.exit('an address that does not belong into the store package: ' + n)
 if not store and 'key' not in m: sys.exit('the development package keeps the key that fixes the extension ID')
 missing = [r for r in refs if r not in names]
 if missing: sys.exit("manifest points at files that are not packaged: %s" % missing)

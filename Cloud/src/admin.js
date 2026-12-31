@@ -1,7 +1,8 @@
 // The owner's dashboard. It reads what students sent on purpose and the daily sums. There is no way from here into an account: this Worker has no binding to them.
-import { Refuse, answer, fault, json, id, oneOf, quick, readJSON, today, unb64, words, DAY } from './lib.js';
-import { gate, session, sure } from './passkeys.js'; import { check } from './community.js'; import { FEEDBACK, PRODUCTS, STATES } from './feedback.js'; import { CHANNELS, UPDATED } from './updates.js';
-const all = async (q) => (await q.all()).results, LIST = 50, FREE = { requests: 100_000, rows: 5_000_000, store: 500_000_000 };
+import { Refuse, answer, fault, json, id, oneOf, quick, readJSON, unb64, words, DAY } from './lib.js';
+import { IDLE, gate, session, sure } from './passkeys.js'; import { check } from './community.js'; import { PRODUCTS } from './feedback.js'; import { CHANNELS, UPDATED, closed } from './updates.js';
+import * as inbox from './inbox.js'; import { overview, service } from './usage.js';
+const all = async (q) => (await q.all()).results;
 const gone = () => new Refuse(404, 'not-there', 'That is not here any more.');
 
 /** What a release says about itself, checked against the key the programs carry. A wrong signature never gets in, so it cannot be put out by mistake either. */
@@ -12,33 +13,28 @@ export async function manifest(env, text, signature) {
   if (!env.RELEASE_KEY) throw new Refuse(409, 'release', 'The key that releases are checked with is not set yet (RELEASE_KEY, see docs/updates.md).');
   let ok = false; try { const k = await crypto.subtle.importKey('raw', unb64(env.RELEASE_KEY), { name: 'Ed25519' }, false, ['verify']); ok = await crypto.subtle.verify('Ed25519', k, unb64(signature), new TextEncoder().encode(text)); } catch { ok = false; } if (!ok) throw bad('The signature does not belong to this manifest.'); return v;
 }
-async function overview(env) {
-  const db = env.DB, from = today(Date.now() - 29 * DAY), [open, kinds, waiting, reports, faults, metrics, sizes, items] = await db.batch([db.prepare("SELECT status, count(*) n FROM feedback GROUP BY status"), db.prepare("SELECT kind, count(*) n FROM feedback WHERE status NOT IN ('done', 'declined', 'spam') GROUP BY kind"),
-    db.prepare("SELECT i.kind, count(*) n FROM revisions r JOIN items i ON i.id = r.item WHERE r.status = 'waiting' AND i.state = 'open' GROUP BY i.kind"), db.prepare("SELECT count(*) n FROM reports WHERE status = 'new'"), db.prepare('SELECT coalesce(sum(n), 0) n FROM faults WHERE day >= ?').bind(today(Date.now() - 6 * DAY)),
-    db.prepare('SELECT day, name, n FROM metrics WHERE day >= ? ORDER BY day').bind(from), db.prepare('SELECT count(*) files, coalesce(sum(length(data)), 0) bytes FROM feedback_files'), db.prepare("SELECT kind, count(*) n FROM items WHERE state = 'open' AND live IS NOT NULL GROUP BY kind")]);
-  const o = (r) => Object.fromEntries(r.results.map((x) => [x.status || x.kind, x.n]));
-  return { feedback: o(open), kinds: o(kinds), waiting: o(waiting), reports: reports.results[0].n, faults: faults.results[0].n, metrics: metrics.results, pictures: sizes.results[0], published: o(items), database: metrics.meta.size_after || 0, free: FREE, stage: env.STAGE || 'local', today: today() };
-}
-const SET = { feedback: { status: (v) => oneOf(v, STATES, 'The state'), priority: (v) => oneOf(v, [0, 1, 2, 3], 'The priority'), tags: (v) => words(v, 120), note: (v) => words(v, 4000, true), reply: (v) => words(v, 1000, true), issue: (v) => { const t = words(v, 200); if (t && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/.test(t)) throw new Refuse(400, 'invalid', 'That is not the address of a GitHub issue.'); return t; } } };
-
 /** What reaches every student, cannot be undone, or changes who gets in. */
-const GRAVE = new Set(['POST releases', 'PATCH releases/x/x', 'PATCH notices/x', 'PATCH flags/x', 'DELETE feedback/x', 'DELETE keys/x', 'DELETE sessions']);
+const GRAVE = new Set(['POST releases', 'PATCH releases/x/x', 'PATCH notices/x', 'PATCH flags/x', 'DELETE feedback/x', 'POST feedback/x/spam', 'DELETE requests/x', 'DELETE keys/x', 'DELETE sessions', 'DELETE sessions/x']);
 /** { body, did } for a request of somebody who is signed in. `did`: what goes into the record. */
 async function act(request, env, path, url, me) {
   const db = env.DB, m = request.method, [a, b, c, d] = path, now = Date.now(), q = (k, n = 80) => words(url.searchParams.get(k), n), k = `${m} ${a}` + (b ? '/x' : '') + (c ? '/' + (a === 'feedback' || a === 'keys' ? c : 'x') : '');
   if (GRAVE.has(k)) sure(me);
   switch (k) {
     case 'GET overview': return { body: await overview(env) };
-    case 'GET feedback': {
-      const w = ['1 = 1'], v = []; if (STATES.includes(q('status'))) { w.push('status = ?'); v.push(q('status')); } else if (q('status') === 'open') w.push("status NOT IN ('done', 'declined', 'spam')"); if (FEEDBACK.includes(q('kind'))) { w.push('kind = ?'); v.push(q('kind')); } if (PRODUCTS.includes(q('product'))) { w.push('product = ?'); v.push(q('product')); }
-      if (q('query')) { w.push('(instr(lower(text), lower(?)) > 0 OR instr(lower(tags), lower(?)) > 0)'); v.push(q('query'), q('query')); } if (Number(q('before'))) { w.push('made < ?'); v.push(Number(q('before'))); }
-      const l = await all(db.prepare(`SELECT id, made, kind, product, version, platform, substr(text, 1, 200) text, status, priority, tags, contact != '' contact, issue, (SELECT count(*) FROM feedback_files f WHERE f.feedback = feedback.id) pictures FROM feedback WHERE ${w.join(' AND ')} ORDER BY made DESC LIMIT ${LIST + 1}`).bind(...v)); return { body: { items: l.slice(0, LIST), next: l.length > LIST ? l[LIST - 1].made : null } };
-    }
-    case 'GET feedback/x': { const f = await db.prepare('SELECT id, made, kind, product, version, platform, text, contact, about, status, priority, tags, note, reply, issue, changed, source FROM feedback WHERE id = ?').bind(b).first(); if (!f) throw gone(); const near = f.source ? (await db.prepare('SELECT count(*) n FROM feedback WHERE source = ? AND id != ?').bind(f.source, b).first()).n : 0; delete f.source;
-      return { body: { ...f, about: JSON.parse(f.about), sameSource: near, pictures: await all(db.prepare('SELECT n, type, width, height, length(data) bytes FROM feedback_files WHERE feedback = ? ORDER BY n').bind(b)) }, did: ['read feedback', b] }; }
+    case 'GET feedback': return { body: await inbox.list(env, q) };
+    case 'PATCH feedback': { const v = await readJSON(request, 20_000), n = Array.isArray(v.ids) ? v.ids.length : 0; if ('lead' in v) { const head = await inbox.group(env, v.ids, v.lead); return { body: { done: true, lead: head }, did: [head ? 'put together' : 'took apart', head, `${n} reports`] }; } return { body: { done: true }, did: ['changed feedback', `${n} reports`, await inbox.change(env, v.ids, v)] }; }
+    case 'GET feedback/x': return { body: await inbox.one(env, b), did: ['read feedback', b] };
     case 'GET feedback/x/files': { const f = await db.prepare('SELECT type, data FROM feedback_files WHERE feedback = ? AND n = ?').bind(b, Number(d)).first(); if (!f) throw gone(); return { raw: new Response(new Uint8Array(f.data), { headers: { 'content-type': f.type, 'cache-control': 'private, no-store', 'content-security-policy': "default-src 'none'; sandbox", 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' } }) }; }
-    case 'PATCH feedback/x': { const v = await readJSON(request, 20_000), set = Object.entries(SET.feedback).filter(([n]) => n in v).map(([n, f]) => [n, f(v[n])]); if (!set.length) throw new Refuse(400, 'invalid', 'Nothing to change.'); const r = await db.prepare(`UPDATE feedback SET ${set.map(([n]) => n + ' = ?').join(', ')}, changed = ? WHERE id = ? RETURNING id`).bind(...set.map((x) => x[1]), now, b).first(); if (!r) throw gone(); return { body: { done: true }, did: ['changed feedback', b, set.map(([n, x]) => (['note', 'reply'].includes(n) ? n : `${n}: ${x}`)).join(', ')] }; }
-    case 'DELETE feedback/x': { await db.batch([db.prepare('DELETE FROM feedback_files WHERE feedback = ?').bind(b), db.prepare('DELETE FROM feedback WHERE id = ?').bind(b)]); return { body: { done: true }, did: ['deleted feedback', b] }; }
+    case 'PATCH feedback/x': { const v = await readJSON(request, 20_000); if ('lead' in v) { const head = await inbox.group(env, [b], v.lead); return { body: { done: true, lead: head }, did: [head ? 'put together' : 'took apart', b, head] }; } return { body: { done: true }, did: ['changed feedback', b, await inbox.change(env, [b], v)] }; }
+    case 'POST feedback/x/notes': return { body: { done: true }, did: ['wrote a ' + (await inbox.note(env, b, await readJSON(request, 20_000), me.name)), b] };
+    case 'POST feedback/x/spam': return { body: { done: true }, did: ['marked as spam', b, `${await inbox.flood(env, b)} from one place`] };
+    case 'DELETE feedback/x': { if (!(await db.prepare('SELECT 1 FROM feedback WHERE id = ?').bind(b).first())) throw gone(); await inbox.drop(env, b); return { body: { done: true }, did: ['deleted feedback', b] }; }
+    case 'GET requests': return { body: { items: await inbox.wishes(env) } };
+    case 'POST requests': { const v = await readJSON(request, 20_000), n = await inbox.wish(env, v); return { body: { id: n }, did: ['added a request', n, words(v.title, 120)] }; }
+    case 'PATCH requests/x': return { body: { done: true }, did: ['changed a request', b, await inbox.moveWish(env, b, await readJSON(request, 20_000))] };
+    case 'DELETE requests/x': return { body: { done: true }, did: ['deleted a request', b, await inbox.dropWish(env, b)] };
+    case 'GET versions': return { body: { items: await inbox.versions(env) } };
+    case 'GET service': return { body: await service(env) };
     case 'GET review': return { body: { items: (await all(db.prepare("SELECT i.id, i.kind, i.title, i.live, r.rev, r.data, r.note, r.made, (SELECT o.data FROM revisions o WHERE o.item = i.id AND o.rev = i.live) before, (SELECT count(*) FROM items x WHERE x.owner = i.owner AND x.live IS NOT NULL) others FROM revisions r JOIN items i ON i.id = r.item WHERE r.status = 'waiting' AND i.state = 'open' ORDER BY r.made LIMIT 50"))).map((x) => ({ ...x, data: JSON.parse(x.data), before: x.before ? JSON.parse(x.before) : null })) } };
     case 'POST review/x/x': {
       const v = await readJSON(request, 4000), rev = Number(c), yes = oneOf(v.decision, ['approve', 'refuse'], 'The decision') === 'approve', reason = words(v.reason, 300); if (!yes && !reason) throw new Refuse(400, 'invalid', 'Say why, so that the student knows.');
@@ -56,12 +52,12 @@ async function act(request, env, path, url, me) {
     case 'GET notices': return { body: { items: await all(db.prepare('SELECT * FROM notices ORDER BY made DESC LIMIT 50')) } };
     case 'POST notices': { const v = await readJSON(request, 4000), t = words(v.title, 80), x = words(v.text, 500, true), p = (Array.isArray(v.products) ? v.products : []).filter((y) => PRODUCTS.includes(y)), s = Number(v.starts) || now, e = Number(v.ends); if (!t || !x || !(e > s) || e > s + 90 * DAY) throw new Refuse(400, 'invalid', 'A notice needs a title, a text and an end within 90 days.'); const n = id(6); await db.prepare("INSERT INTO notices VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)").bind(n, oneOf(v.level, ['info', 'problem', 'update'], 'The kind'), t, x, p.join(' '), s, e, now).run(); return { body: { id: n }, did: ['wrote a notice', n, t] }; }
     case 'PATCH notices/x': { const v = await readJSON(request, 1000), s = oneOf(v.status, ['draft', 'live', 'ended'], 'The state'), r = await db.prepare('UPDATE notices SET status = ? WHERE id = ? RETURNING title').bind(s, b).first(); if (!r) throw gone(); return { body: { done: true }, did: ['notice ' + s, b, r.title] }; }
-    case 'GET flags': return { body: { items: await all(db.prepare('SELECT name, value, about, changed FROM flags ORDER BY name')) } };
-    case 'PATCH flags/x': { const v = await readJSON(request, 1000), r = await db.prepare('UPDATE flags SET value = ?, changed = ? WHERE name = ? RETURNING name').bind(v.value ? 1 : 0, now, b).first(); if (!r) throw gone(); return { body: { done: true }, did: [v.value ? 'switched on' : 'switched off', b] }; }
-    case 'GET faults': return { body: { items: await all(db.prepare('SELECT day, place, text, n, last FROM faults ORDER BY last DESC LIMIT 100')) } };
-    case 'GET audit': return { body: { items: await all(db.prepare('SELECT n, at, who, what, target, detail FROM audit WHERE n < ? ORDER BY n DESC LIMIT 100').bind(Number(q('before')) || 1e15)) } };
-    case 'GET keys': return { body: { keys: (await all(db.prepare('SELECT id, name, made, used FROM keys ORDER BY made'))).map((x) => ({ ...x, me: x.id === me.key })), sessions: (await all(db.prepare('SELECT hash, made, ends, agent FROM sessions WHERE ends > ? ORDER BY made DESC').bind(now))).map(({ hash, ...x }) => ({ ...x, me: hash === me.hash })) } };
+    case 'GET flags': return { body: { items: (await all(db.prepare('SELECT name, value, about, changed FROM flags ORDER BY name'))).map((f) => ({ ...f, locked: closed(env).includes(f.name) })) } };
+    case 'PATCH flags/x': { if (closed(env).includes(b)) throw new Refuse(409, 'closed', 'This part is not in this version of the service. It is opened by a new version, not by a switch.'); const v = await readJSON(request, 1000), r = await db.prepare('UPDATE flags SET value = ?, changed = ? WHERE name = ? RETURNING name').bind(v.value ? 1 : 0, now, b).first(); if (!r) throw gone(); return { body: { done: true }, did: [v.value ? 'switched on' : 'switched off', b] }; }
+    case 'GET audit': return { body: { items: await all(db.prepare("SELECT n, at, who, what, target, detail FROM audit WHERE n < ?1 AND (?2 = '' OR instr(lower(what || ' ' || target || ' ' || detail || ' ' || who), lower(?2)) > 0) AND (?3 = '' OR what != 'read feedback') ORDER BY n DESC LIMIT 100").bind(Number(q('before')) || 1e15, q('query'), q('quiet'))) } };
+    case 'GET keys': return { body: { keys: (await all(db.prepare('SELECT id, name, made, used FROM keys ORDER BY made'))).map((x) => ({ ...x, me: x.id === me.key })), sessions: (await all(db.prepare('SELECT hash, made, ends, used, agent FROM sessions WHERE ends > ? AND used > ? ORDER BY made DESC').bind(now, now - IDLE))).map(({ hash, ...x }) => ({ ...x, id: hash.slice(0, 16), me: hash === me.hash })) } };
     case 'DELETE keys/x': { if (b === me.key) throw new Refuse(409, 'invalid', 'You are signed in with this passkey. Use another one to remove it.'); const r = await db.prepare('DELETE FROM keys WHERE id = ? RETURNING name').bind(b).first(); if (!r) throw gone(); await db.prepare('DELETE FROM sessions WHERE key = ?').bind(b).run(); return { body: { done: true }, did: ['removed a passkey', r.name] }; }
+    case 'DELETE sessions/x': { if (!/^[a-f0-9]{16}$/.test(b)) throw gone(); const r = await db.prepare('DELETE FROM sessions WHERE substr(hash, 1, 16) = ? AND hash != ? RETURNING agent').bind(b, me.hash).first(); if (!r) throw gone(); return { body: { done: true }, did: ['ended a session', words(r.agent, 80)] }; }
     case 'DELETE sessions': { await db.prepare('DELETE FROM sessions WHERE hash != ?').bind(me.hash).run(); return { body: { done: true }, did: ['signed out everywhere else', ''] }; }
   }
   throw new Refuse(404, 'not-there', 'There is nothing here.');

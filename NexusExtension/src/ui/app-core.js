@@ -129,7 +129,7 @@
     async function reload(light) {
       if (state.destroyed) return;
       const token = ++state.token;
-      const ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined);
+      const ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined, options.proven ? options.proven() : undefined);
       if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
       if (state.service === undefined || env !== 'page') state.service = root.NexusService ? !!(await root.NexusService.base(area)) : false;
       Object.assign(ctx, { doc, act, ui: state.ui, env, service: state.service });
@@ -273,6 +273,7 @@
       state.moves = ctx.settings.images; const tried = ctx.settings;
       const hue = new Map(ctx.courseViews.map((v) => [v.id, v.color])); for (const r of ctx.rows) if (hue.has(r.courseId)) r.courseColor = hue.get(r.courseId);      // a course has one color, wherever it is met
       const features = ctx.settings.features;
+      if (state.view !== 'settings') ctx.ui.from = state.view;
       const nav = visibleNav(features, ctx.settings);
       if (!nav.some(([id]) => id === state.view)) state.view = 'home';   // a view whose feature was turned off falls back to the dashboard
       const [ns, fn] = VIEWS[state.view];
@@ -283,7 +284,7 @@
       const asking = !U.agreed(ctx.settings) && state.view !== 'settings';      // before anything about an account: nothing was read yet
       if (asking) body = root.NexusViewsSettings.askToRead(ctx, k);
       else if (ctx.restricted) body = restricted(k, ctx);
-      else try { body = root[ns][fn](ctx, state.params); body = root.NexusViewsToday.beside(ctx, state.view, body); } catch (error) { body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.')); }
+      else try { body = root[ns][fn](ctx, state.params); body = root.NexusViewsToday.beside(ctx, state.view, body); } catch (error) { if (root.NexusTrouble) root.NexusTrouble.note(error); body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.'), root.NexusViewsService ? k.btn('Report this', () => root.NexusViewsService.feedback(ctx, k, 'bug')) : null); }
       const bgLayer = backgroundLayer(ctx, theme, h);
       const wish = root.NexusThemes.choices(theme), layout = ctx.settings.nav.layout, bar_ = layout === 'full' ? wish.nav.replace('slim', 'compact') : layout;
       ctx.courseViews = plain; ctx.settings = kept;
@@ -314,6 +315,7 @@
       }
       if (coverModal) { const dlg = coverModal.querySelector('[role=dialog]'); if (dlg && !host.contains(host.getRootNode().activeElement || null)) dlg.focus({ preventScroll: true }); }
       root.NexusViewsMake.wire(ctx, host);
+      if ((state.params || {}).feedback) { const { feedback, ...rest } = state.params; state.params = rest; if (options.onRoute) options.onRoute(state.view, rest, true); root.NexusViewsService.feedback(ctx, k, feedback === true ? undefined : feedback); }
       if (options.scroller) options.scroller.scrollTop = scrollTop;
       if (options.onTry) options.onTry(unsaved ? theme : null, ctx, unsaved ? tried : null);
       if (options.afterDraw) options.afterDraw(ctx);
@@ -364,15 +366,15 @@
 
     /** Shown when this tab's Schoology account cannot be confirmed: no one's data, and a plain way forward. */
     function restricted(k, ctx) {
-      const { h } = k;
+      const { h } = k; if (ctx.restrictedWhy === 'asking') return h('p', { class: 'muted', role: 'status' }, 'Asking Schoology who is signed in…');
       return h('div', { class: 'card stack', role: 'alert' }, h('h2', {}, ctx.restrictedWhy === 'other-account' ? 'This looks like a different Schoology account' : 'Nexus cannot tell which account this is'),
         h('p', {}, ctx.restrictedWhy === 'other-account' ? 'The saved information belongs to another account, so it is hidden here. Press refresh on this account to collect its own information. Nothing from the other account is shown or sent anywhere.'
           : 'Your saved information is hidden until Nexus can confirm whose Schoology this is. This usually fixes itself once you are signed in and the page has loaded.'),
-        options.refreshButton ? options.refreshButton(ctx, k) : null);
+        h('div', { class: 'row' }, options.refreshButton ? options.refreshButton(ctx, k) : null, root.NexusViewsService ? k.btn('Report a problem', () => root.NexusViewsService.feedback(ctx, k, 'bug'), { kind: 'quiet' }) : null));
     }
 
     // Storage changes redraw, but never while someone is typing: their text must not be wiped.
-    const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|url|search|number|date|time)$/.test(a.type))) && host.contains(a); };
+    const typing = () => { const a = (host.getRootNode && host.getRootNode().activeElement) || doc.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|url|email|search|number|date|time)$/.test(a.type))) && host.contains(a); };
     let burstLight = true;
     // Quiet for 150 ms, but never later than one second after the first change: a busy refresh must not freeze the screen.
     const catchUp = U.gather(doc, () => { const light = burstLight; burstLight = true; if (typing()) { state.pending = true; return; } reload(light); }, 150, 1000);

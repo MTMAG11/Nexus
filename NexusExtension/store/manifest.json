@@ -3,10 +3,11 @@
   "key": null,
   "name": "Nexus for School",
   "description": "Grades, assignments, notes and a customizable look for Schoology. What it reads stays in your browser.",
+  "permissions": ["storage", "unlimitedStorage", "offscreen", "alarms", "scripting"],
   "optional_permissions": [
     "notifications"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:*"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://nexus-api.nexusdesk-dev.workers.dev"
   }
 }

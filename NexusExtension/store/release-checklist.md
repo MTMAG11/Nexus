@@ -5,7 +5,7 @@ Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.
 ## Ready
 | | Where, and how it is checked |
 |---|---|
-| The package: no `key`, no Nexus Desk, no test address, no remote code, connects to schoology.com only | `scripts/package.sh --store` (it refuses a package that breaks this) |
+| The package: no `key`, no Nexus Desk, no test address, no remote code, connects to schoology.com and, for feedback, to one address of ours | `scripts/package.sh --store` (it refuses a package that breaks this) |
 | Name, summary, description, category, pictures to upload | `listing.md` |
 | Single purpose, a reason for each permission, data use | `permissions.md` |
 | Privacy policy; the website's page is made from it | `privacy-policy.md`, `Website/build.py` |
@@ -14,7 +14,9 @@ Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.
 | Nothing is read before the student agrees | `tests/e2e/first_run.py` |
 | From a beta to the store's copy with every value compared | `migration.md`, `tests/e2e/migrate.py` |
 | Two students in one browser, a school that does not answer, a hostile page | `tests/e2e/boundary.py`, also on the store's package |
-| What is not open yet is not shown: no Community, no account, no feedback service, no Nexus Desk | `STORE` in `src/core/util.js`; `NexusService.BASE` is empty |
+| What is not open yet is not shown: no Community, no account, no Nexus Desk | `STORE` in `src/core/util.js`; `NexusService.BASE` is empty |
+| School information is encrypted where it is kept | `src/core/atrest.js`, `tests/e2e/atrest.py` |
+| Feedback from both forms to the dashboard, with failures, repeats, hostile words and strangers | `tests/e2e/feedback.py`; the service itself is **not deployed** (`docs/launch.md`) |
 
 ## Known limits, said in the listing
 - Only addresses under `schoology.com`. A few districts run Schoology under an address of their own; Nexus does nothing there, and asking for more sites would mean a wider permission.
@@ -30,8 +32,9 @@ Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.
 5. Whether to go on with the name "Nexus", which others use in the same field (`docs/licensing.md`).
 
 **Do**
+0. Open the feedback service (`docs/launch.md`) before the store sees the package: until then Send says that the service could not be reached.
 1. Open the Chrome Web Store developer account: registration fee, two-step verification, trader or non-trader declaration.
-2. Read Schoology's terms and your school's rules. They have not been read by anybody for this project (`docs/licensing.md`).
+2. Read Schoology's terms and your school's rules. Only the terms for developers were read (`docs/licensing.md`).
 3. Use this build on your own Schoology for a few days.
 4. Read the privacy policy as a whole, fill in the marked places, run `python3 -I -B Website/build.py --release` (it stops while one is open), then publish the website.
 5. In the dashboard: upload the store ZIP, paste from `listing.md` and `permissions.md`, read the certifications in their live wording and tick them yourself.

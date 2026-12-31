@@ -114,6 +114,8 @@ function showReport() {
 }
 
 async function load() {
+  const who = await send({ type: 'nxWho' }).catch(() => null);
+  if (!who || !(who.scope || who.none)) { $('connection').textContent = 'Nexus cannot tell who is signed in to Schoology. Open Schoology, then come back.'; return; }
   state = await chrome.storage.local.get(['items', 'sent', 'pending', 'failed', 'unread', 'courses', 'origin', 'lastSync', 'sync', 'settings', 'nx:settings', 'autoSend', 'storageNote']);
   items = Object.values(state.items || {}).sort((a, b) => (NexusShared.schoolDue(b) || '').localeCompare(NexusShared.schoolDue(a) || ''));
   const ping = await send({ type: 'native', message: { type: 'ping' } });

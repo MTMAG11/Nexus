@@ -75,7 +75,7 @@ def desk_edit(change):
     # the app is closed while its data is edited from outside, as in desk_sync.py, so it cannot overwrite the edit from memory
     quit_app(); desk_change(change); open_app(); time.sleep(3)
 
-c = CDP(profile)
+c = CDP(profile); c.vouch = True
 try:
     open_app()
     ext = c.send('Extensions.loadUnpacked', {'path': ext_dir})['id']
@@ -202,7 +202,7 @@ try:
     desk_edit('course:7100123456:nickname:From-Desk-meanwhile'); sync()
     other_data = get('nx:data:test.schoology.com|999') or {}
     check('and nothing from the app reached the other account', (other_data.get('courses') or {}).get('7100123456', {}).get('nickname') != 'From-Desk-meanwhile', other_data.get('courses'))
-    put({'nx:scope': scope}); sync(2)
+    c.vouched(ext, scope); put({'nx:scope': scope}); sync(2)
     check('the first account carries on, nothing lost', course().get('nickname') == 'From-Desk-meanwhile' and (course().get('color') or '').lower() == '#aa5500', course())
     check('the app kept the course unchanged by the intruder', desk_course('7100123456').get('nickname') == 'From-Desk-meanwhile', desk_course('7100123456'))
 

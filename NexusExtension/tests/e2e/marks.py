@@ -16,7 +16,7 @@ checks = failures = 0
 def check(name, got, want=True):
     global checks, failures
     checks += 1; ok = got == want; failures += not ok; print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> got %r, want %r' % (got, want)), flush=True)
-c = CDP(tempfile.mkdtemp())
+c = CDP(tempfile.mkdtemp()); c.vouch = True
 try:
     ext = c.send('Extensions.loadUnpacked', {'path': pkg})['id']; sw = c.worker(ext); now = int(time.time() * 1000)
     SCOPE = 'test.schoology.com:%d|12345' % PORT

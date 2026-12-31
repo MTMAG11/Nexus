@@ -22,7 +22,7 @@ const schoolUrl = (sender) => (whoAsks(sender) === 'frame' ? sender.tab?.url || 
 const FRAME_MESSAGES = new Set(['nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'nxShare', 'openPage', 'nxRefresh', 'nxCancel', 'nxIndex', 'nxFeedback', 'nxCommunity', 'nxFrameHello']);
 const PAGE_MESSAGES = new Set(['nxParts', 'scanned', 'signedOut', 'nxEnsure', 'nxRead', 'nxFrameOpen', 'nxOp', 'nxSettings', 'openPage']);
 /** Of these, what a Schoology tab may ask for. The rest (what was sent, publishing) belongs to Nexus's own pages. */
-const FRAME_ACTIONS = { nxFeedback: ['list', 'send', 'notices'], nxCommunity: ['find', 'report'] };
+const FRAME_ACTIONS = { nxFeedback: ['list', 'send'], nxCommunity: ['find', 'report'] };
 /** The small things on the page itself: ticks, stars, bookmarks. Notes, tasks, grades and the rest are changed in a frame. */
 const PAGE_OPS = new Set(['toggleComplete', 'star', 'addBookmark', 'removeBookmark', 'addRecent']);
 const PAGE_SETTINGS = new Set(['mode', 'grades', 'clashSeen']);
@@ -47,6 +47,8 @@ const hostOf = (origin) => { try { return new URL(origin).host.toLowerCase(); } 
 const isId = (v) => /^\d{1,12}$/.test(String(v || ''));
 /** What the school said a moment ago, or null. */
 async function said(host, grace = 0) { const v = ((await pageStore.get(SAID))[SAID] || {})[host], age = v ? Date.now() - v.at : -1; return age >= 0 && age < FRESH + grace ? v.id : null; }
+/** The student has left the school's pages in a tab, perhaps by signing out there: its last word is not enough any more. */
+async function forget(host) { const all = (await pageStore.get(SAID))[SAID] || {}; if (all[host]) { delete all[host]; await pageStore.set({ [SAID]: all }); } }
 async function unvouch() { turn++; await pageStore.remove([SAID, DOCS]); }
 /** Asks the school's own server who is signed in, and reads the answer where no page can touch it: { id }, { none } when nobody is, or null when it cannot be told. */
 function askSchool(origin, { keep = false } = {}) {
@@ -75,13 +77,14 @@ function askSchool(origin, { keep = false } = {}) {
 /** 'yes': the school names this account. 'no': it names another, or nobody. 'unsure': it cannot be told. */
 async function prove(origin, userId, options) {
   if (!origin || !isId(userId)) return 'unsure';
-  if ((await said(hostOf(origin))) === String(userId)) return 'yes';
+  if ((await said(hostOf(origin), options?.fresh ? 60000 - FRESH : 0)) === String(userId)) return 'yes';      // `fresh`: said within the last minute
   const joined = asking.has(origin); let r = await askSchool(origin, options);
   if (joined && r && r.id !== String(userId)) r = await askSchool(origin, options);      // that question may be from before the student changed
+  if (r?.none && !options?.keep && (await nx.getScope())?.split('|')[0] === hostOf(origin)) await lockAccount();      // found out by a question of the background's, which closes nothing itself
   return !r ? 'unsure' : r.id === String(userId) ? 'yes' : 'no';
 }
 /** Before a run that reads for the open account: whether it is still the one that is signed in. */
-async function proveOpen(options) { const scope = await currentScope(), { origin } = await state(); return scope && hostOf(origin) === scope.split('|')[0] ? prove(origin, scope.split('|')[1], options) : 'unsure'; }
+async function proveOpen(options) { const scope = await currentScope(), origin = (await state()).origin || (scope ? `https://${scope.split('|')[0]}` : ''); return scope && hostOf(origin) === scope.split('|')[0] ? prove(origin, scope.split('|')[1], options) : 'unsure'; }
 
 const docId = (sender) => sender.documentId || `${sender.tab?.id}:${sender.frameId}`;
 /** The school, account and address a message from a page or frame speaks for. A frame's are those it was opened for, whatever it says now. */
@@ -119,9 +122,18 @@ const FREE = new Set(['nxSettings', 'openPage', 'signedOut', 'nxFeedback', 'nxCo
 const standOf = (sender) => { const s = stood.get(sender); return s && s.turn === turn ? s.scope : null; };
 // The school is asked while its page is still loading, so that the answer is there when Nexus draws.
 chrome.tabs?.onUpdated?.addListener((id, info, tab) => {
-  if (info.status !== 'loading') return; const origin = schoolOrigin(tab?.url || info.url || ''); if (!origin || /^\/(login|logout|sso)\b/.test(new URL(tab?.url || info.url).pathname)) return;
+  if (info.status !== 'loading') return; const origin = schoolOrigin(tab?.url || info.url || ''); watchTab(id, origin).catch(() => {}); if (!origin || /^\/(login|logout|sso)\b/.test(new URL(tab?.url || info.url).pathname)) return;
   (async () => { const scope = await currentScope(); if (scope && scope.split('|')[0] === hostOf(origin) && (await said(hostOf(origin))) === null) await askSchool(origin); })().catch(() => {});
 });
+
+/** Which tabs show the school. One that goes elsewhere may have signed out on the way (many schools end that on another site), so the school is asked again. */
+const TABS = 'nx:tabs'; let tabsTurn = Promise.resolve();
+const watchTab = (id, origin, closed) => (tabsTurn = tabsTurn.catch(() => {}).then(async () => {
+  const all = (await pageStore.get(TABS))[TABS] || {}, was = all[id]; if ((was || '') === (origin || '')) return;
+  delete all[id]; await pageStore.set({ [TABS]: { ...Object.fromEntries(Object.entries(all).slice(-59)), ...(origin ? { [id]: origin } : {}) } });
+  if (was && !closed && hostOf(was) !== hostOf(origin || '')) { await forget(hostOf(was)); if ((await currentScope())?.split('|')[0] === hostOf(was)) askSchool(was); }
+}));
+chrome.tabs?.onRemoved?.addListener((id) => { watchTab(id, '', true).catch(() => {}); });
 
 // ---------- frames
 const FRAMES = 'nx:frames', KINDS = new Set(['workspace', 'palette', 'note', 'welcome']), tickets = new Map();

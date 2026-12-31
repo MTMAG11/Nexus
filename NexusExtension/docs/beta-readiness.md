@@ -56,7 +56,7 @@ signed-in account sees none of the first account's courses or assignments; the D
 - Official gradebook extraction is not implemented (`gradebook-evidence.md`); grade figures are estimates.
 - Parsers are tested on synthetic fixtures only; a real school may expose pages they do not understand. Such pages fall
   back to "nothing found" rather than guessing.
-- Data is not encrypted at rest; it is in Chrome's extension storage on that device.
+- The betas do not encrypt data at rest; it is in Chrome's extension storage on that device. The store's copy encrypts it.
 
 ## Privacy and security review (code inspection plus the real-Chrome test)
 

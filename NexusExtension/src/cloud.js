@@ -124,18 +124,22 @@ const FEEDBACK = 'nx:feedback';
 Object.assign(handlers, {
   /** Sends what the student wrote, and what they saw listed under it, nothing else. Sent twice (a lost answer), it is still one. */
   async nxFeedback({ action, item, id }, sender) {
-    const base = await NexusService.base(area), mine = async () => (await NexusVault.get(FEEDBACK, area)) || [], keep = (l) => NexusVault.set(FEEDBACK, l.slice(0, 40));
-    if (action === 'list') return { ok: true, open: !!base, items: sender.tab && !(sender.url || '').startsWith(chrome.runtime.getURL('')) ? [] : (await mine()).map(({ receipt, ...x }) => x) };
-    // What the people who make Nexus want everybody to know. Asked only where somebody would look for it.
+    const base = await NexusService.feedback(area), all = async () => (await NexusVault.get(FEEDBACK, area)) || [], whose = (await currentScope()) || '', own = (x) => (x.scope || '') === whose;
+    // Two students may share a browser: each sees only what was sent while their own account was the one here.
+    const mine = async () => (await all()).filter(own), keep = async (l) => NexusVault.set(FEEDBACK, [...l.slice(0, 40), ...(await all()).filter((x) => !own(x))].slice(0, 200));
+    if (action === 'list') return { ok: true, open: !!base, items: sender.tab && !(sender.url || '').startsWith(chrome.runtime.getURL('')) ? [] : (await mine()).map(({ receipt, scope, ...x }) => x) };
+    // What the people who make Nexus want everybody to know. Asked only when the student asks what became of their feedback.
     if (action === 'notices') { try { const r = base ? await NexusService.call(base, '/v1/status') : {}; return { ok: true, items: (r.notices || []).filter((n) => !n.products.length || n.products.includes('extension')).map((n) => ({ title: words(n.title, 120), text: words(n.text, 600) })) }; } catch (_) { return { ok: true, items: [] }; } }
     if (!base) return { ok: false, error: 'Feedback cannot be sent from here yet.' };
     try {
       if (action === 'send') {
-        const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...item, text: NexusScrub.scrub(words(item.text, 5000)), contact: NexusScrub.scrub(words(item.contact, 120)), product: 'extension', version: chrome.runtime.getManifest().version }, wait: 60000 });
-        await keep([{ id: r.id, receipt: r.receipt, kind: item.kind, text: words(NexusScrub.scrub(words(item.text, 5000)), 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
+        // Only what the form has a place for, each cleaned once more: whatever else a page might hand over stays here.
+        const v = item || {}, clean = (t, n) => NexusScrub.personal(NexusScrub.scrub(words(t, 5000))).slice(0, n), said = { id: v.id, receipt: v.receipt, kind: words(v.kind, 20), area: words(v.area, 20), text: clean(v.text, 5000), contact: words(v.contact, 120), platform: clean(v.platform, 60), error: clean(v.error, 300), pictures: Array.isArray(v.pictures) ? v.pictures.slice(0, 3) : [], about: Object.fromEntries(Object.entries(v.about || {}).slice(0, 10).map(([k, x]) => [k, clean(x, 60)])) };
+        const r = await NexusService.call(base, '/v1/feedback', { method: 'POST', body: { ...said, product: 'extension', version: chrome.runtime.getManifest().version }, wait: 60000 });
+        await keep([{ scope: whose, id: r.id, receipt: r.receipt, kind: said.kind, text: words(said.text, 90), at: Date.now(), status: 'new', reply: '' }, ...(await mine()).filter((x) => x.id !== r.id)]); return { ok: true, id: r.id };
       }
       const one = (await mine()).find((x) => x.id === id);
-      if (action === 'check') { const l = await mine(); for (const x of l.slice(0, 10)) { if (['done', 'declined', 'gone'].includes(x.status) && x.reply) continue; try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); x.status = words(r.status, 20); x.reply = words(r.reply, 2000); } catch (e) { if (e.status !== 404) throw e; x.status = 'gone'; } } await keep(l); return { ok: true, items: l.map(({ receipt, ...x }) => x) }; }
+      if (action === 'check') { const l = await mine(); for (const x of l.slice(0, 10)) { if (['done', 'declined', 'gone'].includes(x.status) && x.reply) continue; try { const r = await NexusService.call(base, '/v1/feedback/' + x.id, { headers: { authorization: 'Receipt ' + x.receipt } }); x.status = words(r.status, 20); x.reply = words(r.reply, 2000); } catch (e) { if (e.status !== 404) throw e; x.status = 'gone'; } } await keep(l); return { ok: true, items: l.map(({ receipt, scope, ...x }) => x) }; }
       if (action === 'takeBack' && one) { await NexusService.call(base, '/v1/feedback/' + id, { method: 'DELETE', headers: { authorization: 'Receipt ' + one.receipt } }).catch((e) => { if (e.status !== 404) throw e; }); await keep((await mine()).filter((x) => x.id !== id)); return { ok: true }; }
     } catch (e) { return { ok: false, error: e.message, code: e.code }; }
     return { ok: false, error: 'Unknown request.' };

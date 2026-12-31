@@ -24,7 +24,7 @@ def holds(a, b): return all(k in b and holds(v, b[k]) for k, v in a.items()) if 
 work = tempfile.mkdtemp(); folder = {}
 for n, z in (('beta', BETA), ('store', STORE)): folder[n] = os.path.join(work, n); zipfile.ZipFile(z).extractall(folder[n])
 m = json.load(open(folder['store'] + '/manifest.json'))
-check('the store\'s copy has the public name, no key and nothing that only testers need', [m['name'], 'key' in m, 'nativeMessaging' in json.dumps(m), 'localhost' in json.dumps(m) or 'workers.dev' in json.dumps(m)], ['Nexus for School', False, False, False])
+check('the store\'s copy has the public name, no key and nothing that only testers need', [m['name'], 'key' in m, 'nativeMessaging' in json.dumps(m), 'localhost' in json.dumps(m), json.dumps(m).count('workers.dev'), 'https://nexus-api.nexusdesk-dev.workers.dev' in json.dumps(m)], ['Nexus for School', False, False, False, 1, True])
 SCOPE = 'test.schoology.com:%d|12345' % PORT; DAY = 86400000; now = int(time.time() * 1000)
 HISTORY = [{'c': str(7101 + i % 5), 'p': '' if i % 3 else 'Semester 1', 'l': 'AB'[i % 2] + ('+' if i % 4 == 0 else ''), 'pct': round(80 + (i * 7 % 19) + .25, 2) if i % 5 else None, 'at': now - (400 - i) * DAY + i, 'src': 'schoology' if i % 7 else 'entered'} for i in range(300)]
 f = lambda d, t: b'\x21\xf9\x04\x00' + struct.pack('<H', t) + b'\x00\x00\x2c' + struct.pack('<HHHHB', 0, 0, 1, 1, 0) + b'\x02\x02' + d + b'\x00'

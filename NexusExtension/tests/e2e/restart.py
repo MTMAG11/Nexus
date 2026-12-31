@@ -31,7 +31,7 @@ def lay(z, folder):
     zipfile.ZipFile(z).extractall(folder)
 def trip(old, other):
     how = 'Load unpacked from another folder' if other else 'files replaced, Reload pressed'; name = '%s to %s, %s: ' % (ver(old), ver(NEW), how)
-    a, b, prof = tempfile.mkdtemp(prefix='nexus-a-'), tempfile.mkdtemp(prefix='nexus-b-'), tempfile.mkdtemp(); c = CDP(prof)
+    a, b, prof = tempfile.mkdtemp(prefix='nexus-a-'), tempfile.mkdtemp(prefix='nexus-b-'), tempfile.mkdtemp(); c = CDP(prof); c.vouch = True
     def page(url):
         s = c.attach(c.send('Target.createTarget', {'url': url})['targetId']); c.send('Page.enable', session=s); time.sleep(2); return s
     try:

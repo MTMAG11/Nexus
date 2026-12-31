@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
+importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -1064,8 +1064,11 @@ const handlers = {
   },
   /** A sign-in page: whoever was here is no longer confirmed, so nothing personal is shown until an id is read again. */
   async signedOut() { await lockAccount(); },
-  /** One of the extension's own pages is being looked at: is it still this student who is signed in? When the school cannot be reached, what is kept on this computer stays readable there. */
-  async nxWho() { proveOpen().catch(() => {}); return { ok: true }; },
+  /** One of the extension's own pages is being looked at: is it still this student who is signed in? `scope`: the account the school names now, or ''. `none`: no account was ever here, so there is nothing to hold back. */
+  async nxWho() {
+    await ready; const held = await nx.getScope(); if (!NexusScope.isVerified(held)) return { ok: true, scope: '', none: true };
+    const who = await proveOpen({ fresh: true }), now = await currentScope(); return { ok: true, scope: who === 'yes' && now ? now : '', gone: who === 'no' || !now };
+  },
   /** Data filed before 1.3.0 under a school's address alone. It is only moved when you say it is yours. */
   async nxAdoptLegacy({ action, userId }, sender) {
     await ready;
@@ -1256,7 +1259,7 @@ const handlers = {
     const scope = await currentScope();
     if (!scope) return { ok: false, error: 'Nexus cannot confirm which Schoology account this is. Open Schoology, sign in, then try again.' };
     const all = await chrome.storage.local.get(null), m = chrome.runtime.getManifest();
-    const backup = NexusBackup.build(all, { scope, everyAccount: everyAccount === true, product: m.version_name, manifest: m.version, now: Date.now() });
+    const backup = NexusBackup.build(all, { scope, everyAccount: everyAccount === true && !NexusUtil.STORE, product: m.version_name, manifest: m.version, now: Date.now() });
     const others = Object.keys(all).filter((k) => k.startsWith('nx:data:') && k !== 'nx:data:' + scope).length;
     return { ok: true, text: JSON.stringify(backup), others };
   },

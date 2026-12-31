@@ -106,6 +106,8 @@
   settled().then(() => scan()).catch(() => {});
   // A sign-in page means whoever was here has been signed out.
   if (window.top === window && /^\/(login|logout)\b/.test(location.pathname)) chrome.runtime.sendMessage({ type: 'signedOut' }).catch(() => {});
+  // So does pressing the school's own Sign out, wherever that leads. Said at once: on the way there may be no page of the school's any more.
+  if (window.top === window) addEventListener('click', (e) => { const a = e.isTrusted && e.composedPath().find((x) => x.tagName === 'A' && x.href); if (a && a.origin === location.origin && /^\/logout\b/.test(a.pathname)) chrome.runtime.sendMessage({ type: 'signedOut' }).catch(() => {}); }, true);
   // Once per page load, tell the background this page is open. It alone decides whether anything needs reading (one run for the
   // whole browser, never one per tab), and never on pages where a student is taking a test or submitting work.
   if (window.top === window && !/\/(take|submit|dropbox|login|sso|logout)\b|\/assessment\/|\/quiz\//.test(location.pathname)) {
