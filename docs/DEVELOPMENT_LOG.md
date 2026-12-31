@@ -1233,3 +1233,5 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **A passkey for every tab:** the cookie alone opens nothing; a second secret lives in the tab. A reload keeps it; a new tab, a closed one, or fifteen idle minutes ask again. Asked for by the owner.
 - **Website:** deployed. Before and after on the front page; "before" is a real page with every name, post and picture replaced. All texts rewritten twice, because they read as if written by a machine.
 - **Studio** follows the theme's light or dark, or stays as chosen.
+- **Words:** README, settings, store listing and most sentences of the extension rewritten in the owner's plain voice, as on the website.
+- **Website:** prepared for search engines, with Google's verification file. Deployed.

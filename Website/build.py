@@ -64,12 +64,25 @@ def arrow(n): box, line, head = ARROWS[n]; return f'<svg class="arrow {n}" viewB
 def either(t, word, on): return re.sub(r'<!--%s-->((?:(?!<!--).)*)(?:<!--without-->((?:(?!<!--).)*))?<!--end-->' % word, lambda m: m.group(1) if on else m.group(2) or '', t, flags=re.S)
 def chosen(t): return serviced(either(either(t, 'store', STORE), 'feedback', FEEDBACK).replace('"STORE"', f'"{STORE}"').replace('\nPOLICY\n', '\n' + policy_html() + '\n'))
 def serviced(t): return re.sub(r'<!--service-->(.*?)(?:<!--without-->(.*?))?<!--end-->', lambda m: m.group(1) if SERVICE else m.group(2) or '', t, flags=re.S)
+HIDDEN = ['404']
+def url(name): return SITE['address'] + '/' + ('' if name == 'index' else name)      # without .html: the host sends the other form on to this one
+def found(name, title, about, body):
+    """What search engines and link previews read. Only what the page itself says: no ratings, no numbers of users."""
+    t, d, pic = html.escape(title), html.escape(about), SITE['address'] + '/images/social.jpg'; plain = lambda s: html.unescape(re.sub(r'\s+', ' ', re.sub('<.*?>', '', s))).strip()
+    graph = [{'@type': 'WebPage', '@id': url(name), 'url': url(name), 'name': title, 'description': about, 'inLanguage': 'en', 'isPartOf': {'@id': url('index') + '#site'}}]
+    if name == 'index': graph += [{'@type': 'WebSite', '@id': url('index') + '#site', 'url': url('index'), 'name': 'Nexus for School', 'alternateName': 'Nexus', 'inLanguage': 'en'},
+        {'@type': 'SoftwareApplication', '@id': url('index') + '#app', 'name': 'Nexus for School', 'url': url('index'), 'description': about, 'applicationCategory': 'EducationalApplication', 'operatingSystem': 'Chrome', 'image': pic, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'}, **({'installUrl': STORE} if STORE else {})}]
+    asked = re.findall(r'<details><summary>(.*?)</summary><p>(.*?)</p></details>', body, re.S)
+    if asked: graph.append({'@type': 'FAQPage', '@id': url(name) + '#questions', 'mainEntity': [{'@type': 'Question', 'name': plain(q), 'acceptedAnswer': {'@type': 'Answer', 'text': plain(a)}} for q, a in asked]})
+    data = json.dumps({'@context': 'https://schema.org', '@graph': graph}, ensure_ascii=False).replace('<', '\\u003c')
+    return (f'<link rel="canonical" href="{url(name)}"><meta property="og:type" content="website"><meta property="og:site_name" content="Nexus for School"><meta property="og:url" content="{url(name)}"><meta property="og:title" content="{t}"><meta property="og:description" content="{d}">'
+        f'<meta property="og:image" content="{pic}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Nexus home page with classes, homework and progress"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{data}</script>')
 def page(name):
     t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
     body = re.sub('ARROW-([a-z]+)', lambda m: arrow(m.group(1)), body)
     menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; count = SITE['count'] if '--release' in sys.argv and not live else ''; at = FEEDBACK if name == 'feedback' else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
     foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else f'; script-src {BEACON}; connect-src https://cloudflareinsights.com' if count else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
-    head = (f'<link rel="canonical" href="{SITE["address"]}/{"" if name == "index" else name + ".html"}"><meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{html.escape(about)}"><meta property="og:image" content="{SITE["address"]}/images/icon.png">' if SITE['address'] else '') + (f'<meta name="nexus-service" content="{at}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
+    head = ('<meta name="robots" content="noindex">' if name in HIDDEN else found(name, title, about, body) if SITE['address'] else '') + (f'<meta name="nexus-service" content="{at}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
     return f'''<!doctype html>
 <html lang="en"{f' data-person="{SITE["turnstile"]}"' if person else ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
@@ -94,7 +107,7 @@ class Look(HTMLParser):
         if 'id' in a: s.ids.add(a['id'])
         if re.fullmatch('h[1-6]', tag): s.h.append(int(tag[1]))
         if tag == 'img' and ('alt' not in a or 'width' not in a): s.bad.append('picture without alt or size: ' + a.get('src', ''))
-        if tag == 'script' and a.get('src') not in ('live.js', BEACON, 'https://challenges.cloudflare.com/turnstile/v0/api.js') or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
+        if tag == 'script' and a.get('type') != 'application/ld+json' and a.get('src') not in ('live.js', BEACON, 'https://challenges.cloudflare.com/turnstile/v0/api.js') or any(k.startswith('on') for k in a) or 'style' in a: s.bad.append('script or style in <%s>' % tag)
         for k in ('src', 'href'):
             if k in a: s.links.append((tag, a[k]))
 shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT); shutil.copytree(R + '/NexusExtension/src/media/type', OUT + '/type'); shutil.copytree(W + '/images', OUT + '/images'); os.makedirs(OUT + '/images/art')
@@ -133,6 +146,15 @@ for f, l in seen.items():
         elif frag and (p or f) in seen and frag not in seen[p or f].ids: bad.append(f'{f}: no place called {u}')
 # The host shows this one at whatever address was not found, also deeper ones, so its own links start at the top.
 t = open(OUT + '/404.html', encoding='utf8').read(); open(OUT + '/404.html', 'w', encoding='utf8').write(re.sub(r'(href|src)="(?![a-z]+:|#|/)', r'\1="/', t))
+# root/ goes to the top of the site as it is, byte for byte (Google's proof that the site is the owner's). The host would send an .html address on to the one without; the rule answers it directly.
+import subprocess
+own = sorted(os.listdir(W + '/root'))
+for f in own: shutil.copy(f'{W}/root/{f}', OUT)
+open(OUT + '/_redirects', 'w', encoding='utf8').write(''.join(f'/{f} /{f[:-5]} 200\n' for f in own if f.endswith('.html')))
+if SITE['address']:
+    def day(n): return subprocess.run(['git', '-C', W, 'log', '-1', '--format=%cs', '--', f'pages/{n}.html'], capture_output=True, text=True).stdout.strip()
+    open(OUT + '/sitemap.xml', 'w', encoding='utf8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'<url><loc>{url(n)}</loc>' + (f'<lastmod>{day(n)}</lastmod>' if day(n) else '') + '</url>\n' for n in sorted((f[:-5] for f in seen if f[:-5] not in HIDDEN), key=lambda n: (n != 'index', n))) + '</urlset>\n')
+    open(OUT + '/robots.txt', 'w', encoding='utf8').write(f'User-agent: *\nAllow: /\n\nSitemap: {SITE["address"]}/sitemap.xml\n')
 files = [os.path.join(d, f) for d, _, fs in os.walk(OUT) for f in fs]      # what may be dropped into Cloudflare Pages by hand: 1,000 files of 25 MiB each
 if len(files) > 990: bad.append('%d files are too many to upload by hand' % len(files))
 bad += ['too large: ' + f for f in files if os.path.getsize(f) > 25 * 2 ** 20]
