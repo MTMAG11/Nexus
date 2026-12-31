@@ -234,8 +234,10 @@ try:
     c.shot(s, OUT + '/e2e-5-activity.png')
     check('rail: Assignments opens the assignment screen', rail('Home') and (time.sleep(1) or True) and rail('Assignments') and (time.sleep(1.5) or True) and 'Cell lab' in c.ev(s, "document.getElementById('nexus-ext-workspace').shadowRoot.textContent"))
     c.shot(s, OUT + '/e2e-6-assignments.png')
+    check('rail: Feedback opens the form', rail('Feedback') and (time.sleep(2) or True) and c.ev(s, "!!document.getElementById('nexus-ext-workspace').shadowRoot.querySelector('.modal textarea')")); c.shot(s, OUT + '/e2e-6b-feedback.png')
+    c.ev(s, "(()=>{const b=[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('.modal button')].find(x=>/^(Cancel|Close)$/.test(x.textContent.trim()||x.getAttribute('aria-label')));if(b)b.click()})()"); time.sleep(.5)
     # original
-    check('rail: Original restores Schoology exactly', rail('Original') and (time.sleep(1.5) or True) and json.loads(parts(s)) == ['nexus-ext-pill'] and c.ev(s, "document.querySelectorAll('[data-nx-hidden]').length") == 0 and c.ev(s, "!document.documentElement.hasAttribute('data-nexus-mode')"))
+    check('Appearance: Show original restores Schoology exactly', c.ev(s, "location.hash='#nexus/settings?'+encodeURIComponent(JSON.stringify({tab:'appearance'})),1") and (time.sleep(2.5) or True) and c.ev(s, "(()=>{const b=[...document.getElementById('nexus-ext-workspace').shadowRoot.querySelectorAll('button')].find(x=>x.textContent.trim()==='Show original Schoology');if(!b)return false;b.click();return true})()") and (time.sleep(1.5) or True) and json.loads(parts(s)) == ['nexus-ext-pill'] and c.ev(s, "document.querySelectorAll('[data-nx-hidden]').length") == 0 and c.ev(s, "!document.documentElement.hasAttribute('data-nexus-mode')"))
     # popup truth after original: popup is a normal tab here, so ask page controller directly
     tabstate = lambda act=None: json.loads(c.ev(s_sw, "chrome.tabs.query({url:'%s/home*'}).then(t=>chrome.tabs.sendMessage(t[0].id,%s)).then(r=>JSON.stringify(r))" % (BASE, json.dumps({'type': 'nxTabAction', 'action': act} if act else {'type': 'nxTabState'}))))
     check('the popup asks the tab and is told the original is showing', tabstate()['original'] is True)

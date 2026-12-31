@@ -65,7 +65,7 @@
         h('input', { type: 'checkbox', class: 'switch', checked: on, 'aria-label': 'Show ' + name + ' in the bar', on: { change: (e) => set({ nav: { hidden: e.target.checked ? away.filter((x) => x !== id) : [...away, id] } }) } })));
     }));
   }
-  const navOptions = (k, s, set) => [k.h('p', { class: 'small muted' }, 'What you switch off waits under More in the bar. Home, Customize, Settings and Original always stay.'),
+  const navOptions = (k, s, set) => [k.h('p', { class: 'small muted' }, 'What you switch off waits under More in the bar. Home, Customize, Settings and Feedback always stay.'),
     seg(k, 'Course shortcuts', [['none', 'None'], ['pinned', 'Pinned'], ['all', 'All']], s.nav.courses, (v) => set({ nav: { courses: v } })), seg(k, 'Spacing', [[false, 'Standard'], [true, 'Tight']], s.nav.tight, (v) => set({ nav: { tight: v } })),
     s.nav.order.length || s.nav.hidden.length ? k.btn('Standard order', () => set({ nav: { order: [], hidden: [] } }), { kind: 'quiet flush' }) : null];
 

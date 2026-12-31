@@ -103,6 +103,8 @@
       legacy: (action) => send({ type: 'nxAdoptLegacy', action, userId: options.userId ? options.userId() : undefined }),
       refresh: (mode) => refreshOp(mode).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'Could not start.'); }),
       index: (action) => send({ type: 'nxIndex', action }),
+      /** Schoology as the school made it, on this tab. Only where there is a Schoology page around Nexus. */
+      original: options.original || null,
       retryRefresh: async () => { await act.cancelRefresh(); setTimeout(() => act.refresh('quick'), 1500); },
       cancelRefresh: () => send(env === 'page' ? { type: 'nxCancel' } : { type: 'cancelSync' }),
       /** Yes or no. Nexus's own pages ask with the browser's box; inside a Schoology page not every browser lets a frame show one, so Nexus asks itself. */

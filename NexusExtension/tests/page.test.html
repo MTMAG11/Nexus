@@ -83,7 +83,7 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
   check(`${mode}: the workspace shows course cards and no literal null`, [sroot('nexus-ext-workspace').querySelectorAll('article.ccard').length, /\bnull\b|\bundefined\b/.test(shadowText('nexus-ext-workspace'))], [2, false]);
   check(`${mode}: the launcher does not sit on top of the workspace`, ours().includes('nexus-ext-launcher'), false);
   // ---- 3. one fallback
-  byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(700);
+  globalThis.__nexusController.showOriginal(true); await wait(700);
   check(`${mode}: Show original restores everything`, [ours(), hiddenCount(), location.hash, document.getElementById('schoology-content').outerHTML === nativeBefore], [['nexus-ext-pill'], 0, '', true]);
   settings({ mode, themeId: 'midnight' }); await apply();
   check(`${mode}: changing a setting does not bring the redesign back`, [ours(), hiddenCount()], [['nexus-ext-pill'], 0]);
@@ -93,10 +93,10 @@ for (const mode of ['classic', 'enhanced', 'redesigned']) {
 
 // ---- 3b. Picking a mode after "Show original" takes effect (even the same mode)
 settings({ mode: 'redesigned' }); globalThis.__nexusTestPath = '/home'; await fresh();
-byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
+globalThis.__nexusController.showOriginal(true); await wait(600);
 mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'redesigned', modeChangedAt: Date.now() }); await apply();
 check('choosing a mode after Show original brings Nexus back', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-pill')], [true, false]);
-byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
+globalThis.__nexusController.showOriginal(true); await wait(600);
 mem['nx:settings'] = NexusSettings.merge(NexusSettings.sanitize(mem['nx:settings']), { mode: 'classic', modeChangedAt: Date.now() }); await apply();
 check('choosing Classic after Show original shows the launcher', ours(), ['nexus-ext-launcher']);
 
@@ -174,7 +174,7 @@ check('resetting the tour from Settings starts it again from the beginning', [ou
     check(`logo, ${name}: the school’s picture and divider go, Schoology’s logo and the menu stay`, [shown('#logo'), shown('#strip'), shown('#sgy'), shown('#courses'), shown('#homelink')], [false, false, true, true, true]);
     header.innerHTML = nav(logo); await wait(400);
     check(`logo, ${name}: still so after Schoology redraws its header`, [shown('#logo'), shown('#sgy')], [false, true]);
-    byText(sroot('nexus-ext-rail'), 'Original').click(); await wait(600);
+    globalThis.__nexusController.showOriginal(true); await wait(600);
     check(`logo, ${name}: Show original brings it back`, [shown('#logo'), header.querySelectorAll('[data-nx-logo]').length, html.hasAttribute('data-nexus-nologo')], [true, 0, false]);
   }
   header.innerHTML = nav(SHAPES['side by side with a divider']);
@@ -257,7 +257,7 @@ check('quiz/test pages keep Schoology’s own screen untouched', [ours()], [[]])
 // ---- 8b. The side rail, the Activity tab and the quick appearance panel
 settings({ mode: 'redesigned', themeId: 'nexus-light' }); globalThis.__nexusTestPath = '/home'; await fresh();
 const rail = () => sroot('nexus-ext-rail');
-check('redesigned: a side rail with Activity, Customize and Original is shown, and the page makes room for it', [!!byText(rail(), 'Activity'), !!byText(rail(), 'Customize'), !!byText(rail(), 'Original'), html.hasAttribute('data-nexus-rail')], [true, true, true, true]);
+check('redesigned: a side rail with Activity, Customize and Feedback is shown, and the page makes room for it', [!!byText(rail(), 'Activity'), !!byText(rail(), 'Customize'), !!byText(rail(), 'Feedback'), html.hasAttribute('data-nexus-rail')], [true, true, true, true]);
 byText(rail(), 'Activity').click(); await wait(700);
 check('Activity shows Schoology’s own feed under the rail (workspace gone, nothing hidden)', [ours().includes('nexus-ext-workspace'), ours().includes('nexus-ext-rail'), hiddenCount(), location.hash.startsWith('#nexus/activity'), rail().querySelector('[aria-current=page]').textContent], [false, true, 0, true, 'Activity']);
 byText(rail(), 'Home').click(); await wait(700);
@@ -305,7 +305,7 @@ check('compact rail: narrower, with every destination still named', [bar().style
 await layout('hidden');
 check('hidden rail: no page margin, one Nexus menu button', [html.hasAttribute('data-nexus-rail'), rail().querySelectorAll('button,a').length, !!byText(rail(), '☰ Nexus'), ours().includes('nexus-ext-workspace')], [false, 1, true, true]);
 byText(rail(), '☰ Nexus').click(); await wait(200);
-check('the button opens every destination', ['Home', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Customize', 'Original'].every((t) => !!byText(rail(), t)), true);
+check('the button opens every destination', ['Home', 'Assignments', 'Grades', 'Calendar', 'Settings', 'Customize', 'Feedback'].every((t) => !!byText(rail(), t)), true);
 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(200);
 check('Escape closes it again', rail().querySelectorAll('button,a').length, 1);
 await layout('full');

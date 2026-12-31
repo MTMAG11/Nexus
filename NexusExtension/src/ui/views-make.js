@@ -290,7 +290,7 @@
   function beside(ctx, k, theme, settings, main, view) {
     const l = settings.nav.layout, n = T().choices(theme).nav, layout = l !== 'full' ? l : n === 'slim' ? 'compact' : n === 'side' ? 'full' : n; if (layout === 'hidden') return main;
     const { h } = k, sign = (icon, name) => h('button', { type: 'button', class: 'ritem' }, k.ico(icon, 22), h('span', {}, name));
-    return h('div', { class: 'stgcols ' + layout }, root.NexusKit.rail(k, { ...ctx, settings }, { layout, cur: view, more: false, onMore: () => {}, go: () => {}, href: () => '#', course: () => '#', art: T().choices(theme).tone === 'art' ? root.NexusPicture.behind(ctx, theme) : null, foot: [sign('brush', 'Customize'), sign('settings', 'Settings'), sign('page', 'Original')] }), main);
+    return h('div', { class: 'stgcols ' + layout }, root.NexusKit.rail(k, { ...ctx, settings }, { layout, cur: view, more: false, onMore: () => {}, go: () => {}, href: () => '#', course: () => '#', art: T().choices(theme).tone === 'art' ? root.NexusPicture.behind(ctx, theme) : null, foot: [sign('brush', 'Customize'), sign('settings', 'Settings'), sign('chat', 'Feedback')] }), main);
   }
   function fit(m, W0) {
     const w = W0.innerWidth, H = W0.innerHeight, stacked = w < 700, slim = w < 1000, col = Math.round(slim ? Math.max(270, Math.min(340, w * 0.4)) : Math.max(352, Math.min(460, w * 0.3))), left = stacked ? 0 : (slim ? 54 : 144) + col, gap = slim ? 12 : 20, { el, page } = m.stage;

@@ -306,7 +306,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     return send({ type: 'nxOp', ...(saved ? { name: 'removeBookmark', args: { id: saved.id } } : { name: 'addBookmark', args: { title: document.title.slice(0, 200) || url, url, courseId: courseId() || '' } }) });
   }
 
-  /** What Nexus can do with the page you are on. `bar`: opened from the side bar, which has the places, Customize, Settings and Original already. It is drawn again in place, so that a note being written stays. */
+  /** What Nexus can do with the page you are on. `bar`: opened from the side bar, which has the places, Customize, Settings and Feedback already. It is drawn again in place, so that a note being written stays. */
   function quickPanel(k, close, style, bar) {
     const { h, btn, chip } = k, aid = assignmentId(), kind = pageKind(), small = (t) => h('div', { class: 'small muted' }, t), stack = () => h('div', { class: 'stack' });
     const top = stack(), spot = h('div'), end = stack(), rest = stack(); let note = null;
@@ -386,7 +386,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
       // A theme being tried on in the workspace is worn by the whole page, so what is seen is what Apply keeps.
       try: (m) => { ctl.trying = m.theme || null; ctl.tried = m.tried || null; const page = ctl.parts.get('theme'), rail = ctl.parts.get('rail'); if (page) page.update({ prefersDark: matchMedia('(prefers-color-scheme: dark)').matches }, ctl.settings); if (rail) rail.draw(); },
       leave: () => { clearRoute(); reconcile(); if (pageKind() === 'home' && ctl.settings.mode === 'redesigned') showOriginal(true); },
-      back: () => { const go = back; back = null; if (go) go(); }, palette: () => openPalette(),
+      original: () => showOriginal(true), back: () => { const go = back; back = null; if (go) go(); }, palette: () => openPalette(),
     } });
     shadow.append(f.el); size();
     const same = (r) => r.view === at.view && JSON.stringify(r.params) === JSON.stringify(at.params);
@@ -461,7 +461,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
           foot: [bare && !ctx.restricted ? h('button', { type: 'button', class: 'ritem', title: 'Bookmark, hide grades and more for the page you are on', 'aria-haspopup': 'dialog', 'aria-expanded': String(!!quick), on: { click: () => { panel(!quick); draw(); } } }, ico('more', 22), h('span', {}, 'This page')) : null,
             h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', on: { click: () => { menu = false; draw(); openStudio(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
           link('settings', 'Settings', 'settings'),
-          h('button', { type: 'button', class: 'ritem', title: 'See Schoology exactly as your school made it, on this tab', on: { click: () => showOriginal(true) } }, ico('page', 22), h('span', {}, 'Original'))] }));
+          h('button', { type: 'button', class: 'ritem', title: 'Report a problem or suggest something', on: { click: () => { const r = route() || { view: 'home', params: {} }; menu = false; openNexus(r.view, { ...r.params, feedback: true }); draw(); } } }, ico('chat', 22), h('span', {}, 'Feedback'))] }));
       glide(inner);
       if (globalThis.NexusStage) NexusStage.adopt(inner);
     };

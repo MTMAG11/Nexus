@@ -12,7 +12,7 @@
   const standard = () => [['courses'], ['progress', 'todo', 'week', 'grades', 'feedback', 'gpa'], ['schedule']];
   const ARRANGED = { day: standard(), courses: standard() };
   const DESIGN = 16;
-  /** The places a student can go. The rest (Home, Settings, Customize, Original) is the way out of every arrangement and cannot be put away. */
+  /** The places a student can go. The rest (Home, Settings, Customize, Feedback) is the way out of every arrangement and cannot be put away. */
   const PLACES = ['activity', 'courses', 'calendar', 'assignments', 'grades', 'search', 'library'];
   const HEAD = ['search', 'eye', 'art'];           // the buttons at the top of Home that can be put away
   const TODO = Object.freeze({ rows: 14, late: true, later: true, done: true, by: 'day' });

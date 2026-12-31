@@ -22,7 +22,7 @@
       const app = root.NexusApp.mount({
         doc, host, styleTarget, env: 'page', ...(stand ? { proven, held } : {}), chrome: 'flow', onboarding: false, send: ask, area, confirm, view: start.view || 'home', params: start.params || {},
         identity: () => who, userId: () => who.userId, scroller: styleTarget ? null : doc.scrollingElement || doc.documentElement,
-        leave: () => said('leave'),
+        leave: () => said('leave'), original: () => said('original'),
         cameFrom: () => { if (!from) return null; from = false; return () => said('back'); },
         onRoute: (view, params, replace) => { frameHash(view, params); said('route', { view, params, replace: !!replace }); },
         // A theme being tried on is worn by the whole page, so what is seen is what Apply keeps.
