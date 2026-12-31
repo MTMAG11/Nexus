@@ -11,7 +11,7 @@
     if (f.late) return `${things(f.late)} to catch up on.`;
     if (f.tomorrow) return `${f.doneToday ? 'Today is done.' : 'Today is clear.'} ${things(f.tomorrow)} for tomorrow.`;
     if (f.week) return `${f.doneToday ? 'Today is done.' : 'Nothing due today.'} ${things(f.week)} later this week.`;
-    return f.doneToday ? 'Today is done, and so is the week.' : 'Nothing due. The week is yours.';
+    return f.doneToday ? 'You’re done for the week.' : 'Nothing due this week.';
   }
   root.NexusVoice = { headline };
 })(globalThis);

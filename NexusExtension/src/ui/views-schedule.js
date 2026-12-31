@@ -51,7 +51,7 @@
       ui.id = sel.id;
       out.append(h('div', { class: 'row between' },
         roots.length > 1 ? h('select', { 'aria-label': 'Schedule', on: { change: (e) => { ui.id = e.target.value; ctx.act.redraw(); } } }, roots.map((t) => h('option', { value: t.id, selected: t.id === sel.id }, t.name)))
-          : h('span', { class: 'small muted' }, 'Shown on Home and in Calendar.', k.help('Set up your periods, times and days off once. Everything stays on this device and nothing is sent to Schoology.')),
+          : h('span', { class: 'small muted' }, 'Shown on Home and in Calendar.', k.help('You only have to set up your periods, times and days off once. It stays on this device and doesn’t get sent to Schoology.')),
         btn('Add another schedule', () => { ui.creating = true; ctx.act.redraw(); }, { kind: 'quiet' })));
       out.append(overview(ctx, k, sel, live, change), periodsCard(ctx, k, sel, change), timesCard(ctx, k, sel, change), offCard(ctx, k, sel, change), termsCard(ctx, k, sel, live, save, change), removeCard(ctx, k, sel));
     }
@@ -116,7 +116,7 @@
       h('div', { class: 'grid2' }, field('First day', h('input', { type: 'date', value: t.start, on: { change: ({ target: { value } }) => value && edit((c) => { c.start = value; }) } })), field('Last day', h('input', { type: 'date', value: t.end || '', on: { change: ({ target: { value } }) => edit((c) => { if (value) c.end = value; else delete c.end; }) } }))),
       h('div', { class: 'row', role: 'group', 'aria-label': 'School days' }, h('span', { class: 'small muted' }, 'School days'), DAYS.map((n, i) => k.chip(n, (t.schoolWeekdays || []).includes(i + 1), () => edit((c) => { const s = new Set(c.schoolWeekdays || []); if (s.has(i + 1)) s.delete(i + 1); else s.add(i + 1); c.schoolWeekdays = [...s].sort(); })))),
       rot ? h('div', { class: 'stack' },
-        h('p', {}, h('b', {}, cur === null ? 'Set rotation day' : `Today is ${who[cur].label}`), k.help('If the rotation is out of step with your school, pick a known date and day type below and it counts on from there.')),
+        h('p', {}, h('b', {}, cur === null ? 'Set rotation day' : `Today is ${who[cur].label}`), k.help('If the rotation doesn’t match your school, pick a date you know and what day type it was, and it’ll count from there.')),
         h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'On'), h('input', { type: 'date', value: posDate, 'aria-label': 'Date', on: { change: (e) => { ctx.ui.sched.posDate = e.target.value; } } }),
           h('span', { class: 'small muted' }, 'it is'), h('select', { 'aria-label': 'Day', on: { change: (e) => { ctx.ui.sched.pos = +e.target.value; } } }, who.map((d, i) => h('option', { value: i, selected: i === (ctx.ui.sched.pos ?? (cur ?? 0)) }, d.label))),
           btn('Set', () => edit((c) => { const date = ctx.ui.sched.posDate || today; c.anchors = (c.anchors || []).filter((a) => a.date !== date).concat({ id: T.uuid(), date, position: ctx.ui.sched.pos ?? (cur ?? 0) }); })))) : null);
@@ -182,7 +182,7 @@
     const paste = h('textarea', { rows: 4, placeholder: 'One class per line, in period order', 'aria-label': 'Classes in order' });
     const fillOrder = () => { const lines = paste.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 14); if (!lines.length) return; edit((c, l) => { lines.forEach((name, i) => { if (c.periods[i]) setClass(c, l, c.periods[i].label, name); }); }); };
     const fromCourses = () => edit((c, l) => { const list = T.everydayPeriods(c); courses.filter((x) => !x.hidden).slice(0, list.length).forEach((co, i) => setCourse(c, l, list[i].label, co)); });
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Periods and classes', k.help('Set each period once; every day that uses it follows. A course you choose keeps its own name and color.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Periods and classes', k.help('You only set each period once and it’s used on every day that has it. If you pick a course it keeps its name and color.')),
       periods.length ? h('ul', { class: 'perlist' }, rows) : h('p', { class: 'muted' }, 'This schedule has no periods yet.'),
       h('div', { class: 'row' },
         btn('Add a period', () => edit((c) => addPeriod(c)), { kind: 'quiet' }), periods.length > 1 ? btn(`Remove ${periodName(periods[periods.length - 1])}`, () => edit((c) => removeLastPeriod(c)), { kind: 'quiet' }) : null,
@@ -228,7 +228,7 @@
       btn(k.ico('close', 14), () => edit((c) => { const tpl = c.templates.find((x) => low(x.id) === low(cur.id)); tpl.blocks = tpl.blocks.filter((x) => x.id !== b.id); if (b.kind === 'classPeriod' && b.period) { /* the period stays in the list; only this day loses it */ } }), { kind: 'quiet', aria: `Remove ${b.label}` }), clash(b));
     const kindSel = h('select', { 'aria-label': 'Add' }, KINDS.filter((x) => x[0] !== 'classPeriod').map(([v, n]) => h('option', { value: v }, n)));
     const missing = cur.special ? [] : T.everydayPeriods(t).filter((p) => !(cur.blocks || []).some((b) => b.period === p.label));
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Times', k.help('When each period starts and ends. Add lunch, advisory or anything else your day has.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Times', k.help('When each period starts and ends. You can add lunch, advisory or anything else.')),
       templates.length > 1 ? h('div', { class: 'row' }, h('span', { class: 'small muted' }, 'Day'), k.tabs(templates.map((x) => [x.id, Object.keys(T.overlaps(x.blocks)).length ? `${x.name} · overlap` : x.name]), cur.id, (id) => { ui.tpl = id; ctx.act.redraw(); }, 'Day')) : null,
       h('ul', { class: 'blklist' }, sorted.map(blockRow)),
       h('div', { class: 'row between' },
@@ -265,7 +265,7 @@
       edit((c) => { c.exceptions = (c.exceptions || []).concat(ex); });
     };
     const date = (key, label) => h('input', { type: 'date', value: f[key], 'aria-label': label, on: { change: (e) => { f[key] = e.target.value; } } });
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Days off and special days', k.help('Holidays, snow days, early dismissals and days that follow another schedule, for one day or several.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Days off and special days', k.help('Holidays, snow days, early dismissals and days with a different schedule.')),
       exceptions.length ? h('ul', { class: 'offlist' }, list) : h('p', { class: 'muted small' }, 'None yet.'),
       h('div', { class: 'stack addoff' },
         f.kind === 'closed' ? h('div', { class: 'row', role: 'group', 'aria-label': 'Breaks' }, T.usualBreaks(k.today ? k.today() : T.iso(Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000))).filter((b) => !exceptions.some((e) => low(e.name) === low(b.name) && e.end >= b.start && e.start <= b.end))

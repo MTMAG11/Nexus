@@ -25,7 +25,7 @@
    * 'UTC'). `partial` counts entries that list extra dates (RDATE), which are not read: their other dates are shown.
    */
   function parse(text) {
-    if (String(text || '').length > LIMITS.fileChars) return { ok: false, why: 'That file is too large.', events: [] };
+    if (String(text || '').length > LIMITS.fileChars) return { ok: false, why: 'That file is too big.', events: [] };
     if (!/BEGIN:VCALENDAR/i.test(text)) return { ok: false, why: 'That is not a calendar (.ics) file.', events: [] };
     const events = [], moved = [];
     let cur = null, depth = 0, skipped = 0, unzoned = 0, partial = 0;
@@ -197,7 +197,7 @@
     if (s.kind === 'class') return { main: `${s.current.map(label).join(' and ')} · ends in ${minutes(s.ends - now)}`, sub: s.next ? `Next: ${label(s.next)} at ${time(s.next.start)}` : 'Last one today' };
     if (s.kind === 'between') return { main: `${s.gap <= 15 * 60000 ? 'Passing time' : 'Break'} · ${label(s.next)} in ${minutes(s.next.start - now)}`, sub: '' };
     if (s.kind === 'before') return { main: `${label(s.next)} starts in ${minutes(s.next.start - now)}`, sub: '' };
-    if (s.kind === 'after') return { main: 'Classes are over for today', sub: '' };
+    if (s.kind === 'after') return { main: 'Classes are done for today', sub: '' };
     if (s.kind === 'unreadable') return { main: 'Your school calendar uses a time zone this browser does not know', sub: 'Import a newer file under Settings.' };
     if (s.kind === 'none') return { main: 'Nothing on your school calendar today', sub: '' };
     return { main: 'Your imported calendar has no dates from today on', sub: 'Import a newer file under Settings.' };

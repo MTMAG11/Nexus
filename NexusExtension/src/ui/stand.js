@@ -14,7 +14,7 @@
   function keep({ doc, host, send, type, start, redraw, covered, resumed }) {
     let proven = start && start.scope ? start.scope : null, until = proven ? Date.now() + start.left : 0, held = false, turn = 0, next = 0, end = 0, over = null, focus = null, gone = false, waiting = [], unsure = false, y = 0;
     const own = type === 'nxWho', c = root.chrome, el = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-    const words = () => (waiting.length ? 'Not saved yet. ' : '') + (unsure ? 'Nexus cannot tell who is signed in to Schoology right now.' + (waiting.length ? ' It is saved as soon as Schoology names you again. Keep this page open.' : ' It tries again by itself. What you were writing is still here.') : 'Asking Schoology who is signed in…');
+    const words = () => (waiting.length ? 'Not saved yet. ' : '') + (unsure ? 'Nexus can’t tell who’s signed in to Schoology right now.' + (waiting.length ? ' It’ll save once Schoology says who you are again. Keep this page open.' : ' It’ll try again by itself. What you were writing is still here.') : 'Asking Schoology who is signed in…');
     /** Only while something is unsaved: the browser then asks before the page is closed. */
     const leaving = (e) => e.preventDefault();
     function cover() {
@@ -32,7 +32,7 @@
     function become(now, left) {
       unsure = false; until = Date.now() + left; clearTimeout(end); if (now && Number.isFinite(left)) end = setTimeout(late, left);
       const same = now === proven, was = held; held = false; open();
-      if (!same) { proven = now; const drop = waiting; waiting = []; root.removeEventListener('beforeunload', leaving); for (const w of drop) w.done({ ok: false, error: 'This was not saved: another account is signed in now, or none.' }); redraw(); }
+      if (!same) { proven = now; const drop = waiting; waiting = []; root.removeEventListener('beforeunload', leaving); for (const w of drop) w.done({ ok: false, error: 'This didn’t save because you’re signed out or in a different account now.' }); redraw(); }
       else if (was) { if (focus && focus.isConnected) focus.focus({ preventScroll: true }); const l = waiting; waiting = []; root.removeEventListener('beforeunload', leaving); (async () => { for (const w of l) w.done(await write(w.m, w.tries + 1)); if (resumed && !held) resumed(); })(); }
       if (now === undefined) clearTimeout(next); else plan(now ? Math.max(AGAIN, left - EARLY) : AGAIN);
     }

@@ -91,7 +91,7 @@
         btn('New event', () => openEditor(api, draftAt(api, date, null)), { kind: 'primary', title: 'New event (N)' })));
     const filters = filterBar(api);
     // Whose events these are: an account's own, plus an offer of the older, unclaimed ones. Never assumed.
-    const note = ctx.calBlocked ? h('div', { class: 'card', role: 'status' }, h('p', {}, 'Your calendar belongs to a Schoology account, and Nexus cannot confirm which one this is right now. Open Schoology, then come back.'))
+    const note = ctx.calBlocked ? h('div', { class: 'card', role: 'status' }, h('p', {}, 'Nexus can’t tell which Schoology account this is right now, so it can’t show your calendar. Open Schoology and then come back.'))
       : ctx.calLegacy ? h('div', { class: 'card stack', role: 'status', 'data-nx-legacy-cal': '1' },
         h('b', {}, 'Calendar items from before accounts'),
         h('p', { class: 'small muted' }, `${ctx.calLegacy.events} event${ctx.calLegacy.events === 1 ? '' : 's'} and ${ctx.calLegacy.timetables} schedule${ctx.calLegacy.timetables === 1 ? '' : 's'} were saved before the calendar was kept per Schoology account. Nexus does not know whose they are. Add them to this account only if they are yours; they stay where they are either way.`),
@@ -245,7 +245,7 @@
     const empty = !per.some(({ it }) => it.school || it.events.length || it.due.length);
     return h('div', { class: 'tg' + (days.length === 1 ? ' one' : ''), style: { '--days': String(days.length) } }, head,
       h('div', { class: 'tgbody' }, h('div', { class: 'tgscroll', style: { height: span + 'px' } }, h('div', { class: 'gutter', style: { height: span + 'px' } }, hours), cols)),
-      empty ? h('p', { class: 'muted small calhint' }, days.length === 1 ? 'Nothing on this day. Click the grid to add an event.' : 'Nothing this week. Click the grid to add an event.') : null);
+      empty ? h('p', { class: 'muted small calhint' }, days.length === 1 ? 'Nothing this day. Click anywhere to add an event.' : 'Nothing this week. Click anywhere to add an event.') : null);
   }
 
   // ---------- agenda
@@ -269,7 +269,7 @@
           !it.events.length && !it.due.length && !classes.length && !closed ? [h('li', { class: 'ag none' }, h('span', { class: 'muted small' }, 'Nothing planned.'))] : null)));
     }
     const nothing = !rows.length;
-    return h('div', { class: 'agenda' }, rows.length ? rows : h('p', { class: 'muted' }, 'Nothing is planned for the next two weeks.'),
+    return h('div', { class: 'agenda' }, rows.length ? rows : h('p', { class: 'muted' }, 'Nothing for the next two weeks.'),
       h('div', { class: 'row' }, k.btn('Show two more weeks', () => { ui.agendaDays = count + 14; ctx.act.redraw && ctx.act.redraw(); }, { kind: 'quiet' })),
       nothing ? h('p', { class: 'muted small' }, 'Add an event with New event, or set up your school schedule in Settings.') : null);
   }

@@ -115,7 +115,7 @@
       if (out.categories.length) out.notes.push(`${out.categories.map((c) => c.name).join(', ')} ${out.categories.length === 1 ? 'is' : 'are'} already off in its own recorded grade, so the difference starts there.`);
       if (out.unusable.length) out.notes.push(`${out.unusable.length} graded ${out.unusable.length === 1 ? 'item has' : 'items have'} no points to calculate with (rubric, letter or text grades): ${out.unusable.slice(0, 3).join(', ')}${out.unusable.length > 3 ? '…' : ''}.`);
       if (out.missing.length && finite(out.alt) && finite(rec)) out.notes.push(`${out.missing.length} Missing ${out.missing.length === 1 ? 'item is' : 'items are'} left out; counted as zero the baseline would be ${Math.round(out.alt * 100) / 100}%${Math.abs(out.alt - rec) < Math.abs(calc - rec) ? ', closer to the recorded grade' : ''}.`);
-      if (!out.categories.length && !out.unusable.length && !out.missing.length) out.notes.push('Nothing on the page explains it. Extra credit, dropped scores, a teacher’s override or hidden items are not visible in the report.');
+      if (!out.categories.length && !out.unusable.length && !out.missing.length) out.notes.push('Nothing on the page explains why. It could be extra credit, dropped scores, hidden items or something your teacher changed, those don’t show up in the report.');
     }
     return out;
   }

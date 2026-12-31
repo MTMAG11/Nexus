@@ -7,7 +7,7 @@ Checked against the store's live rules on 2026-12-31 (`release-checklist.md`). R
 | Name (from the manifest) | **Nexus for School** |
 | Brand, in pictures and inside | Nexus |
 | Version | 1.5.0 |
-| Summary (from the manifest, at most 132 characters) | Grades, assignments, notes and a customizable look for Schoology. What it reads stays in your browser. |
+| Summary (from the manifest, at most 132 characters) | See your classes, homework and grades on one page in Schoology, and change how it looks. What it reads stays in your browser. |
 | Category | Education |
 | Language | English |
 | Price | Free, no purchases inside |
@@ -19,36 +19,35 @@ Checked against the store's live rules on 2026-12-31 (`release-checklist.md`). R
 
 ## Description
 
-Nexus makes Schoology clearer and lets you make it yours. It works on your school's own pages, with the sign-in you already have.
+Nexus makes Schoology nicer to use. You get your classes, what's due and your grades all on one page, and you can change pretty much everything about how it looks. It works on your school's normal Schoology site, with the sign-in you already have.
 
-SEE YOUR DAY
-• Your classes, what is due and what is late, in one place
-• A calendar for school days, days off and your own events
-• Search over your assignments, courses, files, notes and bookmarks
-• The courses and assignments you opened recently, one press away
+YOUR DAY
+• Your classes, what's due and what's late on one page
+• A calendar with school days, days off and your own events
+• Search for your assignments, courses, files, notes and bookmarks
 
-KNOW WHERE YOU STAND
-• Your course and grading-period grades as your school reports them; letter grades stay letters
-• A history of your grades, kept from the day you start, if you want one
-• GPA and what-if scores, always marked as estimates
-• One press of the eye hides every grade while others can see your screen
+YOUR GRADES
+• Your grades the way your school reports them
+• A graph of how your grades change, if you turn it on
+• Put in a score to see what it would do to your grade or GPA (these are estimates)
+• An eye button that hides all your grades when someone's next to you
 
-MAKE IT YOURS
-• Three looks: Classic (the page as it is), Enhanced (your theme), Redesigned (a new home page). The original page is always one press away.
-• Themes, moving pictures for your courses, and your own pictures and colors
+HOW IT LOOKS
+• Lots of themes, and moving pictures for your classes
+• Use your own pictures, colors and fonts
+• You can keep the normal Schoology layout and only change the colors, or go back to the original page whenever you want
 
-PRIVATE
-• Nexus shows you what it would read, and reads nothing until you agree
-• What it reads stays in your browser, encrypted. No Nexus account, no ads, no analytics
-• Found a bug or have an idea? Write to us inside Nexus. You see everything that is sent, and only when you press Send
-• It never hands in work and changes nothing at your school
-• Save everything to a file whenever you like, locked with a password if you want
+YOUR INFO
+• It shows you what it wants to read, and doesn't read anything until you agree
+• What it reads stays in your browser, encrypted. There's no Nexus account, ads or analytics
+• If you find a bug or have an idea you can write to me from inside Nexus. You see everything that gets sent, and it only sends when you press Send
+• You can save everything to a backup file, with a password if you want
 
 GOOD TO KNOW
-• For addresses ending in schoology.com, in English. Schools set their pages up differently, and it has not been tried with every school.
-• The grade your school shows is the official one.
-• Turn off other extensions that restyle the same pages: two at once overlap.
-• Marking work as done is your own note. It does not hand anything in.
+• It works on addresses that end in schoology.com, in English. Schools set things up differently and I haven't been able to test all of them.
+• The grade on Schoology is always the real one.
+• It can't turn in your work or change anything on Schoology. Checking something off in Nexus is only for you.
+• If you have another extension that changes how Schoology looks, turn that one off first.
 
 Nexus for School is an independent project. It is not affiliated with, endorsed by or sponsored by Schoology or PowerSchool. Schoology and PowerSchool are trademarks of their owners, named here only to say what Nexus works with.
 

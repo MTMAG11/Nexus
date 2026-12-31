@@ -86,13 +86,13 @@
   /** Reads and checks a backup file. Returns { ok, why } or { ok, backup, notes }: `backup` holds only validated values. */
   async function read(text) {
     const no = (why) => ({ ok: false, why });
-    if (typeof text !== 'string' || text.length > LIMITS.fileChars) return no('That file is too large to be a Nexus backup.');
+    if (typeof text !== 'string' || text.length > LIMITS.fileChars) return no('That file is too big to be a Nexus backup.');
     let file;
-    try { file = JSON.parse(text); } catch (_) { return no('That file is not a Nexus backup: it cannot be read.'); }
-    if (!U.isObject(file) || file.format !== FORMAT) return no(file && file.format === 'nexus-extension-data' ? 'That is the older partial export, which cannot be restored.' : 'That file is not a Nexus backup.');
+    try { file = JSON.parse(text); } catch (_) { return no('That file isn’t a Nexus backup, it can’t be read.'); }
+    if (!U.isObject(file) || file.format !== FORMAT) return no(file && file.format === 'nexus-extension-data' ? 'That is the older partial export, which cannot be restored.' : 'That file isn’t a Nexus backup.');
     if (!safeShape(file)) return no('That file has a structure a Nexus backup never has, so nothing was read from it.');
-    if (file.formatVersion !== VERSION || !(file.schema <= store().SCHEMA)) return no('That backup was made by a newer version of Nexus. Update the extension first.');
-    if (!Array.isArray(file.accounts) || file.accounts.length > LIMITS.accounts) return no('That file is not a Nexus backup.');
+    if (file.formatVersion !== VERSION || !(file.schema <= store().SCHEMA)) return no('That backup is from a newer version of Nexus. Update the extension first.');
+    if (!Array.isArray(file.accounts) || file.accounts.length > LIMITS.accounts) return no('That file isn’t a Nexus backup.');
     const notes = [], accounts = [];
     for (const a of file.accounts) {
       if (!U.isObject(a) || !SCOPE.test(String(a.scope)) || !U.isObject(a.data) || accounts.some((x) => x.scope === a.scope)) return no('An account in that file is not named the way Nexus names one, so nothing was read.');

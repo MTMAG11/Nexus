@@ -2,7 +2,7 @@
   "_": "What the Chrome Web Store's copy has different in its manifest (scripts/package.sh --store). null leaves a field out. No test addresses, and no permission for a Nexus Desk that is not public (src/core/util.js, STORE).",
   "key": null,
   "name": "Nexus for School",
-  "description": "Grades, assignments, notes and a customizable look for Schoology. What it reads stays in your browser.",
+  "description": "See your classes, homework and grades on one page in Schoology, and change how it looks. What it reads stays in your browser.",
   "permissions": ["storage", "unlimitedStorage", "offscreen", "alarms", "scripting"],
   "optional_permissions": [
     "notifications"

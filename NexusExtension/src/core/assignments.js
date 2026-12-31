@@ -336,18 +336,18 @@
     if (r.evidence === 'ambiguous') return 'Your grade report lists this work under more than one course, so Nexus does not use that entry.';
     if (r.evidence === 'conflict') return 'Your grade report lists this work under a different course, so Nexus does not use that entry.';
     if (r.submissionUnseen && r.submission) return 'Schoology showed it as handed in earlier. The page no longer shows a drop box, so Nexus kept what it saw.';
-    if (r.state === 'review') return 'You marked it done here, but Schoology’s grade report says Missing.';
+    if (r.state === 'review') return 'You marked it done here, but it says Missing in your grade report on Schoology.';
     if (r.official === 'missing') return 'Schoology’s grade report marks it Missing.';
     if (r.official === 'exempt') return 'Schoology marks you exempt from it.';
     if (r.official === 'pending') return 'Schoology shows a submission that has not been graded yet.';
     if (r.official === 'late') return 'Schoology shows it as submitted late.';
     if (r.official === 'submitted') return 'Schoology shows it as submitted.';
     if (r.official === 'graded') return 'Schoology shows a grade for it.';
-    if (r.completedLocal) return 'You marked it done on this device. Schoology may not show it as submitted.';
-    if (r.discrepancy) return 'Schoology lists this as overdue, but the due date Nexus read is later. Check it in Schoology.';
+    if (r.completedLocal) return 'You marked it done here. Schoology might not show it as submitted.';
+    if (r.discrepancy) return 'Schoology says this is overdue, but the due date Nexus found is later. Check it on Schoology.';
     if (r.deadline === 'none') return 'No due date was found.';
     if (r.state === 'overdue') return r.officialOverdue ? 'The due date has passed, and Schoology lists it as overdue.' : 'The due date has passed and its drop box was still empty.';
-    if (r.state === 'unverified') return 'The due date has passed. Nexus has not seen whether it was handed in.';
+    if (r.state === 'unverified') return 'The due date passed and Nexus doesn’t know if you turned it in.';
     return r.timeKnown ? 'Due in the future.' : 'Due on a future day (no time was given).';
   }
 

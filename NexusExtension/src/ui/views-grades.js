@@ -43,7 +43,7 @@
   }
 
   /** What stands where grades would, while the student has them hidden. */
-  const coveredCard = (ctx, k) => k.h('div', { class: 'card gradescovered', 'data-nx-covered': '1' }, k.h('div', {}, k.h('h2', {}, 'Grades are hidden'), k.h('p', { class: 'small muted' }, 'Nexus still reads them and keeps your history.')),
+  const coveredCard = (ctx, k) => k.h('div', { class: 'card gradescovered', 'data-nx-covered': '1' }, k.h('div', {}, k.h('h2', {}, 'Grades are hidden'), k.h('p', { class: 'small muted' }, 'They still update and your history is still saved.')),
     k.btn([k.ico('eye', 16), ' Show grades'], () => ctx.act.settings({ grades: { hidden: false } }), { kind: 'primary' }));
 
   function grades(ctx, params) {
@@ -52,7 +52,7 @@
     const tab = (params && params.tab) || (params && params.courseId ? 'course' : 'overview');
     const go = (t, extra) => ctx.act.go('grades', { ...(extra || {}), tab: t });
     let body;
-    if (!courses.length && tab !== 'scales') body = empty('No courses have been collected yet. Open Schoology and Nexus will find them.');
+    if (!courses.length && tab !== 'scales') body = empty('No courses yet. Open Schoology and Nexus will find them.');
     else if (ctx.settings.grades.hidden && tab !== 'scales') body = coveredCard(ctx, k);
     else if (tab === 'course') body = courseTab(ctx, k, courses, params);
     else if (tab === 'insights') body = insightsTab(ctx, k, courses, params);
@@ -62,7 +62,7 @@
     else body = overview(ctx, k, courses, go);
     if (!ctx.ui.gradesAsked) { ctx.ui.gradesAsked = true; ctx.act.grades(false); }
     return h('div', { class: 'stack' },
-      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades', k.help('Grades are Schoology’s unless marked. A letter shown beside a Schoology percentage follows your grading scale.')), reportStatus(ctx, k)), ctx.settings.grades.hidden ? null : h('div', { class: 'row' }, k.eye(ctx), k.popup('settings', 'How grades are shown', [k.field('Show grades as', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t)))),
+      h('div', { class: 'head' }, h('div', {}, h('h1', {}, 'Grades', k.help('These are your grades from Schoology unless it says something else. If there’s a letter next to a percentage, it’s from your grading scale.')), reportStatus(ctx, k)), ctx.settings.grades.hidden ? null : h('div', { class: 'row' }, k.eye(ctx), k.popup('settings', 'How grades are shown', [k.field('Show grades as', h('select', { 'aria-label': 'Show grades as', on: { change: (e) => ctx.act.settings({ grades: { display: e.target.value } }) } }, B.DISPLAYS.map(([v, t]) => h('option', { value: v, selected: v === ctx.settings.grades.display }, t)))),
         ctx.origin ? h('a', { class: 'btn quiet flush', href: ctx.origin + root.NexusReport.PATH }, 'Schoology’s grade report') : null]))),
       tabs(TABS, TABS.some(([id]) => id === tab) ? tab : 'overview', (t) => go(t, t === 'course' || t === 'history' || t === 'insights' ? { courseId: params && params.courseId } : {}), 'Grades sections'), body);
   }
@@ -222,7 +222,7 @@
     const seenCats = [...new Set(base.assignments.map((a) => a.categoryName).filter(Boolean))].filter((n) => !(cfg.categories || []).some((c) => c.name.toLowerCase() === n.toLowerCase()));
     const setup = k.fold(ctx, 'setup:' + course.id, 'How this course is graded',
       h('div', { class: 'stack' }, linkNote(ctx, k, course),
-        h('p', { class: 'small muted' }, fromReport ? 'From your Schoology grade report. Choosing a method here replaces it with your own setup.' : 'Fill in what your syllabus says. Whatever is not set is not applied.'),
+        h('p', { class: 'small muted' }, fromReport ? 'From your Schoology grade report. Choosing a method here replaces it with your own setup.' : 'Put in what your syllabus says. If you leave something out it’s not counted.'),
         h('div', { class: 'row' },
           field('Method', h('select', { on: { change: (e) => saveCfg({ model: e.target.value }) } }, [['points', 'Total points'], ['weighted', 'Weighted categories']].map(([v, t]) => h('option', { value: v, selected: base.model === v }, t)))),
           field('Decimals', h('select', { on: { change: (e) => saveCfg({ decimals: Number(e.target.value) }) } }, [0, 1, 2].map((v) => h('option', { value: v, selected: base.rounding.decimals === v }, String(v))))),
@@ -264,13 +264,13 @@
     let said;
     function paint() { draw(); const now = parseFloat((live.querySelector('.whatbig') || {}).textContent); if (said !== undefined && now !== said && !Number.isNaN(now)) root.NexusKit.roll(live.querySelector('.whatbig b') || live.querySelector('.whatbig'), now > said); said = Number.isNaN(now) ? undefined : now; }
     function draw() {
-      if (!dirty(sim)) { U.setChildren(live, h('div', { class: 'whatbig' }, official ? conv.text : figure(result)), h('p', { class: 'small muted' }, base.assignments.length ? 'Type over any score to see what it does.' : 'Add a made-up score to see what it does.')); return; }
+      if (!dirty(sim)) { U.setChildren(live, h('div', { class: 'whatbig' }, official ? conv.text : figure(result)), h('p', { class: 'small muted' }, base.assignments.length ? 'Change any score to see what it does.' : 'Add a made-up score to see what it does.')); return; }
       const now = G.compute(G.simulate(base, scenarioOf(sim))), diff = now.percent !== null && result.percent !== null ? Math.round((now.percent - result.percent) * 100) / 100 : null, then = new Map((now.categories || []).map((c) => [c.id, c]));
       const cats = (result.categories || []).map((c) => [c, then.get(c.id)]).filter(([c, n]) => n && n.percent !== c.percent), show = (c) => (c.percent === null || c.percent === undefined ? '—' : pct(c.percent, base.rounding.decimals));
       const line = (name, from, to, go) => h('li', {}, h('span', { class: 'n' }, name), h('span', { class: 'v' }, h('span', { class: 'muted' }, from), from ? ' → ' : '', h('b', {}, to)), undo(name, go));
       U.setChildren(live, h('div', { class: 'whatbig sim' }, h('b', {}, figure(now)), diff === null ? null : h('span', { class: 'whatdiff', 'data-dir': diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat' }, `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff)}`)),
-        h('p', { class: 'small muted' }, 'hypothetical, from ', figure(result), k.help('Worked out by Nexus from the scores Schoology shows. Rounding, dropped scores and extra credit may work differently.')),
-        cmp.known && !cmp.matches ? h('p', { class: 'small notice' }, `From these scores Nexus gets ${figure(result)}, Schoology says ${conv.text}. Read the change, not the total.`) : null,
+        h('p', { class: 'small muted' }, 'hypothetical, from ', figure(result), k.help('Nexus calculated this from your scores on Schoology. Rounding, dropped scores and extra credit might work differently.')),
+        cmp.known && !cmp.matches ? h('p', { class: 'small notice' }, `Nexus gets ${figure(result)} from these scores but Schoology says ${conv.text}, so look at how much it changes and not the total.`) : null,
         cats.length ? h('ul', { class: 'whatlist' }, cats.map(([c, n]) => h('li', {}, h('span', { class: 'n' }, c.name), h('span', { class: 'v' }, h('span', { class: 'muted' }, show(c)), ' → ', h('b', {}, show(n)))))) : null,
         h('ul', { class: 'whatlist' }, Object.entries(sim.changes).filter(([id]) => byId.has(id) && !sim.removed.includes(id)).map(([id, c]) => line(byId.get(id).name, was(byId.get(id)), `${c.score}/${c.max}`, () => { delete sim.changes[id]; })),
           sim.removed.filter((id) => byId.has(id)).map((id) => line(byId.get(id).name, was(byId.get(id)), 'left out', () => { sim.removed = sim.removed.filter((x) => x !== id); })),
@@ -345,7 +345,7 @@
       if (!Object.keys(over).length) { U.setChildren(out); return; }
       const r = R.fromCategories(at, over);
       U.setChildren(out, r.percent === null ? 'Nothing to calculate from yet.' : [badge('hypothetical', 'warn'), ` With these category grades, ${at.name || 'this work'} would come to about ${r.percent}%.`,
-        k.help('An estimate: rounding, dropped scores and extra credit may work differently.'), r.left.length ? ` Left out (no percentage): ${r.left.join(', ')}.` : '']);
+        k.help('This is an estimate. Rounding, dropped scores and extra credit might work differently.'), r.left.length ? ` Left out (no percentage): ${r.left.join(', ')}.` : '']);
     };
     recalc();
     return h('div', { class: 'stack catwhatif' }, h('div', { class: 'row' }, list.map((c) => k.field(c.name + ' %', h('input', { type: 'number', step: 'any', min: 0, max: 200, style: { width: '92px' }, value: over[c.id] ?? '', placeholder: c.grade && Number.isFinite(c.grade.percent) ? String(c.grade.percent) : '', 'aria-label': 'What-if percentage for ' + c.name,
@@ -399,7 +399,7 @@
     const what = (x) => h('span', {}, x.name, x.category ? h('span', { class: 'small muted' }, ' · ' + x.category) : null);
     const scored = (x) => `${x.earned} / ${x.possible}`;
     const down = table('What pulls this grade down most', ['Work', 'Score', 'Effect on the grade'], a.pulledDown.slice(0, 8).map((x) => [what(x), scored(x), `−${n1(Math.abs(x.effect))} points`]),
-      'Compares the grade with and without each score. A low score on small work can matter less than a fair score on heavily weighted work.', true);
+      'Compares your grade with and without each score. A bad score on something small can matter less than an okay score on something worth a lot.', true);
     const lowest = table('Lowest scores', ['Work', 'Score', 'Percentage'], a.lowest.slice(0, 5).map((x) => [what(x), scored(x), percent(x.percent)]));
     const cats = base.model === 'weighted' ? table('Categories', ['Category', 'Weight', 'Grade', 'Scores counted', 'Points lost'], a.categories.map((c) => [c.name, c.weight === null ? '—' : `${c.weight}%`,
       c.official ? shown(ctx, c.official).text : c.percent === null ? '—' : `${percent(c.percent)} (calculated)`, `${c.counted} of ${c.listed}`, c.lost === null ? '—' : n1(c.lost)]),
@@ -476,7 +476,7 @@
           fig(cfg.weighted ? 'Unweighted GPA (calculated)' : 'GPA (calculated)', calc.unweighted === null ? '—' : calc.unweighted.toFixed(2)),
           cfg.weighted ? fig('Weighted GPA (calculated)', calc.weighted === null ? '—' : calc.weighted.toFixed(2)) : null),
         h('p', { class: 'small muted' }, `${calc.counted} of ${calc.eligible} courses`,
-          k.help('Not an official GPA or transcript. Calculated from your courses, credits, level bonuses and scales. Check Scales against your school’s policy.'))),
+          k.help('This isn’t an official GPA or transcript. It’s calculated from your courses, credits, level bonuses and scales, so check that Scales matches how your school does it.'))),
       allPeriods.length ? field('Show', h('select', { 'aria-label': 'GPA period', on: { change: (e) => saveCfg({ period: e.target.value }) } }, h('option', { value: '' }, 'All courses together'), allPeriods.map((p) => h('option', { value: p, selected: p === cfg.period }, p)))) : null);
     const rowEls = rows.map((r, idx) => {
       const est = r.courseId ? estimates.get(r.courseId) : null;
@@ -505,7 +505,7 @@
     const advanced = k.fold(ctx, 'gpa:setup', 'Weighting, credits and periods',
       h('div', { class: 'stack' },
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.weighted, on: { change: (e) => saveCfg({ weighted: e.target.checked }) } }),
-          h('span', {}, h('b', {}, 'Weighted GPA'), h('br'), h('span', { class: 'small muted' }, 'Off by default. Turn it on only if your school adds points for some courses.'))),
+          h('span', {}, h('b', {}, 'Weighted GPA'), h('br'), h('span', { class: 'small muted' }, 'Only turn this on if your school adds points for some courses.'))),
         cfg.weighted ? h('div', { class: 'stack' },
           cfg.levels.map((l, i) => h('div', { class: 'row gpa-level-row' },
             h('input', { type: 'text', value: l.name, maxlength: 30, 'aria-label': 'Level name', disabled: l.id === 'regular', on: { change: (e) => { const ls = cfg.levels.map((x) => ({ ...x })); ls[i].name = e.target.value.trim() || l.name; saveCfg({ levels: ls }); } } }),
@@ -559,7 +559,7 @@
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
       h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Kept in this browser, separate for each account.' + (U.STORE ? '' : ' It goes to Nexus Desk only if you share your grades with it.'))));
     if (!on) return h('div', { class: 'card stack ghistoff' }, h('h2', {}, 'See where a grade has been'),
-      h('p', {}, 'Schoology only shows today’s grade. With history on, Nexus writes down each new grade and the day it saw it, from now on. It cannot look back at what it never saw.'), toggle);
+      h('p', {}, 'Schoology only shows what your grade is right now. If you turn this on, Nexus saves it every time it changes. It can’t get grades from before you turned it on.'), toggle);
     // once it is on, the switch and clearing sit under the chart; the chart is what you came for
     const pref = ctx.settings.graph;
     const cfg = gpaState(ctx);
@@ -624,9 +624,9 @@
       return h('div', { class: 'glead', style: { '--c': x.color } }, h('b', { class: 'gnow' }, stamp(last)), h('p', {}, say));
     };
     const chartMeta = everyCourse && series.length ? h('div', { class: 'row between small muted' },
-      h('span', {}, `Tracking began ${new Date(first).toLocaleDateString()}`, k.help('Each point is when Nexus saw the grade, not when your teacher changed it.')),
+      h('span', {}, `Tracking began ${new Date(first).toLocaleDateString()}`, k.help('The dates are when Nexus saw the grade, not when your teacher changed it.')),
       h('span', {}, `${readings} reading${readings === 1 ? '' : 's'}`)) : null;
-    const chart = !series.length ? empty(everyCourse ? 'No grades recorded in this range.' : range === 'all' ? 'No grade for this course yet. The first one your teacher posts starts the line.' : 'Nothing changed in this range. Choose All to see everything recorded.')
+    const chart = !series.length ? empty(everyCourse ? 'No grades recorded in this range.' : range === 'all' ? 'No grade for this course yet. The graph starts when your teacher posts one.' : 'Nothing changed in this range. Choose All to see everything recorded.')
       : h('div', { class: 'card stack' }, everyCourse ? null : lead(), drawable.length && (everyCourse || series[0].held || series[0].points.length > 1) ? drawChart(ctx, drawable, cfg, axis, value, readout) : drawable.length ? null : empty(hidden.size ? 'Every course is hidden. Tick one below.' : 'Nothing can be drawn in this form. The readings are listed below.'),
         legend, readout, chartMeta, notes.map((t) => h('p', { class: 'small muted' }, t)));
 
@@ -651,7 +651,7 @@
         btn('Delete them', async () => { if (await ctx.act.confirm('Delete the set-aside grade history readings for good?')) ctx.act.op('deleteSetAside', {}); }, { kind: 'quiet' })) : null), { open: full });
     return h('div', { class: 'stack' }, controls, chart, h('div', { class: 'folds' },
       changed.length ? k.fold(ctx, 'hist:changes', 'Changes in your grade report',
-        h('ul', { class: 'list' }, changed.map((e) => h('li', {}, h('div', { class: 'grow' }, everyCourse ? h('b', {}, (courses.find((c) => c.id === e.c) || {}).name + ': ') : null, root.NexusInsights.sentence(e), e.p ? h('span', { class: 'small muted' }, ' · ' + e.p) : null), h('span', { class: 'small muted' }, new Date(e.at).toLocaleDateString())))), { note: String(changed.length), about: 'Dated when Nexus saw them; it cannot tell when or why your teacher made them.' }) : null,
+        h('ul', { class: 'list' }, changed.map((e) => h('li', {}, h('div', { class: 'grow' }, everyCourse ? h('b', {}, (courses.find((c) => c.id === e.c) || {}).name + ': ') : null, root.NexusInsights.sentence(e), e.p ? h('span', { class: 'small muted' }, ' · ' + e.p) : null), h('span', { class: 'small muted' }, new Date(e.at).toLocaleDateString())))), { note: String(changed.length), about: 'The dates are when Nexus saw them. It can’t tell when or why your teacher changed something.' }) : null,
       table, keeping));
   }
 
@@ -776,11 +776,11 @@
   function scalesTab(ctx, k) {
     const { h } = k;
     const cfg = gpaState(ctx);
-    return h('div', { class: 'stack' }, cfg.scaleConfirmed ? null : h('p', { class: 'small muted' }, 'These start as presets. Set them to match your school.'), h('div', { class: 'folds' },
-      scaleEditor(ctx, k, { kind: 'grading', title: 'Grading scale: percentage to letter', valueLabel: 'Starts at %', help: 'Used only when a course has a percentage but no letter. A letter from Schoology is never converted into a percentage.' }),
-      scaleEditor(ctx, k, { kind: 'gpa', title: 'GPA scale: letter to points', valueLabel: 'Points', help: 'Used by the GPA calculator. Different schools give different points to the same letter.' })),
+    return h('div', { class: 'stack' }, cfg.scaleConfirmed ? null : h('p', { class: 'small muted' }, 'Change these to match your school.'), h('div', { class: 'folds' },
+      scaleEditor(ctx, k, { kind: 'grading', title: 'Grading scale: percentage to letter', valueLabel: 'Starts at %', help: 'Only used when a course has a percentage but no letter.' }),
+      scaleEditor(ctx, k, { kind: 'gpa', title: 'GPA scale: letter to points', valueLabel: 'Points', help: 'The GPA calculator uses this. Schools give different points for the same letter.' })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.scaleConfirmed, on: { change: (e) => ctx.act.op('setGpaConfig', { config: { ...cfg, scaleConfirmed: e.target.checked } }) } }),
-        h('span', {}, h('b', {}, 'These scales match my school'), k.help('Removes the reminder on the GPA screen, and lets Nexus show a letter for a percentage if you ask for letters. No calculation changes.'))));
+        h('span', {}, h('b', {}, 'These scales match my school'), k.help('Gets rid of the reminder on the GPA page and lets Nexus show letters. It doesn’t change any of the math.'))));
   }
 
   /** One course's grade for the home screen, worded exactly as the Grades screen words it. */

@@ -45,7 +45,7 @@
     };
     /** Covers or shows grades on every Nexus screen at once. Nothing about reading, history or sharing changes. */
     const eye = (ctx, label) => { const off = ctx.settings.grades.hidden, say = off ? 'Show grades' : 'Hide grades';
-      return h('button', { type: 'button', class: 'btn quiet eye', 'data-nx-eye': off ? 'off' : 'on', 'aria-label': say, title: off ? 'Show grades' : 'Hide grades everywhere in Nexus. They are still read and kept.', on: { click: () => ctx.act.settings({ grades: { hidden: !off } }) } }, ico(off ? 'eyeOff' : 'eye', 16), label ? h('span', {}, say) : null); };
+      return h('button', { type: 'button', class: 'btn quiet eye', 'data-nx-eye': off ? 'off' : 'on', 'aria-label': say, title: off ? 'Show grades' : 'Hide grades everywhere in Nexus. They still update.', on: { click: () => ctx.act.settings({ grades: { hidden: !off } }) } }, ico(off ? 'eyeOff' : 'eye', 16), label ? h('span', {}, say) : null); };
     /** The star beside an assignment. It answers at once; the list follows when the change is saved. */
     const star = (r, op, label) => {
       const say = (on) => (on ? 'Remove from Prioritized' : 'Prioritize');
@@ -144,12 +144,12 @@
   /** Shrinks a chosen picture to a modest JPEG data URL (it never leaves the device). */
   function shrinkImage(doc, file, maxSide, maxChars) {
     return new Promise((resolve, reject) => {
-      if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error('Choose a PNG, JPEG, WebP or GIF picture.'));
+      if (!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return reject(new Error('Pick a PNG, JPEG, WebP or GIF.'));
       if (file.type === 'image/gif') {        // a GIF is kept exactly as it is, so it stays animated
         if (file.size > root.NexusImages.LIMITS.gifBytes) return reject(new Error('That GIF is over 2 MB.'));
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('That picture could not be read.'));
+        reader.onerror = () => reject(new Error('Couldn’t read that picture.'));
         reader.readAsDataURL(file);
         return;
       }
@@ -161,9 +161,9 @@
         let q = 0.82, out = c.toDataURL('image/jpeg', q);
         while (out.length > maxChars && q > 0.3) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
         if (out.length > maxChars && maxSide > 320) { resolve(shrinkImage(doc, file, Math.round(maxSide / 2), maxChars)); return; }
-        out.length > maxChars ? reject(new Error('That picture is too large.')) : resolve(out);
+        out.length > maxChars ? reject(new Error('That picture is too big.')) : resolve(out);
       };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That picture could not be read.')); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Couldn’t read that picture.')); };
       img.src = url;
     });
   }
@@ -206,7 +206,7 @@
     if (live) {
       const stalled = now - beat > 30000;
       const background = sync.mode === 'index';
-      const text = stalled ? 'Still working, but Schoology is slow to answer'
+      const text = stalled ? 'Still working, Schoology is just being slow'
         : background ? 'Reading older materials in the background'
         : p.phase === 'courses' ? 'Finding your courses'
         : p.phase === 'calendar' ? `Reading upcoming work${p.coursesTotal ? ` · ${p.calendars || 0} of ${p.coursesTotal} courses` : ''}`
@@ -215,9 +215,9 @@
       return { ...base, kind: stalled ? 'stalled' : background ? 'indexing' : 'refreshing', text, background, elapsedMs: now - (sync.startedAt || now),
         detail: `${p.found || 0} assignment${p.found === 1 ? '' : 's'} found · ${p.requests || 0} requests` };
     }
-    if (sync && sync.running) return { ...base, kind: 'interrupted', text: 'The last refresh was interrupted. Showing saved information.' };
-    if (ctx.needsLogin) return { ...base, kind: 'login', text: 'Sign in to Schoology to refresh. Showing saved information.' };
-    if (!last) return { ...base, kind: 'never', text: ctx.courseViews && ctx.courseViews.length ? 'Courses found. Checking for upcoming work…' : 'Nothing has been read yet.' };
+    if (sync && sync.running) return { ...base, kind: 'interrupted', text: 'The last refresh got interrupted, so this is what was saved before.' };
+    if (ctx.needsLogin) return { ...base, kind: 'login', text: 'Sign in to Schoology to refresh. This is what was saved before.' };
+    if (!last) return { ...base, kind: 'never', text: ctx.courseViews && ctx.courseViews.length ? 'Courses found. Checking for upcoming work…' : 'Nothing’s been read yet.' };
     const ago = ctx.ago || root.NexusKit.ago;
     const when = ago(last.at);
     const text = last.status === 'failed' ? `The last refresh failed (${when}). Showing saved information.`

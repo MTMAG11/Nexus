@@ -43,7 +43,7 @@
   }
   const doing = (f) => (ctx, ...a) => { step(ctx); f(ctx, ...a); ctx.act.rerender(); };
   const patch = doing(setPatch), tweak = doing(setTweak), world = doing(setWorld);
-  async function save(ctx) { if (touched(ctx)) { await S().apply(ctx); ctx.act.toast('Saved. This is your Nexus now.'); } close(ctx); }
+  async function save(ctx) { if (touched(ctx)) { await S().apply(ctx); ctx.act.toast('Saved.'); } close(ctx); }
   /** Studio fades off the page it was opened from: another of Nexus's screens, scrolled as it was, or one of Schoology's own. */
   function close(ctx) {
     const m = ctx.ui.make, back = m && m.back; ctx.ui.make = null; if (!m) return;
@@ -218,7 +218,7 @@
     return S().section(ctx, k, 'changes', `Your changes to ${now(ctx).name} (${list.length})`, [k.h('div', { class: 'chips' }, list.map(([name, keys]) => k.h('button', { type: 'button', class: 'chip', title: 'Back to the theme’s own', 'aria-label': 'Undo: ' + name, on: { click: () => back(keys) } }, name, k.ico('close', 12)))), k.btn('Undo all of them', () => { step(ctx); S().state(ctx).tweaks = {}; ctx.act.rerender(); }, { kind: 'quiet flush' })]);
   }
   const KEEP_NAMES = { colors: 'Colors', fonts: 'Fonts', covers: 'Covers', background: 'Background', cards: 'Card shape and material', nav: 'Side bar', spacing: 'Spacing' };
-  const keeping = (ctx, k) => S().section(ctx, k, 'keep', 'Keep when I change theme' + (ctx.settings.keep.length ? ` (${ctx.settings.keep.length})` : ''), [k.h('p', { class: 'small muted' }, 'Covers you chose for a course and the parts of Home always stay.'), ...Object.entries(KEEP_NAMES).map(([id, name]) => sw(k, name, ctx.settings.keep.includes(id), (v) => ctx.act.settings({ keep: v ? [...ctx.settings.keep, id] : ctx.settings.keep.filter((x) => x !== id) })))]);
+  const keeping = (ctx, k) => S().section(ctx, k, 'keep', 'Keep when I change theme' + (ctx.settings.keep.length ? ` (${ctx.settings.keep.length})` : ''), [k.h('p', { class: 'small muted' }, 'Covers you picked for a course always stay, and so does your Home layout.'), ...Object.entries(KEEP_NAMES).map(([id, name]) => sw(k, name, ctx.settings.keep.includes(id), (v) => ctx.act.settings({ keep: v ? [...ctx.settings.keep, id] : ctx.settings.keep.filter((x) => x !== id) })))]);
   /** The looks before this one. Choosing one is a change like any other: seen first, kept with Done. */
   function before(ctx, k) {
     const all = T().allThemes(ctx.settings.customThemes), list = ctx.settings.looks.map((l) => [l, l.themeId === 'system' ? 'Match my system' : (all.find((t) => t.id === l.themeId) || {}).name]).filter((x) => x[1]);
@@ -250,7 +250,7 @@
       return [h('h3', {}, 'What stands where'), h('div', { class: 'ptlist' }, h('div', { class: 'ptrow' + (top ? ' open' : '') }, h('div', { class: 'ptline' }, h('button', { type: 'button', class: 'ptname', 'aria-expanded': String(top), on: { click: () => pick(top ? '' : 'head') } }, k.ico('home', 16), h('span', {}, 'Date, sentence and buttons'))), top ? h('div', { class: 'ptopts' }, P().options(k, 'head', s, set)) : null)),
         P().homeList(k, s, set, { open: m.part, onOpen: pick, ...more }), h('p', { class: 'small muted' }, 'You can also press a part on the page, or drag it.'), seg(k, 'Side column', [['narrow', 'Narrow'], ['normal', 'Standard'], ['wide', 'Wide']], d.side, (v) => patch(ctx, { dashboard: { side: v } })), n('contentWidth', px)];
     },
-    motion: (ctx, k) => { const i = shown(ctx).images; return [k.h('h3', {}, 'Animated artwork'), seg(k, 'Plays', [['system', 'Always'], ['hover', 'Under the pointer'], ['never', 'Paused']], i.animate === 'always' ? 'system' : i.animate, (v) => patch(ctx, { images: { animate: v === 'system' && root.NexusStage && root.NexusStage.reduced() ? 'always' : v } })), seg(k, 'Speed', [[0.5, 'Slow'], [1, 'Normal'], [1.6, 'Lively']], i.speed, (v) => patch(ctx, { images: { speed: v } })), k.h('p', { class: 'small muted' }, root.NexusStage && root.NexusStage.reduced() && i.animate === 'system' ? 'Your computer asks for less motion, so artwork is paused. “Always” plays it anyway.' : 'Artwork rests when it is off screen or the tab is hidden. The pause button on Home stops it too.')]; },
+    motion: (ctx, k) => { const i = shown(ctx).images; return [k.h('h3', {}, 'Animated artwork'), seg(k, 'Plays', [['system', 'Always'], ['hover', 'Under the pointer'], ['never', 'Paused']], i.animate === 'always' ? 'system' : i.animate, (v) => patch(ctx, { images: { animate: v === 'system' && root.NexusStage && root.NexusStage.reduced() ? 'always' : v } })), seg(k, 'Speed', [[0.5, 'Slow'], [1, 'Normal'], [1.6, 'Lively']], i.speed, (v) => patch(ctx, { images: { speed: v } })), k.h('p', { class: 'small muted' }, root.NexusStage && root.NexusStage.reduced() && i.animate === 'system' ? 'Reduced motion is on for your computer, so the pictures are paused. “Always” plays them anyway.' : 'Pictures only move when you can see them. The pause button on Home stops them too.')]; },
   };
 
   // ---------- the tools
@@ -359,8 +359,8 @@
       el.__fill = () => { const p = o.pic(C(m)); if (p) b.append(p); }; m.shown.push([o, b]); if (m.io) m.io.observe(el); else fillCard(m, el); return el;
     };
     const part = all.slice(0, m.n), rows = []; for (const o of part) { if (o.head || !rows.length) rows.push([o.head || '', []]); rows[rows.length - 1][1].push(card(o)); }
-    const empty = m.tab === 'motion' ? null : m.tab === 'themes' && m.from === 'community' && ctx.service ? galleryNote(ctx, k, m) : m.tab === 'themes' && m.from === 'community' ? h('div', { class: 'mknone' }, h('b', {}, 'Themes from other students will be here.'), h('p', {}, 'The gallery is not open yet. Until then a theme travels as a file: press Save or share to send yours, or to import one you were given.'))
-      : m.tab === 'themes' && m.from === 'mine' && !m.q ? h('div', { class: 'mknone' }, h('b', {}, 'Nothing saved yet.'), h('p', {}, 'Change anything you like, then press Save or share. It stays here.')) : h('p', { class: 'mknone' }, m.chip[m.tab] === 'fav' && !m.q ? 'Tap a heart to keep something here.' : 'Nothing by that name.');
+    const empty = m.tab === 'motion' ? null : m.tab === 'themes' && m.from === 'community' && ctx.service ? galleryNote(ctx, k, m) : m.tab === 'themes' && m.from === 'community' ? h('div', { class: 'mknone' }, h('b', {}, 'Themes from other students will be here.'), h('p', {}, 'The gallery isn’t open yet. For now you can save a theme as a file and send it to someone, or import one, with Save or share.'))
+      : m.tab === 'themes' && m.from === 'mine' && !m.q ? h('div', { class: 'mknone' }, h('b', {}, 'Nothing saved yet.'), h('p', {}, 'Change whatever you want and then press Save or share. It’ll be saved here.')) : h('p', { class: 'mknone' }, m.chip[m.tab] === 'fav' && !m.q ? 'Tap a heart to keep something here.' : 'Nothing by that name.');
     const next = m.tab === 'themes' && m.from === 'community' && all.length <= m.n && m.shared && m.shared.more;
     const more = next ? h('button', { type: 'button', class: 'btn quiet mkmore', on: { click: () => { m.n += 24; next(); } } }, 'More') : all.length > m.n ? h('button', { type: 'button', class: 'btn quiet mkmore', on: { click: () => { m.n += 24; const y = m.cards.scrollTop; cards(C(m), k, m); m.cards.scrollTop = y; } } }, 'More') : null;
     U.setChildren(m.cards, all.length ? rows.map(([title, l]) => [title ? h('h3', {}, title) : null, h('div', { class: 'mkgrid' }, l)]) : empty, more, h('span', { class: 'sr', role: 'status' }, all.length ? all.length + ' to choose from' : ''));

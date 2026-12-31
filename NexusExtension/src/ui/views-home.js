@@ -11,7 +11,7 @@
     const st = root.NexusKit.syncState(ctx);
     const busy = st.kind === 'refreshing' || st.kind === 'stalled';
     return h('div', { class: 'row between', 'data-nx-status': 'home' },
-      h('p', { class: 'muted small', role: 'status' }, st.kind === 'never' ? 'Nothing has been read yet. Open Schoology and refresh.' : st.text,
+      h('p', { class: 'muted small', role: 'status' }, st.kind === 'never' ? 'Nothing’s been read yet. Open Schoology and refresh.' : st.text,
         st.stale ? badge('may be out of date', 'warn') : null),
       ctx.needsLogin ? badge('sign in to Schoology to refresh', 'warn') : null,
       btn(busy ? 'Refreshing…' : 'Refresh', () => ctx.act.refresh('quick'), { disabled: busy || !ctx.origin, title: ctx.origin ? 'Checks Schoology for recent work' : 'Open your Schoology home page once first' }));
@@ -21,7 +21,7 @@
     const { h, badge, dot, link } = k;
     const note = ctx.data.notes[r.key];
     return h('li', {},
-      opts.check === false ? dot(r.courseColor) : h('input', { type: 'checkbox', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'Your own mark. This does not submit anything to Schoology.',
+      opts.check === false ? dot(r.courseColor) : h('input', { type: 'checkbox', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: 'This is just for you, it doesn’t submit anything to Schoology.',
         on: { change: (e) => root.NexusViewsToday.finish(ctx, [r], e.target.checked) } }),
       h('div', { class: 'grow' },
         h('div', { class: 'title' }, r.url ? link(r.title, new URL(r.url, ctx.origin || 'https://x.invalid').href, { same: false }) : r.title),
@@ -37,19 +37,19 @@
     const sections = {
       upcoming: () => {
         const list = A_.select(ctx.rows, { view: 'upcoming', offset: ctx.offset }, 'due', now).filter((r) => r.due && r.due.date <= addDays(A_.nowKey(now, ctx.offset).slice(0, 10), 7)).slice(0, 10);
-        return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty(ctx.rows.length ? 'Nothing due in the next 7 days that Schoology has shown.' : 'No assignments collected yet.');
+        return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty(ctx.rows.length ? 'Schoology doesn’t show anything due in the next 7 days.' : 'No assignments collected yet.');
       },
       overdue: () => {
         const list = A_.select(ctx.rows, { view: 'overdue', offset: ctx.offset }, 'due', now).slice(0, 10);
-        return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty('Schoology is not showing anything overdue.');
+        return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r))) : empty('Schoology doesn’t show anything overdue.');
       },
       recentGrades: () => {
         const list = ctx.rows.filter((r) => r.grade).sort((a, b) => b.seenAt - a.seenAt).slice(0, 6);
-        return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r, { check: false }))) : empty('No grades have been read yet.');
+        return list.length ? h('ul', { class: 'list' }, list.map((r) => rowItem(ctx, k, r, { check: false }))) : empty('No grades yet.');
       },
       courses: () => ctx.courseViews.filter((c) => !c.hidden).length ? h('div', { class: 'grid' }, ctx.courseViews.filter((c) => !c.hidden).map((c) => courseCard(ctx, k, c, false))) : empty('No courses collected yet.'),
       bookmarks: () => ctx.data.bookmarks.length ? h('ul', { class: 'list' }, ctx.data.bookmarks.slice(0, 6).map((b) => h('li', {}, h('div', { class: 'grow' }, link(b.title, b.url), b.label ? h('span', { class: 'badge' }, b.label) : null)))) : empty('No bookmarks yet. Bookmark a page from the Nexus button on any Schoology page.'),
-      recent: () => ctx.data.recent.length ? h('ul', { class: 'list' }, ctx.data.recent.slice(0, 6).map((r) => h('li', {}, h('div', { class: 'grow' }, link(r.title || r.url, r.url), h('span', { class: 'small muted' }, ' ' + ago(r.at)))))) : empty('Pages you open in Schoology will appear here.'),
+      recent: () => ctx.data.recent.length ? h('ul', { class: 'list' }, ctx.data.recent.slice(0, 6).map((r) => h('li', {}, h('div', { class: 'grow' }, link(r.title || r.url, r.url), h('span', { class: 'small muted' }, ' ' + ago(r.at)))))) : empty('Pages you open on Schoology show up here.'),
     };
     const { order, hidden } = ctx.settings.dashboard;
     const move = (key, d) => { const o = [...order]; const i = o.indexOf(key); const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; ctx.act.settings({ dashboard: { order: o } }); };
@@ -61,12 +61,12 @@
         h('div', { class: 'row between' }, h('h2', {}, SECTION_NAMES[key]),
           customizing ? h('div', { class: 'row' }, btn('Up', () => move(key, -1), { aria: `Move ${SECTION_NAMES[key]} up` }), btn('Down', () => move(key, 1), { aria: `Move ${SECTION_NAMES[key]} down` }),
             btn(hidden.includes(key) ? 'Show' : 'Hide', () => toggle(key))) : (key === 'upcoming' || key === 'courses') ? btn('See all', () => ctx.act.go(key === 'courses' ? 'courses' : 'assignments'), { kind: 'quiet' }) : null),
-        hidden.includes(key) ? empty('Hidden. It is still here when you show it again.') : sections[key]())));
+        hidden.includes(key) ? empty('Hidden. You can show it again whenever.') : sections[key]())));
   }
 
   const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 
-  const EMPTY = { upcoming: 'Nothing coming up.', starred: 'Press the star on anything to keep it first here and on Home.', overdue: 'Nothing missing or overdue.', review: 'Nothing to check.', completed: 'Nothing marked done yet. Press the circle beside a task when you finish it.', today: 'Nothing due today.' };
+  const EMPTY = { upcoming: 'Nothing coming up.', starred: 'Press the star on something to keep it at the top here and on Home.', overdue: 'Nothing missing or overdue.', review: 'Nothing to check.', completed: 'Nothing’s done yet. Press the circle next to a task when you finish it.', today: 'Nothing due today.' };
   const MAIN_VIEWS = ['upcoming', 'overdue', 'review', 'completed', 'all'];      // the first and the last always; one between them only while something is in it
 
   /** Rows under the day they fall on. Past work and long lists are not split into many tiny groups. */
@@ -100,7 +100,7 @@
     const list = A.select(ctx.rows, { view: p.view, offset: ctx.offset, courseIds: p.courseId ? [p.courseId] : [], text: p.text }, p.sort, ctx.now);
     if (p.view === 'upcoming' && p.sort === 'due') list.sort((a, b) => b.priority - a.priority);      // a stable sort: the rest keeps its order
     const shown = list.slice(0, 300), stale = p.view === 'review' ? list.filter((r) => r.state === 'unverified') : [];
-    const body = !ctx.rows.length ? empty('Nothing has been collected from Schoology yet. Open Schoology and press Refresh.')
+    const body = !ctx.rows.length ? empty('Nothing’s been read from Schoology yet. Open Schoology and press Refresh.')
       : !list.length ? empty(p.text || p.courseId ? 'Nothing matches. Try another view or clear the filters.' : EMPTY[p.view] || 'Nothing here.')
       : h('div', { class: 'ledger' }, stale.length > 1 ? h('div', { class: 'row between bulk' }, h('span', { class: 'muted' }, 'Past work Schoology has not confirmed either way.'), btn(`Mark all ${stale.length} done`, () => root.NexusViewsToday.finish(ctx, stale, true), { title: 'Your own mark, only in Nexus. It can be undone' })) : null, grouped(ctx, shown, p.sort, p.view === 'upcoming').map((g, i, all) => { const folds = ctx.ui.folds = ctx.ui.folds || {}, id = 'work:' + g.name, far = all.length > 2 && g.rows.length > 8 && ['Later', 'Earlier', 'No date'].includes(g.name), open = !g.name || (folds[id] === undefined ? !far : folds[id]);
         return h('div', { class: 'grp' + (g.name === 'Today' ? ' hot' : '') + (g.name ? '' : ' plain') + (open ? '' : ' shut') }, g.name ? h('h3', {}, h('button', { type: 'button', 'aria-expanded': String(open), on: { click: () => { folds[id] = !open; ctx.act.rerender(); } } }, h('span', {}, g.name), h('span', { class: 'n' }, String(g.rows.length)), k.ico('down', 14))) : null,
@@ -108,7 +108,7 @@
     const tab = (id) => h('button', { type: 'button', 'aria-pressed': String(p.view === id), on: { click: () => go({ view: id }) } }, A.VIEWS[id].label, h('span', { class: 'n' }, ` ${counts[id]}`));
     const main = MAIN_VIEWS.filter((id) => ['upcoming', 'all', p.view].includes(id) || counts[id]), others = Object.keys(A.VIEWS).filter((id) => !main.includes(id));
     return h('div', { class: 'work' },
-      h('div', { class: 'head' }, h('h1', {}, 'Assignments', k.help('A tick is your own note. Only Schoology knows whether work was submitted, and Nexus never submits anything.')), status(ctx, k)),
+      h('div', { class: 'head' }, h('h1', {}, 'Assignments', k.help('The check mark is just for you. Nexus doesn’t submit anything, you still have to do that on Schoology.')), status(ctx, k)),
       h('div', { class: 'workbar' }, h('div', { class: 'views', role: 'group', 'aria-label': 'View' }, main.map(tab),
         h('select', { class: 'moreviews' + (others.includes(p.view) ? ' on' : ''), 'aria-label': 'More views', on: { change: (e) => e.target.value && go({ view: e.target.value }) } },
           h('option', { value: '', selected: !others.includes(p.view) }, 'More'), others.map((id) => h('option', { value: id, selected: p.view === id }, `${A.VIEWS[id].label} (${counts[id]})`)))),
@@ -138,7 +138,7 @@
           field('Color', h('input', { type: 'color', value: c.color, on: { change: (e) => ctx.act.op('setCourse', { id: c.id, patch: { color: e.target.value } }) } })),
           field('Icon', h('input', { type: 'text', value: c.icon, maxlength: 2, size: 3, placeholder: '📘', on: { change: (e) => ctx.act.op('setCourse', { id: c.id, patch: { icon: e.target.value.trim() } }) } }))),
         h('div', { class: 'row' }, btn(c.pinned ? 'Unpin' : 'Pin', () => ctx.act.op('setCourse', { id: c.id, patch: { pinned: !c.pinned } })),
-          btn(c.hidden ? 'Show' : 'Hide', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: !c.hidden } }), { title: 'Hides it here only. Schoology is unchanged.' }),
+          btn(c.hidden ? 'Show' : 'Hide', () => ctx.act.op('setCourse', { id: c.id, patch: { hidden: !c.hidden } }), { title: 'Only hides it here, not on Schoology.' }),
           btn('Move up', () => move(-1)), btn('Move down', () => move(1)))) : null);
   }
 
@@ -146,8 +146,8 @@
     const k = make(ctx.doc); const { h, empty } = k;
     const D = root.NexusViewsDashboard;
     return h('div', { class: 'courses' },
-      h('div', { class: 'head' }, h('div', { class: 'row' }, h('h1', {}, 'Courses', k.help('Names, colors, pictures and order are yours and stay on this device. Schoology never changes.')), null)),
-      ctx.courseViews.length ? D.courseGrid(ctx, k, true) : empty('No courses have been read yet. Open your Schoology home page, then refresh.'),
+      h('div', { class: 'head' }, h('div', { class: 'row' }, h('h1', {}, 'Courses', k.help('You can change the names, colors, pictures and order. It only changes here, not on Schoology.')), null)),
+      ctx.courseViews.length ? D.courseGrid(ctx, k, true) : empty('No courses yet. Open your Schoology home page and then refresh.'),
       D.hiddenList(ctx, k, ctx.courseViews.filter((c) => c.hidden)),
       null);
   }

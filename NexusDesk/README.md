@@ -1,7 +1,6 @@
 # Nexus Desk
 
-Part of the [Nexus](../README.md) repository. A local-first macOS app for assignments, tasks, projects, calendar and notes, with a Chrome extension
-that syncs assignments from your own Schoology courses. No account, server or subscription.
+This is the Mac app. It has your schedule, homework, tasks, projects, calendar and notes in one place, and the [Chrome extension](../NexusExtension/README.md) can send it your work from Schoology. Everything stays on your Mac and you don't need an account.
 
 ## What it does
 
@@ -28,8 +27,7 @@ cd NexusDesk
 ./scripts/build.sh --install
 ```
 
-This builds a release copy and puts it in `/Applications`. The app is signed for this Mac only
-(no Apple developer account), so build it on the Mac that will run it.
+This builds the app and puts it in `/Applications`. It's only signed for the Mac you build it on (I don't have an Apple developer account), so you have to build it on the Mac you want to use it on.
 
 ## Connect the Chrome extension
 
@@ -39,15 +37,13 @@ loaded unpacked from that folder. To pair it with this app:
 1. In Nexus Desk: **Settings › Schoology › Install Connection** (registers the native messaging host for Chrome).
 2. Load or reload the extension: see [NexusExtension/README.md](../NexusExtension/README.md#install-the-unpacked-extension).
 
-The two are versioned independently but are meant to be used as a pair: after updating either, reload the extension
-in `chrome://extensions` and, if the app moved or was rebuilt, press **Install Connection** again.
+If you update one of them, reload the extension in `chrome://extensions`. If you rebuilt or moved the app, press **Install Connection** again too.
 The connection is described in [../docs/integration.md](../docs/integration.md).
 
 ### What the app does with it
 
 - Shows the course, folder, category, grading period, submission status and score when Schoology gives them.
-- **Handed in** is only a label. Handing something in doesn't finish it, so it stays open, and overdue if it
-  is late, until you tick it off. To change that, turn on **Mark work done when Schoology first shows it as
+- **Handed in** is only a label. It stays open (and overdue if it's late) until you check it off yourself. To change that, turn on **Mark work done when Schoology first shows it as
   handed in**; reopening an assignment afterwards sticks.
 - Work in a test, quiz or assessment category is marked as an assessment; you can change it per assignment.
 

@@ -95,7 +95,7 @@ check('home says how fresh the data is', /last checked|checked 1 h ago|checked \
   check('a run that found no courses never says "Checked"', [/^No courses could be read/.test(st({ lastSync: { at: T - 60000, status: 'no-courses' } }).text), st({ lastSync: { at: T, status: 'weird' } }).text.includes('did not finish')], [true, true]);
   check('indexing progress is described honestly', /being indexed in the background \(12 folders so far\)/.test(st({ lastSync: { at: T, status: 'done' }, index: { status: 'running', done: 12 } }).index), true);
   const cov = NexusSearch.coverage([{ id: '1' }], [{ courseId: '1' }], T, { status: 'running' });
-  check('search says when older materials are still being indexed', /still being indexed/.test(cov.indexing), true);
+  check('search says when older materials are still being indexed', /still reading older stuff/.test(cov.indexing), true);
 }
 check('home lists things due soon, in the To do panel', !!find('aside.todo') && /Lab report|Essay|Reading|quiz/i.test(find('aside.todo').textContent), true);
 { // A running refresh only moves the status line: nothing else on the screen is rebuilt.
@@ -221,7 +221,7 @@ app.go('assignments', { view: 'completed' }); await wait(60);
 check('it appears under "Marked done by me" and not as submitted', [all('ul.list > li').length, text().includes('Submitted (Schoology)')], [1, false]);
 app.go('assignments', { view: 'submitted' }); await wait(60);
 check('submitted comes from Schoology', [all('ul.list > li').length, text().includes('Lab report')], [1, true]);
-check('the page explains the difference, in a tooltip rather than a paragraph', [all('.help').some((e) => /never submits anything/.test(e.getAttribute('title'))), /never submits anything/.test(text())], [true, false]);
+check('the page explains the difference, in a tooltip rather than a paragraph', [all('.help').some((e) => /doesn’t submit anything/.test(e.getAttribute('title'))), /doesn’t submit anything/.test(text())], [true, false]);
 // Sol's report: the question marks did nothing when pressed. Each one is a button that opens its words.
 { const q = all('.help')[0]; const words = q.getAttribute('title');
   check('a question mark is a real button', [q.tagName, q.type, q.getAttribute('aria-expanded')], ['BUTTON', 'button', 'false']);
@@ -464,7 +464,7 @@ check('an official grade that differs is explained, not hidden', /points below S
 
 // ---- GPA (inside Grades; weighting is optional and off by default)
 app.go('gpa'); await wait(80);
-check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), all('.help').some((b) => /Not an official GPA/.test(b.getAttribute('aria-label'))), all('select[aria-label^="Course level"]').length], [true, true, 0]);
+check('the old GPA address lands in Grades, GPA section', [/Grades/.test(text()), all('.help').some((b) => /isn’t an official GPA/.test(b.getAttribute('aria-label'))), all('select[aria-label^="Course level"]').length], [true, true, 0]);
 check('GPA is not a primary navigation item any more', all('nav a, nav button').some((n) => n.textContent.trim() === 'GPA'), false);
 check('weighted GPA is off by default: one tile, no level pickers', [/Weighted GPA \(calculated\)/.test(text()), /Unweighted/.test(text())], [false, false]);
 check('a recorded grade counts without a repeated label, and is not called an estimate', [/Official grade/.test(text()), /Estimated from scores|estimates from scores/.test(text())], [false, false]);
@@ -475,7 +475,7 @@ const wsw = all('input[type=checkbox]').find((c) => c.parentElement.textContent.
 wsw.checked = true; change(wsw); await wait(300); app.go('grades', { tab: 'gpa' }); await wait(80);
 check('turning weighting on shows levels and the weighted tile', [/Weighted GPA \(calculated\)/.test(text()), all('select[aria-label^="Course level"]').length > 0], [true, true]);
 app.go('grades', { tab: 'scales' }); await wait(80);
-check('scales are labelled as presets to be set to your school', /start as presets/.test(text()), true);
+check('scales are labelled as presets to be set to your school', /Change these to match your school/.test(text()), true);
 
 // ---- settings
 app.go('settings', { tab: 'general' }); await wait(60);
@@ -701,7 +701,7 @@ check('the Nexus Desk link stayed off unless asked for', NexusSettings.sanitize(
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'letter' } }); await wait(500); app.go('grades'); await wait(300);
     check('showing letters without a confirmed scale invents none, and leaves the GPA alone', [text().includes('(converted)'), text().includes('95.39%'), overviewGpa()], [false, true, weighted]);
     await store.mutateData(SCOPE, (d) => { d.gpaConfig = { creditsOn: true, scaleConfirmed: true }; }); await wait(500);
-    check('with a confirmed scale a plain letter is shown, explained once rather than on each grade', [all('.gradeRow .big').some((e) => e.textContent === 'A'), text().includes('(converted)'), all('.help').some((e) => /follows your grading scale/.test(e.getAttribute('title')))], [true, false, true]);
+    check('with a confirmed scale a plain letter is shown, explained once rather than on each grade', [all('.gradeRow .big').some((e) => e.textContent === 'A'), text().includes('(converted)'), all('.help').some((e) => /from your grading scale/.test(e.getAttribute('title')))], [true, false, true]);
     mem['nx:settings'] = NexusSettings.sanitize({ ...mem['nx:settings'], grades: { display: 'original' } });
     await store.mutateData(SCOPE, (d) => { d.gpaCourses = []; d.gpaConfig = null; }); await wait(500); app.go('grades'); await wait(300);
   }

@@ -23,7 +23,7 @@
   // How much work there is is a student's own: it is shown once the school has said that this student is the one signed in.
   let known = false; send({ type: 'nxWho' }).then((r) => { known = !!(r && r.ok && (r.scope || r.none)); draw(); });
   async function draw() {
-    let raw; try { raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]); } catch (e) { NexusStyles.themeElement(root, NexusThemes.resolve(NexusSettings.sanitize(undefined), matchMedia('(prefers-color-scheme: dark)').matches)); NexusUtil.setChildren(root, h('div', { class: 'banner stack', role: 'alert' }, h('b', {}, 'Nexus could not open everything it keeps.'), h('div', { class: 'small' }, 'Nothing was changed or deleted.'), btn('See what can be done', () => open('app/app.html'), { kind: 'primary' }))); return; }
+    let raw; try { raw = await chrome.storage.local.get(['items', 'courses', 'lastSync', 'sync', 'origin', 'needsLogin', K.settings]); } catch (e) { NexusStyles.themeElement(root, NexusThemes.resolve(NexusSettings.sanitize(undefined), matchMedia('(prefers-color-scheme: dark)').matches)); NexusUtil.setChildren(root, h('div', { class: 'banner stack', role: 'alert' }, h('b', {}, 'Nexus couldn’t open some of your saved stuff.'), h('div', { class: 'small' }, 'Nothing was changed or deleted.'), btn('See what can be done', () => open('app/app.html'), { kind: 'primary' }))); return; }
     const s = NexusSettings.sanitize(raw[K.settings]);
     const tab = await tabState();
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
@@ -41,9 +41,9 @@
       h('div', { class: 'stack', style: { 'margin-top': '12px' } },
         tab && tab.copy ? h('div', { class: 'banner stack', role: 'status' }, h('b', {}, 'Another copy of Nexus is showing on this tab.'),
           h('div', { class: 'small' }, 'To move everything to this one: save a complete backup in the other (Settings › Data and privacy), restore it here, then turn the other off in Chrome’s extensions. Do not remove it before the backup is restored.')) : null,
-        original ? h('div', { class: 'banner stack', role: 'status' }, h('div', {}, h('b', {}, 'Original Schoology is showing on this tab.'), h('div', { class: 'small' }, 'Nexus is paused here until you bring it back or pick a look.')),
+        original ? h('div', { class: 'banner stack', role: 'status' }, h('div', {}, h('b', {}, 'Original Schoology is showing on this tab.'), h('div', { class: 'small' }, 'Nexus is off here until you turn it back on or pick a look.')),
           btn('Bring Nexus back', async () => { await tabState('restore'); draw(); }, { kind: 'primary' })) : null,
-        tab && tab.clash && s.enabled && !original ? h('div', { class: 'banner', role: 'status' }, h('b', {}, tab.clash + ' is on as well.'), h('div', { class: 'small' }, 'Both change the same pages. Turn it off in Chrome’s menu, Extensions, Manage extensions, then reload Schoology.')) : null,
+        tab && tab.clash && s.enabled && !original ? h('div', { class: 'banner', role: 'status' }, h('b', {}, tab.clash + ' is on as well.'), h('div', { class: 'small' }, 'They both change the same pages. Turn it off in Chrome’s menu, Extensions, Manage extensions, then reload Schoology.')) : null,
         h('div', {}, h('div', { class: 'small muted' }, original ? 'Look (none is showing on this tab)' : 'Look'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' },
           NexusSettings.MODES.map((m) => chip(LOOKS[m], !original && s.mode === m, async () => { await patch({ mode: m }); draw(); })))),
         h('div', {}, h('div', { class: 'small muted' }, 'Theme'), h('div', { class: 'themedots', role: 'group', 'aria-label': 'Theme' },

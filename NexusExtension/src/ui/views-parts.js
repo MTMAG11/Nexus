@@ -4,8 +4,8 @@
   'use strict';
   const S = () => root.NexusSettings;
   const PARTS = {
-    schedule: ['Today’s schedule', 'calendar', 'The school day as one line, once you have a timetable.'], progress: ['Assignment progress', 'check', 'How much of what is due is done, for each class.'], todo: ['To-do list', 'assignments', 'Every unfinished assignment, grouped by when it is due.'],
-    week: ['Upcoming deadlines', 'calendar', 'The days ahead and what is due on them.'], grades: ['Grades', 'grades', 'Current grades and their direction.'], feedback: ['Recent feedback', 'grades', 'New grades and corrections. Teachers’ written comments are not read.'], gpa: ['GPA', 'grades', 'The same numbers as Grades, GPA.'], courses: ['Course cards', 'courses', 'Your courses with their pictures.'],
+    schedule: ['Today’s schedule', 'calendar', 'The school day as one line, once you have a timetable.'], progress: ['Assignment progress', 'check', 'How much of your work is done in each class.'], todo: ['To-do list', 'assignments', 'Every unfinished assignment, grouped by when it is due.'],
+    week: ['Upcoming deadlines', 'calendar', 'The next few days and what’s due.'], grades: ['Grades', 'grades', 'Current grades and their direction.'], feedback: ['Recent feedback', 'grades', 'New grades and changes. It doesn’t read comments from your teachers.'], gpa: ['GPA', 'grades', 'The same numbers as Grades, GPA.'], courses: ['Course cards', 'courses', 'Your courses with their pictures.'],
   };
   const COLUMNS = [[2, 'top', 'Across the top'], [0, 'main', 'Main column'], [1, 'side', 'Side column']];
   /** A part that belongs to a tool which is off is not offered. */
@@ -29,7 +29,7 @@
       // Switching confetti on shows it once, so that it can be judged. No work is touched by that.
       const paper = sw(k, 'Confetti', p.confetti, (v) => { if (v) V.throwPaper(paper, V.middle(paper.querySelector('input')), ['#e4572e', '#f3a712', '#2e86ab', '#4c9f70', '#a0669e']); put({ confetti: v }); });
       return [seg(k, 'Ring', [['full', 'Circle'], ['half', 'Half'], ['off', 'Off']], p.ring, (v) => put({ ring: v })), seg(k, 'Timeframe', [['week', 'Week'], ['two', '2 weeks'], ['month', 'Month']], p.span, (v) => put({ span: v })),
-        sw(k, 'List the classes', p.classes, (v) => put({ classes: v })), paper, p.confetti && V.quiet() ? k.h('p', { class: 'small muted' }, 'Your computer asks for less motion, so none is shown.') : null];
+        sw(k, 'List the classes', p.classes, (v) => put({ classes: v })), paper, p.confetti && V.quiet() ? k.h('p', { class: 'small muted' }, 'Reduced motion is on for your computer, so there isn’t any.') : null];
     }
     if (id === 'week') return [seg(k, 'Shown as', [['days', 'Days'], ['list', 'List']], d.soon.as, (v) => set({ dashboard: { soon: { ...d.soon, as: v } } })), seg(k, 'Timeframe', [[7, '7 days'], [14, '14 days']], d.soon.days, (v) => set({ dashboard: { soon: { ...d.soon, days: v } } }))];
     if (id === 'todo') return [seg(k, 'Group by', [['day', 'Day'], ['course', 'Course']], d.todo.by, (v) => todo({ by: v })), seg(k, 'Length', [[6, 'Short'], [14, 'Standard'], [40, 'Long']], d.todo.rows, (v) => todo({ rows: v })),
@@ -65,7 +65,7 @@
         h('input', { type: 'checkbox', class: 'switch', checked: on, 'aria-label': 'Show ' + name + ' in the bar', on: { change: (e) => set({ nav: { hidden: e.target.checked ? away.filter((x) => x !== id) : [...away, id] } }) } })));
     }));
   }
-  const navOptions = (k, s, set) => [k.h('p', { class: 'small muted' }, 'What you switch off waits under More in the bar. Home, Customize, Settings and Feedback always stay.'),
+  const navOptions = (k, s, set) => [k.h('p', { class: 'small muted' }, 'Anything you turn off goes under More. Home, Customize, Settings and Feedback always stay.'),
     seg(k, 'Course shortcuts', [['none', 'None'], ['pinned', 'Pinned'], ['all', 'All']], s.nav.courses, (v) => set({ nav: { courses: v } })), seg(k, 'Spacing', [[false, 'Standard'], [true, 'Tight']], s.nav.tight, (v) => set({ nav: { tight: v } })),
     s.nav.order.length || s.nav.hidden.length ? k.btn('Standard order', () => set({ nav: { order: [], hidden: [] } }), { kind: 'quiet flush' }) : null];
 

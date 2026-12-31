@@ -286,7 +286,7 @@
       const asking = !U.agreed(ctx.settings) && state.view !== 'settings';      // before anything about an account: nothing was read yet
       if (asking) body = root.NexusViewsSettings.askToRead(ctx, k);
       else if (ctx.restricted) body = restricted(k, ctx);
-      else try { body = root[ns][fn](ctx, state.params); body = root.NexusViewsToday.beside(ctx, state.view, body); } catch (error) { if (root.NexusTrouble) root.NexusTrouble.note(error); body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is safe. Try another screen, or show the original Schoology page.'), root.NexusViewsService ? k.btn('Report this', () => root.NexusViewsService.feedback(ctx, k, 'bug')) : null); }
+      else try { body = root[ns][fn](ctx, state.params); body = root.NexusViewsToday.beside(ctx, state.view, body); } catch (error) { if (root.NexusTrouble) root.NexusTrouble.note(error); body = h('div', { class: 'errorbox' }, h('p', {}, 'This screen could not be drawn: ' + String(error.message || error)), h('p', { class: 'small' }, 'Your data is fine. Try another page, or go to the original Schoology page.'), root.NexusViewsService ? k.btn('Report this', () => root.NexusViewsService.feedback(ctx, k, 'bug')) : null); }
       const bgLayer = backgroundLayer(ctx, theme, h);
       const wish = root.NexusThemes.choices(theme), layout = ctx.settings.nav.layout, bar_ = layout === 'full' ? wish.nav.replace('slim', 'compact') : layout;
       ctx.courseViews = plain; ctx.settings = kept;
@@ -359,9 +359,9 @@
     /** Notes and settings from before accounts had to be confirmed. They are only moved if you say they are yours. */
     function legacyNotice(k) {
       const { h, btn } = k;
-      const run = (action) => act.legacy(action).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'That did not work. Nothing was changed.'); });
+      const run = (action) => act.legacy(action).then((r) => { if (!r || !r.ok) act.toast((r && r.error) || 'That didn’t work. Nothing was changed.'); });
       return h('div', { class: 'card stack', role: 'region', 'aria-label': 'Saved information from an earlier version' }, h('b', {}, 'Saved information from an earlier version'),
-        h('p', { class: 'small' }, 'This browser holds notes, pictures, course settings or completion marks that an earlier version saved for this school without knowing which account they belonged to. Add them only if they are yours. Nothing happens until you choose.'),
+        h('p', { class: 'small' }, 'There’s notes, pictures, course settings or check marks in this browser from an older version, and it didn’t save which account they’re from. Only add them if they’re yours.'),
         h('div', { class: 'row' }, btn('Add to this account', () => run('adopt'), { kind: 'primary' }),
           btn('Delete them', async () => { if (await act.confirm('Delete the old saved information for this school? This cannot be undone.')) run('delete'); }, { kind: 'danger' })));
     }
@@ -370,13 +370,13 @@
     async function damaged() {
       const k = root.NexusKit.make(doc), { h, btn } = k, token = state.token; state.ctx = null;
       root.NexusStyles.themeElement(host, root.NexusThemes.resolve(root.NexusSettings.sanitize(undefined), !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches)));
-      const show = (...body) => { U.setChildren(host, h('main', { class: 'page', id: 'nx-main', style: env === 'page' ? {} : { 'min-height': '100vh' } }, h('div', { class: 'card stack kept', role: 'alert', style: { 'max-width': '560px', margin: '0 auto' } }, h('h2', {}, 'Nexus could not open everything it keeps'), U.kids(body)))); if (options.afterDraw) options.afterDraw(); };
+      const show = (...body) => { U.setChildren(host, h('main', { class: 'page', id: 'nx-main', style: env === 'page' ? {} : { 'min-height': '100vh' } }, h('div', { class: 'card stack kept', role: 'alert', style: { 'max-width': '560px', margin: '0 auto' } }, h('h2', {}, 'Nexus couldn’t open some of your saved stuff'), U.kids(body)))); if (options.afterDraw) options.afterDraw(); };
       if (env === 'page') return show(h('p', {}, 'Nothing was changed or deleted.'), h('div', { class: 'row' }, btn('See what can be done', () => send({ type: 'openPage', path: 'app/app.html' }), { kind: 'primary' })));
       const r = await send({ type: 'nxKept' }); if (token !== state.token || state.destroyed) return; if (r && r.fine) { reload(); return; }
       const names = (r && r.names) || [], KIND = [[/^nx:data:/, 'your notes, marks, tasks and grade history'], [/^nx:settings$/, 'your settings'], [/^nx:grades:/, 'your last grade report'], [/^nx:cal/, 'your calendar'], [/^nx:(img:|bg)/, 'pictures'], [/^(items|courses|nx:index)$/, 'what was read from Schoology']], about = KIND.filter(([re]) => names.some((n) => re.test(n))).map(([, t]) => t), say = h('p', { class: 'small', role: 'status' });
       const again = btn('Try again', () => { again.disabled = true; reload(); }, { kind: 'primary' }), aside = btn('Set it aside and go on', async () => {
-        if (!await question('Nexus goes on without it. What could not be opened is kept in this browser, unchanged, and is not used any more.')) return;
-        aside.disabled = true; const x = await send({ type: 'nxKept', action: 'aside' }); if (x && x.ok && x.fine) root.location.reload(); else { aside.disabled = false; say.textContent = 'That did not work. Nothing was changed. Close Chrome, open it and try again.'; }
+        if (!await question('Nexus will keep working without it. The part it couldn’t open stays in this browser, it just isn’t used anymore.')) return;
+        aside.disabled = true; const x = await send({ type: 'nxKept', action: 'aside' }); if (x && x.ok && x.fine) root.location.reload(); else { aside.disabled = false; say.textContent = 'That didn’t work. Nothing was changed. Close Chrome, open it and try again.'; }
       }, { kind: 'quiet' });
       show(h('p', {}, r && r.why === 'key' ? 'The key to it is missing from this browser profile. Nothing was changed or deleted.' : r && r.why === 'damaged' ? 'Part of it is damaged. Nothing was changed or deleted.' : 'Its key cannot be reached at the moment. Nothing was changed or deleted. Close Chrome completely and open it again.'),
         r && r.why === 'damaged' && about.length ? h('p', {}, 'It is about: ' + about.join(', ') + '.') : null, r && (r.why === 'key' || r.why === 'damaged') ? h('p', {}, 'Do you have a complete backup? Set this aside, then restore the backup in Settings › Data and privacy.') : null,
@@ -386,8 +386,8 @@
     function restricted(k, ctx) {
       const { h } = k; if (ctx.restrictedWhy === 'asking') return h('p', { class: 'muted', role: 'status' }, 'Asking Schoology who is signed in…');
       return h('div', { class: 'card stack', role: 'alert' }, h('h2', {}, ctx.restrictedWhy === 'other-account' ? 'This looks like a different Schoology account' : 'Nexus cannot tell which account this is'),
-        h('p', {}, ctx.restrictedWhy === 'other-account' ? 'The saved information belongs to another account, so it is hidden here. Press refresh on this account to collect its own information. Nothing from the other account is shown or sent anywhere.'
-          : 'Your saved information is hidden until Nexus can confirm whose Schoology this is. This usually fixes itself once you are signed in and the page has loaded.'),
+        h('p', {}, ctx.restrictedWhy === 'other-account' ? 'What’s saved here is from another account, so it’s hidden. Press refresh to read this account’s stuff. Nothing from the other account is shown or sent anywhere.'
+          : 'Your stuff is hidden until Nexus knows whose Schoology this is. It usually fixes itself once you’re signed in and the page is loaded.'),
         h('div', { class: 'row' }, options.refreshButton ? options.refreshButton(ctx, k) : null, root.NexusViewsService ? k.btn('Report a problem', () => root.NexusViewsService.feedback(ctx, k, 'bug'), { kind: 'quiet' }) : null));
     }
 

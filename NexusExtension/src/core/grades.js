@@ -95,10 +95,10 @@
       const rest = categoryTotals(uncategorised, 0);
       earned += rest.earned; possible += rest.possible;
       if (possible > 0) percent = (earned / possible) * 100;
-      else notes.push('Nothing counted yet, so there is no grade.');
+      else notes.push('Nothing counts yet, so there’s no grade.');
     } else {
       if (uncategorised.some((x) => x.c.kind === 'counted')) {
-        notes.push('Some work has no category and is left out of a weighted grade.');
+        notes.push('Some work doesn’t have a category, so it’s not in the weighted grade.');
         complete = false;
       }
       const missingWeight = catResults.filter((r) => r.weight === null);
@@ -107,11 +107,11 @@
       const totalWeight = usable.reduce((s, r) => s + r.weight, 0);
       const declared = catResults.reduce((s, r) => s + (r.weight || 0), 0);
       if (Math.abs(declared - 100) > 0.01 && declared > 0) notes.push(`The category weights add up to ${Math.round(declared * 100) / 100}, not 100.`);
-      if (usable.length < catResults.filter((r) => r.weight !== null).length) notes.push('Categories with nothing graded yet are left out and the other weights are scaled up to fill 100%.');
+      if (usable.length < catResults.filter((r) => r.weight !== null).length) notes.push('Categories with nothing graded yet are left out, so the other weights are scaled up to 100%.');
       if (totalWeight > 0) {
         percent = usable.reduce((s, r) => s + r.percent * r.weight, 0) / totalWeight;
         for (const r of usable) r.weightUsed = (r.weight / totalWeight) * 100;
-      } else notes.push('Nothing counted yet, so there is no grade.');
+      } else notes.push('Nothing counts yet, so there’s no grade.');
     }
 
     const rounded = percent === null ? null : round(percent, c.rounding);
@@ -197,7 +197,7 @@
       return { ok: false, reason: 'Every category needs a weight before a target can be worked out.' };
     }
     const top = gradeAt(max), bottom = gradeAt(0);
-    const assumptions = ['Assumes the assignment is worth ' + max + ' points in this category.', 'Everything else stays as it is now.'];
+    const assumptions = ['Assumes the assignment is worth ' + max + ' points in this category.', 'This is if everything else stays how it is now.'];
     if (bottom >= target) return { ok: true, alreadyThere: true, needed: 0, percent: 0, achievable: true, best: top, assumptions };
     if (top < target) return { ok: true, achievable: false, needed: null, best: top, assumptions,
       reason: `Even full marks (${max}/${max}) gives ${Math.round(top * 100) / 100}%, below ${target}%.` };

@@ -24,12 +24,12 @@
   const fail = (code, error, help) => ({ ok: false, code, error, help: help || '' });
   const COPY_HELP = 'Open the picture on its own, right-click it, choose “Copy Image Address”, and paste that address here.';
   const PAGES = [
-    [/(^|\.)giphy\.com$/, (u) => !/^(media\d*|i)\.giphy\.com$/.test(u.hostname), 'That is a Giphy page, not the picture itself.', 'On Giphy, right-click the GIF and choose “Copy Image Address”. A working address starts with https://media.giphy.com/ or https://i.giphy.com/ and ends in .gif.'],
-    [/(^|\.)tenor\.com$/, (u) => !/^(media\d*|c)\.tenor\.com$/.test(u.hostname), 'That is a Tenor page, not the picture itself.', 'On Tenor, right-click the GIF and choose “Copy Image Address”. A working address starts with https://media.tenor.com/ or https://c.tenor.com/.'],
-    [/(^|\.)imgur\.com$/, (u) => u.hostname !== 'i.imgur.com', 'That is an Imgur page, not the picture itself.', 'Open the picture, right-click it and choose “Copy Image Address”. A working address starts with https://i.imgur.com/.'],
-    [/(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, () => true, 'That is a Pinterest page, not the picture itself.', COPY_HELP],
-    [/(^|\.)(youtube\.com|youtu\.be|instagram\.com|tiktok\.com|facebook\.com|x\.com|twitter\.com|reddit\.com)$/, (u) => !/^(i|preview|external-preview)\.redd\.it$/.test(u.hostname), 'That is a web page, not a picture.', COPY_HELP],
-    [/(^|\.)(google|bing|duckduckgo)\.[a-z.]+$/, () => true, 'That is a search page, not a picture.', COPY_HELP],
+    [/(^|\.)giphy\.com$/, (u) => !/^(media\d*|i)\.giphy\.com$/.test(u.hostname), 'That link is a Giphy page, not the actual picture.', 'On Giphy, right-click the GIF and choose “Copy Image Address”. A working address starts with https://media.giphy.com/ or https://i.giphy.com/ and ends in .gif.'],
+    [/(^|\.)tenor\.com$/, (u) => !/^(media\d*|c)\.tenor\.com$/.test(u.hostname), 'That link is a Tenor page, not the actual picture.', 'On Tenor, right-click the GIF and choose “Copy Image Address”. A working address starts with https://media.tenor.com/ or https://c.tenor.com/.'],
+    [/(^|\.)imgur\.com$/, (u) => u.hostname !== 'i.imgur.com', 'That link is an Imgur page, not the actual picture.', 'Open the picture, right-click it and choose “Copy Image Address”. A working address starts with https://i.imgur.com/.'],
+    [/(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, () => true, 'That link is a Pinterest page, not the actual picture.', COPY_HELP],
+    [/(^|\.)(youtube\.com|youtu\.be|instagram\.com|tiktok\.com|facebook\.com|x\.com|twitter\.com|reddit\.com)$/, (u) => !/^(i|preview|external-preview)\.redd\.it$/.test(u.hostname), 'That’s a web page, not a picture.', COPY_HELP],
+    [/(^|\.)(google|bing|duckduckgo)\.[a-z.]+$/, () => true, 'That’s a search page, not a picture.', COPY_HELP],
   ];
 
   function privateHost(h) {
@@ -45,13 +45,13 @@
   function parseRemoteUrl(input) {
     let raw = String(input ?? '').trim();
     if (!raw) return fail('empty', 'Paste the address of a picture.');
-    if (raw.length > LIMITS.urlChars) return fail('long', 'That address is too long.');
+    if (raw.length > LIMITS.urlChars) return fail('long', 'That link is too long.');
     if (/[\u0000-\u001f\u007f\s]/.test(raw)) return fail('invalid', 'That address contains spaces or hidden characters.', 'Copy the address again.');
     if (/^(javascript|data|file|blob|vbscript|chrome|chrome-extension|about|ftp|ws|wss):/i.test(raw)) return fail('scheme', 'Only https:// addresses can be used.', 'For a picture on your computer, choose it, drop it on the card or paste the file instead.');
     if (/^http:\/\//i.test(raw)) return fail('insecure', 'That address is not secure (it starts with http://).', 'Only https:// addresses can be used. Try changing http:// to https://, or save the picture and choose the file.');
     if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) && /^[\w-]+(\.[\w-]+)+(\/|$)/.test(raw)) raw = 'https://' + raw;
     let u;
-    try { u = new URL(raw); } catch (_) { return fail('invalid', 'That does not look like a web address.', 'It should start with https://'); }
+    try { u = new URL(raw); } catch (_) { return fail('invalid', 'That doesn’t look like a link.', 'It should start with https://'); }
     if (u.protocol !== 'https:') return fail('scheme', 'Only https:// addresses can be used.');
     if (u.username || u.password) return fail('credentials', 'Addresses that contain a login are not allowed.');
     const host = u.hostname.toLowerCase();
@@ -60,7 +60,7 @@
     u.hash = '';
     const href = u.href;
     if (/["'<>\\`]/.test(href)) return fail('invalid', 'That address contains characters that are not allowed.');
-    if (href.length > LIMITS.urlChars) return fail('long', 'That address is too long.');
+    if (href.length > LIMITS.urlChars) return fail('long', 'That link is too long.');
     const ext = (/\.(gif|png|jpe?g|webp)(?:$|[?#])/i.exec(u.pathname + u.search) || [])[1];
     const directHost = /^(media\d*|i)\.giphy\.com$|^(media\d*|c)\.tenor\.com$|^i\.imgur\.com$/.test(host);
     return { ok: true, url: href, host, direct: !!(ext || directHost), animated: /^gif$/i.test(ext || '') || /giphy|tenor/.test(host) };
@@ -81,13 +81,13 @@
   }
   /** Checks a data URL: allowed type, base64 only, and the real bytes match the claimed type. Returns { ok, mime, chars } or { ok:false, error }. */
   function checkDataUrl(dataUrl, opts = {}) {
-    if (typeof dataUrl !== 'string' || !DATA_RE.test(dataUrl)) return { ok: false, error: 'That is not a usable picture.' };
+    if (typeof dataUrl !== 'string' || !DATA_RE.test(dataUrl)) return { ok: false, error: 'That picture doesn’t work.' };
     const mime = dataUrl.slice(5, dataUrl.indexOf(';'));
     let head = [];
     try { head = Array.from(root.atob(dataUrl.slice(dataUrl.indexOf(',') + 1, dataUrl.indexOf(',') + 33).replace(/=+$/, '').padEnd(32, 'A')), (c) => c.charCodeAt(0)); } catch (_) { return { ok: false, error: 'That picture is damaged.' }; }
     if (sniff(head) !== mime) return { ok: false, error: 'That file is not really a ' + mime.slice(6).toUpperCase() + ' picture.' };
     const limit = mime === 'image/gif' ? Math.ceil(LIMITS.gifBytes * 4 / 3) + 4 : LIMITS.staticChars;
-    if (dataUrl.length > (opts.max || limit)) return { ok: false, error: mime === 'image/gif' ? 'That GIF is over 2 MB.' : 'That picture is too large.', tooLarge: true };
+    if (dataUrl.length > (opts.max || limit)) return { ok: false, error: mime === 'image/gif' ? 'That GIF is over 2 MB.' : 'That picture is too big.', tooLarge: true };
     return { ok: true, mime, chars: dataUrl.length };
   }
   /** A short stable id from the picture's own bytes, so the same picture is stored once. */

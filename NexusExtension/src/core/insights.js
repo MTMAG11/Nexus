@@ -38,7 +38,7 @@
     const limits = [];
     const uncounted = base.assignments.length - counted.length;
     if (uncounted) limits.push(`${uncounted} listed item${uncounted === 1 ? ' is' : 's are'} not counted here (not graded yet, exempt, letter or rubric only, or without a weighted category).`);
-    limits.push('Dropped scores, teacher overrides, extra-credit rules and the school’s rounding are not in the grade report, so they are not applied.');
+    limits.push('Your grade report doesn’t show dropped scores, extra credit rules, rounding or if your teacher changed something, so those aren’t counted.');
     return { percent: all.percent, official: finite(official) ? official : null, matches, categories, assessments,
       pulledDown: assessments.filter((a) => a.effect !== null && a.effect < -0.005).sort((a, b) => a.effect - b.effect),
       lowest: assessments.filter((a) => a.percent !== null && a.percent < 100).sort((a, b) => a.percent - b.percent),

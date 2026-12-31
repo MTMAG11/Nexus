@@ -59,7 +59,7 @@
       body = h('div', { class: 'stack' },
         h('div', { class: 'card row' }, field('Page address', url), field('Title', title), btn('Add bookmark', () => {
           const safe = U.safeUrl(url.value);
-          if (!safe || !U.isSchoologyUrl(safe)) { msg.textContent = 'Enter a full https address on schoology.com.'; return; }
+          if (!safe || !U.isSchoologyUrl(safe)) { msg.textContent = 'Put in a full https link from schoology.com.'; return; }
           ctx.act.op('addBookmark', { title: title.value.trim() || safe, url: safe });
         }, { kind: 'primary' }), msg),
         ctx.data.bookmarks.length ? h('ul', { class: 'list card' }, ctx.data.bookmarks.map((b) => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'title' }, link(b.title, b.url)), h('div', { class: 'small muted' }, b.url)),

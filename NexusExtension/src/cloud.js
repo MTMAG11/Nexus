@@ -142,7 +142,7 @@ Object.assign(handlers, {
     if (action === 'list') return { ok: true, open: !!base, items: sender.tab && !(sender.url || '').startsWith(chrome.runtime.getURL('')) ? [] : (await mine()).map(({ receipt, scope, ...x }) => x) };
     // What the people who make Nexus want everybody to know. Asked only when the student asks what became of their feedback.
     if (action === 'notices') { try { const r = base ? await NexusService.call(base, '/v1/status') : {}; return { ok: true, items: (r.notices || []).filter((n) => !n.products.length || n.products.includes('extension')).map((n) => ({ title: words(n.title, 120), text: words(n.text, 600) })) }; } catch (_) { return { ok: true, items: [] }; } }
-    if (!base) return { ok: false, error: 'Feedback cannot be sent from here yet.' };
+    if (!base) return { ok: false, error: 'You can’t send feedback from here yet.' };
     /** Asks the service how these stand, and notes it in the list as it is by then: something may have been sent meanwhile. */
     const look = async (some) => {
       const news = new Map(); let trouble = null;

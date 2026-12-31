@@ -207,7 +207,7 @@ try:
     c.ev(s, "(()=>{const R=%s;const i=R.querySelector('[role=dialog] input[type=url]');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'https://images.cdn-nexus-test.com:%d/missing.gif');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % (WS, PORT))
     press('Check link', "R.querySelector('[role=dialog]')"); time.sleep(2.5)
     txt = wsq("return R.querySelector('[role=dialog]').textContent")
-    check('a link that fails says so, offers the file route, and Save keeps the working picture', 'did not load' in txt and 'choose the file' in txt and storage(datakey)['courses']['101']['cover'] == IMG, txt[-300:])
+    check('a link that fails says so, offers the file route, and Save keeps the working picture', 'didn’t load' in txt and 'choosing the file' in txt and storage(datakey)['courses']['101']['cover'] == IMG, txt[-300:])
     press('Cancel', "R.querySelector('[role=dialog]')"); time.sleep(0.6)
     # share-page links are explained, not fetched
     wsq("R.querySelector('article.ccard .photobtn').click();return true"); time.sleep(0.8)
@@ -328,7 +328,7 @@ try:
     btid, b = page(BASE + '/home?u=2')
     wtext = c.ev(b, "document.getElementById('nexus-ext-workspace')?.shadowRoot?.textContent||''")
     check('a different Schoology account sees none of the first account\'s courses or assignments', 'AP Biology' not in wtext and 'Cell lab' not in wtext and 'Essay draft' not in wtext, wtext[:200])
-    check('and gets a clean, honest empty dashboard (the earlier list was cleared on the switch)', 'Nothing collected yet' in wtext or 'Your courses appear here' in wtext or 'different Schoology account' in wtext or 'cannot tell' in wtext, wtext[:200])
+    check('and gets a clean, honest empty dashboard (the earlier list was cleared on the switch)', 'Nothing collected yet' in wtext or 'Your courses show up here' in wtext or 'different Schoology account' in wtext or 'cannot tell' in wtext, wtext[:200])
     c.shot(b, OUT + '/e2e-10-other-account.png')
     # no native messaging was ever requested
     check('the Desk link stays off by default', storage('nx:settings')['features']['desk'] is False)

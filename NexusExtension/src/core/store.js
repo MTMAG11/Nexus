@@ -197,11 +197,11 @@
           const stored = keys.length ? await area.get(keys) : {};
           let used = 0;
           for (const k of keys) if (others.has('asset:' + k.slice(K.assetPrefix(scope).length))) used += (stored[k] || '').length;
-          if (used + change.dataUrl.length > I.LIMITS.assetBudgetChars) throw new Error('There is no room left for another picture. Remove a picture you no longer use, then try again.');
+          if (used + change.dataUrl.length > I.LIMITS.assetBudgetChars) throw new Error('There’s no space for another picture. Remove one you don’t use anymore and try again.');
           // One quota for the whole extension: a picture may push out collected pages, but never your own data.
           if (area.getBytesInUse) {
             const [total, cache] = await Promise.all([area.getBytesInUse(null), area.getBytesInUse(['items'])]);
-            if (total - cache + change.dataUrl.length > (area.QUOTA_BYTES || 10_485_760) - 2_000_000) throw new Error('There is not enough room left for that picture. Remove a picture you no longer use, then try again.');
+            if (total - cache + change.dataUrl.length > (area.QUOTA_BYTES || 10_485_760) - 2_000_000) throw new Error('There’s not enough space for that picture. Remove one you don’t use anymore and try again.');
           }
           writes[newKey] = change.dataUrl;
         }
@@ -219,10 +219,10 @@
       if (change.color !== undefined) c.color = root.NexusThemes.normaliseColor(change.color) || '';
       d.courses[courseId] = c;
       // 1) the new picture, 2) the course that points at it, 3) only then remove pictures nothing refers to.
-      if (Object.keys(writes).length) await area.set(writes).catch(() => { throw new Error('Chrome could not save that picture (storage may be full).'); });
+      if (Object.keys(writes).length) await area.set(writes).catch(() => { throw new Error('Chrome couldn’t save that picture (storage might be full).'); });
       if (root.NexusSync.tracks(d.shared) && root.NexusLookSync) root.NexusLookSync.captureCourses(d.shared, hostOf(scope), wasCourses, d.courses, await replicaName(), Date.now(), (await getSettings()).share.art === false);
       try { await area.set({ [K.data(scope)]: sanitizeData(d) }); }
-      catch (e) { if (newKey && writes[newKey]) await area.remove(newKey).catch(() => {}); throw new Error('Chrome could not save that picture (storage may be full).'); }
+      catch (e) { if (newKey && writes[newKey]) await area.remove(newKey).catch(() => {}); throw new Error('Chrome couldn’t save that picture (storage might be full).'); }
       await sweepAssets(scope, d);
       return d;
     });
@@ -256,7 +256,7 @@
       const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(K.assetPrefix(scope))), stored = keys.length ? await area.get(keys) : {};
       if (!stored[key]) {
         const left = area.getBytesInUse ? (area.QUOTA_BYTES || 10_485_760) - 2_000_000 - (await area.getBytesInUse(null)) + (await area.getBytesInUse(['items'])) : Infinity;
-        if (keys.reduce((n, k) => n + (stored[k] || '').length, 0) + dataUrl.length > I.LIMITS.assetBudgetChars || dataUrl.length > left) throw new Error('There is no room left for another picture. Delete one you no longer use, then try again.');
+        if (keys.reduce((n, k) => n + (stored[k] || '').length, 0) + dataUrl.length > I.LIMITS.assetBudgetChars || dataUrl.length > left) throw new Error('There’s no space for another picture. Delete one you don’t use anymore and try again.');
       }
       d.pictures.unshift({ id, name: str(name, 60).replace(/\.[a-z0-9]{2,5}$/i, ''), at: Date.now() });
       await area.set({ [key]: dataUrl, [K.data(scope)]: d });

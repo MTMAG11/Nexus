@@ -11,7 +11,7 @@
   const base = async (area) => (root.NexusUtil && root.NexusUtil.STORE ? '' : usable((await area.get(KEY))[KEY] || '')) || usable(BASE);
   const feedback = async (area) => (await base(area)) || usable(FEEDBACK);
   class Refused extends Error { constructor(status, code, message, again) { super(message); this.status = status; this.code = code; this.again = again; } }
-  const SAY = { away: 'This computer is offline.', offline: 'The Nexus service could not be reached. Some school networks block it, so it may work from another one, or later.', busy: 'The Nexus service is busy. Nothing was lost; try again later.' };
+  const SAY = { away: 'This computer is offline.', offline: 'Couldn’t reach Nexus. Some school wifi blocks it, so try a different network or try later.', busy: 'Nexus is busy right now. You didn’t lose anything, just try again later.' };
   async function call(at, path, { method = 'GET', token, body, raw, headers = {}, basic, wait = 25000 } = {}) {
     const h = { ...headers }; if (token) h.authorization = 'Bearer ' + token; if (basic) h.authorization = basic; if (body !== undefined && !raw) h['content-type'] = 'application/json'; let r;
     try { r = await root.fetch(at + path, { method, headers: h, body: body === undefined ? undefined : raw ? body : JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(wait) }); } catch (_) { throw new Refused(0, 'offline', root.navigator && root.navigator.onLine === false ? SAY.away : SAY.offline); }

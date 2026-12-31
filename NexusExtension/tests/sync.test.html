@@ -744,7 +744,7 @@ try {
     const big = { get: async (k) => window.chrome.storage.local.get(k), set: realSet, remove: window.chrome.storage.local.remove, QUOTA_BYTES: 10485760, getBytesInUse: async (keys) => (keys ? 0 : 9500000) };
     let message = '';
     try { await NexusStore.create(big).setCover('school.schoology.com|1', '7100', { kind: 'data', dataUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==' }); } catch (e) { message = e.message; }
-    check('a picture is refused when your own data would be squeezed out, and notes stay', [/not enough room|Could not|room/i.test(message), store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, 'keep me']);
+    check('a picture is refused when your own data would be squeezed out, and notes stay', [/not enough space|no space/i.test(message), store['nx:data:school.schoology.com|1'].notes['a:1'].text], [true, 'keep me']);
   }
 
   // ---- done marks shared with Nexus Desk, against a stand-in that answers as the bridge does

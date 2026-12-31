@@ -190,7 +190,7 @@
   function validate(input, fallbackBase) {
     const errors = [];
     if (!U.isObject(input)) return { ok: false, errors: ['Not a theme file.'] };
-    if (input.format !== 'nexus-theme') errors.push('This is not a Nexus theme file.');
+    if (input.format !== 'nexus-theme') errors.push('This isn’t a Nexus theme file.');
     if (input.version !== 1 && input.version !== 2) errors.push(input.version > 2 ? 'This theme was made with a newer Nexus. Update Nexus to use it.' : 'Unsupported theme version.');
     if (input.needs !== undefined && !(Array.isArray(input.needs) && input.needs.every((x) => KNOWS.includes(x)))) errors.push('This theme was made with a newer Nexus. Update Nexus to use it.');
     const base = input.base === 'dark' ? 'dark' : input.base === 'light' ? 'light' : (fallbackBase || 'light');

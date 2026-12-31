@@ -99,7 +99,7 @@
         const draw = () => {
           const q = input.value, found = root.NexusSearch.query(index, q, { limit: 8 }).results, cmds = commands.filter(([name]) => name.toLowerCase().includes(q.trim().toLowerCase())).map(([title, run]) => ({ title, extra: 'Command', run }));
           results = [...cmds, ...found]; at = Math.min(at, Math.max(0, results.length - 1));
-          U.setChildren(list, results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, root.NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, 'Nothing found in what has been collected.')]);
+          U.setChildren(list, results.length ? results.map((r, i) => h('li', { role: 'option', 'aria-selected': String(i === at), on: { click: () => choose(r) } }, h('b', {}, r.title), h('span', { class: 'small muted' }, r.extra || ''), h('span', { class: 'badge' }, root.NexusViewsTools.TYPES[r.type] || r.extra))) : [h('li', { class: 'muted' }, 'Nothing found.')]);
         };
         input.addEventListener('input', () => { at = 0; draw(); });
         input.addEventListener('keydown', (e) => {

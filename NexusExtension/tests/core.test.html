@@ -60,7 +60,7 @@ check('weighted: says so when a category is empty', G.compute({ ...weighted, ass
 check('weighted: weights that do not add to 100 are reported, not fixed', G.compute({ model: 'weighted', categories: [{ id: 'x', name: 'X', weight: 40 }, { id: 'y', name: 'Y', weight: 40 }], assignments: [a('1', 'x', 1, 1), a('2', 'y', 1, 1)] }).notes.some((n) => /add up to 80/.test(n)), true);
 const noWeight = G.compute({ model: 'weighted', categories: [{ id: 'x', name: 'X' }], assignments: [a('1', 'x', 1, 1)] });
 check('weighted: a category with no weight leaves the grade incomplete and unknown', [noWeight.percent, noWeight.complete], [null, false]);
-check('weighted: uncategorised work is reported and left out', G.compute({ ...weighted, assignments: [...weighted.assignments, a('u', null, 0, 10)] }).notes.some((n) => /no category/.test(n)), true);
+check('weighted: uncategorised work is reported and left out', G.compute({ ...weighted, assignments: [...weighted.assignments, a('u', null, 0, 10)] }).notes.some((n) => /have a category/.test(n)), true);
 near('weighted: zero-weight categories do not matter', G.compute({ model: 'weighted', categories: [{ id: 'x', name: 'X', weight: 100 }, { id: 'y', name: 'Y', weight: 0 }], assignments: [a('1', 'x', 8, 10), a('2', 'y', 0, 10)] }).percent, 80);
 
 // ---------- dropping the lowest score
@@ -389,7 +389,7 @@ const mk = () => { const a = fakeArea({}); return { a, st: NexusStore.create(a) 
   const big = 'data:image/gif;base64,R0lGODlh' + 'A'.repeat(1400000);
   for (let i = 1; i <= 3; i++) await st.setCover('a|1', 'c' + i, { kind: 'data', dataUrl: big.slice(0, -2) + String(i).repeat(2) });
   err = ''; try { await st.setCover('a|1', 'c4', { kind: 'data', dataUrl: big.slice(0, -2) + '44' }); } catch (e) { err = e.message; }
-  check('the total of stored pictures is capped, with a plain explanation', [/no room left/.test(err), (await st.assetUsage('a|1')).count], [true, 3]);
+  check('the total of stored pictures is capped, with a plain explanation', [/no space for another/.test(err), (await st.assetUsage('a|1')).count], [true, 3]);
   await st.setCover('a|1', 'c1', { kind: 'clear' });
   await st.setCover('a|1', 'c4', { kind: 'data', dataUrl: big.slice(0, -2) + '44' });
   check('freeing one makes room again', (await st.assetUsage('a|1')).count, 3);
@@ -405,7 +405,7 @@ const mk = () => { const a = fakeArea({}); return { a, st: NexusStore.create(a) 
   a.set = async (v) => { if (Object.keys(v).some((k) => k.startsWith('nx:data:'))) throw new Error('QUOTA'); return realSet.call(a, v); };
   let err = ''; try { await st.setCover('a|1', '1', { kind: 'data', dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==' }); } catch (e) { err = e.message; }
   a.set = realSet;
-  check('a failed save reports it, keeps the old cover and deletes the new file', [/could not save/.test(err), JSON.stringify((await st.getData('a|1')).courses[1]) === before, Object.keys(a.d).filter((k) => k.startsWith('nx:img:a|1:')).length], [true, true, 1]);
+  check('a failed save reports it, keeps the old cover and deletes the new file', [/couldn’t save/.test(err), JSON.stringify((await st.getData('a|1')).courses[1]) === before, Object.keys(a.d).filter((k) => k.startsWith('nx:img:a|1:')).length], [true, true, 1]);
 }
 { // migration from 1.0.2: pictures held inside the data move into assets, settings and everything else are untouched
   const legacy = fakeArea({ 'nx:schema': 1, 'nx:settings': { ...S.sanitize({ onboarded: true, mode: 'redesigned', themeId: 'rose' }) }, 'nx:scope': 's|1',
@@ -748,7 +748,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   check('countdown: passing time names the next class', say('2026-12-16T13:52:00Z'), 'Passing time · Bio (Biology) in 3 min');
   check('countdown: before school', say('2026-12-16T12:30:00Z'), 'Period 1 starts in 30 min');
   check('countdown: a longer gap is a break, and lunch is a named period', [say('2026-12-16T15:00:00Z'), say('2026-12-16T17:10:00Z')], ['Break · Lunch in 2 h 0 min', 'Lunch · ends in 20 min']);
-  check('countdown: after school', say('2026-12-16T22:00:00Z'), 'Classes are over for today');
+  check('countdown: after school', say('2026-12-16T22:00:00Z'), 'Classes are done for today');
   check('countdown: a weekend has nothing', say('2026-12-19T15:00:00Z'), 'Nothing on your school calendar today');
   check('countdown: an excluded date is left out', S3.at(sched, Date.parse('2026-12-24T13:20:00Z'), clock).current, []);
   check('countdown: one moved day replaces the usual time', [S3.at(sched, Date.parse('2026-12-17T13:20:00Z'), clock).kind, say('2026-12-17T15:10:00Z')], ['before', 'Period 1 · ends in 40 min']);
@@ -957,7 +957,7 @@ check('theme files over the size limit and prototype tricks are refused', [T.imp
   dirty.background = 'https://evil.example/x.png';
   const cleaned = await B.read(JSON.stringify(dirty));
   check('damaged pictures, script addresses and remote backgrounds are left out, and said', [cleaned.ok, cleaned.notes.length, Object.keys(cleaned.backup.accounts[0].images), cleaned.backup.accounts[0].data.bookmarks.length, cleaned.backup.background], [true, 2, [], 1, null]);
-  { const L = NexusLocked, shut = await L.lock(text, 'an invented password'), f = L.read(shut), no = (g, w) => L.unlock(g, w).then(() => 'opened', (e) => /not the password/.test(e.message));
+  { const L = NexusLocked, shut = await L.lock(text, 'an invented password'), f = L.read(shut), no = (g, w) => L.unlock(g, w).then(() => 'opened', (e) => /Wrong password/.test(e.message));
     check('a backup with a password holds nothing that can be read', [/grade|notes|schoology/i.test(shut.replace(L.FORMAT, '')), (await B.read(shut)).ok, L.read(text)], [false, false, null]);
     check('and opens with that password only, whole', [(await L.unlock(f, 'an invented password')) === text, await no(f, 'an invented passwore'), await no({ ...f, sealed: 'AAAA' + f.sealed.slice(4) }, 'an invented password'), await no({ ...f, rounds: 600001 }, 'an invented password')], [true, true, true, true]);
     check('short passwords and files that would keep the computer busy are refused', [await L.lock('x', 'short').then(() => 1, () => 0), L.read(shut.replace('600000', '900000000')), L.read(shut.replace('600000', '1'))], [0, null, null]); }

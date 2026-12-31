@@ -321,13 +321,13 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         row && f.assignments ? k.star(row, (name, args) => send({ type: 'nxOp', name, args }), true) : null);
       spot.hidden = !(row && f.notes); if (!spot.hidden && !note) { note = noteFrame(false); spot.append(note.el); }
       U.setChildren(end,
-        f.grades ? btn(ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } }), { title: 'Everywhere in Nexus. They are still read and kept.' }) : null,
+        f.grades ? btn(ctx.settings.grades.hidden ? 'Show grades' : 'Hide grades', () => send({ type: 'nxSettings', patch: { grades: { hidden: !ctx.settings.grades.hidden } } }), { title: 'Hides them everywhere in Nexus. They still update.' }) : null,
         bar ? null : [btn('Customize', () => { close(); openStudio(); }), btn('Settings', () => send({ type: 'openPage', path: 'app/app.html#settings' }))]);
       U.setChildren(rest,
         f.navigation && pinned.length ? h('div', {}, small('Pinned courses'), pinned.map((c) => h('div', {}, h('a', { href: `${location.origin}/course/${c.id}/materials` }, c.name)))) : null,
         f.navigation && ctx.data.recent.length ? h('div', {}, small('Recently opened'), ctx.data.recent.slice(0, 4).map((r) => h('div', {}, h('a', { href: r.url }, r.title || r.url)))) : null,
         h('div', {}, small('Look'), h('div', { class: 'chips' }, S.MODES.map((m) => chip(S.MODE_INFO[m][0], ctx.settings.mode === m, () => send({ type: 'nxSettings', patch: { mode: m } }))))),
-        bar ? null : h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Removes every Nexus change from this tab until you turn Nexus on again' })));
+        bar ? null : h('div', { class: 'row' }, btn('Show original Schoology', () => showOriginal(true), { title: 'Turns off Nexus on this tab until you turn it back on' })));
     } };
   }
 
@@ -458,10 +458,10 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
         NexusKit.rail(k, worn2, { layout: layoutOf(), cur, more, onMore: () => { more = !more; draw(); }, href: (id) => base + NexusKit.formatHash(id), course: (c) => `${location.origin}/course/${c.id}/materials`,
           go: (e, id) => { if (plain(e)) { e.preventDefault(); menu = false; openNexus(id, {}); draw(); } }, art: art ? NexusPicture.behind(lctx, theme) : null,
           close: layoutOf() === 'hidden' ? h('button', { type: 'button', class: 'ritem', title: 'Close menu', on: { click: () => { menu = false; draw(); } } }, ico('close', 22), h('span', {}, 'Close')) : null,
-          foot: [bare && !ctx.restricted ? h('button', { type: 'button', class: 'ritem', title: 'Bookmark, hide grades and more for the page you are on', 'aria-haspopup': 'dialog', 'aria-expanded': String(!!quick), on: { click: () => { panel(!quick); draw(); } } }, ico('more', 22), h('span', {}, 'This page')) : null,
+          foot: [bare && !ctx.restricted ? h('button', { type: 'button', class: 'ritem', title: 'Bookmark this page, hide grades and other stuff', 'aria-haspopup': 'dialog', 'aria-expanded': String(!!quick), on: { click: () => { panel(!quick); draw(); } } }, ico('more', 22), h('span', {}, 'This page')) : null,
             h('button', { type: 'button', class: 'ritem', title: 'Themes, colors, fonts, covers, cards and layout', on: { click: () => { menu = false; draw(); openStudio(); } } }, ico('brush', 22), h('span', {}, 'Customize')),
           link('settings', 'Settings', 'settings'),
-          h('button', { type: 'button', class: 'ritem', title: 'Report a problem or suggest something', on: { click: () => { const r = route() || { view: 'home', params: {} }; menu = false; openNexus(r.view, { ...r.params, feedback: true }); draw(); } } }, ico('chat', 22), h('span', {}, 'Feedback'))] }));
+          h('button', { type: 'button', class: 'ritem', title: 'Report a problem or send an idea', on: { click: () => { const r = route() || { view: 'home', params: {} }; menu = false; openNexus(r.view, { ...r.params, feedback: true }); draw(); } } }, ico('chat', 22), h('span', {}, 'Feedback'))] }));
       glide(inner);
       if (globalThis.NexusStage) NexusStage.adopt(inner);
     };
@@ -578,7 +578,7 @@ html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
     const { host, inner } = fixedHost('nexus-ext-clash', 'position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));z-index:2147483200;');
     const k = NexusKit.make(document);
     const draw = (ctx) => { NexusStyles.themeElement(inner, T.resolve(ctx.settings, ctx.prefersDark)); U.setChildren(inner, k.h('div', { class: 'card row between', role: 'status', style: { 'box-shadow': '0 8px 28px rgba(0,0,0,.3)', 'flex-wrap': 'nowrap' } },
-      k.h('span', { class: 'small' }, k.h('b', {}, ctl.clash + ' is on as well. '), 'Both change the same pages. If something overlaps or looks broken, turn it off in Chrome’s menu, Extensions, Manage extensions.'),
+      k.h('span', { class: 'small' }, k.h('b', {}, ctl.clash + ' is on as well. '), 'They both change the same pages. If something looks broken, turn it off in Chrome’s menu, Extensions, Manage extensions.'),
       k.btn('OK', () => send({ type: 'nxSettings', patch: { clashSeen: true } }), { kind: 'primary' }))); };
     draw(ctx0);
     return { update: draw, destroy() { host.remove(); } };

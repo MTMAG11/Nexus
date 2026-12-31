@@ -39,7 +39,7 @@ try:
         c.send('DOM.setFileInputFiles', {'files': [path], 'nodeId': node}, p); time.sleep(2)
     stored = lambda: json.loads(c.ev(p, "chrome.storage.local.get(null).then(r=>JSON.stringify(r))"))
     choose(bad)
-    check('a damaged file is refused and nothing is stored', 'cannot be read' in text() and 'nx:data:' + scope not in stored(), text()[-300:])
+    check('a damaged file is refused and nothing is stored', 'can’t be read' in text() and 'nx:data:' + scope not in stored(), text()[-300:])
     choose(good)
     shown = text()
     check('what is in the file is shown before anything changes', 'test.schoology.com' in shown and '1 grade history readings' in shown and '12345' not in shown and 'nx:data:' + scope not in stored(), shown[-600:])
@@ -47,7 +47,7 @@ try:
     c.ev(p, "[...document.querySelectorAll('button')].find(b=>b.textContent==='Restore this backup').click()"); time.sleep(3)
     now = stored()
     got = now.get('nx:data:' + scope, {})
-    check('Restore stores it and says so', 'Restored and checked' in text() and got.get('gradeHistory') == data['gradeHistory'] and got.get('notes') == data['notes'] and now['nx:settings']['themeId'] == 'rose', (text()[-300:], got.get('gradeHistory')))
+    check('Restore stores it and says so', 'Restored.' in text() and got.get('gradeHistory') == data['gradeHistory'] and got.get('notes') == data['notes'] and now['nx:settings']['themeId'] == 'rose', (text()[-300:], got.get('gradeHistory')))
     check('restoring signed nobody in', not now.get('nx:scope'))
     c.shot(p, OUT + '/backup-done.png')
     # with a password: the file that is saved says nothing, opens with that password only, and gives everything back
@@ -55,12 +55,12 @@ try:
     c.ev(p, "window.__got=null;window.confirm=(t)=>{window.__asked=t;return false};const was=URL.createObjectURL;URL.createObjectURL=(b)=>{b.text().then((t)=>{window.__got=t});return was(b)};1")
     press = lambda label: c.ev(p, "(()=>{const b=[...document.querySelectorAll('button')].find((x)=>x.textContent===%s);if(!b)return false;b.click();return true})()" % json.dumps(label))
     fill = lambda label, v: c.ev(p, "(()=>{const i=document.querySelector('input[aria-label=\"%s\"]');if(!i)return false;i.value=%s;i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" % (label, json.dumps(v)))
-    press('Export complete backup'); time.sleep(.5); check('without a password it asks first, and saves nothing on a no', 'can read your notes and grades' in (c.ev(p, 'window.__asked') or '') and c.ev(p, 'window.__got') is None, c.ev(p, 'window.__asked'))
-    fill('Password for the backup', 'invented words'); fill('The same password again', 'other words'); press('Export complete backup'); time.sleep(.5); check('two different passwords are not taken', 'are not the same' in text())
+    press('Export complete backup'); time.sleep(.5); check('without a password it asks first, and saves nothing on a no', 'could read your notes and grades' in (c.ev(p, 'window.__asked') or '') and c.ev(p, 'window.__got') is None, c.ev(p, 'window.__asked'))
+    fill('Password for the backup', 'invented words'); fill('The same password again', 'other words'); press('Export complete backup'); time.sleep(.5); check('two different passwords are not taken', 'don’t match' in text())
     fill('Password for the backup', 'invented words'); fill('The same password again', 'invented words'); press('Export complete backup'); time.sleep(3); shut = c.ev(p, 'window.__got') or ''
     check('the saved file holds nothing readable, nor the password', len(shut) > 200 and not any(w in shut for w in ('gradeHistory', 'notes', 'schoology', 'invented words')), shut[:200]); check('and the password is kept nowhere', 'invented words' not in json.dumps(stored()))
     locked = os.path.join(work, 'locked.json'); open(locked, 'w').write(shut); c.ev(c.worker(ext), "chrome.storage.local.get('nx:data:%s').then((r)=>{const d=r['nx:data:%s'];d.notes={};d.gradeHistory=[];return chrome.storage.local.set({'nx:data:%s':d})}).then(()=>1)" % (scope, scope, scope)); time.sleep(1); text()
-    choose(locked); check('it says that there is a password', 'has a password' in text()); fill('Password of this backup', 'not these words'); press('Open'); time.sleep(3); check('a wrong one opens nothing', 'not the password' in text() and not c.ev(p, "[...document.querySelectorAll('button')].some((b)=>b.textContent==='Restore this backup')"))
+    choose(locked); check('it says that there is a password', 'has a password' in text()); fill('Password of this backup', 'not these words'); press('Open'); time.sleep(3); check('a wrong one opens nothing', 'Wrong password' in text() and not c.ev(p, "[...document.querySelectorAll('button')].some((b)=>b.textContent==='Restore this backup')"))
     fill('Password of this backup', 'invented words'); press('Open'); time.sleep(3); press('Restore this backup'); time.sleep(3); got = stored().get('nx:data:' + scope, {})
     check('the right one gives everything back', got.get('gradeHistory') == data['gradeHistory'] and got.get('notes') == data['notes'], (text()[-300:], got.get('gradeHistory')))
 finally:

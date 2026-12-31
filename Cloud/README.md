@@ -1,6 +1,6 @@
 # The Nexus service
 
-Optional. Nexus works without it, and nothing here is deployed. Why it is built this way: [docs/cloudflare.md](../docs/cloudflare.md), [docs/accounts.md](../docs/accounts.md), [docs/updates.md](../docs/updates.md).
+This is the online part. Right now it only gets feedback and runs the dashboard I read it on. Accounts, sync and the community are built but turned off. Nexus works fine without any of it. Why it's built this way: [docs/cloudflare.md](../docs/cloudflare.md), [docs/accounts.md](../docs/accounts.md), [docs/updates.md](../docs/updates.md).
 
 | | |
 |---|---|

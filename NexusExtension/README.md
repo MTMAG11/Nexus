@@ -1,33 +1,28 @@
 # Nexus Extension
 
-Tools for the Schoology site you already use: a clearer home page, universal search, assignment views, private
-notes and bookmarks, grade and GPA calculators, and a customizable look, with three appearance modes. It works on
-its own, on any computer that runs Chrome. It reads nothing before you agree, and keeps what it reads in your browser; there is no
-Nexus server. Linking it to the [Nexus Desk](../NexusDesk/README.md) Mac app is optional and shares data with that app and the devices you pair with it.
+This is the Chrome extension. It changes how Schoology looks and puts your classes, homework and grades on one page. It works by itself, you don't need any of the other apps.
 
-**Version:** see [../version.json](../version.json): one number, for people and for Chrome. See [../docs/versioning.md](../docs/versioning.md).
+It doesn't read anything until you agree to it, and what it reads stays in your browser. You can link it to the [Nexus Desk](../NexusDesk/README.md) Mac app if you want, and then it shares with that app and the devices you pair with it.
 
-**Status:** in development on the `main` branch, **not published**, not submitted to the Chrome Web Store.
-Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool.
+It's not on the Chrome Web Store yet. The version number is in [../version.json](../version.json) ([how versions work](../docs/versioning.md)). It's not made by Schoology or PowerSchool.
 
 ## What it does
 
-| Area | Notes |
+| | |
 |---|---|
-| Home | Today's schedule as one line with the class that is on and the time left; To do with ticks, stars and overdue work; courses, grades and, if wanted, GPA. Without a timetable, the week. The student moves, hides and configures every part, and orders the side bar. See [../DESIGN.md](../DESIGN.md). |
-| Appearance modes | **Classic** (Schoology unchanged, plus a Nexus button), **Enhanced** (your theme and fonts applied to the page, a side menu of pinned and recent courses), **Redesigned** (the Schoology home page is replaced by the Nexus dashboard, drawn on top, one click from the original). Switching never deletes data. |
-| Safety | Master off switch, safe mode, "show original" per tab, per-page-kind off. Native content is never removed or edited. |
-| Themes | 55 themes, six of them with living artwork drawn by the browser. **Customize** changes themes, colors, fonts, covers, backgrounds, motion, Home, cards and the side bar on the page itself, as a drawer or as **Studio**, the whole window with the page beside the tools; earlier looks are kept; saved themes and palettes, contrast warnings and data-only theme files. See [docs/appearance.md](docs/appearance.md). |
-| Covers | 193 pictures packaged or drawn by the extension: living scenes, animated films, pixel art and patterns; public-domain works online (only with your permission), or your own file or link. |
-| Assignments | Upcoming, due today, missing or overdue (confirmed only), check status (old and unconfirmed), submitted (as Schoology reports it), "done by me" (a private local tick, never shown as submitted), graded, no due date, all; filters, sort, agenda, calendar month. |
-| Courses | Local nicknames, colours, icons, order, pin, hide. Schoology is not changed. |
-| Search | Local index of what has been collected (assignments, courses, folders, files, bookmarks, notes), with a coverage line. Ctrl/⌘ K palette on Schoology pages. No network requests. |
-| Bookmarks, notes | Private, per account and school, stable ids. |
-| History chart | One course or all courses at once, in each course's colour, as percentages or letters, with a readings table. Recorded readings only. |
-| Grades | Official course and grading-period grades, categories, weights and assessments from Schoology's grade report, letter-only grades kept as letters. Calculator: total points or weighted categories, dropped lowest, extra credit, exempt/missing handling, rounding, letters, final-exam math, what-if scenarios (saved, never touching the real record), target-grade calculator. Calculations are labelled as estimates. |
-| GPA | Configurable scale, level bonuses, credits, terms, manual entry; clearly labelled hypothetical. |
-| Optional | Grade-change history (observed changes only) and notifications (optional permission, values hidden by default), both off. |
-| Nexus Desk link | Off by default. See [docs/integration.md](../docs/integration.md). |
+| Home | Your classes today, what's due, your courses and your grades. If you haven't put in a timetable it shows your week. You can move or hide any part of it |
+| How much it changes | **Classic** leaves Schoology alone and adds a button. **Enhanced** puts your theme on the normal pages. **Redesigned** gives you the new home page. You can switch whenever and you don't lose anything |
+| Turning it off | There's a switch for everything, and you can go back to the original page on any tab |
+| Themes | 55 of them. You can change the colors, fonts, covers, background and layout in **Customize**, and save your own as a file ([more](docs/appearance.md)) |
+| Covers | 193 pictures for your classes, and you can use your own or paste a link |
+| Assignments | What's coming up, due today, overdue, turned in and graded. You can check things off, but that's only for you and doesn't turn anything in |
+| Courses | Change the name, color, icon and order. It only changes in Nexus |
+| Search | Searches everything it's read so far. Ctrl/⌘ K on Schoology pages |
+| Bookmarks and notes | Only saved in your browser |
+| Grades | Your real grades and categories from the grade report, and a calculator for what-if scores. Letter grades stay letters. Anything it calculates is marked as an estimate |
+| Grade history | A graph of your grades over time. It only has grades it actually saw |
+| GPA | You set the scale, credits and levels. Not official |
+| Nexus Desk link | Off unless you turn it on ([how it works](../docs/integration.md)) |
 
 Version history: [CHANGELOG.md](CHANGELOG.md).
 
@@ -53,7 +48,7 @@ store/          the store's listing, permissions, privacy policy, pictures, migr
 ## Install the unpacked extension (development)
 
 0. If you use **Schoology Plus** or another extension that changes how Schoology looks, turn it off first on
-   `chrome://extensions` (its switch; no need to remove it). Two of them on the same pages overlap.
+   `chrome://extensions` (its switch; no need to remove it). Having two on will probably look broken.
 1. In Chrome open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select this
    folder (the one containing `manifest.json`). Only one unpacked copy can be loaded at a time (same ID).
 2. Open your Schoology home page, then the toolbar popup, and press **Refresh**. The welcome tour appears on the
@@ -71,7 +66,7 @@ After updating the project, press reload on the extension in `chrome://extension
 
 ## Using the Nexus Desk link (optional)
 
-Turn it on under **Settings › Nexus Desk**. Install the connection from the Mac app first (see [../docs/integration.md](../docs/integration.md)). Until then the extension makes no attempt to contact the app. The sync panel is `desk.html` (**Settings › Nexus Desk › Open sync panel**).
+Install the connection from the Mac app first ([how](../docs/integration.md)), then turn it on in **Settings › Nexus Desk**. The extension doesn't try to contact the app before that. The sync panel is `desk.html` (**Settings › Nexus Desk › Open sync panel**).
 
 
 
@@ -94,7 +89,7 @@ Turn it on under **Settings › Nexus Desk**. Install the connection from the Ma
 - Browsing Schoology normally still collects what you look at.
 - If the direct connection fails, use **Export File**, then **Settings › Schoology › Import File…**.
 
-It reads with your normal sign-in, a few pages at a time, and never submits or changes anything on Schoology.
+It uses your normal sign-in and reads a few pages at a time. It never submits or changes anything on Schoology.
 It does not read or store your password or cookies, does not use Schoology's developer API, and requests only
 pages under `*.schoology.com`. Check that your school allows this before turning on automatic syncing.
 

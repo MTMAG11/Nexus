@@ -51,12 +51,12 @@
       if (d.token !== my || ctx.ui.coverEdit !== d) return;
       d.busy = false;
       if (ok) { d.source = { kind: 'url', url: r.url, host: r.host, animated: r.animated }; d.status = 'Loaded from ' + r.host + '.'; d.error = ''; d.help = ''; }
-      else { d.status = ''; d.error = why; d.help = 'Some sites block their pictures from being shown elsewhere, links can expire, and Schoology’s own page security may refuse pictures from other sites. Save the picture to your computer and choose the file instead. Your current picture has not been changed.'; }
+      else { d.status = ''; d.error = why; d.help = 'Some websites block their pictures from other pages, and links can expire. Try saving the picture to your computer and choosing the file instead. Your current picture didn’t change.'; }
       ctx.act.rerender();
     };
     const timer = setTimeout(() => { probe.src = ''; finish(false, 'The picture took too long to load (over ' + LOAD_MS / 1000 + ' seconds).'); }, LOAD_MS);
     probe.onload = () => finish(probe.naturalWidth > 0, 'That address did not load as a picture.');
-    probe.onerror = () => finish(false, 'That address did not load as a picture. It may not be a direct picture link, or the site may block it.');
+    probe.onerror = () => finish(false, 'That link didn’t load. It might not be a direct link to a picture, or the website blocks it.');
     probe.src = r.url;
   }
   const cancelCheck = (ctx) => { const d = ctx.ui.coverEdit; if (!d) return; d.token++; d.busy = false; d.status = 'Cancelled.'; ctx.act.rerender(); };
@@ -69,7 +69,7 @@
     if (s.kind === 'library' || s.kind === 'picture') { change.kind = s.kind; change.id = s.id; }
     if (s.kind === 'data') change.dataUrl = s.dataUrl; if (s.kind === 'url') change.url = s.url;
     const r = await ctx.act.cover(c.id, change);
-    if (!r || !r.ok) { d.applying = false; d.error = (r && r.error) || 'Nexus could not save that.'; d.help = 'Your previous picture is unchanged.'; ctx.act.rerender(); return; }
+    if (!r || !r.ok) { d.applying = false; d.error = (r && r.error) || 'That didn’t save.'; d.help = 'Your previous picture is unchanged.'; ctx.act.rerender(); return; }
     if (s.kind === 'library') root.NexusViewsLibrary.used(ctx, s.id);
     ctx.ui.coverEdit = null; ctx.act.rerender(); ctx.act.toast('Course cover saved.');
   }

@@ -160,7 +160,7 @@
       const undo = { courses: chosen().map((c) => ({ id: c.id, ref: c.coverRef || '', style: c.coverStyle })), settings: d.pages ? { themeTweaks: ctx.settings.themeTweaks } : null };
       for (const c of chosen()) {
         const r = await ctx.act.cover(c.id, d.id ? { kind: 'library', id: d.id, style: d.style } : { kind: 'picture', id: d.asset, style: d.style });
-        if (!r || !r.ok) { d.busy = false; ctx.act.toast((r && r.error) || 'Nexus could not save that.'); ctx.act.rerender(); return; }
+        if (!r || !r.ok) { d.busy = false; ctx.act.toast((r && r.error) || 'That didn’t save.'); ctx.act.rerender(); return; }
       }
       if (d.pages) {
         const now = T().resolve(ctx.settings, ctx.prefersDark), tweaks = { ...ctx.settings.themeTweaks }, had = tweaks[now.id] || {};

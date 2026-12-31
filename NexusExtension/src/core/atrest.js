@@ -13,7 +13,7 @@
 
   const ASIDE = 'nx:aside:', sealed = (v) => !!v && typeof v === 'object' && Object.hasOwn(v, 'nxs');
   /** `why`: 'key' (it is gone), 'closed' (it cannot be reached just now) or 'damaged' (this record). The words are the same for all of them. */
-  const trouble = (why) => Object.assign(new Error('Nexus could not open part of what it keeps in this browser, so it changed nothing. Open Nexus in its own tab to see what can be done.'), { atrest: why });
+  const trouble = (why) => Object.assign(new Error('Nexus couldn’t open some of what it saved in this browser. It didn’t change anything. Open Nexus in its own tab to see what you can do.'), { atrest: why });
 
   /** The key: made once, and only where nothing sealed is kept yet. Of two pages that start together, the first one's is kept and both use it. */
   async function ownKey(anySealed) {

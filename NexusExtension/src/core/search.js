@@ -59,10 +59,10 @@
     const withWork = new Set((rows || []).map((r) => r.courseId));
     const indexed = listed.filter((c) => withWork.has(c.id)).length;
     return { courses: listed.length, indexed, complete: listed.length > 0 && indexed === listed.length, lastSync: lastSync || null,
-      text: !listed.length ? 'No courses have been read yet. Open Schoology and run a refresh.'
+      text: !listed.length ? 'No courses yet. Open Schoology and press refresh.'
         : indexed === listed.length ? `Searching ${rows.length} assignments from all ${listed.length} courses.`
         : `Searching ${rows.length} assignments from ${indexed} of ${listed.length} courses. Courses not yet read are not searched.`,
-      indexing: index && index.status !== 'done' ? 'Older materials are still being indexed, so results may be missing some of them.' : '' };
+      indexing: index && index.status !== 'done' ? 'It’s still reading older stuff, so some results might be missing.' : '' };
   }
 
   root.NexusSearch = { norm, tokens, build, query, coverage };

@@ -262,9 +262,9 @@
 
   /** What each look is called and does. */
   const MODE_INFO = {
-    classic: ['Classic', 'Schoology looks exactly as your school made it. Nexus adds its tools (search, bookmarks, notes) in a small button.'],
-    enhanced: ['Enhanced', 'Schoology keeps its layout. Nexus applies your theme to the page and adds the Nexus button, with the dashboard a click away.'],
-    redesigned: ['Redesigned', 'Nexus adds a navigation bar and a course-card dashboard, and a header on course and assignment pages. Schoology’s own pages stay underneath, and the original is one click away.'],
+    classic: ['Classic', 'Schoology looks the same as always. You just get a small Nexus button with search, bookmarks and notes.'],
+    enhanced: ['Enhanced', 'Schoology keeps its normal layout but gets your theme. The dashboard is in the Nexus button.'],
+    redesigned: ['Redesigned', 'You get the Nexus side bar, the home page with your courses, and a new header on course and assignment pages. You can still go back to the original whenever you want.'],
   };
 
   const lookKey = (l) => JSON.stringify([l.themeId, l.tweaks, l.dashboard, l.nav]);

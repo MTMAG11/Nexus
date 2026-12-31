@@ -1,69 +1,68 @@
 # Nexus
 
-Nexus is a local-first school and personal organization ecosystem: assignments, tasks, projects, calendar and a
-class timetable in one place, kept on your own devices, with no account, server or subscription.
+Nexus makes Schoology nicer to use. It's a Chrome extension that puts your classes, homework and grades on one page, and you can change pretty much everything about how it looks.
 
-It is developed as separate products that share one repository and can be built, tested and released on their own.
+There's a website with a demo you can click around in without installing anything: **https://nexus-for-school.pages.dev**
 
-## Products
+It's free. It's not on the Chrome Web Store yet but it's going to be.
 
-| Product | What it is | Status |
+## What's in here
+
+| | What it is | How far along |
 |---|---|---|
-| [**Nexus Desk**](NexusDesk/README.md) | Native macOS app: dashboard, schedule, calendar, tasks, projects, notes and Schoology assignments | In development. Built and installed from source |
-| [**Nexus Extension**](NexusExtension/README.md) | Chrome extension that reads your own Schoology courses and sends assignments to Nexus Desk | In development. Not published; loaded unpacked |
-| [**Nexus for Windows**](docs/windows.md) | The same core in a program for Windows 10 and 11 | In development. Built and tested on GitHub's Windows; not yet used on a physical computer |
-| [**Nexus for Android**](docs/android.md) | The same core in an app for phones and tablets | In development. Reads Schoology itself. Tested in an emulator; not yet used on a physical phone |
-| [Nexus Mobile](docs/mobile.md) | Native iPhone app: today, tasks, calendar, courses and grades | Alpha, not released |
-| [Website](Website/) | Product, downloads, privacy and support pages | Built locally, not online |
-| Shared | Code or protocols used by more than one product, only where that proves necessary | Planned. Not started |
+| [**Extension**](NexusExtension/README.md) | The Chrome extension. This is the main thing | Works, not on the store yet |
+| [**Nexus Desk**](NexusDesk/README.md) | A Mac app for your schedule, homework, tasks and notes. It can get your work from the extension | Works, you have to build it yourself |
+| [iPhone app](docs/mobile.md) | Today, tasks, calendar, courses and grades | Early, not released |
+| [Windows app](docs/windows.md) | Same idea as the Mac app | Early. Only tested on GitHub's computers, not a real PC |
+| [Android app](docs/android.md) | For phones and tablets | Early. Only tested in an emulator |
+| [Website](Website/) | The site linked above | Online |
+| [Cloud](Cloud/README.md) | Gets the feedback people send, and the dashboard I read it on | Online, only for feedback |
 
-Nothing here is published to the Mac App Store, the Chrome Web Store or any other store.
+## How it treats your stuff
 
-## Principles
+- What it reads from Schoology stays on your device. You don't need an account.
+- It uses the sign-in you already have. It never sees your password.
+- It only reads Schoology. It can't turn anything in or change anything there.
+- There's no ads and no tracking in the extension. The website counts visits, but not who's visiting.
+- The only thing that gets sent to me is feedback, if you write some and press Send.
 
-- **Local first.** Your data lives on your machine. There is no Nexus server and no cloud sync.
-- **Yours to control.** Read-only access to Schoology through your own signed-in session, never your password.
-- **Factual, not prescriptive.** Nexus shows what is due and when; it does not score you or tell you what to do.
-- **Safe by default.** Atomic saves, undo, automatic backups, and migrations that keep a copy of the old data.
-- **Private.** See [what protects your data](docs/security.md) and [Desk's notes](NexusDesk/docs/security.md): no tracking, and calendar feed addresses stay in the Keychain.
+There's more about this in [docs/security.md](docs/security.md). If you find a security problem please [report it privately](SECURITY.md).
 
-## Repository
+## Trying it out
 
-```
-Shared/           Swift package NexusCore: models, engines, sync, persistence (no UI, no platform transport)
-NexusDesk/        Mac app: NexusDesk.xcodeproj, App/, Config/, the Chrome bridge, scripts/, docs/
-NexusExtension/   Chrome extension: manifest.json, src/, tests/, scripts/
-NexusWindows/     Windows app: C# and Avalonia over the shared core
-NexusAndroid/     Android app: Kotlin and Compose over the shared core
-NexusMobile/      iPhone app: project.yml (the Xcode project is generated), App/, Tests/, UITests/, lab/, scripts/
-Contracts/        Test vectors both languages must answer identically
-docs/             architecture.md, versioning.md, integration.md, sync.md, development.md ...
-Nexus.xcworkspace Open in Xcode
-version.json      The versions: one for the extension, one for the apps
-```
+For the extension you just need Chrome:
 
-`Website/build.py` makes the site from `Website/pages`. Future products get their own top-level folder when work on them starts.
-The extension and the apps each have a version of their own, both in `version.json` (see [docs/versioning.md](docs/versioning.md)).
+1. Download this repo.
+2. Go to `chrome://extensions` and turn on **Developer mode**.
+3. Press **Load unpacked** and pick the `NexusExtension` folder.
+4. Open Schoology.
 
-## Get started
-
-Requires macOS 14+, Xcode and, for the extension, Google Chrome. `make xcode` opens the project.
+For the Mac app you need macOS 14 or newer and Xcode:
 
 ```bash
 git clone https://github.com/MTMAG11/Nexus.git
 cd Nexus
-make test            # everything
-make desk-install    # build Nexus Desk and put it in /Applications (quit the app first)
+make desk-install    # builds Nexus Desk and puts it in /Applications (quit the app first)
 ```
 
-Then load the extension (`NexusExtension/`) unpacked in Chrome and press **Install Connection** in Nexus Desk's
-settings; the steps are in [NexusExtension/README.md](NexusExtension/README.md). Each product can also be built and
-tested on its own from its folder; see [docs/development.md](docs/development.md), which also explains the git
-stable-checkout and development-worktree workflow.
+`make test` runs all the tests and `make xcode` opens the project.
 
-## Documentation
+## Where everything is
 
-- [Developing Nexus](docs/development.md): build, test, CI, the branch workflow
-- [AGENTS.md](AGENTS.md): conventions for any coding agent; [docs/HANDOFF.md](docs/HANDOFF.md) (current state) and [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) (history)
-- [How the app and extension connect](docs/integration.md) and the [import format](docs/import-format.md)
-- Nexus Desk: [architecture](NexusDesk/docs/architecture.md), [timetable](NexusDesk/docs/timetable.md), [security](NexusDesk/docs/security.md), [verification](NexusDesk/docs/verification.md)
+```
+NexusExtension/   the Chrome extension
+NexusDesk/        the Mac app
+NexusMobile/      the iPhone app
+NexusWindows/     the Windows app (C# and Avalonia)
+NexusAndroid/     the Android app (Kotlin and Compose)
+Shared/           Swift code the apps share
+Contracts/        test cases that the extension and the apps all have to get the same answer on
+Cloud/            feedback and the dashboard
+Website/          the website, build.py makes it from Website/pages
+docs/             how things work
+version.json      the version numbers
+```
+
+If you want to work on it, start with [docs/development.md](docs/development.md). [docs/HANDOFF.md](docs/HANDOFF.md) says what's going on right now, and [AGENTS.md](AGENTS.md) has the rules for coding agents, since a lot of this is built with AI tools.
+
+Nexus isn't made by Schoology or PowerSchool and has nothing to do with them.

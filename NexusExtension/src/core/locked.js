@@ -2,7 +2,7 @@
 // sealed is checked when it is opened, so a changed file opens as nothing at all. The password is used here and kept nowhere.
 (function (root) {
   'use strict';
-  const FORMAT = 'nexus-extension-backup-locked', ROUNDS = 600000, LEAST = 8, MOST = 41_000_000, SAID = 'That is not the password of this backup, or the file was changed.';
+  const FORMAT = 'nexus-extension-backup-locked', ROUNDS = 600000, LEAST = 8, MOST = 41_000_000, SAID = 'Wrong password, or the file was changed.';
   const b64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
   async function key(password, salt, rounds) {

@@ -6,16 +6,16 @@
 
   const MODE_INFO = S.MODE_INFO;
   const FEATURE_INFO = {
-    navigation: ['Course rail and quick navigation', 'Pinned and recent courses beside Schoology pages.'],
-    courseAppearance: ['Course nicknames and colors', 'Applied on this device only.'],
-    assignments: ['Assignment dashboard', 'Views, filters and the “done by me” tick.'],
-    search: ['Search and command palette', 'Searches what is already collected. Press Ctrl+K (⌘K on Mac) on Schoology pages.'],
-    bookmarks: ['Bookmarks', 'Saved Schoology pages.'],
-    notes: ['Private notes', 'Notes on assignments, stored on this device.'],
-    grades: ['Grades and GPA tools', 'Calculators built on the scores Schoology showed.'],
-    gradeHistory: ['Remember grade changes', 'Keeps a local list of grades it saw change. Off by default.'],
-    notifications: ['Grade notifications', 'A browser notification when a grade changes. Off by default; needs a permission.'],
-    desk: ['Nexus Desk link', 'Send collected work to the Nexus Desk Mac app. Optional.'],
+    navigation: ['Course rail and quick navigation', 'Shows your pinned and recent courses next to Schoology pages.'],
+    courseAppearance: ['Course nicknames and colors', 'Only changes them on this device.'],
+    assignments: ['Assignment dashboard', 'All your assignments in one list, with filters and a check mark for when you’re done.'],
+    search: ['Search and command palette', 'Searches everything Nexus has read so far. You can press Ctrl+K (⌘K on Mac) on any Schoology page.'],
+    bookmarks: ['Bookmarks', 'Save Schoology pages so you can find them again.'],
+    notes: ['Private notes', 'Write notes on assignments. They’re only saved on this device.'],
+    grades: ['Grades and GPA tools', 'Calculators that use your scores from Schoology.'],
+    gradeHistory: ['Remember grade changes', 'Saves your grades when they change. It’s off unless you turn it on.'],
+    notifications: ['Grade notifications', 'Sends you a notification when a grade changes. It’s off unless you turn it on, and Chrome will ask for permission.'],
+    desk: ['Nexus Desk link', 'Sends your work to the Nexus Desk app on your Mac, if you have it.'],
   };
 
   const download = (doc, name, text) => {
@@ -28,9 +28,9 @@
   /** Turns the Nexus Desk link on or off. The permission is only asked for here, on an extension page, where Chrome can show its prompt. */
   async function setDesk(ctx, on) {
     if (on) {
-      if (ctx.env === 'page' || !ctx.act.requestPermission) { ctx.act.toast && ctx.act.toast('To link Nexus Desk, open Nexus from the toolbar icon, then Settings › Nexus Desk.'); return ctx.act.rerender(); }
+      if (ctx.env === 'page' || !ctx.act.requestPermission) { ctx.act.toast && ctx.act.toast('To link Nexus Desk, open Nexus from the toolbar icon and go to Settings › Nexus Desk.'); return ctx.act.rerender(); }
       const granted = await ctx.act.requestPermission('nativeMessaging');
-      if (!granted) { ctx.act.toast('The link needs that permission, so it stays off.'); return ctx.act.rerender(); }
+      if (!granted) { ctx.act.toast('It can’t link without that permission, so it’s still off.'); return ctx.act.rerender(); }
     } else if (ctx.env !== 'page' && ctx.act.dropPermission) await ctx.act.dropPermission('nativeMessaging');
     return ctx.act.settings({ features: { desk: on } });
   }
@@ -44,7 +44,7 @@
     const patchFeature = async (f, on) => {
       if (f === 'notifications' && on) {
         const granted = await ctx.act.requestPermission('notifications');
-        if (!granted) { ctx.act.toast('Notifications were not allowed, so they stay off.'); return ctx.act.rerender(); }
+        if (!granted) { ctx.act.toast('Notifications weren’t allowed, so they’re still off.'); return ctx.act.rerender(); }
       }
       if (f === 'desk') return setDesk(ctx, on);
       ctx.act.settings({ features: { [f]: on } });
@@ -57,17 +57,17 @@
         root.NexusViewsParts.homeList(k, s, (p) => ctx.act.settings(p), { open: ctx.ui.partOpen, onOpen: (id) => { ctx.ui.partOpen = id; ctx.act.rerender(); } }),
         S.homeNow(s) === 'recommended' ? null : h('div', { class: 'row' }, k.btn('Back to the recommended Home', () => { const was = s.dashboard; ctx.act.settings({ dashboard: S.homePatch(s, 'recommended') }); ctx.act.toast('Your Home is back to the recommended one.', ['Undo', () => ctx.act.settings({ dashboard: was })]); }, { kind: 'quiet flush' }))),
       h('div', { class: 'panel' }, h('div', { class: 'sechead' }, h('h2', {}, 'Side bar')), root.NexusViewsParts.navList(k, s, (p) => ctx.act.settings(p)), h('div', { class: 'ptopts' }, root.NexusViewsParts.navOptions(k, s, (p) => ctx.act.settings(p)))),
-      s.features.grades ? h('div', { class: 'panel', 'data-nx-privacy': '1' }, h('div', { class: 'sechead' }, h('h2', {}, 'Grade privacy')), h('p', { class: 'small muted' }, 'For when others can see your screen. Grades are still read, and your history is kept.'),
-        row('eyeOff', 'Hide all grades', 'Covers every grade and GPA in Nexus, not on Schoology’s own pages. The eye on Home and Grades does the same.', s.grades.hidden, (on) => ctx.act.settings({ grades: { hidden: on } })),
-        row('courses', 'Grades on course cards', 'The small grade beside a course’s name.', s.grades.cards, (on) => ctx.act.settings({ grades: { cards: on } }))) : null,
-      card('Tools', 'Turning a tool off hides it. It never deletes what you saved.', TOOLS.filter((f) => s.features[f]).length, TOOLS.length,
+      s.features.grades ? h('div', { class: 'panel', 'data-nx-privacy': '1' }, h('div', { class: 'sechead' }, h('h2', {}, 'Grade privacy')), h('p', { class: 'small muted' }, 'Good for when other people can see your screen. Your grades still update, you just don’t see them.'),
+        row('eyeOff', 'Hide all grades', 'Hides every grade and GPA in Nexus, but not on Schoology’s own pages. It’s the same as the eye on Home and Grades.', s.grades.hidden, (on) => ctx.act.settings({ grades: { hidden: on } })),
+        row('courses', 'Grades on course cards', 'The small grade next to the course name.', s.grades.cards, (on) => ctx.act.settings({ grades: { cards: on } }))) : null,
+      card('Tools', 'Turning one off only hides it, you don’t lose anything you saved.', TOOLS.filter((f) => s.features[f]).length, TOOLS.length,
         TOOLS.map((f) => row(FEATURE_ICONS[f] || 'info', FEATURE_INFO[f][0], FEATURE_INFO[f][1], s.features[f], (on) => patchFeature(f, on)))));
   }
 
   function general(ctx, k) {
     const { h, btn } = k; const s = ctx.settings;
     return h('div', { class: 'stack' },
-      h('div', { class: 'card stack' }, h('h2', {}, 'Appearance mode', k.help('Switching modes never deletes anything. Your notes, bookmarks, themes and settings are the same in every mode.')),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Appearance mode', k.help('You can switch whenever, your notes, bookmarks, themes and settings stay the same.')),
         h('div', { class: 'layoutpicks' }, S.MODES.map((m) => h('label', { class: 'layoutpick' + (s.mode === m ? ' on' : '') },
           h('div', { class: 'row' }, h('input', { type: 'radio', name: 'mode', checked: s.mode === m, on: { change: () => ctx.act.settings({ mode: m }) } }), h('b', {}, MODE_INFO[m][0])), h('small', {}, MODE_INFO[m][1]))))),
       h('div', { class: 'card stack' }, h('h2', {}, 'Safety', k.help('You can also press “Show original” in the Nexus button on any Schoology page, or switch to Classic mode.')),
@@ -75,7 +75,7 @@
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.safeMode, on: { change: (e) => ctx.act.settings({ safeMode: e.target.checked }) } }), h('span', {}, h('b', {}, 'Safe mode'), ' — Also stops Nexus from adding its button. Use it if a page looks wrong.'))),
       s.features.notifications ? h('div', { class: 'card' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.notifications.hideValues, on: { change: (e) => ctx.act.settings({ notifications: { hideValues: e.target.checked } }) } }), h('span', {}, 'Hide the grade itself in notifications (recommended on shared screens)'))) : null,
       refreshing(ctx, k),
-      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Welcome tour'), h('div', { class: 'small muted' }, 'Walk through what Nexus reads, mode and look again.')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }), { kind: 'quiet' })));
+      h('div', { class: 'card row between' }, h('div', {}, h('b', {}, 'Welcome tour'), h('div', { class: 'small muted' }, 'Goes through the setup again.')), btn('Restart', () => ctx.act.settings({ onboarded: false, onboardingStep: 0 }), { kind: 'quiet' })));
   }
 
   const manifest = () => ((root.chrome && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest() : {});
@@ -86,9 +86,9 @@
 
   /** A short, honest history. Newest first. */
   const CHANGES = [
-    ['1.5.0, December 31, 2026', ['Found a bug or have an idea? Press Feedback in the side bar. The form shows everything that goes along, and the answer appears at the top of Home.', 'A safer Nexus: on Schoology, your work, notes and grades are now shown where the page itself cannot look.', 'A complete backup can be locked with a password. Your older backups still open.', 'Signing out of Schoology closes Nexus in every tab.', 'If your school does not say who is signed in, Nexus waits and shows nothing until it does.'], '2026-12-31'],
-    ['1.5.0, December 30, 2026', ['A new collection of moving covers: eight woodblock prints by Hokusai and Hiroshige, with two themes made for them, Floating World and Moonlit Road.', 'Home shows your progress: a ring for each class, for a week, two weeks or a month, with confetti when you finish something. Turn either off with the ⋯ beside it.', 'The to-do list has cards, a Done tab and Add task, for things that are not on Schoology.', 'Your own tasks now travel to Nexus Desk and your phone, and theirs come here.', 'Gardens, Hanami and the other garden themes have their own covers again.', 'Customize always opens Studio. Choosing a cover collection now offers to use it for every class, and keeps the pictures you uploaded.', 'Version numbers start again at 1.5.0 for the beta. This is newer than 1.7.0, and everything you saved is still here.'], '2026-12-30'],
-    ['1.7.0 (earlier beta)', ['Finished something? Press the circle beside it. It leaves the list, the next thing moves up, and Undo waits in the message. This is your own mark: nothing is sent to Schoology.', 'Studio has more room: themes fill the whole column, their descriptions can be read, and collections are chosen from a list. Saving, sharing and your earlier looks are under Save or share.', 'Point at any part of your page while customizing and it says what it is. Press it to change it.', 'Past work that Schoology never confirmed can be marked done all at once, in Assignments under Check status.']],
+    ['1.5.0, December 31, 2026', ['If you found a bug or have an idea, press Feedback in the side bar. It shows you everything that gets sent, and the answer shows up at the top of Home.', 'Made it safer: the Schoology page can’t see your work, notes and grades in Nexus anymore.', 'You can put a password on a complete backup now. Older backups still work.', 'Signing out of Schoology closes Nexus in every tab.', 'If Schoology doesn’t say who’s signed in, Nexus doesn’t show anything until it does.'], '2026-12-31'],
+    ['1.5.0, December 30, 2026', ['New moving covers: eight woodblock prints by Hokusai and Hiroshige, and two themes that go with them, Floating World and Moonlit Road.', 'Home has progress rings now, one for each class. There’s confetti when you finish something. You can turn both off with the ⋯ next to it.', 'The to-do list has cards, a Done tab and Add task, for things that are not on Schoology.', 'Your own tasks sync with Nexus Desk and your phone now.', 'Gardens, Hanami and the other garden themes have their own covers again.', 'Customize always opens Studio now. If you pick a set of covers you can use it for every class, and it keeps the pictures you uploaded.', 'The version numbers started over at 1.5.0 for the beta. This is newer than 1.7.0, and all your stuff is still here.'], '2026-12-30'],
+    ['1.7.0 (earlier beta)', ['Press the circle next to something when you’re done with it and it leaves the list. You can undo it. It doesn’t send anything to Schoology.', 'Studio has more room: themes fill the whole column, their descriptions can be read, and collections are chosen from a list. Saving, sharing and your earlier looks are under Save or share.', 'Point at any part of your page while customizing and it says what it is. Press it to change it.', 'Past work that Schoology never confirmed can be marked done all at once, in Assignments under Check status.']],
     ['1.6.1 (earlier beta)', ['The side bar no longer covers Studio, or lies in front of a dialog.']],
     ['1.6.0 (earlier beta)', ['Home is yours to arrange. The ⋯ beside each part moves it, hides it or changes what it shows. Start again from Recommended, Simple or Planner whenever you like.', 'The side bar holds the places you use, in your order. The rest wait under More.', 'Studio: press Customize, then Studio, for your whole page beside every theme, color, font and layout, with before and after. Your last looks are kept there.', 'Nothing of yours has changed: your theme, covers, layout and grades are as you left them.']],
     ['1.5.0 (earlier beta)', ['A calmer Nexus on every page. Home opens with today’s schedule, your courses and your to-do list.', 'Six new themes with artwork that moves: Pop-up, Nocturne, Marbled, Stained glass, Observatory and Overprint. Your own theme, covers and settings stay as they are.', 'Customize opens a drawer under your page: press a theme, color, font, cover or layout to see it on your own Home, then press Done.']],
@@ -238,11 +238,11 @@
 
   function refreshing(ctx, k) {
     const { h } = k; const s = ctx.settings; const set = (patch) => ctx.act.settings({ sync: patch });
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Refreshing from Schoology', k.help('The refresh button checks recent work. A full scan of everything is under More on the dashboard.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Refreshing from Schoology', k.help('The refresh button only checks recent work. If you want it to check everything, there’s a full scan under More on the dashboard.')),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.sync.auto, on: { change: (e) => set({ auto: e.target.checked }) } }),
-        h('span', {}, h('b', {}, 'Look for courses and recent work when Schoology opens'), h('br'), h('span', { class: 'small muted' }, 'Reads your course list and upcoming work using your signed-in session, once for the browser every few hours.'))),
+        h('span', {}, h('b', {}, 'Look for courses and recent work when Schoology opens'), h('br'), h('span', { class: 'small muted' }, 'Reads your courses and upcoming work every few hours, using the account you’re signed in to.'))),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.sync.index, on: { change: (e) => set({ index: e.target.checked }) } }),
-        h('span', {}, h('b', {}, 'Slowly read older materials in the background'), h('br'), h('span', { class: 'small muted' }, 'Makes search cover older folders with pauses between requests.'))),
+        h('span', {}, h('b', {}, 'Slowly read older materials in the background'), h('br'), h('span', { class: 'small muted' }, 'So search can find stuff in older folders too. It goes slowly on purpose.'))),
       zonePicker(ctx, k));
   }
 
@@ -278,9 +278,9 @@
     const usage = h('span', {}, '…');
     ctx.act.bytes().then((n) => { usage.textContent = n === null ? 'unknown' : (n / 1048576).toFixed(2) + ' MB of about 10 MB'; });
     const seg = (key, items) => h('div', { class: 'seg', role: 'group' }, items.map(([v, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(s.images[key] === v), on: { click: () => set({ [key]: v }) } }, label)));
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Course pictures', k.help('Covers belong to your account on this device and are never part of a shared theme. Browsers pause or slow GIFs in background tabs.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Course pictures', k.help('Your covers are only on this device, and they don’t get shared with a theme. GIFs might pause when you’re in another tab.')),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.images.remote, on: { change: (e) => set({ remote: e.target.checked }) } }),
-        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'Needed for linked covers. Your browser contacts the hosting site directly, which can see your internet address; no Schoology information or referrer is sent. Off: linked covers show your course color while keeping the link.'))),
+        h('span', {}, h('b', {}, 'Allow pictures from the internet'), h('br'), h('span', { class: 'small muted' }, 'You need this for covers that come from a link. Your browser loads the picture from that website, so the website can see your internet address, but nothing about Schoology gets sent. If it’s off you’ll see the course color instead, and the link is kept.'))),
       h('div', {}, h('div', { class: 'small muted' }, 'Animated covers'), seg('animate', MOTION)),
       h('div', {}, h('div', { class: 'small muted' }, 'Show cover pictures'), seg('covers', [['everywhere', 'Dashboard and course pages'], ['dashboard', 'Dashboard only']])),
       h('div', { class: 'row between' }, h('span', { class: 'small muted' }, 'Storage used: ', usage), btn('Remove unused pictures', async () => { const r = await ctx.act.sweepImages(); ctx.act.toast(r && r.ok ? (r.removed ? r.removed + ' unused picture' + (r.removed === 1 ? '' : 's') + ' removed.' : 'Nothing unused to remove.') : 'Could not check.'); }, { kind: 'quiet' })));
@@ -290,7 +290,7 @@
   function backups(ctx, k) {
     const { h, btn } = k;
     const title = h('h2', {}, 'Back up and restore');
-    if (ctx.env === 'page') return h('div', { class: 'card stack' }, title, h('p', {}, 'Backups are made and restored on the extension’s own page, not inside Schoology.'),
+    if (ctx.env === 'page') return h('div', { class: 'card stack' }, title, h('p', {}, 'Backups are on the extension’s own page, not inside Schoology.'),
       h('div', { class: 'row' }, btn('Open backup and restore', () => ctx.act.openPage('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'data' }))), { kind: 'primary' })));
     const out = h('div', { class: 'stack', 'aria-live': 'polite' });
     const say = (text, alert) => U.setChildren(out, h('p', { class: alert ? 'notice' : 'small', role: alert ? 'alert' : 'status' }, text));
@@ -298,16 +298,16 @@
     const stamp = () => new Date().toISOString().slice(0, 10), word = (label) => h('input', { type: 'password', autocomplete: 'new-password', maxlength: 200, 'aria-label': label, placeholder: 'Password' });
     const one = word('Password for the backup'), two = word('The same password again'); two.placeholder = 'Again';
     const save = async () => {
-      if (one.value !== two.value) return say('The two passwords are not the same.', true);
+      if (one.value !== two.value) return say('The passwords don’t match.', true);
       if (one.value && one.value.length < root.NexusLocked.LEAST) return say(`Use at least ${root.NexusLocked.LEAST} characters.`, true);
-      if (!one.value && !await ctx.act.confirm('Save without a password? Anyone who gets this file can read your notes and grades.')) return;
+      if (!one.value && !await ctx.act.confirm('Save without a password? Anyone who gets the file could read your notes and grades.')) return;
       say('Preparing the backup…');
       const r = await ctx.act.backup(everyone.checked);
-      if (!r || !r.ok) return say((r && r.error) || 'The backup could not be made.', true);
+      if (!r || !r.ok) return say((r && r.error) || 'Couldn’t make the backup.', true);
       let text = r.text; const lock = !!one.value; if (lock) try { text = await root.NexusLocked.lock(text, one.value); } catch (e) { return say(String(e.message || e), true); }
       one.value = two.value = '';
       download(ctx.doc, `nexus-backup-${stamp()}${lock ? '-locked' : ''}.json`, text);
-      say(`Backup saved to your downloads. ${lock ? 'Keep the password: without it nobody can open the file, not even Nexus.' : 'Keep it somewhere safe: anyone who has it can read your notes and grades.'}${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
+      say(`Backup saved to your downloads. ${lock ? 'Don’t lose the password, nobody can open the file without it, not even Nexus.' : 'Keep it somewhere safe, because anyone who has it can read your notes and grades.'}${r.others && !everyone.checked ? ` ${r.others} other account saved in this browser is not in it.` : ''}`);
       return r;
     };
     const names = { setAside: 'set-aside history readings', gradeHistory: 'grade history readings', gradeChanges: 'recorded grade changes', notes: 'notes', bookmarks: 'bookmarks', completed: 'completion marks', tasks: 'tasks of your own', starred: 'prioritized assignments', courses: 'customised courses', sims: 'courses with what-ifs', gradeConfig: 'courses with grade setups', gpaCourses: 'GPA entries', officialGrades: 'entered official grades' };
@@ -315,12 +315,12 @@
       const withSettings = h('input', { type: 'checkbox', checked: true });
       const prefer = h('select', { 'aria-label': 'Where this device and the backup differ' }, h('option', { value: 'here' }, 'keep what is on this device'), h('option', { value: 'file' }, 'use what is in the backup'));
       const restore = async () => {
-        if (prefer.value === 'file' && !await ctx.act.confirm('Where the two differ, the backup will replace what is on this device. Nothing is deleted and history is combined. Save a backup of this device first if you are unsure. Continue?')) return;
+        if (prefer.value === 'file' && !await ctx.act.confirm('If something is different, the one in the backup replaces the one on this device. Nothing gets deleted and your grade history is combined. If you’re not sure, save a backup of this device first. Continue?')) return;
         say('Restoring…');
         const r = await ctx.act.restore({ text, prefer: prefer.value, settings: withSettings.checked });
         if (!r || !r.ok) return say((r && r.error) || 'Nothing was restored.', true);
         // The restored data redraws this screen, so the outcome is remembered for the redrawn one.
-        ctx.ui.restored = s.accounts.some((a) => a.current) ? 'Restored and checked.' : 'Restored and checked. It appears once you sign in to that school account on Schoology.';
+        ctx.ui.restored = s.accounts.some((a) => a.current) ? 'Restored.' : 'Restored. You’ll see it once you sign in to that school account on Schoology.';
         ctx.act.rerender();
       };
       U.setChildren(out,
@@ -336,10 +336,10 @@
     file.addEventListener('change', async () => {
       const f = file.files && file.files[0];
       if (!f) return;
-      if (f.size > root.NexusLocked.MOST) return say('That file is too large to be a Nexus backup.', true);
+      if (f.size > root.NexusLocked.MOST) return say('That file is too big to be a Nexus backup.', true);
       ctx.ui.restored = '';
       say('Reading…');
-      const text = await f.text(), lockedFile = root.NexusLocked.read(text), look = async (t) => { const r = await ctx.act.readBackup(t); if (!r || !r.ok) return say((r && r.error) || 'That file could not be read.', true); show(t, r.summary); };
+      const text = await f.text(), lockedFile = root.NexusLocked.read(text), look = async (t) => { const r = await ctx.act.readBackup(t); if (!r || !r.ok) return say((r && r.error) || 'Couldn’t read that file.', true); show(t, r.summary); };
       file.value = '';
       if (!lockedFile) return look(text);
       const pass = word('Password of this backup'), wrong = h('p', { class: 'small', role: 'alert' }); pass.autocomplete = 'off'; let busy = false;
@@ -348,9 +348,9 @@
       U.setChildren(out, h('p', {}, 'This backup has a password.'), h('div', { class: 'row' }, pass, btn('Open', open, { kind: 'primary' }), btn('Cancel', () => U.setChildren(out))), wrong); pass.focus();
     });
     return h('div', { class: 'card stack' }, title,
-      h('p', {}, 'A complete backup is one file with your grade history, grades and GPA setup, notes, bookmarks, completion marks, course pictures, calendar, themes and settings. It does not hold the pages collected from Schoology (a refresh brings them back), your password or any sign-in.'),
+      h('p', {}, 'A complete backup is one file with your grade history, grades and GPA setup, notes, bookmarks, check marks, course pictures, calendar, themes and settings. It doesn’t have the pages from Schoology in it (you get those back with a refresh), or your password or sign-in.'),
       U.STORE ? null : h('label', { class: 'row' }, everyone, h('span', {}, 'Include other Schoology accounts saved in this browser')),
-      h('div', { class: 'row' }, one, two, h('span', { class: 'small muted' }, 'With a password, nobody else can open it.')),
+      h('div', { class: 'row' }, one, two, h('span', { class: 'small muted' }, 'If you add a password nobody else can open it.')),
       h('div', { class: 'row' }, btn('Export complete backup', save, { kind: 'primary' })),
       h('div', { class: 'row' }, h('span', {}, 'Restore backup: '), file), out,
       ctx.ui.restored ? h('p', { class: 'small', role: 'status' }, ctx.ui.restored) : null);
@@ -363,7 +363,7 @@
       ['Remembered grade changes', d.history.length, 'clearHistory'], ['Recent searches and pages', d.searches.length + d.recent.length, 'clearSearches']];
     const bytes = h('span', {}, '…');
     const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
-    const full = h('p', { class: 'notice', role: 'alert', hidden: true }, 'Storage is nearly full. Remove a picture or clear collected pages, so that new notes and history can still be saved.');
+    const full = h('p', { class: 'notice', role: 'alert', hidden: true }, 'Storage is almost full. Remove a picture or clear the collected pages so new notes and history can still be saved.');
     ctx.act.storage().then((u) => {
       bytes.textContent = !u ? 'unknown' : `${mb(u.total)} of about ${mb(u.quota)}: ${mb(u.collected)} collected from Schoology, ${mb(u.pictures)} pictures, ${mb(u.other)} your notes, history and settings`;
       if (u && u.total > u.quota * 0.85) full.hidden = false;
@@ -371,30 +371,30 @@
     return h('div', { class: 'stack' },
       h('div', { class: 'card stack' }, h('h2', {}, 'What this extension keeps on this device'),
         h('div', { class: 'row between' }, h('span', { class: 'small' }, U.agreed(ctx.settings) ? 'Nexus reads your Schoology' + (ctx.settings.agreement.at ? ', as you agreed on ' + new Date(ctx.settings.agreement.at).toLocaleDateString() : '') + '.' : 'Nexus is not reading your Schoology.'),
-          U.agreed(ctx.settings) ? btn('Stop reading', async () => { if (await ctx.act.confirm('Stop reading Schoology? What was read so far stays until you clear or erase it. Themes keep working.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
+          U.agreed(ctx.settings) ? btn('Stop reading', async () => { if (await ctx.act.confirm('Stop reading Schoology? What it already read stays until you clear or erase it. Themes still work.')) ctx.act.settings({ agreement: { v: 0, at: 0 } }); }, { kind: 'quiet' }) : btn('See what it reads', () => ctx.act.go('home'), { kind: 'primary' })),
         h('div', { class: 'tablewrap' }, h('table', { class: 'datatable' }, h('tbody', {}, counts.map(([label, n, op]) => h('tr', {}, h('td', {}, label), h('td', { class: 'num' }, String(n)), h('td', {}, op ? btn('Clear', async () => { if (await ctx.act.confirm(`Delete ${label.toLowerCase()}? This cannot be undone.`)) ctx.act.op(op, {}); }, { kind: 'quiet', disabled: !n }) : null)))))),
         h('details', {}, h('summary', {}, 'How it is kept'), h('ul', { class: 'bullets small' },
-          h('li', {}, U.STORE ? 'Everything is stored on this computer, in Chrome extension storage, encrypted with AES-256. The key is on this computer too, so anyone who can use this browser profile can still see it. No accounts, ads or analytics.' : 'Everything is stored on this computer, in Chrome extension storage, and is not encrypted: anyone with access to this browser profile could read it. No accounts, ads or analytics.'),
-          h('li', {}, U.STORE ? 'Nothing leaves this browser except in files you save yourself, such as a backup.' : 'Nothing leaves this browser except to the Nexus Desk app on this Mac, if you connect it, and from there to the devices you pair with it. Grades go only if you choose, one way: Desk shows them and can never change them or anything in Schoology.'),
-          h('li', {}, 'What-if scores, themes and pictures never change Schoology or your real record. Theme files hold only colors, fonts, sizes and shapes.'),
-          h('li', {}, 'A linked picture is loaded by your browser from the website that hosts it, which can see your internet address. Nexus sends it nothing about you or your school.'),
-          h('li', {}, 'Pictures stay on this device and are in your complete backup, not in exported themes. Restoring a backup adds what is missing and never deletes.'))),
+          h('li', {}, U.STORE ? 'Everything is saved on this computer, in Chrome’s extension storage, and encrypted with AES-256. The key is on this computer too, so anyone who can use this browser profile can still see it. There’s no accounts, ads or analytics.' : 'Everything is saved on this computer, in Chrome’s extension storage. It’s not encrypted, so anyone who can use this browser profile could read it. There’s no accounts, ads or analytics.'),
+          h('li', {}, U.STORE ? 'Nothing leaves this browser unless you save it in a file yourself, like a backup.' : 'Nothing leaves this browser unless you connect the Nexus Desk app on this Mac. Then it goes to the app and the devices you pair with it. Grades only go if you turn that on, and Desk can only show them. It can’t change them or anything in Schoology.'),
+          h('li', {}, 'What-if scores, themes and pictures don’t change anything on Schoology or your real grades. Theme files only have colors, fonts, sizes and shapes in them.'),
+          h('li', {}, 'If you use a picture from a link, your browser loads it from that website, so the website can see your internet address. Nexus doesn’t send it anything about you or your school.'),
+          h('li', {}, 'Pictures stay on this device. They’re in your complete backup but not in themes you export. Restoring a backup only adds what’s missing, it doesn’t delete anything.'))),
         h('div', { class: 'row between' },
           h('div', { class: 'stack', style: { gap: '2px' } },
             h('p', { class: 'small muted' }, 'Storage used: ', bytes, '.'),
-            h('p', { class: 'small muted' }, root.NexusScope.isVerified(ctx.scope) ? 'Data is kept separately for each Schoology account and school (' + ctx.scope.replace(/\|.*/, '') + ').' : 'No Schoology account is confirmed yet, so no academic data is shown.')),
-          btn('Clear collected pages', async () => { if (await ctx.act.confirm('Clear what was collected from Schoology? Your notes, completion marks, history, pictures and settings are kept. The next refresh collects it again.')) ctx.act.clearCollected(); }, { kind: 'quiet' })),
+            h('p', { class: 'small muted' }, root.NexusScope.isVerified(ctx.scope) ? 'Data is kept separately for each Schoology account and school (' + ctx.scope.replace(/\|.*/, '') + ').' : 'Nexus doesn’t know which Schoology account this is yet, so it’s not showing any schoolwork.')),
+          btn('Clear collected pages', async () => { if (await ctx.act.confirm('Clear everything read from Schoology? You keep your notes, check marks, history, pictures and settings. It gets read again the next time you refresh.')) ctx.act.clearCollected(); }, { kind: 'quiet' })),
         full),
       backups(ctx, k),
       h('div', { class: 'card stack' }, h('h2', {}, 'Preferences only, or erase'),
         h('div', { class: 'row' },
           btn('Export preferences only', () => download(ctx.doc, 'nexus-preferences.json', JSON.stringify({ format: 'nexus-extension-preferences', version: 1, settings: ctx.settings }, null, 2))),
-          btn('Erase everything this extension stores', async () => { if (await ctx.act.confirm('Erase all settings, notes, bookmarks, grade history and collected data from this extension? This cannot be undone. Export a complete backup first if you may want any of it. Nothing in Schoology is touched.' + (U.STORE ? '' : ' Grades already shared with Nexus Desk are erased there too; if the app is closed, that happens as soon as it can be reached.'))) ctx.act.eraseAll(); }, { kind: 'danger' })),
+          btn('Erase everything this extension stores', async () => { if (await ctx.act.confirm('Erase all your settings, notes, bookmarks, grade history and everything else in this extension? This cannot be undone, so export a complete backup first if you might want any of it. It doesn’t change anything on Schoology.' + (U.STORE ? '' : ' Grades you shared with Nexus Desk get erased there too. If the app is closed it happens the next time it’s open.'))) ctx.act.eraseAll(); }, { kind: 'danger' })),
         ),
       h('div', { class: 'card stack' }, h('h2', {}, 'What the extension is allowed to do'), h('ul', { class: 'bullets small' },
-        h('li', {}, 'Read and add to pages on schoology.com, to collect your assignments and apply your theme.'),
-        h('li', {}, 'Store data on this device (storage).'), h('li', {}, 'Run a background timer for optional automatic refresh (alarms) and read pages in a hidden document (offscreen).'), h('li', {}, 'Put its own screens into a Schoology page when you open them (scripting).'),
-        U.STORE ? null : h('li', {}, 'Talk to the Nexus Desk Mac app (nativeMessaging, optional and requested only when you enable the link).'), h('li', {}, 'Show grade notifications (notifications), only if you allow it.'))));
+        h('li', {}, 'Read and change pages on schoology.com, to get your assignments and show your theme.'),
+        h('li', {}, 'Save things on this device (storage).'), h('li', {}, 'Refresh on a timer if you turn that on (alarms), and read pages in the background (offscreen).'), h('li', {}, 'Show its own screens on top of a Schoology page when you open them (scripting).'),
+        U.STORE ? null : h('li', {}, 'Talk to the Nexus Desk Mac app (nativeMessaging). It only asks for this if you turn on the link.'), h('li', {}, 'Show grade notifications (notifications), only if you allow it.'))));
   }
 
   /** Keeping "done" the same here and in Nexus Desk. Nothing is shared until you have seen what would change. */
@@ -410,7 +410,7 @@
     const body = h('div', { class: 'stack' });
     box.append(body, say);
     if (ctx.env === 'page') {
-      body.append(h('h2', {}, 'Connect to Nexus Desk'), h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this from its own window, not from a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html#settings?%7B%22tab%22%3A%22desk%22%7D'), { kind: 'primary' }));
+      body.append(h('h2', {}, 'Connect to Nexus Desk'), h('p', { class: 'small' }, 'Chrome only lets Nexus ask for this in its own window, not on a Schoology page.'), btn('Open Nexus settings', () => ctx.act.openPage('app/app.html#settings?%7B%22tab%22%3A%22desk%22%7D'), { kind: 'primary' }));
       return box;
     }
     const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -434,13 +434,13 @@
       if (!ctx.settings.features.desk) {
         if (!ctx.act.requestPermission) { say.textContent = 'Open Nexus from the toolbar icon to connect.'; return; }
         const granted = await ctx.act.requestPermission('nativeMessaging');
-        if (!granted) { say.textContent = 'Nexus needs that permission to talk to the app on this Mac. Nothing was changed.'; return; }
+        if (!granted) { say.textContent = 'Nexus needs that permission to talk to the app on this Mac, so it’s not connected.'; return; }
         await ctx.act.settings({ features: { desk: true } });
       }
       const ready = await ctx.act.nativeReady();
       if (!ready || !ready.ready) {
         // Chrome lets this page use the permission at once but the background worker only after a restart.
-        say.textContent = 'Finishing the connection: Nexus restarts once. Open Settings › Nexus Desk again and it carries on by itself.';
+        say.textContent = 'Nexus is going to restart once to finish connecting. Open Settings › Nexus Desk again after and it’ll keep going.';
         return ctx.act.restart(wantGrades);
       }
       const ping = await ctx.act.pingDesk();
@@ -473,14 +473,14 @@
         body.append(h('h2', {}, 'Nexus Desk is connected'), h('p', { class: st.state === 'attention' ? 'notice' : 'small', role: 'status' }, line));
         if (st.presetsWaiting) body.append(h('p', { class: 'notice info small', role: 'status' }, `${count(st.presetsWaiting, 'saved theme')} from Nexus Desk ${st.presetsWaiting === 1 ? 'is' : 'are'} waiting: Nexus keeps at most ${T.MAX_CUSTOM}. Delete one here to make room.`));
         const changed = (st.overridden || []).slice(0, 5);
-        if (changed.length) body.append(h('p', { class: 'small muted' }, 'Changed in both places while apart. The later choice was kept:'),
+        if (changed.length) body.append(h('p', { class: 'small muted' }, 'These were changed in both places, so it kept the newer one:'),
           h('ul', { class: 'list small' }, changed.map((o) => h('li', {}, `${(ctx.items[o.id] && ctx.items[o.id].title) || 'An assignment'}: ${o.done ? 'done' : 'not done'}`))));
         body.append(h('div', { class: 'row' }, btn('Sync now', async () => { say.textContent = 'Syncing…'; const r = await ctx.act.deskSync('now'); say.textContent = r && !r.ok && !r.off ? failure(r, '') : ''; render(); }),
-          btn('Disconnect', async () => { if (!await ctx.act.confirm('Disconnect from Nexus Desk? Done marks stay as they are in both places, and grades are removed from Nexus Desk.')) return; await ctx.act.deskSync('off'); render(); }, { kind: 'quiet' })));
+          btn('Disconnect', async () => { if (!await ctx.act.confirm('Disconnect from Nexus Desk? Your check marks stay how they are in both places, and your grades get removed from Nexus Desk.')) return; await ctx.act.deskSync('off'); render(); }, { kind: 'quiet' })));
         return;
       }
       body.append(h('h2', {}, 'Connect to Nexus Desk'),
-        h('p', { class: 'small' }, 'Keep done marks, looks and themes the same in the Nexus Desk app on this Mac.'));
+        h('p', { class: 'small' }, 'Keeps your check marks, looks and themes the same in the Nexus Desk app on this Mac.'));
       if (on && s && s.ok && !s.account) body.append(h('p', { class: 'small muted' }, 'Open Schoology while signed in first, so Nexus knows which account this is.'));
       const grades = h('input', { type: 'checkbox', checked: ctx.settings.deskShare.grades === true });
       body.append(h('label', { class: 'check' }, grades, h('span', {}, 'Also share my grades and their recorded history with Nexus Desk (one way: Desk can show them, never change them)')),
@@ -494,9 +494,9 @@
   function gradeShare(ctx, k) {
     const { h } = k; const on = ctx.settings.deskShare.grades === true;
     return h('div', { class: 'card stack' }, h('h2', {}, 'Grades in Nexus Desk'),
-      h('p', { class: 'small' }, 'Show your current grades and their recorded history in Nexus Desk. They go to the app on this computer, one way; Desk has its own switch before a paired device gets them. Off by default.'),
+      h('p', { class: 'small' }, 'Shows your grades and grade history in Nexus Desk. They only go to the app on this computer. If you want them on a paired device too, there’s a separate switch for that in Desk. It’s off unless you turn it on.'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ deskShare: { grades: e.target.checked } }) } }), h('b', {}, 'Share my grades with Nexus Desk')),
-      on ? h('p', { class: 'small muted' }, 'Shared. Turn this off and Nexus Desk erases them.') : null);
+      on ? h('p', { class: 'small muted' }, 'Your grades are shared. If you turn this off Nexus Desk erases them.') : null);
   }
 
   /** A file for trying Nexus Desk on real data without linking anything (Desk must be using its own test data to take it). */
@@ -504,7 +504,7 @@
     const { h, btn } = k; const status = h('p', { class: 'small muted', role: 'status' }, '');
     const withGrades = h('input', { type: 'checkbox' }), stamp = () => new Date().toISOString().slice(0, 10);
     return h('div', { class: 'card stack' }, h('h2', {}, 'Test copy for Nexus Desk'),
-      h('p', { class: 'small' }, 'Save a read-only copy of your courses, work, schedule and looks as a file, to try a Nexus Desk build with its own test data.'),
+      h('p', { class: 'small' }, 'Saves a copy of your courses, work, schedule and looks as a file, for testing Nexus Desk.'),
       h('label', { class: 'check' }, withGrades, h('span', {}, 'Include my grades')),
       h('div', { class: 'row' }, btn('Save snapshot file', async () => {
         status.textContent = 'Preparing…';
@@ -524,7 +524,7 @@
         on ? btn('Open sync and review', () => ctx.act.openPage('manage.html#review')) : null,
         on ? btn('Open sync panel', () => ctx.act.openPage('desk.html')) : null),
       status,
-      on ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, on: { change: (e) => setDesk(ctx, e.target.checked) } }), h('span', {}, 'The Nexus Desk link is on. Untick to switch it off completely.')) : null,
+      on ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, on: { change: (e) => setDesk(ctx, e.target.checked) } }), h('span', {}, 'The Nexus Desk link is on. Uncheck this to turn it off.')) : null,
       snapshotCard(ctx, k));
     // What can be shared is chosen once connected (the Connect card has the grades choice before that).
     const extras = h('div', { class: 'stack' }, on ? gradeShare(ctx, k) : null, on ? root.NexusViewsSchedule.calendarSync(ctx, k) : null);
@@ -547,15 +547,15 @@
   function settings(ctx, params) {
     const k = make(ctx.doc); const { h, tabs } = k;
     const tab = (params && params.tab) || 'appearance';
-    const panes = { workspace, devices: (c, kk) => root.NexusViewsService.devices(c, kk), schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Themes, colors, fonts, covers, layout and the side bar, tried on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' }), c.act.original ? kk.btn('Show original Schoology', () => c.act.original(), { kind: 'quiet', title: 'On this tab, until you turn Nexus on again' }) : null), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
+    const panes = { workspace, devices: (c, kk) => root.NexusViewsService.devices(c, kk), schedule: (c, kk) => root.NexusViewsSchedule.pane(c, kk), general, appearance: (c, kk) => kk.h('div', { class: 'stack' }, kk.h('div', { class: 'card studiocall' }, kk.h('div', {}, kk.h('h2', {}, 'Customize'), kk.h('p', { class: 'small muted' }, 'Change themes, colors, fonts, covers, layout and the side bar, and see it on your own page.')), kk.btn('Open Studio', () => { root.NexusViewsMake.open(c); }, { kind: 'primary' }), c.act.original ? kk.btn('Show original Schoology', () => c.act.original(), { kind: 'quiet', title: 'On this tab, until you turn Nexus on again' }) : null), root.NexusViewsLibrary.page(c, kk), togetherCard(c, kk), kk.h('details', { class: 'card advanced', open: c.ui.advanced ? true : null, on: { toggle: (e) => { if (e.target.classList.contains('advanced')) c.ui.advanced = e.target.open; } } }, kk.h('summary', {}, kk.h('h2', {}, 'Fine-tune')), kk.h('div', { class: 'stack' }, root.NexusViewsStudio.studio(c, kk), homeCard(c, kk), navCard(c, kk), cards(c, kk), pictures(c, kk), scheduleCard(c, kk)))), data, desk: (c, kk) => desk(c, kk), about };
     return h('div', { class: 'stack settings' }, h('div', { class: 'head' }, h('h1', {}, 'Settings')),
       tabs([['appearance', 'Appearance'], ['workspace', 'Workspace'], ['schedule', 'School schedule'], ['general', 'General'], ['data', 'Data and privacy'], ...(U.STORE ? [] : [['desk', 'Nexus Desk']]), ...(ctx.service || tab === 'devices' ? [['devices', 'Devices']] : []), ['about', 'About and feedback']], tab, (t) => ctx.act.go('settings', { tab: t }), 'Settings sections'),
       h('div', {}, FOLDED.includes(tab) ? shelve(ctx, k, tab, panes[tab](ctx, k)) : panes[tab](ctx, k)),
-      tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', async () => { if (await ctx.act.confirm('Reset every setting to its default? Your notes and bookmarks are kept.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
+      tab === 'general' ? h('div', { class: 'settings-foot row' }, k.btn('Reset all settings', async () => { if (await ctx.act.confirm('Reset all your settings? You keep your notes and bookmarks.')) ctx.act.resetSettings(); }, { kind: 'danger' })) : null);
   }
 
   /** The ready-made Homes, wherever one is offered. Each says what it is for; the theme and everything else stay. */
-  const HOME_WORDS = { recommended: ['Recommended', 'Your classes, then what’s due.'], simple: ['Simple', 'A short list of each. Nothing else.'], planner: ['Planner', 'What’s due comes first.'] };
+  const HOME_WORDS = { recommended: ['Recommended', 'Your classes, then what’s due.'], simple: ['Simple', 'Just a short list of each.'], planner: ['Planner', 'What’s due comes first.'] };
   const homes = (ctx, k) => k.h('div', { class: 'layoutpicks', role: 'group', 'aria-label': 'What Home shows' }, Object.keys(HOME_WORDS).map((id) => k.h('button', { type: 'button', class: 'layoutpick', 'aria-pressed': String(S.homeNow(ctx.settings) === id), on: { click: () => ctx.act.settings({ dashboard: S.homePatch(ctx.settings, id) }) } }, k.h('b', {}, HOME_WORDS[id][0]), k.h('small', {}, HOME_WORDS[id][1]))));
 
   /** Which home screen: a choice of its own, whatever the theme. */
@@ -574,14 +574,14 @@
     const { h, btn } = k; if (!ctx.settings.features.desk) return null;
     const line = (what, name, on, off) => {
       const now = ctx.settings.share[what], ask = h('div', { class: 'row small', role: 'status' });
-      const set = async (to, how) => { const r = await ctx.act.share(what, to, how); if (!r || !r.ok) { ask.textContent = 'That could not be saved. Try again.'; return; }
+      const set = async (to, how) => { const r = await ctx.act.share(what, to, how); if (!r || !r.ok) { ask.textContent = 'That didn’t save. Try again.'; return; }
         if (!r.differs) return;
         root.NexusUtil.setChildren(ask, h('span', {}, 'They look different now. Use:'), btn('This browser’s', () => set(true, 'give')), btn('My other devices’', () => set(true, 'take')), btn('Cancel', () => ctx.act.rerender(), { kind: 'quiet' })); };
       return h('div', { class: 'stack' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: now, on: { change: (e) => set(e.target.checked) } }), h('span', {}, h('b', {}, name), h('br'), h('span', { class: 'small muted' }, now ? on : off))), ask);
     };
     return h('div', { class: 'card stack' }, h('h2', {}, 'Across your devices'),
-      line('theme', 'Same theme everywhere', 'Change it here or there and the others follow.', 'This browser keeps its own theme.'),
-      line('art', 'Same course pictures everywhere', 'A picture you choose shows on every device.', 'This browser keeps its own pictures.'));
+      line('theme', 'Same theme everywhere', 'If you change it on one device it changes on all of them.', 'This browser keeps its own theme.'),
+      line('art', 'Same course pictures everywhere', 'Pictures you pick show up on all your devices.', 'This browser keeps its own pictures.'));
   }
 
   const navCard = (ctx, k) => k.h('div', { class: 'card stack' }, k.h('h2', {}, 'Navigation'), navLayout(ctx, k),
@@ -595,7 +595,7 @@
     const msg = h('p', { class: 'small', role: 'status' }, ctx.ui.scheduleNote || '');
     const file = h('input', { type: 'file', accept: '.ics,text/calendar', 'aria-label': 'Import a school calendar file', on: { change: async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      if (f.size > S2.LIMITS.fileChars) { msg.textContent = 'That file is too large.'; return; }
+      if (f.size > S2.LIMITS.fileChars) { msg.textContent = 'That file is too big.'; return; }
       const r = S2.parse(await f.text());
       if (!r.ok) { msg.textContent = r.why; return; }
       ctx.ui.scheduleNote = `Imported ${r.events.length} calendar entr${r.events.length === 1 ? 'y' : 'ies'}${r.skipped ? `; ${r.skipped} were left out (no usable time, an unknown time zone, or a repeat Nexus does not read)` : ''}${r.partial ? `; ${r.partial} list extra one-off dates, which are not shown` : ''}.`;
@@ -603,7 +603,7 @@
     } } });
     const courses = ctx.courseViews;
     return h('div', { class: 'card stack' }, h('h2', {}, 'Class countdown'),
-      h('p', { class: 'small muted' }, 'Shows the current period and the time left on your dashboard. It needs a calendar file (.ics) of your school day with start and end times. The file is read on this device and no address is fetched.'),
+      h('p', { class: 'small muted' }, 'Shows what period it is and how much time is left on your dashboard. It needs a calendar file (.ics) of your school day with start and end times. The file stays on this device.'),
       file, msg,
       sched ? h('div', { class: 'stack' },
         h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: d.showPeriod, on: { change: (e) => ctx.act.settings({ dashboard: { ...d, showPeriod: e.target.checked } }) } }), h('span', {}, 'Show the countdown on the dashboard')),
@@ -620,7 +620,7 @@
     const { h, btn } = k; const d = ctx.settings.dashboard;
     const set = (patch) => ctx.act.settings({ dashboard: { ...d, ...patch } });
     const out = h('span', { class: 'small muted' }, d.coverHeight + ' px');
-    return h('div', { class: 'card stack' }, h('h2', {}, 'Course cards', k.help('Applies to cards without their own cover height (set from a card’s ⋯ menu). Pictures are scaled by the browser, never changed.')),
+    return h('div', { class: 'card stack' }, h('h2', {}, 'Course cards', k.help('If you set the height of one card in its ⋯ menu, that card keeps its own.')),
       h('div', { class: 'row' }, [['Compact', 76], ['Default', 112], ['Large', 168]].map(([t, v]) => btn(t, () => set({ coverHeight: v }), { kind: d.coverHeight === v ? 'primary' : 'quiet', 'aria-pressed': String(d.coverHeight === v) }))),
       h('label', { class: 'field sl' }, h('span', {}, 'Cover height'), h('input', { type: 'range', min: 60, max: 320, step: 4, value: d.coverHeight, 'aria-label': 'Cover height for all course cards', on: { input: (e) => { out.textContent = e.target.value + ' px'; const st = e.target.closest('.nx') || e.target.getRootNode(); if (st && st.style) st.style.setProperty('--nx-cover-h', e.target.value + 'px'); }, change: (e) => set({ coverHeight: Number(e.target.value) }) } }), out),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.showCodes, on: { change: (e) => set({ showCodes: e.target.checked }) } }), h('span', {}, 'Show course codes and section names on cards')),
@@ -633,16 +633,16 @@
     const entry = ([v, list]) => h('div', { class: 'stack', style: { gap: '4px' } }, h('h3', {}, 'Version ' + v), h('ul', { class: 'bullets small muted' }, list.map((t) => h('li', {}, t))));
     const told = U.STORE ? CHANGES.filter(([v]) => /^1\.5\.0, /.test(v)).map(([v, l]) => [v, l.filter((t) => !/\bDesk\b|\bbeta\b/.test(t))]).filter(([, l]) => l.length) : CHANGES, recentChanges = told.slice(0, 3), olderChanges = told.slice(3);
     return h('div', { class: 'stack' }, root.NexusViewsService ? root.NexusViewsService.sent(ctx, k) : null, ctx.service ? root.NexusViewsService.published(ctx, k) : null,
-      h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting', k.help('Copies extension and browser versions, enabled features, and counts of read/missed items. Contains no names, grades, notes, account ids or web addresses, and sends nothing.')),
-        h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Check it, then paste it where you are reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Troubleshooting', k.help('Copies your version, which features are on, and how many things were read or missed. There’s no names, grades, notes, account numbers or links in it, and it doesn’t send anything.')),
+        h('div', { class: 'row' }, k.btn('Copy diagnostic information', async () => { try { await ctx.doc.defaultView.navigator.clipboard.writeText(diagnostics(ctx)); diag.textContent = 'Copied. Look it over and then paste it wherever you’re reporting the problem.'; } catch (_) { diag.textContent = diagnostics(ctx); } })), diag),
       h('div', { class: 'card stack' }, h('h2', {}, 'Nexus for School ' + (m.version_name || m.version || '')), h('p', { class: 'small muted' }, U.STORE ? 'Build ' + BUILD : BUILD ? 'Private beta, build ' + BUILD : 'Private beta, run from source'),
         h('p', { class: 'small muted' }, 'An independent project. Not affiliated with, endorsed by or sponsored by Schoology or PowerSchool, whose names are their owners’ trademarks.'),
         h('h3', {}, 'Known limits'), h('ul', { class: 'bullets small muted' },
-          h('li', {}, 'It only knows what Schoology has shown it; unseen courses and scores are not searched or counted.'),
-          h('li', {}, 'Grade calculations are estimates. Schoology’s own grade is the official one, and schools differ in how they calculate it.'),
-          h('li', {}, 'Nexus reads your account number from Schoology’s page. If it cannot, it shows and saves nothing personal until it can.'),
-          h('li', {}, 'It has not been verified against every school’s Schoology setup; pages Schoology changes may need an update.'),
-          h('li', {}, 'Your teachers’ and school’s settings (such as hidden grades) are respected.')), root.NexusViewsService ? root.NexusViewsService.address(ctx, k) : null),
+          h('li', {}, 'It only knows what it’s seen on Schoology, so if it hasn’t read a course or score yet it won’t be in search or your grades.'),
+          h('li', {}, 'The grade calculations are estimates. The grade on Schoology is the real one, and schools calculate it differently.'),
+          h('li', {}, 'Nexus gets your account number from the Schoology page. If it can’t find it, it won’t show or save anything personal until it can.'),
+          h('li', {}, 'I haven’t tested it with every school’s Schoology. If Schoology changes a page, Nexus might need an update.'),
+          h('li', {}, 'If your teacher or school hides something (like a grade), it’s hidden in Nexus too.')), root.NexusViewsService ? root.NexusViewsService.address(ctx, k) : null),
       h('div', { class: 'card stack' }, h('h2', {}, 'What’s new'),
         recentChanges.map(entry),
         olderChanges.length ? h('details', { class: 'fillbox' }, h('summary', {}, `Earlier versions (${olderChanges.length})`), h('div', { class: 'stack' }, olderChanges.map(entry))) : null));
@@ -660,7 +660,7 @@
     const { h, chip } = k; const nav = ctx.settings.nav;
     return h('div', {}, h('div', { class: 'small muted' }, 'Nexus navigation bar'),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Nexus navigation bar' }, NAV_LAYOUTS.map(([id, t]) => chip(t, nav.layout === id, () => ctx.act.settings({ nav: { ...nav, layout: id } })))),
-      nav.layout === 'hidden' ? h('p', { class: 'small muted' }, 'A Menu button stays in the corner and opens everything.') : null);
+      nav.layout === 'hidden' ? h('p', { class: 'small muted' }, 'There’s a Menu button in the corner that opens everything.') : null);
   }
   const MOTION = [['system', 'Always'], ['hover', 'On hover'], ['never', 'Still']];
   const FIRST_LOOKS = ['popup', 'red-fuji', 'nocturne', 'marbled', 'system', 'after-hours', 'hanami', 'sky-islands', 'hearth', 'northern-lake', 'paper', 'mixtape', 'terminal'];
@@ -669,11 +669,11 @@
   const STEPS = 4;
   /** What Nexus reads, why, and where it goes. Shown before anything is read; changing what it says raises NexusUtil.TERMS. */
   const terms = ({ h, ico }) => h('ul', { class: 'list', 'data-nx-terms': String(U.TERMS) }, [
-    ['Your courses, assignments, due dates, files and grade report', 'Read from the Schoology pages you can open yourself, with your own sign-in. Nexus never sees your password.'],
-    ['Your Schoology account number', 'So that two people who use this browser are kept apart.'],
+    ['Your courses, assignments, due dates, files and grade report', 'It reads these from the Schoology pages you can already open, using your sign-in. It never sees your password.'],
+    ['Your Schoology account number', 'So if two people use this browser, their stuff doesn’t get mixed up.'],
     ['What you add', 'Notes, bookmarks, finished work, calculators, events and looks.'],
-    ['Used only to show, search and calculate for you', 'It stays in this browser. No ads, no analytics; nobody else gets it.'],
-    U.STORE ? ['It leaves this browser only if you say so', 'In a backup or another file you save yourself, or in feedback you write and send. A course picture you link to from the web is loaded from its website.'] : ['It leaves this browser only if you say so', 'When you connect the Nexus Desk app on your Mac, and the devices you pair with it, or in feedback you write and send. Off until you turn it on.'],
+    ['Used only to show, search and calculate for you', 'It stays in this browser. There’s no ads or analytics and nobody else gets it.'],
+    U.STORE ? ['It leaves this browser only if you say so', 'Like if you save a backup or another file, or write feedback and send it. If you use a course picture from a link, it loads from that website.'] : ['It leaves this browser only if you say so', 'When you connect the Nexus Desk app on your Mac, and the devices you pair with it, or in feedback you write and send. Off until you turn it on.'],
   ].map(([what, how]) => h('li', {}, ico('check', 16), h('span', {}, h('b', {}, what), h('div', { class: 'small muted' }, how)))));
   const agree = (ctx, more) => ctx.act.settings({ agreement: { v: U.TERMS, at: Date.now() }, ...more });
   /** In place of every screen that would show what was read, while the student has not agreed. */
@@ -681,7 +681,7 @@
     const { h, btn } = k;
     return h('div', { class: 'card stack', role: 'region', 'aria-label': 'What Nexus reads' }, h('h1', {}, 'Nexus is not reading your Schoology yet'), terms(k),
       h('div', { class: 'row' }, btn('Agree and start', () => agree(ctx, { onboarded: true }), { kind: 'primary' })),
-      h('p', { class: 'small muted' }, 'Themes work without it. You can stop at any time in Settings › Data and privacy.'));
+      h('p', { class: 'small muted' }, 'Themes work without this. You can stop it whenever you want in Settings › Data and privacy.'));
   }
 
   /**
@@ -691,8 +691,8 @@
    */
   /** Two extensions restyling one page spoil each other. Nexus says so; only the student can switch the other one off. */
   const clashNote = (ctx, { h }) => h('p', { class: 'notice' + (ctx.clash ? '' : ' info') + ' small', 'data-nx-clash': ctx.clash || '' }, ctx.clash
-    ? h('span', {}, h('b', {}, ctx.clash + ' is on as well. '), 'Both change the same pages, so things may overlap or look broken. Turn it off in Chrome’s menu, Extensions, Manage extensions, then reload Schoology.')
-    : 'Using Schoology Plus or another extension that changes how Schoology looks? Turn it off first (Chrome’s menu, Extensions, Manage extensions). Two at once can overlap or look broken.');
+    ? h('span', {}, h('b', {}, ctx.clash + ' is on as well. '), 'They both change the same pages, so stuff might overlap or look broken. Turn it off in Chrome’s menu, Extensions, Manage extensions, then reload Schoology.')
+    : 'If you have Schoology Plus or another extension that changes how Schoology looks, turn it off first (Chrome’s menu, Extensions, Manage extensions). Having two on will probably look broken.');
 
   function onboarding(ctx) {
     const k = make(ctx.doc); const { h, btn } = k;
@@ -702,17 +702,17 @@
     const theme = T.resolve(ctx.settings, ctx.prefersDark), art = Object.values(root.NexusWorlds.wear(theme, ['a']))[0];
     const row = (title, words, on, change) => h('label', { class: 'wopt' }, h('span', {}, h('b', {}, title), h('span', { class: 'small muted' }, words)), h('input', { type: 'checkbox', class: 'switch', checked: on, on: { change: (e) => change(e.target.checked) } }));
     const pages = [
-      ['School, but it feels like yours.', () => [h('h1', {}, 'Welcome to Nexus'), h('p', {}, 'Your classes, what’s due and your grades, all in one calm place on top of Schoology. To do that, Nexus reads:'), terms(k),
-        ctx.clash ? clashNote(ctx, k) : null, yes ? null : h('p', { class: 'small muted' }, 'It also starts a private history of your grades, so you can see them move. You can switch that off in a moment.')]],
-      ['Pick somewhere you’d like to be.', () => [h('h1', {}, 'Choose a theme'), h('p', { class: 'muted' }, 'Pictures, colors and fonts come with it. Every part can be changed later.'), h('div', { class: 'whomes' }, h('b', {}, 'Home shows'), h('div', { class: 'seg', role: 'group', 'aria-label': 'What Home shows' }, Object.keys(HOME_WORDS).map((id) => k.chip(HOME_WORDS[id][0], S.homeNow(ctx.settings) === id, () => ctx.act.settings({ dashboard: S.homePatch(ctx.settings, id) })))), h('span', { class: 'small muted' }, (HOME_WORDS[S.homeNow(ctx.settings)] || ['', ''])[1])),
+      ['Makes Schoology way nicer to use.', () => [h('h1', {}, 'Welcome to Nexus'), h('p', {}, 'You get your classes, what’s due and your grades all on one page. To do that, Nexus has to read:'), terms(k),
+        ctx.clash ? clashNote(ctx, k) : null, yes ? null : h('p', { class: 'small muted' }, 'It also saves your grades when they change so you can see a graph of them. You can turn that off in a sec.')]],
+      ['Pick a theme', () => [h('h1', {}, 'Choose a theme'), h('p', { class: 'muted' }, 'It comes with pictures, colors and fonts. You can change all of it later.'), h('div', { class: 'whomes' }, h('b', {}, 'Home shows'), h('div', { class: 'seg', role: 'group', 'aria-label': 'What Home shows' }, Object.keys(HOME_WORDS).map((id) => k.chip(HOME_WORDS[id][0], S.homeNow(ctx.settings) === id, () => ctx.act.settings({ dashboard: S.homePatch(ctx.settings, id) })))), h('span', { class: 'small muted' }, (HOME_WORDS[S.homeNow(ctx.settings)] || ['', ''])[1])),
         h('div', { class: 'wworlds' }, FIRST_LOOKS.map((id) => T.builtin(id) || { id: 'system', name: 'Match my system', system: true }).map((t) => root.NexusViewsLibrary.themeTile(ctx, k, t, { plain: true, selected: ctx.settings.themeId, choose: (id) => ctx.act.settings({ themeId: id }) })))]],
-      ['Your grades stay your business.', () => [h('h1', {}, 'You decide what it keeps'),
-        row('Show my grades', 'On your course cards and the Grades page.', f.grades, (on) => ctx.act.settings({ features: { grades: on } })),
-        f.grades ? row('Keep a grade history', 'Whenever a grade changes, Nexus writes down the new one and the date. It stays in this browser. Sending it to another device is a separate choice that is off.', f.gradeHistory, (on) => ctx.act.settings({ features: { gradeHistory: on } })) : null,
-        h('div', { class: 'wopt', style: { cursor: 'default' } }, h('span', {}, h('b', {}, 'How much of Schoology should change?'), h('span', { class: 'small muted' }, MODE_INFO[ctx.settings.mode][1]))),
+      ['Your grades', () => [h('h1', {}, 'You decide what it keeps'),
+        row('Show my grades', 'On the course cards and the Grades page.', f.grades, (on) => ctx.act.settings({ features: { grades: on } })),
+        f.grades ? row('Keep a grade history', 'When a grade changes, Nexus saves the new one and the date. It stays in this browser. Sending it to another device is a different setting, and that’s off.', f.gradeHistory, (on) => ctx.act.settings({ features: { gradeHistory: on } })) : null,
+        h('div', { class: 'wopt', style: { cursor: 'default' } }, h('span', {}, h('b', {}, 'How much of Schoology do you want to change?'), h('span', { class: 'small muted' }, MODE_INFO[ctx.settings.mode][1]))),
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Look on Schoology' }, S.MODES.map((m) => k.chip(MODE_INFO[m][0], ctx.settings.mode === m, () => ctx.act.settings({ mode: m }))))]],
-      ['That’s it. Go have a look.', () => [h('h1', {}, 'You’re ready'),
-        ctx.origin || ctx.env !== 'app' ? h('p', {}, 'Your courses fill in as Nexus reads them, usually within a minute.') : h('div', { class: 'stack' }, h('p', {}, 'Next, open Schoology and sign in the way you always do. Nexus takes it from there.'), h('div', {}, k.link('Find my school on Schoology', 'https://app.schoology.com/login', { same: false }))),
+      ['That’s it, you’re done', () => [h('h1', {}, 'You’re ready'),
+        ctx.origin || ctx.env !== 'app' ? h('p', {}, 'Your courses will show up as Nexus reads them, it usually takes less than a minute.') : h('div', { class: 'stack' }, h('p', {}, 'Now open Schoology and sign in like you normally do. Nexus does the rest.'), h('div', {}, k.link('Find my school on Schoology', 'https://app.schoology.com/login', { same: false }))),
         h('ul', { class: 'list' }, [['calendar', 'Add your class times', 'and Home shows what’s on now and what’s next. Settings, School schedule.'], ['brush', 'Customize', 'is at the top of Home. Try anything on, press a part of the page to change it, and keep it only if you press Done. The ⋯ beside a part moves or hides it.'], ['page', 'Original', 'brings back plain Schoology at any time.'], ...(U.STORE ? [] : [['desk', 'Nexus Desk', 'shows the same things on your computer and phone. Optional; Settings, Nexus Desk.']])]
           .map(([icon, name, words]) => h('li', {}, k.ico(icon, 16), h('span', {}, h('b', {}, name + ' '), words)))),
         ctx.act.go ? h('div', {}, btn('Add my class times now', async () => { await finish(); ctx.act.go('settings', { tab: 'schedule' }); })) : null]],

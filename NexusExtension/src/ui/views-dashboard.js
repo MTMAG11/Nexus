@@ -33,10 +33,10 @@
         if (st.index) parts.push(h('span', { class: 'small muted' }, st.index));
         if (st.indexStatus === 'running' || st.indexStatus === 'pending') parts.push(btn('Pause', () => ctx.act.index('pause'), { kind: 'quiet' }));
         else if (st.indexStatus === 'paused') parts.push(btn('Resume', () => ctx.act.index('resume'), { kind: 'quiet' }));
-        else if (st.indexStatus === 'done' && ctx.index && ctx.index.evicted) parts.push(btn('Read older materials again', () => ctx.act.index('restart'), { kind: 'quiet', title: 'Some older items were removed to save space. This reads the older folders once more.' }));
+        else if (st.indexStatus === 'done' && ctx.index && ctx.index.evicted) parts.push(btn('Read older materials again', () => ctx.act.index('restart'), { kind: 'quiet', title: 'Some older stuff was removed to save space. This reads those folders again.' }));
         else if (!st.indexStatus && ctx.courseViews.length) parts.push(btn('Search older materials', () => ctx.act.index('resume'), { kind: 'quiet', title: 'Reads older folders in the background, a little at a time' }));
         }
-        if (!opts.quiet && ctx.env === 'app') parts.push(h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', async () => { if (await ctx.act.confirm('A full scan reads every course and folder, so it can take a long time. You can keep using Nexus meanwhile and cancel at any time. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
+        if (!opts.quiet && ctx.env === 'app') parts.push(h('details', { class: 'small' }, h('summary', {}, 'More'), btn('Full scan of all courses', async () => { if (await ctx.act.confirm('A full scan reads every course and folder, so it can take a while. You can keep using Nexus and cancel it if you want. Continue?')) ctx.act.refresh('full'); }, { disabled: !ctx.origin })));
       }
     }
     const missed = !busy && !opts.compact ? root.NexusKit.problems(ctx.lastSync) : [];
@@ -109,7 +109,7 @@
     const done = mine.filter((r) => r.completedLocal).sort(A.SORTS.due).slice(0, 8);
     const set = (r, v) => root.NexusViewsToday.finish(ctx, [r], v);
     const line = (r, isDone) => h('li', { class: isDone ? 'done' : '' },
-      h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done: ') + r.title, title: 'Your own mark. This does not submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }), r.priority ? h('span', { class: 'starred', title: 'Prioritized' }, k.ico('star', 13)) : null,
+      h('input', { type: 'checkbox', checked: isDone, 'aria-label': (isDone ? 'Mark not done: ' : 'Mark done: ') + r.title, title: 'This is just for you, it doesn’t submit anything to Schoology.', on: { change: (e) => set(r, e.target.checked) } }), r.priority ? h('span', { class: 'starred', title: 'Prioritized' }, k.ico('star', 13)) : null,
       h('span', { class: 't' }, r.url ? h('a', { href: r.url, title: r.title }, r.title) : r.title), h('span', { class: 'when' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
     return h('div', { class: 'stack', style: { gap: '4px' } },
       open.length ? h('ul', { class: 'ctasks', 'aria-label': 'Next up in ' + c.name }, open.map((r) => line(r, false))) : h('p', { class: 'next' }, h('span', { class: 'muted' }, 'Nothing due soon')),
@@ -121,7 +121,7 @@
     if (how === 'tasks') return cardTasks(ctx, k, c);
     if (how === 'none') return null;
     const r = nd.next; if (!r) return k.h('p', { class: 'next small clear' }, k.ico('check', 14), 'All clear');
-    return k.h('p', { class: 'next small', style: { '--c': c.color } }, k.h('input', { type: 'checkbox', class: 'tick', checked: false, 'aria-label': `Mark "${r.title}" done`, title: 'Mark done, only in Nexus. This does not submit it.', on: { change: (e) => root.NexusViewsToday.finish(ctx, [r], e.target.checked, e.target) } }), r.url ? k.h('a', { href: r.url, title: r.title }, r.title) : k.h('span', { class: 't' }, r.title), k.h('span', { class: 'muted' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
+    return k.h('p', { class: 'next small', style: { '--c': c.color } }, k.h('input', { type: 'checkbox', class: 'tick', checked: false, 'aria-label': `Mark "${r.title}" done`, title: 'Mark done in Nexus. This doesn’t submit it.', on: { change: (e) => root.NexusViewsToday.finish(ctx, [r], e.target.checked, e.target) } }), r.url ? k.h('a', { href: r.url, title: r.title }, r.title) : k.h('span', { class: 't' }, r.title), k.h('span', { class: 'muted' }, root.NexusViewsToday.whenText(ctx, r).replace(/^\w+, (?=\w{3} \d)/, '')));
   }
   const editCover = (ctx, c, file) => root.NexusViewsCover.open(ctx, c, file);
 
@@ -227,7 +227,7 @@
     if (!ctx.settings.dashboard.gpaCard || !ctx.settings.features.grades || ctx.restricted || !list.length) return null;
     const { cfg, calc } = root.NexusViewsGrades.gpaSummary(ctx, list), say = (n) => (ctx.settings.grades.hidden ? '•••' : n === null ? '—' : n.toFixed(2)), main = say(cfg.weighted ? calc.weighted : calc.unweighted);
     const small = ctx.settings.dashboard.form === 'list', step = 35 / list.length, rings = list.map((c, i) => `${c.color} ${(9 + i * step).toFixed(1)}% ${(9 + (i + 0.72) * step).toFixed(1)}%, transparent ${(9 + (i + 0.72) * step).toFixed(1)}% ${(9 + (i + 1) * step).toFixed(1)}%`).join(',');
-    return h('article', { class: 'ccard gpacard', 'aria-label': 'GPA ' + main, title: `Calculated by Nexus from ${calc.counted} of ${calc.eligible} courses. Not an official GPA.` },
+    return h('article', { class: 'ccard gpacard', 'aria-label': 'GPA ' + main, title: `Calculated by Nexus from ${calc.counted} of ${calc.eligible} courses. It’s not an official GPA.` },
       h('a', { class: 'cover', href: hrefFor(ctx, 'grades', { tab: 'gpa' }), 'aria-label': 'GPA ' + main + '. Open the GPA calculator', style: { '--nx-cover-h': ctx.settings.dashboard.coverHeight + 'px', '--gpa': `radial-gradient(circle at 100% 100%, transparent 9%, ${rings}, transparent 45%)` } }, small ? null : [h('span', { class: 'gpaname' }, 'GPA'), h('b', { class: 'gpanum' }, main), h('span', { class: 'gpafoot' }, cfg.weighted ? h('span', {}, `${say(calc.unweighted)} unweighted`) : null, h('span', {}, calc.counted ? `${calc.counted} of ${calc.eligible} classes` : 'No grades yet'))]),
       small ? h('div', { class: 'cbody' }, h('div', { class: 'ctitle' }, h('h3', {}, 'GPA'), h('span', { class: 'gradepill' }, main))) : null);
   }
@@ -238,7 +238,7 @@
     const own = manage ? null : gpaCard(ctx, k), cell = (x) => k.h('div', { role: 'listitem', style: { display: 'contents' } }, x), cards = visible.map((c) => cell(courseCard(ctx, k, c, ids, manage)));
     if (own) cards[ctx.settings.dashboard.gpaCard === 'first' ? 'unshift' : 'push'](cell(own));
     return visible.length ? k.h('div', { class: 'cgrid', role: 'list' }, cards)
-      : ctx.restricted ? null : k.empty(ctx.courses.length ? 'All courses are hidden. Restore them below.' : 'Your courses appear here after the first refresh. Open your Schoology home page, then press refresh.');
+      : ctx.restricted ? null : k.empty(ctx.courses.length ? 'All your courses are hidden. You can bring them back below.' : 'Your courses show up here after the first refresh. Open your Schoology home page and press refresh.');
   }
 
   const dashboard = (ctx) => root.NexusViewsToday.today(ctx);

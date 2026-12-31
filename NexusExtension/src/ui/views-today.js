@@ -136,7 +136,7 @@
     const said = whenText(ctx, r);
     const when = group && (said === group || said.startsWith(group + ', ')) ? said.slice(group.length + 2) : said;
     return h('li', { class: 'wrow', 'data-id': r.id, style: { '--c': r.courseColor } },
-      h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: r.completedLocal ? 'You marked this done. Press to put it back.' : 'Mark done, only in Nexus. This does not submit it.', on: { change: (e) => finish(ctx, [r], e.target.checked, e.target.closest('.wrow')) } }),
+      h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal, 'aria-label': `Mark "${r.title}" done`, title: r.completedLocal ? 'You marked this done. Press it to put it back.' : 'Mark done in Nexus. This doesn’t submit it.', on: { change: (e) => finish(ctx, [r], e.target.checked, e.target.closest('.wrow')) } }),
       h('div', { class: 'what' },
         h('span', { class: 't' }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
         h('span', { class: 'meta' }, bare ? null : h('span', { class: 'cname', title: r.courseName }, r.courseName), when ? h('span', {}, when) : null,
@@ -173,7 +173,7 @@
       h('div', { class: 'what' }, h('span', { class: 'cname', title: r.courseName }, r.courseName), h('span', { class: 't', title: r.title }, r.url ? h('a', { href: new URL(r.url, ctx.origin || 'https://x.invalid').href }, r.title) : r.title),
         h('span', { class: 'meta' }, h('span', {}, d ? h('b', {}, 'Due ') : null, when), by ? k.badge('Schoology: handed in', 'ok') : r.official === 'missing' ? k.badge('Missing', 'bad') : flag && r.pastDue ? k.badge('Overdue', 'bad') : null,
           r.discrepancy ? h('span', { class: 'badge warn', title: A.why(r) }, 'Check date') : null, ctx.data.notes[r.key] ? k.badge('Has note') : null)),
-      h('div', { class: 'cardend' }, h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal || by, disabled: by, 'aria-label': `Mark "${r.title}" done`, title: by ? 'Schoology shows this as handed in.' : r.completedLocal ? 'You marked this done. Press to put it back.' : r.task ? 'Mark done.' : 'Mark done, only in Nexus. This does not submit it.', on: { change: (e) => finish(ctx, [r], e.target.checked, e.target.closest('.wrow')) } }),
+      h('div', { class: 'cardend' }, h('input', { type: 'checkbox', class: 'tick', checked: r.completedLocal || by, disabled: by, 'aria-label': `Mark "${r.title}" done`, title: by ? 'Schoology shows this as handed in.' : r.completedLocal ? 'You marked this done. Press it to put it back.' : r.task ? 'Mark done.' : 'Mark done in Nexus. This doesn’t submit it.', on: { change: (e) => finish(ctx, [r], e.target.checked, e.target.closest('.wrow')) } }),
         r.task ? btn(ico('edit', 14), () => { ctx.ui.taskForm = r.id; ctx.act.rerender(); }, { kind: 'quiet icon', aria: `Edit "${r.title}"` }) : r.priority || r.starred || !(r.completedLocal || A.isFinished(r)) ? k.star(r, ctx.act.op) : null));
   }
 
@@ -261,7 +261,7 @@
           h('span', { class: 'wd' }, dateOf(date, { weekday: 'short' })), h('b', {}, String(d)),
           h('span', { class: 'pips', 'aria-hidden': 'true' }, list.slice(0, 4).map((r) => h('i', { style: { '--c': r.courseColor } })), list.length > 4 ? h('em', {}, '+' + (list.length - 4)) : null));
       })),
-      !inWeek.length ? h('p', { class: 'weeknote' }, after ? `${days.length === 7 ? 'A clear week.' : 'Two clear weeks.'} Next: ${after.title}, ${dateOf(after.due.date, { weekday: 'short', month: 'short', day: 'numeric' })}.` : ctx.rows.length ? (days.length === 7 ? 'A clear week.' : 'Two clear weeks.') : 'Deadlines appear here after the first refresh.') : null);
+      !inWeek.length ? h('p', { class: 'weeknote' }, after ? `${days.length === 7 ? 'A clear week.' : 'Two clear weeks.'} Next: ${after.title}, ${dateOf(after.due.date, { weekday: 'short', month: 'short', day: 'numeric' })}.` : ctx.rows.length ? (days.length === 7 ? 'A clear week.' : 'Two clear weeks.') : 'What’s due shows up here after the first refresh.') : null);
   }
 
   function gradePanel(ctx, k) {
@@ -275,7 +275,7 @@
       h('div', { class: 'sechead' }, h('h2', {}, 'Grades'), h('span', { class: 'acts' }, k.eye(ctx), btn('All grades', () => ctx.act.go('grades'), { kind: 'quiet' }), dots(ctx, k, 'grades'))),
       known.length ? h('ul', {}, known.map(({ c, g }) => h('li', { style: { '--c': c.color } }, h('button', { type: 'button', on: { click: () => ctx.act.go('grades', { courseId: c.id }) } },
         h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'n' }, c.name), G.spark(ctx, c, 56, 16), h('span', { class: 'v' + (g.derived ? ' derived' : '') + (g.covered ? ' covered' : ''), title: g.title }, g.text)))))
-        : h('p', { class: 'weeknote' }, 'No grades yet. They appear after Nexus has read your grade report.'),
+        : h('p', { class: 'weeknote' }, 'No grades yet. They show up after Nexus reads your grade report.'),
       known.length && unknown ? h('p', { class: 'weeknote' }, `${plural(unknown, 'course')} with no grade yet.`) : null,
       known.some((x) => x.g.assumed) ? h('p', { class: 'weeknote', 'data-nx-scale-hint': '1' }, 'Dotted letters use a standard scale. ', btn('Set your grading scale', () => ctx.act.go('grades', { tab: 'scales' }), { kind: 'quiet' })) : null);
   }
@@ -401,7 +401,7 @@
     const calm = top.length === 1 && top[0].classList.contains('away'), level = (!top.length || calm) && wide.length && narrow.length;
     const bare = !wide.length && !narrow.length && !top.length;
     return h('div', { class: 'today', 'data-nx-side': d.side, 'data-nx-form': d.form, style: { '--sun': sunAt(ctx) } }, root.NexusViewsSettings.answered(ctx, k), root.NexusViewsSettings.whatsNew(ctx, k), level ? null : head, top.length && !level ? h('div', { class: 'toprow' }, top) : null, columns(h, level ? [head, ...top, ...wide] : wide, narrow, d.flip),
-      bare && !ctx.restricted ? h('div', { class: 'bare' }, h('p', { class: 'muted' }, 'Your Home is empty, and that’s fine. Everything is still in the side bar.'), btn('Bring the parts back', () => ctx.act.settings({ dashboard: root.NexusSettings.homePatch(ctx.settings, 'recommended') }), { kind: 'quiet' })) : null);
+      bare && !ctx.restricted ? h('div', { class: 'bare' }, h('p', { class: 'muted' }, 'Your Home is empty. Everything is still in the side bar.'), btn('Bring the parts back', () => ctx.act.settings({ dashboard: root.NexusSettings.homePatch(ctx.settings, 'recommended') }), { kind: 'quiet' })) : null);
   }
 
   /**

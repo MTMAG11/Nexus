@@ -58,7 +58,7 @@ try:
     check('it takes the agreement', press(q, 'Agree and continue')); time.sleep(1); press(q, 'Skip'); time.sleep(1); q = app(store, True); words = text(q)
     check('Settings has the restore, and no Nexus Desk', ['Restore backup' in words, 'Desk' in words], [True, False]); c.shot(q, OUT + '/store-data.png')
     root = c.send('DOM.getDocument', {'depth': -1}, q)['root']['nodeId']; node = c.send('DOM.querySelector', {'nodeId': root, 'selector': 'input[aria-label="Restore from a backup file"]'}, q)['nodeId']; c.send('DOM.setFileInputFiles', {'files': [path], 'nodeId': node}, q)
-    check('the file says what is in it before anything changes', until(lambda: '300 grade history readings' in text(q))); press(q, 'Restore this backup'); check('and it is restored and checked', until(lambda: 'Restored and checked' in text(q))); c.shot(q, OUT + '/store-restored.png')
+    check('the file says what is in it before anything changes', until(lambda: '300 grade history readings' in text(q))); press(q, 'Restore this backup'); check('and it is restored and checked', until(lambda: 'Restored.' in text(q))); c.shot(q, OUT + '/store-restored.png')
     new = every(ssw); a, b = old['nx:data:' + SCOPE], new['nx:data:' + SCOPE]
     check('all 300 grade readings are the same, value for value', b['gradeHistory'] == a['gradeHistory'] and len(b['gradeHistory']) == 300)
     keys = [k for k in a if a[k] not in ({}, [], '', None)]; check('so is everything else the student made (%d kinds)' % len(keys), [k for k in keys if k != 'shared' and not holds(a[k], b.get(k))], [])

@@ -52,7 +52,7 @@ try:
     # "Are you sure?" inside the frame is Nexus's own question: not every browser lets a frame show the browser's
     hit = lambda label, within='': c.ev(s, "(()=>{const b=[...%s.querySelectorAll('%s button')].find((x)=>x.textContent==='%s');if(!b)return false;b.click();return true})()" % (STU, within, label)); size = lambda: c.ev(c.worker(ext), "chrome.storage.local.get('nx:settings').then((r)=>r['nx:settings'].themeId)")
     look(themeId='nexus-dark'); s = open_('/home#nexus/settings?%7B%22tab%22%3A%22general%22%7D', '#nexus-ext-workspace'); until(s, "[...(%s?.querySelectorAll('button')||[])].some((b)=>b.textContent==='Reset all settings')" % STU)
-    hit('Reset all settings'); check('a question is asked in Nexus itself, ready for the keyboard', until(s, "%s?.querySelector('.question [role=alertdialog]')?.textContent.includes('Reset every setting')&&%s.activeElement?.textContent==='OK'" % (STU, STU)))
+    hit('Reset all settings'); check('a question is asked in Nexus itself, ready for the keyboard', until(s, "%s?.querySelector('.question [role=alertdialog]')?.textContent.includes('Reset all your settings')&&%s.activeElement?.textContent==='OK'" % (STU, STU)))
     if OUT: c.shot(s, os.path.join(OUT, 'parts-question.png'))
     hit('Cancel', '.question'); time.sleep(.6); check('a no changes nothing', [size(), until(s, "!%s.querySelector('.question')" % STU)], ['nexus-dark', True])
     hit('Reset all settings'); until(s, "!!%s?.querySelector('.question')" % STU); hit('OK', '.question'); check('a yes does it', any(size() != 'nexus-dark' or time.sleep(.2) for _ in range(20)))

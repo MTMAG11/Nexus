@@ -48,7 +48,7 @@ async function withRoom(write) {
   catch (error) {
     if (!isQuota(error)) throw error;
     if (await makeRoom()) return write();
-    throw new Error('Chrome’s storage for this extension is full, so this was not saved. Remove a course picture or old history and try again.');
+    throw new Error('That didn’t save because the storage for this extension is full. Remove a course picture and try again.');
   }
 }
 const sizeOf = (value) => JSON.stringify(value).length;
@@ -651,9 +651,9 @@ async function startSync({ mode = 'full', ids, only }) {
   // What was here before, so results saved along the way still count as new or changed at the end.
   const before = Object.fromEntries(Object.entries(stored.items).map(([id, item]) => [id, NexusShared.fingerprint(item)]));
   const scope = await currentScope();
-  if (!scope) return { ok: false, error: 'Open Schoology while signed in, so Nexus knows which account to read.' };
+  if (!scope) return { ok: false, error: 'Sign in to Schoology first so Nexus knows which account to read.' };
   // Asked a moment ago, before this waited its turn. Without the school's word nothing is read for an account.
-  if ((await said(hostOf(stored.origin), 60000)) !== scope.split('|')[1]) return { ok: false, unproven: true, error: 'Schoology did not say who is signed in, so nothing was read. Open Schoology and try again.' };
+  if ((await said(hostOf(stored.origin), 60000)) !== scope.split('|')[1]) return { ok: false, unproven: true, error: 'Nexus couldn’t tell who’s signed in, so it didn’t read anything. Open Schoology and try again.' };
   const idx = mode === 'index' ? stored['nx:index'] : null;
   const run = crypto.randomUUID();      // everything the hidden page sends says which run it is from
   await chrome.storage.local.set({ sync: { running: true, run, mode, startedAt: now, heartbeat: now, progress: { phase: 'courses' }, before, scope, gen: await generation() } });
@@ -667,7 +667,7 @@ async function startSync({ mode = 'full', ids, only }) {
       folders: Object.fromEntries(stored.courses.map((c) => [c.id, c.folders || []])),
       frontier: idx && idx.scope === scope && idx.queue.length ? { queue: idx.queue, seen: idx.seen } : (idx && idx.scope === scope ? { queue: [], seen: idx.seen || [] } : undefined),
     } });
-    if (!taken?.ok) throw new Error('The sync could not start. Try again.');
+    if (!taken?.ok) throw new Error('The sync didn’t start. Try again.');
   } catch (error) {
     await chrome.storage.local.set({ sync: { running: false } });
     return { ok: false, error: String(error?.message || error) };
@@ -791,7 +791,7 @@ async function onAlarm() {
 
 /** Whether the student agreed to Nexus reading Schoology. Asked at every place where reading begins or something read comes in. */
 const mayRead = async () => NexusUtil.agreed((await chrome.storage.local.get('nx:settings'))['nx:settings']);
-const NOT_AGREED = { ok: false, why: 'agreement', error: 'Nexus reads nothing until you agree to it. Open Nexus to see what it would read.' };
+const NOT_AGREED = { ok: false, why: 'agreement', error: 'Nexus doesn’t read anything until you agree. Open Nexus to see what it would read.' };
 
 /**
  * Files of the extension that not every page loads: the workspace's screens, the grade report's panel. The manifest says which they are and where they belong;
@@ -1003,7 +1003,7 @@ const handlers = {
     if (op === 'saveEvent') {
       const raw = { ...a.event, id: (a.event && a.event.id) || E.uuid() };
       const clean = E.sanitize(raw);
-      if (!clean) return { ok: false, error: 'That event has a date that does not exist.' };
+      if (!clean) return { ok: false, error: 'That event has a date that doesn’t exist.' };
       return act((c) => { const old = c.events[clean.id]; c.events[clean.id] = { ...clean, createdAt: old ? old.createdAt : now, deletedAt: old ? old.deletedAt : null }; return { id: clean.id }; });
     }
     // a.scope: 'this', 'following' or 'all' of a repeating event; a.occurrence: the repeat it was chosen on
@@ -1019,7 +1019,7 @@ const handlers = {
       for (const e of a.events || []) { const clean = E.sanitize(e); if (clean) c.events[clean.id] = { ...clean, createdAt: e.createdAt || now }; }
       for (const t of a.timetables || []) { const clean = NexusCalStore.sanitize({ timetables: { [t.id]: t } }).timetables[String(t.id).toLowerCase()]; if (clean) c.timetables[clean.id] = clean; }
     });
-    if (op === 'readTimetable') { const c = await cal.read(), t = c.timetables[String(a.id).toLowerCase()]; return t ? { ok: true, timetable: t, links: c.prefs.links } : { ok: false, error: 'That schedule is not here any more.' }; }
+    if (op === 'readTimetable') { const c = await cal.read(), t = c.timetables[String(a.id).toLowerCase()]; return t ? { ok: true, timetable: t, links: c.prefs.links } : { ok: false, error: 'That schedule isn’t here anymore.' }; }
     if (op === 'saveTimetable') {
       const clean = NexusCalStore.sanitize({ timetables: { x: { ...a.timetable, id: (a.timetable && a.timetable.id) || T.uuid() } } }).timetables;
       const t = Object.values(clean)[0];
@@ -1243,8 +1243,8 @@ const handlers = {
   },
   async nxBackground({ dataUrl }) {
     await ready;
-    if (dataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return { ok: false, error: 'That is not a usable image.' };
-    if (dataUrl && dataUrl.length > 1_500_000) return { ok: false, error: 'That image is too large. Use one under about 1 MB.' };
+    if (dataUrl && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return { ok: false, error: 'That image doesn’t work.' };
+    if (dataUrl && dataUrl.length > 1_500_000) return { ok: false, error: 'That image is too big. Use one under about 1 MB.' };
     await nx.setBackground(dataUrl || null);
     return { ok: true };
   },

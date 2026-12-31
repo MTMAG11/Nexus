@@ -73,7 +73,7 @@
     CATALOG.push({ id: `${design}-${way}`, design, colorway: way, title: `${title}, ${w.name}`, category, tags: `${tags} ${w.name.toLowerCase()} ${moves ? 'animated' : 'still'}`, animated: moves });
   const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
   const CATEGORIES = [...new Set(DESIGNS.map((d) => d[2]))].sort();
-  const SOURCE = 'Original artwork made for Nexus Extension and drawn by the extension itself. No third-party material.';
+  const SOURCE = 'Made for Nexus.';
 
   // Original pixel-art loops, real GIF files packaged with the extension (drawn by scripts/pixel-art.py): [name, title, category].
   const PIXEL = [
