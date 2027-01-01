@@ -12,7 +12,14 @@ static class GoogleHere
 {
     /// <summary>The program's numbers at Google, put into the build and never into the repository. For a program on a computer Google does not count this "secret" as one.</summary>
     static string Built(string name) => typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == name)?.Value ?? "";
-    public static Task Offer() => Engine.Ask("drive.offer", ("client", Built("GoogleClient")), ("secret", Built("GoogleSecret")));
+    public static Task Offer() { var (client, secret) = Built("GoogleClient") is { Length: > 0 } c ? (c, Built("GoogleSecret")) : Brought(); return Engine.Ask("drive.offer", ("client", client), ("secret", secret)); }
+    /// <summary>A test copy has no numbers in its build, because anybody can load those from GitHub. It takes the file Google gives the owner (client_secret….json) from Nexus's own folder on this computer.</summary>
+    static (string Client, string Secret) Brought()
+    {
+        try { foreach (var f in Directory.Exists(Engine.Root) ? Directory.GetFiles(Engine.Root, "client_secret*.json") : []) if (new FileInfo(f).Length < 10_000 && J.Parse(File.ReadAllBytes(f)).Obj("installed") is { } g && g.Text("client_id").EndsWith(".apps.googleusercontent.com")) return (g.Text("client_id"), g.Text("client_secret")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { }
+        return ("", "");
+    }
     static CancellationTokenSource? waiting;
     public static void Stop() { waiting?.Cancel(); waiting = null; }
     /// <summary>Google's own page in the student's own browser. The answer comes back to this computer alone, to a door that is open only meanwhile.</summary>
