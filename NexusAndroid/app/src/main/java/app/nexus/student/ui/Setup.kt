@@ -38,6 +38,7 @@ import java.io.File
             Text("Nexus", color = Color.White, style = MaterialTheme.typography.displayMedium); Text("Your school day, your way.", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
             Button({ n.open(Place.SignIn(false)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White, Color(0xff20222a))) { Text("Connect Schoology") }
             FilledTonalButton({ code = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("I have Nexus on another device") }
+            if (n.answer("drive")?.flag("could") == true) FilledTonalButton({ n.act("account.local") { n.open(Place.Drive) } }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("Get it from Google Drive") }
             TextButton({ n.act("account.local") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Start without Schoology", color = Color.White) }
             TextButton({ n.act("account.sample") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Look around with a sample student", color = Color.White) }
         }

@@ -171,11 +171,11 @@ static partial class Pages
 
     // MARK: The first screen
 
-    public static Task<Control> Welcome()
+    public static async Task<Control> Welcome()
     {
         var w = Brushes.White; var g = new Grid { Margin = new Thickness(0, -48, 0, 0) }; g.Children.Add(new Art(J.Parse("""{"kind":"art","file":"hanami","color":"#20222a"}"""), moves: false, wide: true)); g.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#e6101218"), 0), new GradientStop(Color.Parse("#00101218"), .75) } } });
         var light = Look.Brush("#ffffff"); var dark = Look.Brush("#20222a"); Tap B(string t, Action go, IBrush back, IBrush ink) { var b = Button(t, go, ink: ink); b.MinHeight = 44; b.HorizontalAlignment = HorizontalAlignment.Stretch; return b.With(back, Look.Fade(back, .85)); }
-        var s = Down(12, Text("Nexus", 46, w, FontWeight.Bold), Text("Your school day, your way.", 18, w).At(0, 0, 0, 18), B("Connect Schoology", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Browser); }, L.Accent, L.OnAccent), B("I have Nexus on another device", () => _ = Editors.Code(), light, dark), B("Look around with a sample student", () => _ = Shell.Act("account.sample"), Look.Fade(w, .14), w)); s.Width = 340; s.HorizontalAlignment = HorizontalAlignment.Left; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(64, 0); g.Children.Add(s); return Task.FromResult<Control>(g);
+        var could = (await Shell.Ask("drive")).Flag("could"); var s = Down(12, Text("Nexus", 46, w, FontWeight.Bold), Text("Your school day, your way.", 18, w).At(0, 0, 0, 18), B("Connect Schoology", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Browser); }, L.Accent, L.OnAccent), B("I have Nexus on another device", () => _ = Editors.Code(), light, dark), could ? B("Get it from Google Drive", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Drive); }, light, dark) : null, B("Look around with a sample student", () => _ = Shell.Act("account.sample"), Look.Fade(w, .14), w)); s.Width = 340; s.HorizontalAlignment = HorizontalAlignment.Left; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(64, 0); g.Children.Add(s); return g;
     }
 }
 

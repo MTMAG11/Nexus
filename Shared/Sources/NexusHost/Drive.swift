@@ -24,7 +24,7 @@ extension Engine {
     private func need() throws -> DriveDevices { guard book.current?.kind != .sample, let d = drive else { throw StoreError("The sample student has no other devices.") }; return d }
 
     private func view(_ full: Bool) async throws -> Answer {
-        guard offered != nil, book.current != nil, let d = drive else { return ["offered": false] }
+        guard offered != nil, book.current != nil, let d = drive else { return ["offered": false, "could": offered != nil] }      // could: the first screen, where there is no account yet
         var members: [DeviceRing.Member] = [], schools: [DeviceRing.Kept] = [], why: String?
         if full, d.isIn { do { members = try await d.members(); schools = try await d.schools() } catch { why = Self.say(error) } }
         return answer(["offered": true, "signed": d.isSignedIn, "in": d.isIn, "on": usesDrive, "email": d.email, "trouble": d.trouble.map { "\($0)" }, "words": d.words ?? why, "code": full ? d.unseenCode : nil, "moveTo": d.canMoveTo, "callers": d.callers.map { ["id": $0.id, "name": $0.name] }, "joined": d.joined.map(\.name),

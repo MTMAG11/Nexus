@@ -34,7 +34,7 @@ Without an account, through the student's own Google Drive, or through Nexus Clo
 1. **A tester on both,** for a school week: a real school's sign-in on Android, a physical Windows computer, reminders, sleep, a second screen.
 2. What the tester finds. Then 0.9.0, when `versioning.md`'s condition is met.
 3. Overlap warnings and classes linked to courses, as the extension has them; bookmarks; dragging in Android's calendar.
-4. Before the public: a certificate for Windows, a Play account, and the same open questions about terms and the name as the others.
+4. **Before the public, Windows has to be signed:** Smart App Control blocks it otherwise, with no way past (seen on a real laptop, 2027-01-02). The Microsoft Store signs it for us; prices and rules still to be checked. Also a Play account, and the same open questions about terms and the name as the others.
 
 ## Online services (Cloudflare; built 2026-12-30, not deployed)
 Website, feedback and dashboard are live; community, updates, accounts and sync work on a developer's computer (`Cloud/`, `cloudflare.md`). Next: a development copy at Cloudflare behind its key (needs the owner's sign-in), then a security
