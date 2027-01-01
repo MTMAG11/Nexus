@@ -89,6 +89,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         return SchoolLink(url: u, title: title)
     }
     var wantsSetup = false
+    /// Somebody who uses Nexus already gets it from their Google Drive.
+    var wantsDrive = false
     /// Another clock than the school's, while travelling.
     var showsLocalTime = false
     var school = SchoolState()

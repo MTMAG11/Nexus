@@ -102,7 +102,7 @@ extension MobileModel {
     /// The work of a Schoology account that is kept with the student's devices, also of a school they have left. No sign-in is needed to open it.
     func openKept(_ k: DeviceRing.Kept) async throws {
         guard let from = book.currentID else { return }; let ref = SyncState.driveID(from) ?? from; await exchange.stop()
-        if data.syncLink == nil, let store { try store.mutate { try SharedSync.adopt(k.account, in: &$0, replica: store.replica, now: now) }; reload(); update { $0.school = k.account } }
+        if data.syncLink == nil, let store { try store.mutate { try SharedSync.adopt(k.account, in: &$0, replica: store.replica, now: now) }; reload(); update { $0.school = k.account; if !k.name.isEmpty { $0.name = k.name } } }
         else if let known = book.accounts.first(where: { $0.school == k.account && $0.kind != .sample }) { use(known.id) }
         else {
             guard add(PhoneAccount(kind: .local, name: k.name.isEmpty ? k.account.host.replacingOccurrences(of: ".schoology.com", with: "") : k.name, school: k.account)) else { throw StoreError("It could not be opened.") }

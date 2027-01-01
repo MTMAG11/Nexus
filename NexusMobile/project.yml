@@ -8,7 +8,7 @@ configFiles: { Debug: Config/Version.xcconfig, Release: Config/Version.xcconfig 
 settings:
   # NEXUS_ONE_AS=mobile makes the combined app an update of Nexus Mobile, in place: how the switch is meant to happen (scripts/upgrade-check.sh tries it).
   # NEXUS_ID and NEXUS_MARK give a separate identity to a copy on a real phone: scripts/device.sh sets them.
-  base: { NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", NEXUS_ONE_AS: one, NEXUS_RUNNER_AS: one, SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
+  base: { NEXUS_GOOGLE_APPLE: "", NEXUS_ID: com.nexusdesk, NEXUS_MARK: "", NEXUS_ONE_AS: one, NEXUS_RUNNER_AS: one, SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: "YES" }
 targets:
   NexusMobile:
     type: application
@@ -47,6 +47,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSSupportsLiveActivities: true
+        NexusGoogle: $(NEXUS_GOOGLE_APPLE)
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
@@ -122,6 +123,7 @@ targets:
         UILaunchScreen: { UIColorName: LaunchGround }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSSupportsLiveActivities: true
+        NexusGoogle: $(NEXUS_GOOGLE_APPLE)
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.

@@ -1,5 +1,6 @@
 import SwiftUI
 import BackgroundTasks
+import NexusArt
 import NexusCore
 
 @main struct NexusMobileApp: App {
@@ -69,6 +70,7 @@ struct RootView: View {
         .environment(\.look, look).fontDesign(look.design).tint(look.accent)
         .background(SystemStyle(isDark: $systemIsDark))
         .onChange(of: look.id + look.face, initial: true) { look.dressBars() }
+        .sheet(isPresented: Bindable(model).wantsDrive) { NavigationStack { SyncScreen(way: .drive).toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { model.wantsDrive = false }.accessibilityIdentifier("drive-done") } } }.environment(\.look, look).tint(look.accent) }
         .sheet(isPresented: $showsSetup) { SetupScreen().environment(\.look, look).tint(look.accent) }
         .sheet(item: Binding { model.visit == .focus ? nil : model.visit } set: { if $0 == nil, model.visit != .focus { model.visit = nil } }) { VisitSheet(visit: $0).environment(\.look, look).fontDesign(look.design).tint(look.accent) }
         .sheet(isPresented: Binding { model.visit == .focus } set: { if !$0, model.visit == .focus { model.visit = nil } }) { FocusScreen().environment(\.look, look) }
@@ -157,6 +159,7 @@ struct WelcomeScreen: View {
             VStack(spacing: 10) {
                 Button { signingIn = true } label: { Text("Connect Schoology").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent)
                 Button { model.wantsSetup = true } label: { Text("Set up from your Mac").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-mac")
+                if SyncWay.offered.contains(.drive) { Button { model.startLocal(); model.wantsDrive = true } label: { Text("Get it from Google Drive").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-drive") }
                 HStack { Button("Start without Schoology") { model.startLocal() }.accessibilityIdentifier("start-local"); Spacer(); Button("See a sample") { model.startSample() }.accessibilityIdentifier("start-sample") }.font(.subheadline).frame(minHeight: 44)
             }
             .padding(24)

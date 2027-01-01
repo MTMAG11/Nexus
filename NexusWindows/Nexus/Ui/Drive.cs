@@ -34,7 +34,7 @@ static class GoogleHere
             }
         }
         catch (Refused e) { Shell.Say(e.Message, bad: true); return null; } catch (SocketException) { Shell.Say("The sign-in could not be started.", bad: true); return null; }
-        catch (OperationCanceledException) { if (waiting == stop) Shell.Say("You didn’t finish signing in to Google.", bad: true); return null; }
+        catch (OperationCanceledException) { if (waiting == stop) Shell.Say("You didn’t finish signing in to Google. If Google said that your school blocks Nexus, use a personal account.", bad: true); return null; }
         finally { door.Stop(); if (waiting == stop) waiting = null; }
     }
     static void Process(string page) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { Shell.Say("Your browser could not be opened.", bad: true); } }
@@ -60,7 +60,7 @@ static partial class Pages
         else
         {
             if (a.Maybe("words") is { } w) all.Add(Text(w, 13, L.Danger, wrap: true).At(4, 0, 4, 12));
-            all.Add(Panel(Down(12, Text("Nexus only gets a hidden folder of its own. It can’t see your files, and Google can’t read what’s in it. Use any Google account you’ll keep, it doesn’t have to be your school one.", 14, wrap: true), Across(8, Button("Sign in with Google", () => _ = SignInGoogle(), true))).At(16, 14)));
+            all.Add(Panel(Down(12, Text("Nexus only gets a hidden folder of its own. It can’t see your files, and Google can’t read what’s in it. Use a personal Google account you’ll keep, because schools often block this. If a parent manages your account, they might have to approve it.", 14, wrap: true), Across(8, Button("Sign in with Google", () => _ = SignInGoogle(), true))).At(16, 14)));
             all.Add(Text("Your browser opens for it. Nexus never sees your Google password.", 13, L.Quiet, wrap: true).At(4, 14));
         }
         return Short(Down(0, [.. all]), 720);
@@ -92,7 +92,7 @@ static partial class Pages
         void Callers(J[] l)
         {
             var now = string.Join(" ", l.Select(x => x.Text("id"))); if (now == last) return; last = now; asks.Children.Clear();
-            foreach (var x in l) asks.Children.Add(Panel(Down(10, Text($"{x.Text("name")} wants to sync with your devices.", 15, wrap: true), Across(8, Button("Let it in", async () => { try { await Shell.Ask("drive.answer", ("id", x.Text("id"))); } catch (Refused e) { Shell.Say(e.Message, bad: true); return; } answering = x.Text("name"); agreed = false; last = ""; asks.Children.Clear(); asks.Children.Add(Panel(Text($"Waiting for {answering}…", 15).At(16, 14)).At(0, 0, 0, 14)); }, true),
+            foreach (var x in l) asks.Children.Add(Panel(Down(10, Text($"{x.Text("name")} wants to sync with your devices.", 15, wrap: true), Across(8, Button("Let it in", async () => { try { await Shell.Ask("drive.answer", ("id", x.Text("id"))); } catch (Refused e) { Shell.Say(e.Message, bad: true); return; } answering = x.Text("name"); agreed = false; last = ""; asks.Children.Clear(); asks.Children.Add(Panel(Down(10, Text($"Waiting for {answering}…", 15), Across(8, Button("Cancel", () => { answering = ""; last = ""; asks.Children.Clear(); _ = Shell.Ask("drive.unanswer"); }))).At(16, 14)).At(0, 0, 0, 14)); }, true),
                 Button("That’s not mine", async () => { driveSaid = "Nothing was shared. Somebody else may be signed in to your Google account, so check it."; await Shell.Act("drive.refuse", ("id", x.Text("id"))); }))).At(16, 14)).At(0, 0, 0, 14));
         }
         void Meet(J r)

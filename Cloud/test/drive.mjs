@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'; import { mkdtempSync, existsSync, readF
 const swift = (names, env) => new Promise((done) => { const p = spawn('swift', ['test', '--skip-build', '--filter', `/(${names.join('|')})(\\(\\))?$`], { cwd: fileURLToPath(new URL('../../Shared', import.meta.url)), env: { ...process.env, ...env } }); let t = ''; for (const o of [p.stdout, p.stderr]) o.on('data', (d) => (t += d)); p.on('close', (c) => { const ok = c === 0 && names.every((n) => new RegExp(`${n}\\]' passed`).test(t)); console.log(ok ? names.length + ' passed: ' + names.join(', ') : t.slice(-4000)); done(ok); }); });
 const g = google({ page: 3 }), s = await g.listen(), dir = mkdtempSync(join(tmpdir(), 'nexus-drive-')), f = join(dir, 'digits'); let over = false;
 try {
-  g.picks = 'swift@example.org'; assert.ok(await swift(['testTheFolderInGoogleDrive'], { NEXUS_GOOGLE: s.base })); g.picks = '';
+  g.picks = 'swift@example.org'; assert.ok(await swift(['testTheFolderInGoogleDrive', 'testAskingAgainIsTheSameQuestion'], { NEXUS_GOOGLE: s.base })); g.picks = '';
   g.picks = 'host@example.org'; assert.ok(await swift(['testTwoComputersThroughGoogleDrive'], { NEXUS_GOOGLE: s.base })); g.picks = '';
   const b = await browser({ google: s.base, base: '' }), ring = async (action, m) => { const r = await b.tell('nxRing', { action, ...m }); assert.ok(r.ok, r.error); return r; }, now = async () => { const r = await b.tell('nxAccount', { action: 'now' }); assert.ok(r.ok, r.error); return r; };
   await ring('google'); await ring('make'); await b.op('setTask', { id: 'tlongago', patch: { title: 'From the browser', date: '2027-01-12' } }); await now();

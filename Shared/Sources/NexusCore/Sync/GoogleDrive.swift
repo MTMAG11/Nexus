@@ -19,12 +19,13 @@ public struct GoogleApp: Codable, Equatable, Sendable {
     public var signIn = "https://accounts.google.com/o/oauth2/v2/auth", tokens = "https://oauth2.googleapis.com/token", drive = "https://www.googleapis.com"
     public init(client: String, secret: String? = nil) { self.client = client; self.secret = secret }
     public static let scope = "https://www.googleapis.com/auth/drive.appdata"
-    /// The number of the owner's project for the Mac and the iPhone. Empty until there is one. Windows and Android bring their own (NexusHost, `drive.offer`).
-    private static let apple = ""
+    /// The number of the owner's project for the Mac and the iPhone, given by whoever builds the app (`NEXUS_GOOGLE_APPLE`, in its Info.plist). Without one Google Drive is on
+    /// no screen. Windows and Android bring their own (NexusHost, `drive.offer`).
+    static func built(_ t: String?) -> String { t.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.hasSuffix(".apps.googleusercontent.com") ? $0 : nil } ?? "" }
     /// What this program uses, or nil while Google Drive is not offered. `NEXUS_GOOGLE=http://127.0.0.1:…` is for tests: only an address on this machine is taken.
     public static var here: GoogleApp? {
         if let t = ProcessInfo.processInfo.environment["NEXUS_GOOGLE"], let a = onThisComputer(t) { return a }
-        return apple.isEmpty ? nil : GoogleApp(client: apple)
+        let apple = built(Bundle.main.object(forInfoDictionaryKey: "NexusGoogle") as? String); return apple.isEmpty ? nil : GoogleApp(client: apple)
     }
     static func onThisComputer(_ t: String) -> GoogleApp? {
         guard let u = URL(string: t), u.scheme == "http", u.host == "127.0.0.1" || u.host == "localhost" else { return nil }

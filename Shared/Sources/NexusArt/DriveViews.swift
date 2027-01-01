@@ -50,11 +50,12 @@ public struct SyncWays: View {
         return NSApp.keyWindow ?? ASPresentationAnchor()
         #endif
     }
-    func signIn(hint: String?) async throws -> GoogleLogin {
+    /// `clean`: in a window that knows nothing of the accounts already signed in here. Google's own pages can get stuck on going from one account to another.
+    func signIn(hint: String?, clean: Bool = false) async throws -> GoogleLogin {
         guard let app = GoogleApp.here else { throw StoreError("Google Drive isn’t offered yet.") }; let g = GoogleSignIn(app, hint: hint)
         let back: URL = try await withCheckedThrowingContinuation { done in
             let s = ASWebAuthenticationSession(url: g.page, callbackURLScheme: app.scheme) { u, _ in if let u { done.resume(returning: u) } else { done.resume(throwing: StoreError(GoogleSignIn.closedText)) } }
-            s.presentationContextProvider = self; session = s; if !s.start() { done.resume(throwing: StoreError("The sign-in window could not be opened.")) }
+            s.presentationContextProvider = self; s.prefersEphemeralWebBrowserSession = clean; session = s; if !s.start() { done.resume(throwing: StoreError("The sign-in window could not be opened.")) }
         }
         session = nil; return try await g.finish(back)
     }
@@ -67,6 +68,8 @@ public struct SyncWays: View {
     public var other: String?
     /// The Schoology account that is open here, if there is one.
     public var school: SyncAccount?
+    /// Nothing is here yet, so that what the devices share can simply be opened when there is one Schoology account.
+    public var isEmpty = false
     /// Shares through the Drive from now on; leaves it; exchanges now; opens the work of a Schoology account that is kept there.
     public var enter: () async throws -> Void, leave: (_ all: Bool) async throws -> Void, now: () async -> Void, open: (DeviceRing.Kept) async throws -> Void
     public init(drive: DriveDevices, name: String, kind: String, status: String, isTrouble: Bool, other: String?, school: SyncAccount?, enter: @escaping () async throws -> Void, leave: @escaping (Bool) async throws -> Void, now: @escaping () async -> Void, open: @escaping (DeviceRing.Kept) async throws -> Void) {
@@ -93,6 +96,8 @@ public struct DriveSections: View {
     @State private var stage: Stage?
     @State private var step = RingMeeting.Step.waiting
     @State private var answering: RingMeeting.Step?
+    /// Which of those who ask is being answered.
+    @State private var answered = ""
     @State private var callers: [RingHost.Caller] = []
     @State private var members: [DeviceRing.Member] = []
     @State private var schools: [DeviceRing.Kept] = []
@@ -107,6 +112,8 @@ public struct DriveSections: View {
     @State private var named = ""
     @State private var asks: Ask?
     @State private var page = GooglePage()
+    /// Google's page was left without an answer: a clean window is offered too.
+    @State private var stuck = false
     private var drive: DriveDevices { door.drive }
     private var now: Stage { stage ?? (drive.isIn ? .members : drive.isSignedIn ? .asking : .out) }
     public init(_ door: DriveDoor, cards: AccountCards) { self.door = door; self.cards = cards }
@@ -135,15 +142,18 @@ public struct DriveSections: View {
         }
     }
     @ViewBuilder private var trouble: some View { if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("drive-problem") } }
-    private func google() async throws { let there = try await drive.signedIn(page.signIn(hint: drive.isIn ? drive.email : nil)); if drive.isIn { await door.now(); try await look(); return }
+    private func google(clean: Bool = false) async throws { if !drive.isIn { stage = .out }; stuck = true; let there = try await drive.signedIn(page.signIn(hint: drive.isIn ? drive.email : nil, clean: clean)); stuck = false; if drive.isIn { await door.now(); try await look(); return }
         if there { typing = false; try await drive.join(name: door.name, kind: door.kind); step = .waiting; stage = .asking } else { try await began(drive.make(name: door.name, kind: door.kind)) } }
     private func began(_ c: String?) async throws { if let c { cards.recovery = .init(code: c, isNew: true) }; stage = .members; if door.school != nil { try await door.enter() }; try await look() }
+    /// On a device that has nothing yet there is only one thing to do with the one account that is kept.
+    private func openOnly() async { guard door.isEmpty, door.school == nil, schools.count == 1, !busy else { return }; run { try await door.open(schools[0]); try await look() } }
 
     private var outside: some View {
         Section {
             Button(busy ? "Waiting for Google…" : "Sign in with Google") { run { try await google() } }.disabled(busy).accessibilityIdentifier("drive-google")
+            if stuck, !busy { Button("Try a clean sign-in window") { run { try await google(clean: true) } }.accessibilityIdentifier("drive-clean"); Text("Use this if Google shows an error. You sign in again there, without the accounts this device already knows.").font(.footnote).foregroundStyle(.secondary) }
             if let t = drive.trouble, t.isOver { Text(t.localizedDescription).font(.footnote) }; trouble
-        } header: { Text("Google Drive") } footer: { Text("Nexus only gets a hidden folder of its own. It can’t see your files, and Google can’t read what’s in it. Use any Google account you’ll keep, it doesn’t have to be your school one.\(door.other.map { " This takes the place of “\($0)”. Nothing is lost." } ?? "")") }
+        } header: { Text("Google Drive") } footer: { Text("Nexus only gets a hidden folder of its own. It can’t see your files, and Google can’t read what’s in it. Use a personal Google account you’ll keep, because schools often block this. If a parent manages your account, they might have to approve it.\(door.other.map { " This takes the place of “\($0)”. Nothing is lost." } ?? "")") }
     }
 
     @ViewBuilder private var joining: some View {
@@ -178,13 +188,13 @@ public struct DriveSections: View {
     @ViewBuilder private var inside: some View {
         ForEach(callers) { c in
             Section {
-                switch answering {
+                switch c.id == answered ? answering : nil {
                 case .compare(let d, let w): Digits(digits: d, other: w, agreed: false, yes: { drive.agreeHere(); answering = .agreed(d, with: w) }, no: stopAnswering)
                 case .agreed(let d, let w): Digits(digits: d, other: w, agreed: true, yes: {}, no: stopAnswering)
-                case .some: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Waiting for \(c.name)…") }
+                case .some: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Waiting for \(c.name)…"); Spacer(); Button("Cancel", action: stopAnswering).buttonStyle(.borderless) }
                 case nil:
                     Text("\(c.name) wants to sync with your devices.")
-                    HStack { SmallMainButton("Let it in") { answering = .waiting; run { do { try await drive.answer(c.id) } catch { answering = nil; throw error } } }.accessibilityIdentifier("drive-letin"); Spacer(); Button("That’s not mine", role: .destructive) { Task { await drive.refuse(c.id); callers = drive.callers; problem = "Nothing was shared. Somebody else may be signed in to your Google account, so check it." } }.buttonStyle(.borderless) }
+                    HStack { SmallMainButton("Let it in") { answered = c.id; answering = .waiting; run { do { try await drive.answer(c.id) } catch { answering = nil; throw error } } }.disabled(answering != nil).accessibilityIdentifier("drive-letin"); Spacer(); Button("That’s not mine", role: .destructive) { Task { await drive.refuse(c.id); callers = drive.callers; problem = "Nothing was shared. Somebody else may be signed in to your Google account, so check it." } }.buttonStyle(.borderless) }
                 }
             }
         }
@@ -200,7 +210,7 @@ public struct DriveSections: View {
             }
             Button("Sync now") { run { await door.now(); try await look() } }.disabled(busy).accessibilityIdentifier("drive-now"); trouble
         } header: { Text("Your devices") } footer: { Text("To add one, open Nexus on it, choose Google Drive and sign in to \(drive.email ?? "the same Google account"). It shows up here.") }
-        .task { joined = drive.joined; await door.now(); try? await look(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(answering == nil ? 5 : 2)); await watch() } }
+        .task { joined = drive.joined; await door.now(); try? await look(); await openOnly(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(answering == nil ? 5 : 2)); await watch() } }
         #if os(macOS)
         let others = door.school == nil ? schools : []                  // a Mac has one Schoology account at a time
         #else
@@ -219,7 +229,7 @@ public struct DriveSections: View {
         guard drive.isIn else { stage = drive.isSignedIn ? .asking : .out; return }
         guard answering != nil else { if looks > 0 { looks -= 1; try? await look() } else { try? await drive.lookForCallers() }; callers = drive.callers; return }; guard !busy else { return }
         do { let s = try await drive.answering(); switch s { case .refused: answering = nil; problem = "That device was not let in. Nothing was shared."; case .elsewhere, .over: answering = nil
-            case .agreed: if drive.callers.isEmpty { answering = nil; drive.seen(); looks = 5; await door.now(); try await look() }
+            case .agreed: if !drive.callers.contains(where: { $0.id == answered }) { answering = nil; drive.seen(); looks = 5; await door.now(); try await look() }
             default: if case .agreed = answering {} else if answering != nil { answering = s } }; callers = drive.callers } catch { problem = ServicePlace.say(error) }
     }
     static func symbol(_ k: String) -> String { AccountSections.symbol(k) }

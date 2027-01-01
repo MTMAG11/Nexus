@@ -163,7 +163,9 @@ Object.assign(handlers, {
         case 'make': return await ringWork(async () => { if ((await heldDrive()).ring) return out; const m = await NexusRing.make(t, me); await begin(m.ring); return { ...out, code: m.code }; });
         case 'recover': return await ringWork(async () => { await begin(await NexusRing.recover(words(text, 200), t, me)); return out; });
         case 'clear': await NexusRing.clear(t); return out;
-        case 'join': if (ringGuest) await ringGuest.stop(t); ringGuest = await NexusRing.guest(me); return { ...out, ...(await ringGuest.step(t)) };
+        // A question that is still open goes on: coming back to this page never asks the other devices twice.
+        case 'join': if (ringGuest) { const r = await ringGuest.step(t); if (r.ring) await begin(r.ring); if (r.ring || !['refused', 'over', 'elsewhere'].includes(r.step)) return { ...out, step: r.step, digits: r.digits, with: r.with, joined: !!r.ring }; }
+          ringGuest = await NexusRing.guest(me); return { ...out, ...(await ringGuest.step(t)) };
         case 'look': { if (!ringGuest) return { ...out, step: 'over' }; const r = await ringGuest.step(t); if (r.ring) await begin(r.ring); return { ...out, step: r.step, digits: r.digits, with: r.with, joined: !!r.ring }; }
         case 'agree': ringGuest && ringGuest.agree(); return out; case 'stop': ringGuest && await ringGuest.stop(t); ringGuest = null; return out;
         default: return { ok: false, error: 'This browser isn’t syncing yet.' };

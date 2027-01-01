@@ -54,7 +54,7 @@ import org.json.JSONObject
         else if (v.flag("signed")) item { Joining(n, typing, { typing = it }, { again++ }, { sure = "over" to null }) { what, q -> act(what, *q) { typing = false } } }
         else {
             v.maybe("words")?.let { item { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) } }
-            item { Card { Text("Nexus only gets a hidden folder of its own. It can’t see your files, and Google can’t read what’s in it. Use any Google account you’ll keep, it doesn’t have to be your school one."); Button(::google, enabled = !busy) { Text(if (busy) "Waiting for Google…" else "Sign in with Google") } } }
+            item { Card { Text("Nexus only gets a hidden folder of its own. It can’t see your files, and Google can’t read what’s in it. Use a personal Google account you’ll keep, because schools often block this. If a parent manages your account, they might have to approve it."); Button(::google, enabled = !busy) { Text(if (busy) "Waiting for Google…" else "Sign in with Google") } } }
         }
         item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
@@ -97,7 +97,7 @@ import org.json.JSONObject
     } catch (e: Refused) { n.say(e.message ?: "", bad = true); delay(4000) } } }
     Column {
         val who = answering; val x = r
-        if (who != null) { if (x != null && x.text("digits").isNotEmpty()) Digits(x, agreed || x.text("step") == "agreed", { agreed = true; quietly("drive.agree") }, { answering = null; r = null; quietly("drive.unanswer") }) else Card { Text("Waiting for $who…") } }
+        if (who != null) { if (x != null && x.text("digits").isNotEmpty()) Digits(x, agreed || x.text("step") == "agreed", { agreed = true; quietly("drive.agree") }, { answering = null; r = null; quietly("drive.unanswer") }) else Card { Text("Waiting for $who…"); TextButton({ answering = null; r = null; quietly("drive.unanswer") }) { Text("Cancel") } } }
         else for (c in callers) Card { Text("${c.text("name")} wants to sync with your devices."); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ scope.launch { try { n.ask("drive.answer", "id" to c.text("id")); agreed = false; r = null; answering = c.text("name") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } } }) { Text("Let it in") }; TextButton({ callers = callers - c; quietly("drive.refuse", "id" to c.text("id")); say("Nothing was shared. Somebody else may be signed in to your Google account, so check it.") }) { Text("That’s not mine") } } }
         a.maybe("words")?.let { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) }
         if (trouble == "signIn" || trouble == "school") Button(google, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Sign in with Google") }; if (trouble == "emptied") Button({ act("drive.restore", arrayOf()) }, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Put it back") }

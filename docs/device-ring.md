@@ -66,7 +66,7 @@ Nothing here costs money, and no billing account is needed.
    - **Android**, `app.nexus.student`, with the SHA-1 of the key its packages are signed with.
 6. The client IDs go into the code; they are not secrets. The one "secret" of the desktop client goes into the build of Windows only, never into the repository.
 
-Where they go: `GOOGLE` in `NexusExtension/src/core/util.js`; `apple` in `Shared/Sources/NexusCore/Sync/GoogleDrive.swift`; `NEXUS_GOOGLE_CLIENT` and `NEXUS_GOOGLE_SECRET` when Windows is built; `NEXUS_GOOGLE_ANDROID` when Android is built.
+Where they go: `GOOGLE` in `NexusExtension/src/core/util.js`; `NEXUS_GOOGLE_APPLE` when a Mac or iPhone app is built (`GOOGLE` in `NexusMobile/device.local` for the test copy on a phone); `NEXUS_GOOGLE_CLIENT` and `NEXUS_GOOGLE_SECRET` when Windows is built; `NEXUS_GOOGLE_ANDROID` when Android is built.
 
 ### Before it is opened
 The privacy page and the store's data form have to say it. The store's manifest gets `identity` (optional) and `https://www.googleapis.com` in its policy, and `NexusDrive.app` no longer leaves the store's copy out. Somebody else should review the keys and the digits. A real school account and a real personal one have to be tried: until then only the stand-in has been.
@@ -77,6 +77,14 @@ The privacy page and the store's data form have to say it. The store's manifest 
 - `Contracts/ring-vectors.json` holds both to the same bytes.
 - `Cloud/test/google.mjs` stands in for Google. `ring.test.mjs` tries lost devices, two changes of keys at once, a place that lies, an emptied folder; `drive.mjs` lets the Swift side and a browser meet; `NexusExtension/tests/e2e/drive.py` is the whole way in two real Chromes.
 - To try an app: `node Cloud/test/google.mjs 8899`, then `NEXUS_GOOGLE=http://127.0.0.1:8899` for the app, or `nx:google` in the extension's storage.
+
+## Seen on real devices (2027-01-01)
+A Mac and an iPhone (iOS 27.3) with the real Google Drive, test copies and invented work: signing in, the six digits, tasks, schedule and projects arriving, a tick going each way in under 30 seconds, and both going on after a restart. **Not yet seen there:** offline and conflicts, recovery, removing a device, leaving, deleting it all, and the extension, Windows and Android.
+
+- **School accounts are often blocked.** Google shows `access_not_configured` on its own page and the app never hears of it, so the words have to be there before the button is pressed.
+- **Supervised accounts (Family Link)** ask a parent first. Whether Google then lets them use Nexus is not known.
+- **Google's page can break by itself** on going from one account to another (400 at `accounts.youtube.com/accounts/SetSID`). Why is not proven. After a sign-in that did not finish, the Mac and the iPhone offer a clean window without the accounts that are already there.
+- **One question for one device:** asking again goes on with the question that is open, and a device that has said yes goes on when its screen is left. If the app is closed in between, its old question is still shown on the others for up to ten minutes.
 
 ## Known limits
 - A device that writes in the very moment the keys change can leave one file nobody reads any more. It harms nothing and is small.

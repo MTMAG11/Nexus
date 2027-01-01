@@ -13,15 +13,16 @@
 #   scripts/device.sh clean       removes Nexus Test and the test runners. Never Nexus Dev
 #   scripts/device.sh build       build for a phone without signing: works without a phone or an account
 # Only Nexus Test is ever started with nothing: this script never passes a reset to another app, and the apps refuse one (Common/TestCopy.swift).
-# NexusMobile/device.local holds two lines and is never committed:
+# NexusMobile/device.local holds these lines and is never committed:
 #   TEAM=XXXXXXXXXX               Xcode > Settings > Accounts, or a target's Signing tab
 #   PHONE=<identifier>            xcrun devicectl list devices
+#   GOOGLE=<client ID>            optional: this copy offers sync through Google Drive (docs/device-ring.md, "Google"). "Nexus Test" only, or another copy with DRIVE=1
 # All have their own identity (made from your team), so a later real Nexus never meets their data.
 # Installing again keeps data; deleting the app erases it. With a free Apple Account an app stops opening after 7 days: run this again.
 # A free account also allows three such apps on a phone at once, the test runner included: "clean" makes room.
 set -uo pipefail
 cd "$(dirname "$0")/.."; export DEVELOPER_DIR="${DEVELOPER_DIR:-$(ls -d /Applications/Xcode*.app/Contents/Developer | tail -1)}"; mkdir -p out
-what="${1:-mobile}"; TEAM=""; PHONE=""; LOCAL="${DEVICE_LOCAL:-./device.local}"; [ ! -f "$LOCAL" ] || . "$LOCAL"
+what="${1:-mobile}"; TEAM=""; PHONE=""; GOOGLE=""; LOCAL="${DEVICE_LOCAL:-./device.local}"; [ ! -f "$LOCAL" ] || . "$LOCAL"
 note() { printf '%-9s %s\n' "$1" "$2"; }
 problems() { grep -E "error:|requires|No Account|not available" "$1" | sed -E "s/${TEAM:-@@}/<team>/g;s/${PHONE:-@@}/<phone>/g" | sort -u | head -8; }
 if [ "$what" = check ]; then
@@ -57,8 +58,8 @@ fi
 [ -n "$TEAM" ] && [ -n "$PHONE" ] || { ./scripts/device.sh check; exit 2; }
 # A bundle identifier must be nobody else's in the world, so it is made from the team.
 DEV="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; TEST="$DEV.test"
-case "$what" in sample|test) ID=$TEST; MARK=" Test"; DD=DD-device-test;; *) ID=$DEV; MARK=" Dev"; DD=DD-device;; esac
-SIGN=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
+case "$what" in sample|test) ID=$TEST; MARK=" Test"; DD=DD-device-test;; *) ID=$DEV; MARK=" Dev"; DD=DD-device; [ -n "${DRIVE:-}" ] || GOOGLE="";; esac
+SIGN=(NEXUS_GOOGLE_APPLE="${GOOGLE:-}" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
 [ -n "${GROUPS_ON:-}" ] || SIGN+=("CODE_SIGN_ENTITLEMENTS=")
 full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
 tests() { # label, seconds, tests...

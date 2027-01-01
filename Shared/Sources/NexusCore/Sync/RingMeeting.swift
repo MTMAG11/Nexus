@@ -51,7 +51,9 @@ public enum RingMeeting {
 
 /// The device that wants in. It lives in memory only: closing the app ends it, and nothing of it is worth keeping.
 public struct RingGuest: Sendable {
-    private let n = RingBox.random(16), once = RingBox.secret(), still = RingBox.secret(), nonce = RingBox.random(32), device = RingBox.random(6), name: String, kind: String, began: Date
+    /// Tells this question from any other.
+    let n = RingBox.random(16)
+    private let once = RingBox.secret(), still = RingBox.secret(), nonce = RingBox.random(32), device = RingBox.random(6), name: String, kind: String, began: Date
     private var hasAsked = false, hasOpened = false, agreed = false, offer: RingMeeting.Offer?
     public init(name: String, kind: String, now: Date = Date()) { self.name = Device.tidy(name); self.kind = kind; began = now }
     private var open: RingMeeting.Open { .init(to: offer.map { NexusAccount.b64(RingMeeting.sum([$0.device, $0.key, $0.nonce])) } ?? "", device: device, still: RingBox.pub(still), key: RingBox.pub(once), nonce: nonce) }

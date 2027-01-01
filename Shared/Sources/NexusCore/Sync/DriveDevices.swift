@@ -67,15 +67,23 @@ import Foundation
     public func recover(_ code: String, name: String, kind: String) async throws { try await alone { try self.hold(await DeviceRing.recover(code, self.folder(), name: name, kind: kind)) } }
     /// For a student who has neither another device nor the code: what is there is deleted, and this device begins anew.
     public func startOver(name: String, kind: String) async throws -> String { guard !isIn else { throw StoreError("This device is one of them.") }; try await alone { try await DeviceRing.clear(self.folder()) }; return try await make(name: name, kind: kind) }
-    public func join(name: String, kind: String) async throws { await stopJoining(); guest = RingGuest(name: name, kind: kind); _ = try await joining() }
+    /// Asks to be let in. While a question is open already it goes on with that one, so that leaving the screen and coming back never asks the other devices twice.
+    public func join(name: String, kind: String) async throws { if guest != nil { _ = try await joining(); if guest != nil || isIn { return } }; guest = RingGuest(name: name, kind: kind); _ = try await joining() }
     /// One look, every second or two while the screen is open. Afterwards `isIn` says whether it went all the way.
     public func joining() async throws -> RingMeeting.Step {
-        guard var g = guest else { return .over }; let r = try await g.step(folder()); guard guest != nil else { return .over }; guest = g; if guestAgreed { guest?.agree() }
+        if let looking { return try await looking.value }; let t = Task { @CoreActor in try await self.lookOnce() }; looking = t; defer { looking = nil }; return try await t.value
+    }
+    /// The look that is on its way. Whoever wants one meanwhile gets its answer: two at once would undo each other's.
+    private var looking: Task<RingMeeting.Step, Error>?
+    private func lookOnce() async throws -> RingMeeting.Step {
+        guard var g = guest else { return .over }; let t = try folder(), r = try await g.step(t); guard guest?.n == g.n else { await g.stop(t); return .waiting }; guest = g; if guestAgreed { guest?.agree() }
         if let made = r.ring { try hold(made); guest = nil; guestAgreed = false }; if r.step == .refused || r.step == .over { guest = nil; guestAgreed = false }; return r.step
     }
     private var guestAgreed = false, hostAgreed = false
     /// The student compared the digits here. It may be pressed while a look is on its way, so it is noted beside it.
-    public func agreeHere() { if guest != nil { guestAgreed = true; guest?.agree() } else { hostAgreed = true; host.agree() } }
+    public func agreeHere() { if guest != nil { guestAgreed = true; guest?.agree(); finish() } else { hostAgreed = true; host.agree() } }
+    /// Goes on after the student said yes, also when they leave the screen before the other device has answered.
+    private func finish() { Task { @CoreActor [weak self] in while let self, self.guest != nil, self.guestAgreed { _ = try? await self.joining(); try? await Task.sleep(for: .seconds(2 * DriveTransport.second)) } } }
     public func stopJoining() async { guard let g = guest else { return }; guest = nil; guestAgreed = false; if let t = try? folder() { await g.stop(t) } }
 
     // MARK: Letting one in

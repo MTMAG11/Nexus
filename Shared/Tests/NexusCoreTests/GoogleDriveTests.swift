@@ -23,6 +23,17 @@ import FoundationNetworking
         // A pass that ran out is renewed once; a lasting key that Google took back is said.
         nonisolated(unsafe) var kept = 0; var old = l; old.access = "gone"; let k = DriveTransport(app, GoogleKeeper(old) { _ in kept += 1 }); _ = try await k.names(); XCTAssertEqual(kept, 1); old.refresh = "taken back"; do { _ = try await DriveTransport(app, GoogleKeeper(old)).names(); XCTFail() } catch { XCTAssertEqual(error as? DriveTrouble, .signedOut) }
     }
+    /// The screen of a new device may ask twice at once, or be left and opened again: the other one sees a single question, and it can be answered while the screen is closed.
+    func testAskingAgainIsTheSameQuestion() async throws {
+        DriveTransport.second = 0.01; defer { DriveTransport.second = 1 }; let app = try app(), a = DriveDevices(nil) { _ in }, b = DriveDevices(nil) { _ in }
+        _ = try await a.signedIn(signIn(app)); _ = try await a.make(name: "Mac", kind: "mac"); let there = try await b.signedIn(signIn(app)); XCTAssertTrue(there)
+        async let one: Void = b.join(name: "iPhone", kind: "iphone"), two: Void = b.join(name: "iPhone", kind: "iphone"); _ = try await (one, two)
+        try await a.lookForCallers(); XCTAssertEqual(a.callers.count, 1); try await a.answer(a.callers[0].id); var said: RingMeeting.Step = .waiting
+        for _ in 0..<50 { said = try await b.joining(); if case .compare = said { break } }; try await b.join(name: "iPhone", kind: "iphone"); let again = try await b.joining(); XCTAssertEqual(said, again)
+        let asks = try await DriveTransport(app, GoogleKeeper(signIn(app))).names().filter { $0.hasSuffix("-ask") }; XCTAssertEqual(asks.count, 1)
+        b.agreeHere(); _ = try await a.answering(); a.agreeHere(); for _ in 0..<5 where !a.callers.isEmpty { _ = try await a.answering() }      // nobody asks b any more: its screen is closed
+        for _ in 0..<200 where !b.isIn { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(b.isIn); let names = try await a.members().map(\.name).sorted(); XCTAssertEqual(names, ["Mac", "iPhone"]); try await a.erase()
+    }
     /// A browser made the ring. This device asks to be let in, and the script lets it in there; then work goes both ways.
     func testWithABrowserInGoogleDrive() async throws {
         let app = try app(), l = try await signIn(app), t = DriveTransport(app, GoogleKeeper(l)), say = URL(fileURLWithPath: try XCTUnwrap(ProcessInfo.processInfo.environment["NEXUS_CROSS"])); var g = RingGuest(name: "Mac", kind: "mac"), ring: DeviceRing?

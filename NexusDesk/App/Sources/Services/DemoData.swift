@@ -12,7 +12,10 @@ enum DemoData {
     static let demoAccount = SyncAccount(host: "demo.schoology.com", userId: "1")
     static func seedIfRequested(_ store: Store) {
         let env = ProcessInfo.processInfo.environment
-        guard env["NEXUSDESK_DEMO"] == "1", env["NEXUSDESK_HOME"] != nil, store.data.courses.isEmpty, store.data.tasks.isEmpty else { return }
+        guard env["NEXUSDESK_DEMO"] == "1", env["NEXUSDESK_HOME"] != nil else { return }
+        // As when a student connects their school: what is here becomes known to the exchange, so that other devices get it too.
+        defer { if store.data.syncLink?.account == demoAccount, !store.data.tasks.isEmpty, !store.data.sharedValues.contains(where: { $0.key.hasPrefix("tk:") }) { _ = try? store.mutate(stamping: false) { SharedSync.link(demoAccount, in: &$0, replica: store.replica, now: Date()) } } }
+        guard store.data.courses.isEmpty, store.data.tasks.isEmpty else { return }
         var cal = Calendar.current
         // Debug only: NEXUSDESK_SCHOOLZONE=<identifier> sets the school's time zone, to look at a school on a different clock than the Mac.
         // Set before the events are, as it always is in use: they are written on the clock known at the time.
