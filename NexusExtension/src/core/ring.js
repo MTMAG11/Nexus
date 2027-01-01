@@ -46,52 +46,81 @@
   async function list(r, t) { const all = (await members(r, t, await t.names())).map(({ key, ...x }) => ({ ...x, me: x.id === r.device })); return (all.some((x) => x.me) ? all : [{ id: r.device, name: r.name, kind: r.kind, seen: '', me: true }, ...all]).sort((a, b) => b.me - a.me); }
   async function make(t, { name, kind }, now = Date.now()) {
     if (await isThere(t)) throw new Occupied(); const code = await newRecovery(), master = X.bytes(32), id = random(16), r = await ringOf({ id, device: random(6), epoch: 1, name: tidy(name), kind, made: now, master: X.b64(master), lock: code.lock, wrap: await wrapFor(master, code.lock, id, 1), secret: X.b64(await secret()) });
-    await put(r, t); const first = await find(t); if (first && first.id !== id) { await t.remove(fileName(id)); throw new Occupied(); } await hello(r, t, now); return { ring: r, code: code.text };
+    await put(r, t); const first = await find(t); if (first && first.id !== id) { await t.remove(fileName(id)); throw new Occupied(); } await hello(r, t, now); r.code = code.text; return { ring: r, code: code.text };
   }
   async function recover(words, t, { name, kind }, now = Date.now()) {
     const code = await X.readKey(words); if (!code) throw new Error('That code has a mistake in it. Check it letter by letter.'); const f = await find(t); if (!f) throw new Error('There are no Nexus devices in this place.');
     const s = await recovery(code), master = s && await unbox(X.unb64(f.wrap), s, null, `recovery|${f.id}|${f.epoch}`); if (!master || master.length !== 32 || await pub(s) !== f.lock || !await opens(f, master)) throw new Error(WRONG);
-    const r = await ringOf({ id: f.id, device: random(6), epoch: f.epoch, name: tidy(name), kind, made: f.made, master: X.b64(master), lock: f.lock, wrap: f.wrap, secret: X.b64(await secret()) }); r.peers = (await members(r, t, await t.names())).map(peer); await hello(r, t, now); return r;
+    const r = await ringOf({ id: f.id, device: random(6), epoch: f.epoch, name: tidy(name), kind, made: f.made, master: X.b64(master), lock: f.lock, wrap: f.wrap, secret: X.b64(await secret()) }); r.peers = (await members(r, t, await t.names())).map(peer); await hello(r, t, now); await give(r, r.peers, [...r.peers, await me(r)], BYCODE, s, t).catch(() => {}); return r;
   }
-  async function newCode(r, t) { const f = await read(r.id, t); if (!f || f.epoch !== r.epoch || r.next || !await opens(f, m(r))) throw new Error(BUSY); const code = await newRecovery(), n = { ...r, lock: code.lock, wrap: await wrapFor(m(r), code.lock, r.id, r.epoch) }; await put(n, t); return { ring: n, code: code.text }; }
+  /** The keys change with it: whoever has the old code, and an old copy of the ring's file, opens nothing that comes after. */
+  async function newCode(r, t, keep = async () => {}, now = Date.now()) { if (r.next) throw new Error(BUSY); const n = await removing(r, [], t, keep, now); if (!n.code) throw new Error(BUSY); return { ring: n, code: n.code }; }
   const rename = async (r, name, t) => { const n = { ...r, name: tidy(name) }; await hello(n, t); return n; };
 
   // ---------- how it stands
-  const taking = ({ next, unwanted, ...r }, master, f, peers) => ({ ...r, master: X.b64(master), epoch: f.epoch, lock: f.lock, wrap: f.wrap, peers: peers.filter((p) => p.id !== r.device) });
+  const taking = ({ next, unwanted, code, ...r }, master, f, peers) => ({ ...r, ...(code && f.lock === r.lock ? { code } : {}), master: X.b64(master), epoch: f.epoch, lock: f.lock, wrap: f.wrap, peers: peers.filter((p) => p.id !== r.device) });
   const giftName = (id, e, to, from) => `k-${id}-${e}-${to}-${from}`, giftUse = (id, e, to, from) => `keys|${id}|${e}|${to}|${from}`;
+  /** In the place of a device's name: whoever had the recovery code. */
+  const BYCODE = '0'.repeat(12);
+  /** Keys for some members, and who the members are. Of the same epoch as the ring, it says who came in: a member that was not there to see it would not believe new keys from somebody it never met. */
+  async function give(r, who, all, from, key, t) { const gift = text({ master: r.master, epoch: r.epoch, peers: all.map(peer), lock: r.lock }); for (const p of who) await t.write(giftName(r.id, r.epoch, p.id, from), await box(gift, p.key, key, giftUse(r.id, r.epoch, p.id, from))); }
+  const vouch = async (r, one, t) => { const others = r.peers.filter((p) => p.id !== one.id), own = await me(r); await give(r, [...others, own], [...others, one, own], r.device, X.unb64(r.secret), t).catch(() => {}); };
   async function follow(r0, f, names, t) {
-    let r = r0; for (let e = r0.epoch; e <= f.epoch; e++) for (const p of r.peers) {
-      const n = giftName(r.id, e, r.device, p.id); if (!names.includes(n)) continue; const raw = await t.read(n), d = raw && raw.length < MOST ? await unbox(raw, X.unb64(r.secret), p.key, giftUse(r.id, e, r.device, p.id)) : null, g = d && json(d); if (!g || g.epoch !== e || !Array.isArray(g.peers)) continue;
-      const master = X.unb64(g.master); if (master.length !== 32) continue; const next = taking(r, master, f, g.peers.map(peer)); if (await opens(f, master)) return next; if (e > r0.epoch) { r = { ...r, master: next.master, peers: next.peers }; break; }
+    const own = await me(r0); let r = r0; for (let e = r0.epoch; e <= f.epoch; e++) for (let again = true; again;) {
+      again = false; for (const p of [...r.peers, { id: BYCODE, key: r.lock }, own]) {
+        const n = giftName(r.id, e, r.device, p.id); if (!names.includes(n)) continue; const raw = await t.read(n), d = raw && raw.length < MOST ? await unbox(raw, X.unb64(r.secret), p.key, giftUse(r.id, e, r.device, p.id)) : null, g = d && json(d); if (!g || g.epoch !== e || !Array.isArray(g.peers)) continue;
+        const master = X.unb64(g.master); if (master.length !== 32) continue;
+        if (r.epoch === e && g.master === r.master) { const more = []; for (const x of g.peers) if (x.id !== r.device && !r.peers.some((y) => y.id === x.id) && await isKey(x.key)) more.push(peer(x)); if (more.length) { r = { ...r, peers: [...r.peers, ...more] }; again = true; break; } continue; }
+        if (p.id === BYCODE || p.id === own.id) continue; if (await opens(f, master)) return taking(r, master, f, g.peers.map(peer));
+        if (e > r.epoch) { r = { ...r, master: g.master, epoch: e, lock: g.lock || r.lock, peers: g.peers.map(peer).filter((x) => x.id !== r.device) }; again = true; break; }
+      }
     } return null;
   }
   /** Asked before every round. { standing: fine, removed, emptied, erased or newer, ring, added, names }. `keep` is called with a ring that has to be kept before anything else is asked. */
   async function look(was, t, keep = async () => {}, now = Date.now()) {
     let r = was; const names = await t.names(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (names.includes('moved-' + r.id)) { const d = await t.read('moved-' + r.id); let to = null; for (const k of [r.master, r.next && r.next.master]) if (k && d && to === null) { const v = await unsealed(X.unb64(k), dec.decode(d), 'moved'); if (typeof v === 'string') to = v.slice(0, 200); } if (to !== null || !names.includes(fileName(r.id))) return { standing: 'moved', ring: r, to: to || '' }; }      // one that cannot be read counts only when the ring itself is gone
     if (!names.includes(fileName(r.id))) { if (names.includes('gone-' + r.id)) { const d = await t.read('gone-' + r.id); for (const k of [r.master, r.next && r.next.master]) if (k && d && await unsealed(X.unb64(k), dec.decode(d), 'gone') === r.id) return { standing: 'erased', ring: r }; } return { standing: 'emptied', ring: r }; }
     let f; try { f = await read(r.id, t); } catch (e) { if (e.code === 'newer') return { standing: 'newer', ring: r }; throw e; } if (!f) throw new Error('What your devices keep could not be read just now. It is tried again.');
     if (f.epoch < r.epoch) await put(r, t); else if (f.epoch === r.epoch && await opens(f, m(r))) { if (f.lock !== r.lock || f.wrap !== r.wrap) r = { ...r, lock: f.lock, wrap: f.wrap }; }
-    else if (r.next && f.epoch === r.next.epoch && await opens(f, X.unb64(r.next.master))) { r = taking(r, X.unb64(r.next.master), f, r.peers.filter((p) => !r.next.removing.includes(p.id))); await keep(r); }
-    else { const n = await follow(r, f, names, t); if (!n) return { standing: 'removed', ring: r }; if (r.next) { await sweep(X.unb64(r.next.master), t).catch(() => {}); const left = r.next.removing.filter((id) => n.peers.some((p) => p.id === id)); if (left.length) n.unwanted = left; } r = n; await keep(r); }
+    else if (r.next && f.epoch === r.next.epoch && await opens(f, X.unb64(r.next.master))) { r = taking(r, X.unb64(r.next.master), f, r.peers.filter((p) => !r.next.removing.includes(p.id))); if (was.next.code) r.code = was.next.code; await keep(r); }
+    else { const n = await follow(r, f, names, t); if (!n) return { standing: 'removed', ring: r }; const places = await schools(n, t).catch(() => []); await sweep(m(r), t, places).catch(() => {}); if (r.next) { await sweep(X.unb64(r.next.master), t, places).catch(() => {}); const left = r.next.removing.filter((id) => n.peers.some((p) => p.id === id)); if (left.length) n.unwanted = left; } r = n; await keep(r); }
     if (r.next) r = await finish(r, t, keep, now); else if (r.unwanted) r = await removing(r, r.unwanted, t, keep, now);
     const added = [], cards = await members(r, t, r.epoch === was.epoch ? names : await t.names()), peers = r.peers.map((p) => ({ ...p })); for (const x of cards) { if (x.id === r.device) continue; const p = peers.find((y) => y.id === x.id); if (!p) { peers.push(peer(x)); added.push(peer(x)); } else if (p.key === x.key) p.name = x.name; }
-    const mine = cards.find((x) => x.id === r.device); if (!mine || mine.seen !== day(now)) await hello(r, t, now); r = { ...r, peers }; if (!same(r, was)) await keep(r); return { standing: 'fine', ring: r, added, names };
+    const mine = cards.find((x) => x.id === r.device); if (!mine || mine.seen !== day(now)) await hello(r, t, now); r = { ...r, peers }; if (!same(r, was)) await keep(r);
+    const mineOff = [...((was.next || {}).removing || []), ...(was.unwanted || [])], gone = r.epoch === was.epoch ? [] : was.peers.filter((p) => !mineOff.includes(p.id) && !r.peers.some((x) => x.id === p.id)); return { standing: 'fine', ring: r, added, names, gone, recoded: r.lock !== was.lock && !r.code };
   }
   /** Puts everything back after the place was emptied. The sealed files follow with the next round. */
   async function restore(r, t, now = Date.now()) { if (await isThere(t)) throw new Occupied(); await put(r, t); await hello(r, t, now); }
 
+  // ---------- another place, such as the Drive of another Google account (DeviceRing.swift, `move`)
+  const isHere = async (r, t) => (await t.names()).includes(fileName(r.id));
+  /** Takes everything to `to`. Nothing counts there before the ring's own file is written, and nothing old goes before that. `old` is null when the old place cannot be opened any more. */
+  async function move(r0, old, to, called, keep = async () => {}, now = Date.now()) {
+    if (await isThere(to)) throw new Occupied(); let r = r0; const taken = [];
+    if (old) { const l = await look(r, old, keep, now); if (l.standing === 'newer') throw new Error(NEWER); if (!['fine', 'emptied'].includes(l.standing)) throw new Error('This browser isn’t one of them any more.'); r = l.ring; if (l.standing === 'fine') for (const n of await old.names()) if (isOurs(n) && !/^(ring|j|gone|moved)-/.test(n)) { const d = await old.read(n); if (!d) continue; await to.write(n, d); taken.push(n); } }
+    for (const n of await to.names()) if (n === 'gone-' + r.id || n === 'moved-' + r.id) await to.remove(n); const there = new Set(await to.names()); if (!taken.every((n) => there.has(n))) throw new Error('Not everything arrived in the other Google account. Nothing was changed. Try again.');
+    await hello(r, to, now); await put(r, to); if (old) await left(r, old, called).catch(() => {}); return r;
+  }
+  /** Says in the old place where they went, and empties it. Done by whoever moves, and again by any that follows, should it have been broken off. */
+  async function left(r, old, called) {
+    const names = await old.names(), rings = names.filter((n) => n.startsWith('ring-')); if (!names.includes('moved-' + r.id)) { const f = names.includes(fileName(r.id)) ? await read(r.id, old) : null; if (!f || !await opens(f, m(r))) return; await old.write('moved-' + r.id, enc.encode(await sealed(m(r), called, 'moved'))); }
+    for (const n of [...rings, ...names.filter((x) => !rings.includes(x))]) if (isOurs(n) && !/^(gone|moved)-/.test(n)) await old.remove(n);
+  }
+
   // ---------- new keys, for when a device was lost
-  async function removing(r, ids, t, keep, now = Date.now()) { if (r.next) return finish(r, t, keep, now); const f = await read(r.id, t); if (!f || f.epoch !== r.epoch || !await opens(f, m(r))) throw new Error(BUSY); const { unwanted, ...n } = { ...r, next: { master: X.b64(X.bytes(32)), epoch: r.epoch + 1, removing: ids } }; await keep(n); return finish(n, t, keep, now); }
+  /** The recovery code changes too: a device that is taken off may have known it, or made it itself. The new one waits in `code` until it was seen. */
+  async function removing(r, ids, t, keep, now = Date.now()) { if (r.next) return finish(r, t, keep, now); const f = await read(r.id, t); if (!f || f.epoch !== r.epoch || !await opens(f, m(r))) throw new Error(BUSY); const code = await newRecovery(), { unwanted, ...n } = { ...r, next: { master: X.b64(X.bytes(32)), epoch: r.epoch + 1, removing: ids, lock: code.lock, code: code.text } }; await keep(n); return finish(n, t, keep, now); }
   /** May be done again from the start at any point: nothing counts before the ring's own file is written, and nothing old goes before that. */
   async function finish(r, t, keep, now) {
     const n = r.next, old = m(r), fresh = X.unb64(n.master), names = await t.names(), stay = (await members(r, t, names)).filter((x) => x.id !== r.device && !n.removing.includes(x.id) && r.peers.some((p) => p.id === x.id && p.key === x.key));
     const l = await schools(r, t); for (const s of l) await carry(s.account.host + '|' + s.account.userId, old, fresh, names, t); if (l.length) await t.write(await listName(fresh), enc.encode(await sealed(fresh, { schools: l, v: 1 }, 'schools')));
-    const own = await me(r), gift = text({ master: n.master, epoch: n.epoch, peers: [...stay.map(peer), own] }); for (const p of stay) { await card(p, p.seen, fresh, t); await t.write(giftName(r.id, n.epoch, p.id, r.device), await box(gift, p.key, X.unb64(r.secret), giftUse(r.id, n.epoch, p.id, r.device))); } await card(own, day(now), fresh, t);
+    const own = await me(r), gift = text({ master: n.master, epoch: n.epoch, peers: [...stay.map(peer), own], lock: n.lock || r.lock }); for (const p of stay) { await card(p, p.seen, fresh, t); await t.write(giftName(r.id, n.epoch, p.id, r.device), await box(gift, p.key, X.unb64(r.secret), giftUse(r.id, n.epoch, p.id, r.device))); } await card(own, day(now), fresh, t);
     const f = await read(r.id, t); if (!f || f.epoch !== r.epoch || !await opens(f, old)) throw new Error('Another device changed the keys at the same moment. It is tried again.');
-    const { next, unwanted, ...rest } = r, e = { ...rest, epoch: n.epoch, master: n.master, wrap: await wrapFor(fresh, r.lock, r.id, n.epoch), peers: stay.map(peer) }; await put(e, t); await keep(e);
-    await sweep(old, t).catch(() => {}); for (const x of names) if (x.startsWith(`k-${r.id}-`) && n.removing.includes(x.split('-')[3])) await Promise.resolve(t.remove(x)).catch(() => {}); return e;
+    const { next, unwanted, code, ...rest } = r, lock = n.lock || r.lock, e = { ...rest, ...(n.code ? { code: n.code } : {}), epoch: n.epoch, master: n.master, lock, wrap: await wrapFor(fresh, lock, r.id, n.epoch), peers: stay.map(peer) }; await put(e, t); await keep(e);
+    await sweep(old, t, l).catch(() => {}); for (const x of names) if (x.startsWith(`k-${r.id}-`) && n.removing.includes(x.split('-')[3])) await Promise.resolve(t.remove(x)).catch(() => {}); return e;
   }
-  async function sweep(master, t) { const ln = await listName(master), heads = [await cardHead(master)], raw = (await t.names()).includes(ln) ? await t.read(ln) : null, l = raw && await unsealed(master, dec.decode(raw), 'schools'); for (const s of (l && l.schools) || []) heads.push(await spaceHead(master, s.account.host + '|' + s.account.userId)); for (const n of await t.names()) if (n === ln || heads.some((h) => n.startsWith(h))) await t.remove(n); }
+  async function sweep(master, t, places = []) { const ln = await listName(master), heads = [await cardHead(master)], raw = (await t.names()).includes(ln) ? await t.read(ln) : null, l = raw && await unsealed(master, dec.decode(raw), 'schools'); for (const s of [...places, ...((l && l.schools) || [])]) heads.push(await spaceHead(master, s.account.host + '|' + s.account.userId)); for (const n of await t.names()) if (n === ln || heads.some((h) => n.startsWith(h))) await t.remove(n); }
   async function carry(scope, old, fresh, names, t) {
     const from = await spaceHead(old, scope), to = await spaceHead(fresh, scope), a = (await X.space(old, scope)).key, b = (await X.space(fresh, scope)).key;
     for (const n of names) { if (!n.startsWith(from)) continue; const short = n.slice(from.length), pic = short.startsWith('p-'), raw = await t.read(n); if (!raw) throw new Error('A file went while the keys were changed. It is tried again.'); const o = await X.open(a, scope, pic ? short : 'device', raw); if (!o.plain) continue; const now = pic ? await X.pictureName(b, scope, X.hex((await X.sha(o.plain)).subarray(0, 12))) : short; if (pic && names.includes(to + now)) continue; await t.write(to + now, await X.seal(b, scope, pic ? now : 'device', o.plain)); }
@@ -102,7 +131,7 @@
   async function schools(r, t) { const n = await listName(m(r)); if (!(await t.names()).includes(n)) return []; const d = await t.read(n), l = d && await unsealed(m(r), dec.decode(d), 'schools'); return ((l && Array.isArray(l.schools) && l.schools) || []).filter(good).slice(0, 40).map((s) => ({ account: { host: s.account.host, userId: String(s.account.userId) }, name: tidy(s.name) })); }
   async function adding(r, account, name, t) { const l = await schools(r, t); if (l.some((s) => s.account.host === account.host && s.account.userId === account.userId)) return; l.push({ account: { host: account.host, userId: account.userId }, name: tidy(name) }); await t.write(await listName(m(r)), enc.encode(await sealed(m(r), { schools: l, v: 1 }, 'schools'))); }
   const space = async (r, scope) => ({ head: await spaceHead(m(r), scope), key: (await X.space(m(r), scope)).key });
-  const leave = async (r, t) => t.remove(await cardHead(m(r)) + r.device), isOurs = (n) => /^(ring|m|k|s|l|j|gone)-/.test(n);
+  const leave = async (r, t) => t.remove(await cardHead(m(r)) + r.device), isOurs = (n) => /^(ring|m|k|s|l|j|gone|moved)-/.test(n);
   async function erase(r, t) { await t.write('gone-' + r.id, enc.encode(await sealed(m(r), r.id, 'gone'))); for (const n of await t.names()) if (isOurs(n) && !n.startsWith('gone-')) await t.remove(n); }
   const clear = async (t) => { for (const n of await t.names()) if (isOurs(n)) await t.remove(n); };
 
@@ -140,8 +169,8 @@
         const n = cur, a = asks.get(n); if (!n || !a) return { step: 'over' }; const names = await t.names(); if (names.includes(jn(n, 'no'))) { await wipe(n, t, true); done.add(n); forget(); return { step: 'refused' }; } const x = callers.find((y) => y.id === n); if (x && now - x.seen >= LASTS) { await no(n, t); forget(); return { step: 'over' }; }
         if (!open) { const p = await part(t, n, 'open', names); if (!p) return { step: 'waiting' }; if (p.to !== await toOf(offer)) { done.add(n); forget(); return { step: 'elsewhere' }; } if (!isDevice(p.device) || !await isKey(p.key) || !await isKey(p.still) || await promise(n, a, p) !== a.promise) { await no(n, t); forget(); return { step: 'refused' }; } open = p; }
         const k = await talk(n, a, offer, open), said = { digits: await digits(k), with: tidy(a.name) }; if (!agreed) return { step: 'compare', ...said };
-        await t.write(jn(n, 'give'), await gcm(await giveKey(once, open.key, k), text({ id: r.id, made: r.made, epoch: r.epoch, master: r.master, lock: r.lock, wrap: r.wrap, peers: [...r.peers, await me(r)] }), k)); done.add(n); forget(); return { step: 'agreed', ...said, given: true };
+        await t.write(jn(n, 'give'), await gcm(await giveKey(once, open.key, k), text({ id: r.id, made: r.made, epoch: r.epoch, master: r.master, lock: r.lock, wrap: r.wrap, peers: [...r.peers, await me(r)] }), k)); await vouch(r, { id: open.device, name: tidy(a.name), kind: a.kind.slice(0, 20), key: open.still }, t); done.add(n); forget(); return { step: 'agreed', ...said, given: true };
       } };
   }
-  root.NexusRing = { LASTS, NEWER, isThere, make, recover, newCode, rename, list, look, restore, removing, schools, adding, space, leave, erase, clear, guest, host, parts: { box, unbox, pub, recovery, sum, promise, talk, digits, giveKey, derive, tag, file, opens, gcm } };
+  root.NexusRing = { LASTS, NEWER, isThere, make, recover, newCode, rename, list, look, restore, isHere, move, left, removing, schools, adding, space, leave, erase, clear, guest, host, parts: { box, unbox, pub, recovery, sum, promise, talk, digits, giveKey, derive, tag, file, opens, gcm } };
 })(globalThis);

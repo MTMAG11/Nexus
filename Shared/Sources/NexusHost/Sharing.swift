@@ -56,7 +56,7 @@ extension Engine {
         }, done: { r in
             guard self.book.currentID == a.id else { return }
             switch r {
-            case .success(let r): self.report = r; self.sharingProblem = nil; let at = self.now; try? self.edit(a.id) { $0.last = at }; if r.changed { self.reload() }
+            case .success(let r): self.report = r; self.sharingProblem = nil; if self.usesDrive, let n = self.drive?.news() { self.news = n }; let at = self.now; try? self.edit(a.id) { $0.last = at }; if r.changed { self.reload() }
             case .failure(let e):
                 failure = e; if let t = e as? DriveDevices.Trouble, t.isOver { self.driveOver(t); return }
                 self.sharingProblem = self.usesDrive ? Self.say(e) : (e as? StoreError)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."

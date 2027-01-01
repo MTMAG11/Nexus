@@ -123,7 +123,7 @@ public struct RingHost: Sendable {
         let p = open!, talk = RingMeeting.talk(n, a, o, p), digits = RingMeeting.digits(talk), who = Device.tidy(a.name); guard agreed else { return .compare(digits, with: who) }
         guard let k = RingMeeting.lock(once, p.key, talk) else { await stop(t); return .refused }
         let g = RingMeeting.Give(id: ring.id, made: ring.made, epoch: ring.epoch, master: NexusAccount.b64(ring.master), lock: ring.lock, wrap: ring.wrap, peers: ring.peers + [ring.me])
-        try await t.write(RingMeeting.name(n, "give"), AES.GCM.seal(JSONEncoder().encode(g), using: k, authenticating: talk).combined!); done.insert(n); forget(); return .agreed(digits, with: who)
+        try await t.write(RingMeeting.name(n, "give"), AES.GCM.seal(JSONEncoder().encode(g), using: k, authenticating: talk).combined!); await ring.vouch(for: DeviceRing.Peer(id: p.device, name: who, kind: String(a.kind.prefix(20)), key: p.still), t); done.insert(n); forget(); return .agreed(digits, with: who)
     }
     /// The numbers differ, or the student gave up.
     public mutating func stop(_ t: SyncTransport) async { guard let n = current else { return }; try? await t.write(RingMeeting.name(n, "no"), Data("{}".utf8)); done.insert(n); forget() }

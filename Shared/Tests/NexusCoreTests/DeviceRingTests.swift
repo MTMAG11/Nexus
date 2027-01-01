@@ -28,7 +28,41 @@ import XCTest
         let was = a; a = try await a.removing([c.device], t) { _ in }; XCTAssertEqual(a.epoch, 2); b2 = try await look(b2, t); XCTAssertEqual(b2.epoch, 2); XCTAssertEqual(b2.master, a.master); XCTAssertNotEqual(a.master, was.master)
         let gone = try await c.look(t); XCTAssertEqual(gone.standing, .removed); let n = try await b2.list(t).map(\.name).sorted(); XCTAssertEqual(n, ["Mac", "iPhone"]); let kept = try await b2.schools(t); XCTAssertEqual(kept.map(\.name), ["Demo High"])
         let s2 = b2.space(for: school, in: t), y = DeviceExchange(account: school, key: s2.key), d = try await s2.place.read("lost.nexus-sync"); if case .ok(let p) = y.open(d, "device") { XCTAssertEqual(p, Data("what only it had".utf8)) } else { XCTFail("what it had is gone") }; XCTAssertNotEqual(s.key, s2.key)
-        let back = try await DeviceRing.recover(code, t, name: "New", kind: "ipad"); XCTAssertEqual(back.master, a.master); let again = try XCTUnwrap(DeviceRing(kept: a.kept)); XCTAssertEqual(again, a)
+        do { _ = try await DeviceRing.recover(code, t, name: "New", kind: "ipad"); XCTFail("the code the lost one may have known") } catch {}; let fresh = try XCTUnwrap(a.code); XCTAssertEqual(try XCTUnwrap(DeviceRing(kept: a.kept)).code, fresh, "kept until it was seen")
+        let back = try await DeviceRing.recover(fresh, t, name: "New", kind: "ipad"); XCTAssertEqual(back.master, a.master); let again = try XCTUnwrap(DeviceRing(kept: a.kept)); XCTAssertEqual(again, a)
+    }
+    /// A removed device that kept everything it ever had: every key, its own secret, the recovery codes and the old files. Nothing written afterwards opens with any of it.
+    func testARemovedDeviceOpensNothingNew() async throws {
+        let t = Memory(); var (a, first) = try await DeviceRing.make(t, name: "Mac", kind: "mac"); var c = try await join(a, t, "Lost"); let made = try await c.newCode(t) { c = $0 }; c = made.ring; a = try await look(a, t); XCTAssertEqual(a.epoch, 2); let b = try await join(a, t, "iPhone"); c = try await look(c, t); a = try await look(a, t)
+        try await a.adding(school, name: "S", t); let s0 = a.space(for: school, in: t); try await s0.place.write("x", DeviceExchange(account: school, key: s0.key).seal(Data("before".utf8), "device")); let old = t.files
+        a = try await a.removing([c.device], t) { _ in }; let b2 = try await look(b, t); XCTAssertEqual(b2.master, a.master); let s = a.space(for: school, in: t); try await s.place.write("y", DeviceExchange(account: school, key: s.key).seal(Data("after".utf8), "device"))
+        XCTAssertTrue(Set(t.files.keys).intersection(old.keys).allSatisfy { $0.hasPrefix("ring-") || $0.hasPrefix("k-") }, "nothing sealed with the old keys is left")
+        let now = t.files, keys = [c.master, NexusAccount.space(c.master, school).key.bytes], secret = try XCTUnwrap(Mirror(reflecting: c).children.first { $0.label == "secret" }?.value as? Data)
+        for (n, d) in now {
+            let text = String(decoding: d, as: UTF8.self), last = n.split(separator: "-").last.map(String.init) ?? ""
+            for k in keys { let x = DeviceExchange(account: school, key: try XCTUnwrap(PairingKey(bytes: k))); for what in ["device", last] { if case .ok = x.open(d, what) { XCTFail(n) } }; for what in ["schools", "ring", "moved", "gone", "member|\(last)"] { XCTAssertNil(NexusAccount.unwrap(k, text, what), n) } }
+            if n.hasPrefix("k-") { for p in [nil, a.me.key, b.me.key, c.me.key] { XCTAssertNil(RingBox.open(d, with: secret, from: p, what: n.replacingOccurrences(of: "k-", with: "keys|").replacingOccurrences(of: "-", with: "|")), n) } }
+            if n.hasPrefix("ring-") { let f = try JSONDecoder().decode(DeviceRing.File.self, from: d); XCTAssertFalse(DeviceRing.opens(f, c.master)); for code in [first, made.code] { let r = try XCTUnwrap(PairingKey(text: code).flatMap(RingBox.recovery)); XCTAssertNil(RingBox.open(try XCTUnwrap(NexusAccount.unb64(f.wrap)), with: r, what: "recovery|\(f.id)|\(f.epoch)")) } }
+        }
+        // It writes its old files over the new ones: put right, and nobody follows it.
+        for (n, d) in old { t.files[n] = d }; a = try await look(a, t); let b3 = try await look(b2, t); XCTAssertEqual([a.epoch, b3.epoch], [3, 3]); XCTAssertEqual(a.master, b3.master)
+    }
+    /// One that was asleep while another came in believes the new one's keys: whoever let it in says so. The same after the recovery code was used.
+    func testAsleepWhileSomebodyCameIn() async throws {
+        let t = Memory(); var (a, code) = try await DeviceRing.make(t, name: "Mac", kind: "mac"); let asleep = try await join(a, t, "iPhone"); a = try await look(a, t); var c = try await join(a, t, "New"); c = try await c.newCode(t) { _ in }.ring
+        var l = try await asleep.look(t); XCTAssertEqual(l.standing, .fine); XCTAssertEqual(l.ring.master, c.master); XCTAssertTrue(l.isRecoded); a = try await look(a, t); XCTAssertEqual(a.master, c.master); let b = l.ring
+        code = try XCTUnwrap(c.code); var d = try await DeviceRing.recover(code, t, name: "Back", kind: "mac"); d = try await d.removing([c.device], t) { _ in }; l = try await b.look(t); XCTAssertEqual(l.standing, .fine); XCTAssertEqual(l.ring.master, d.master); XCTAssertEqual(l.gone.map(\.name), ["New"]); let st = try await c.look(t).standing; XCTAssertEqual(st, .removed)
+    }
+    /// To the Drive of another Google account, also broken off anywhere, and with the old one out of reach.
+    func testMovingToAnotherPlace() async throws {
+        for cut in 0...12 {
+            let t = Memory(), u = Memory(); var (a, _) = try await DeviceRing.make(t, name: "Mac", kind: "mac"); var b = try await join(a, t, "iPhone"); a = try await look(a, t); b = try await look(b, t); try await a.adding(school, name: "S", t); let s = a.space(for: school, in: t); try await s.place.write("x", DeviceExchange(account: school, key: s.key).seal(Data("kept".utf8), "device"))
+            var n = 0; for p in [t, u] { p.during = { w in if !w.hasPrefix("read") { n += 1; if n == cut { throw Stopped() } } } }; do { a = try await a.move(from: t, to: u, called: "new@example.org") { _ in } } catch {}; t.during = nil; u.during = nil
+            if try await !a.isHere(u) { a = try await a.move(from: t, to: u, called: "new@example.org") { _ in } } else { try await a.left(t, for: "new@example.org") }
+            let l = try await b.look(t); XCTAssertEqual(l.standing, .moved, "cut \(cut)"); XCTAssertEqual(l.to, "new@example.org"); XCTAssertEqual(t.files.count, 1); a = try await look(a, u); b = try await look(b, u); let z = b.space(for: school, in: u)
+            if case .ok(let p) = DeviceExchange(account: school, key: z.key).open(try await z.place.read("x"), "device") { XCTAssertEqual(p, Data("kept".utf8)) } else { XCTFail("cut \(cut)") }
+        }
+        let u = Memory(); var (a, _) = try await DeviceRing.make(Memory(), name: "Mac", kind: "mac"); a = try await a.move(from: nil, to: u, called: "x") { _ in }; _ = try await look(a, u); do { _ = try await DeviceRing.make(u, name: "X", kind: "mac"); XCTFail() } catch is DeviceRing.Occupied {}
     }
     /// Broken off at any point, by the connection or by the app being closed, it ends with one set of keys and everything kept.
     func testAChangeOfKeysBrokenOffAnywhere() async throws {

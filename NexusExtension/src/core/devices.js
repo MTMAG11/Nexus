@@ -5,7 +5,7 @@
   const X = root.NexusSealed, S = root.NexusSync, SUFFIX = '.nexus-sync', MAX = 40_000_000, REPLICA = /^[a-z0-9-]{1,40}$/, enc = new TextEncoder();
   const accountOf = (scope) => { const [host, userId] = String(scope).split('|'); return { host, userId }; };
   /** Kinds of value this extension keeps. Projects, notes and widgets of the apps stay between the apps. */
-  const isValid = (w, host, now) => !!w && S.isStamp(w.at) && w.at[0] <= now + S.MAX_FUTURE && (S.isValid(w, host, now) || root.NexusCalSync.isValid(w, host) || root.NexusLookSync.isValid(w, host) || root.NexusTaskSync.isValid(w));
+  const isValid = (w, host, now) => !!w && S.isStamp(w.at) && w.at[0] <= now + S.MAX_FUTURE && (S.isValid(w, host, now) || root.NexusCalSync.isValid(w, host) || root.NexusLookSync.isValid(w, host) || root.NexusTaskSync.isValid(w) || root.NexusKeepSync.isValid(w));
   const attr = (t, name) => { const m = new RegExp('<D:' + name + '>([^<]*)</D:' + name + '>').exec(t); return m ? m[1].replace(/&quot;/g, '"') : ''; };
   const parse = (xml) => String(xml).split('<D:response>').slice(1).map((r) => ({ name: decodeURIComponent((/<D:href>[^<]*\/([^/<]*)<\/D:href>/.exec(r) || [])[1] || ''), tag: attr(r, 'getetag'), size: Number(attr(r, 'getcontentlength')) || 0 })).filter((f) => f.name.endsWith(SUFFIX));
   /** The shared place, over the folder protocol the apps use too. */

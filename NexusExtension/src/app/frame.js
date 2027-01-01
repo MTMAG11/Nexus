@@ -58,7 +58,7 @@
     /** The private note of the assignment on the page. `line`: folded, with its first words; otherwise only the box to write in. */
     function note() {
       const k = root.NexusKit.make(doc), { h, btn } = k; let open = false;
-      const box = (row, was) => { const t = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 5000 }); t.value = was ? was.text : ''; const say = h('span', { class: 'small', role: 'status' }), save = btn('Save note', async () => { save.disabled = true; say.textContent = ''; const r = await ask({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: t.value } }); save.disabled = false; say.textContent = r && r.ok === false ? 'Not saved. ' + (r.error || '') : ''; }); return h('div', { class: 'stack' }, t, h('div', { class: 'row' }, save, say)); };
+      const box = (row, was) => { const t = h('textarea', { 'aria-label': 'Private note', placeholder: 'A private note about this assignment', maxlength: 18000 }); t.value = was ? was.text : ''; const say = h('span', { class: 'small', role: 'status' }), save = btn('Save note', async () => { save.disabled = true; say.textContent = ''; const r = await ask({ type: 'nxOp', name: 'setNote', args: { key: row.key, text: t.value } }); save.disabled = false; say.textContent = r && r.ok === false ? 'Not saved. ' + (r.error || '') : ''; }); return h('div', { class: 'stack' }, t, h('div', { class: 'row' }, save, say)); };
       const size = () => said('height', { height: Math.ceil(host.getBoundingClientRect().height) }), watch = root.ResizeObserver ? new root.ResizeObserver(size) : null;
       if (watch) { watch.observe(host); life.add(() => watch.disconnect()); }
       kept((ctx) => {

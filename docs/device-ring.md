@@ -1,6 +1,6 @@
 # Syncing through the student's own Google Drive
 
-Built and tested on a developer's computer on 2027-01-01, and on no screen yet: there is no Google Cloud project for it ("Google", below), and the store's copy of the extension leaves it out altogether.
+Built and tested on 2027-01-01, and offered to nobody yet: the Google project is in Testing mode and its client IDs go into test builds only ("Google", below). The store's copy of the extension leaves it out altogether.
 
 ## What it is for
 Nexus works the same without any of this. A student who wants the same Nexus on several devices has three ways, and none is pushed: **only this device**, **Google Drive**, and **Nexus Cloud** ([accounts.md](accounts.md), not open). A folder or a server of one's own stays under the same choice for those who have one ([sync.md](sync.md)). What is shared, and how two changes become one, is the same for all of them (`DeviceExchange`, `core/devices.js`); only the place differs.
@@ -27,23 +27,27 @@ A hidden folder that Google gives each app (`appDataFolder`). Nexus cannot see o
 | `s-<space>-…` | the sealed files of one Schoology account |
 | `j-<number>-ask, offer, open, give, no` | a device that is joining; gone after ten minutes |
 | `gone-<id>` | everything here was deleted on purpose |
+| `moved-<id>` | the devices went to another Google account; sealed, it says which |
 
 ## Keys
 - One random master key for each epoch. From it, by HKDF, one key for each Schoology account and one for the lists. AES-256-GCM, every seal bound to what it is for.
 - Every device has a P-256 key of its own that never leaves it. What one device gives another is boxed to that key.
-- The recovery code is random and becomes a P-256 key. Only its public half is in the Drive, so changing the keys needs no code, and a new code makes the old one useless.
+- The recovery code is random and becomes a P-256 key. Only its public half is in the Drive, so changing the keys needs no code.
+- **Every change of keys makes a new recovery code**, when a device is removed and when a new code is asked for. The old one opens nothing that is written from then on. The device that made the change shows the new code until the student says it is kept.
+- **A device takes new keys only from a device it knows.** Who let in whom is written down, sealed, by the one that did it, so that devices that were asleep meanwhile know the newcomer too.
 - Kept with the app's other secrets: the keychain on Apple's systems, DPAPI on Windows, the Keystore on Android, `vault.js` in the extension. Never in a backup.
 
 ## The six digits
 They are compared, never typed, as with Bluetooth. Whoever can write in the Drive could try to stand between two devices. So the new device first publishes a promise (a hash) of its keys, the other answers with its own, and only then are the promised keys shown. The digits are worked out from everything both have said. Somebody in between has to choose before they can know the digits: one guess in a million each time, and a wrong one shows as two different numbers. Nothing secret is given before the student has said yes on the device that gives it, and the new device takes nothing before its own yes. A question is answered for ten minutes.
 
 ## When things go wrong
-- **A lost device:** Remove on any other. A new epoch is made, the others get the new keys boxed to them and go on by themselves, and the lost one gets nothing from then on. What it already had stays on it, which the button says; its Google sign-in is ended in the Google account.
+- **A lost device:** Remove on any other. A new epoch is made, the others get the new keys boxed to them and go on by themselves, and the lost one gets nothing from then on. What it already had stays on it, which the button says; its Google sign-in is ended in the Google account, and Nexus says to do that. Nothing written after the change can be opened with what the lost device holds: old keys, old files or an old recovery code (`ring.test.mjs`, `testARemovedDeviceOpensNothingNew`).
 - **Two devices change the keys at once:** one of the two counts for everybody, by a fixed rule, and a removal the other one made is done again.
 - **Everything deleted in Google's settings, or the folder emptied:** the devices stop, keep everything, and say so. "Put it back" writes it again from what a device has.
 - **Deleted on purpose by the student** ("Delete it from Google Drive"): a note stays behind, so the others stop instead of putting it back.
-- **Offline:** changes are kept and merged field by field later. The text of a note, or the notes of a task or a project, changed on two devices at once: the later one counts, and the other text is kept as a note of its own, "(other version)". Those are in the apps only. Short fields, such as a title, have no second copy: the later one counts.
-- **Deleted by mistake, on any device:** "Recently deleted" in the apps, for 60 days (`Deleted`). The extension does not have that list yet.
+- **To another Google account** (leaving a school, a new address): "Use another Google account" on any one device. Everything is written in the new place first and the old one emptied last, so breaking off in between loses nothing and it can be done again. A sealed note in the old place tells the other devices, which ask the student to sign in to the new account once. Nobody compares digits again. If the old account is closed already, the new place is filled from the device itself, and the others come in with the digits or the code. An account that holds other Nexus devices is refused.
+- **Offline:** changes are kept and merged field by field later. The text of a note, or the notes of a task or a project, changed on two devices at once: the later one counts, and the other text is kept as a note of its own, "(other version)". In the extension that text is put under the newer one, in the same note. Short fields, such as a title, have no second copy: the later one counts.
+- **Deleted by mistake, on any device:** "Recently deleted" in the apps, for 60 days (`Deleted`), and in the extension under Bookmarks (tasks and events). A project that is put back has its tasks and notes again.
 - **Drive full, slow, refusing:** the change stays here and is tried again. Two files of one name, which Drive allows, are settled by the newest.
 - **A newer Nexus wrote it:** the device says it has to be updated and changes nothing.
 
@@ -79,7 +83,7 @@ The privacy page and the store's data form have to say it. The store's manifest 
 - To try an app: `node Cloud/test/google.mjs 8899`, then `NEXUS_GOOGLE=http://127.0.0.1:8899` for the app, or `nx:google` in the extension's storage.
 
 ## Seen on real devices (2027-01-01)
-A Mac and an iPhone (iOS 27.3) with the real Google Drive, test copies and invented work: signing in, the six digits, tasks, schedule and projects arriving, a tick going each way in under 30 seconds, and both going on after a restart. Without a connection on the phone: a tick, a new task and a new title were kept and arrived once it was back; a title changed on both became the later one on both. An iPhone removed on the Mac: about half a minute for the new keys, the phone stopped by itself and kept its work, and the Mac went on. The phone came back with a new recovery code. A removed phone came back with the digits, with one request. Two texts in one task's notes were both kept. "Stop on this device" on the phone left the Mac working. The request stayed gone after the digits. **Not yet seen there:** deleting it all, and the extension, Windows and Android.
+A Mac and an iPhone (iOS 27.3) with the real Google Drive, test copies and invented work: signing in, the six digits, tasks, schedule and projects arriving, a tick going each way in under 30 seconds, and both going on after a restart. Without a connection on the phone: a tick, a new task and a new title were kept and arrived once it was back; a title changed on both became the later one on both. An iPhone removed on the Mac: about half a minute for the new keys, the phone stopped by itself and kept its work, and the Mac went on. The phone came back with a new recovery code. A removed phone came back with the digits, with one request. Two texts in one task's notes were both kept. "Stop on this device" on the phone left the Mac working. The request stayed gone after the digits. **Not yet seen there:** deleting it all, moving to another Google account, and the extension, Windows and Android.
 
 - **School accounts are often blocked.** Google shows `access_not_configured` on its own page and the app never hears of it, so the words have to be there before the button is pressed.
 - **Supervised accounts (Family Link)** ask a parent first. Whether Google then lets them use Nexus is not known.
@@ -89,7 +93,8 @@ A Mac and an iPhone (iOS 27.3) with the real Google Drive, test copies and inven
 ## Known limits
 - In the browser extension, joining goes on only while its page is open. Opening the page again goes on with the same question.
 - A device that writes in the very moment the keys change can leave one file nobody reads any more. It harms nothing and is small.
-- A project that is put back does not find the tasks again that were linked to it.
+- A device that was off cannot tell which of the others removed one. It says that it was removed on another device.
+- Projects deleted before 2027-01-02 do not find their tasks when they are put back.
 - A Mac has one Schoology account at a time, so it opens an earlier school's work only while it has no account yet. The phone, Windows and Android keep them side by side.
-- The extension cannot open an earlier school's work yet. The apps can.
+- The extension shows the Schoology account that is signed in, and no earlier school's work. That is a decision: everything in it hangs on who the school says is there. The apps open earlier work.
 - Devices of one student that use different ways do not meet. Moving from one way to another is pressing it on each device.

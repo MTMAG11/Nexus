@@ -65,17 +65,22 @@
         ctx.data.bookmarks.length ? h('ul', { class: 'list card' }, ctx.data.bookmarks.map((b) => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'title' }, link(b.title, b.url)), h('div', { class: 'small muted' }, b.url)),
           h('input', { type: 'text', value: b.label, placeholder: 'Label', size: 10, maxlength: 40, 'aria-label': 'Label for ' + b.title, on: { change: (e) => ctx.act.op('setBookmarkLabel', { id: b.id, label: e.target.value }) } }),
           btn('Remove', () => ctx.act.op('removeBookmark', { id: b.id }), { kind: 'quiet' })))) : empty('No bookmarks yet. On any Schoology page, press Bookmark, or Ctrl/⌘ K.'));
+    } else if (tab === 'deleted') {
+      const since = Date.now() - 60 * 86400000, cal = ctx.cal || { events: {} };
+      const gone = [...Object.entries(ctx.data.gone || {}).map(([id, t]) => ({ title: t.title, what: 'Task', at: t.goneAt, back: () => ctx.act.op('takeBack', { id }) })),
+        ...Object.values(cal.events).filter((e) => e.deletedAt > since).map((e) => ({ title: e.title, what: 'Event', at: e.deletedAt, back: () => ctx.act.cal('restoreEvent', { id: e.id }) }))].sort((a, b) => b.at - a.at).slice(0, 200);
+      body = gone.length ? h('ul', { class: 'list card' }, gone.map((g) => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'title' }, g.title || 'No title'), h('div', { class: 'small muted' }, g.what + ' · deleted ' + ago(g.at))), btn('Put back', g.back, { kind: 'quiet', aria: 'Put back ' + (g.title || g.what) })))) : empty('Nothing here. Tasks and events you delete stay here for 60 days.');
     } else {
       const entries = Object.entries(ctx.data.notes).sort((a, b) => b[1].at - a[1].at);
       body = entries.length ? h('ul', { class: 'list card' }, entries.map(([key, n]) => {
         const row = ctx.rows.find((r) => r.key === key);
-        const area = h('textarea', { 'aria-label': 'Note', maxlength: 5000 }); area.value = n.text;
+        const area = h('textarea', { 'aria-label': 'Note', maxlength: 18000 }); area.value = n.text;
         return h('li', {}, h('div', { class: 'grow stack' }, h('div', { class: 'title' }, row ? row.title : 'Note ' + key, row ? h('span', { class: 'small muted' }, ' · ' + row.courseName) : badge('assignment no longer collected')),
           area, h('div', { class: 'row' }, btn('Save', () => ctx.act.op('setNote', { key, text: area.value })), btn('Delete', () => ctx.act.op('setNote', { key, text: '' }), { kind: 'danger' }), h('span', { class: 'small muted' }, 'Edited ' + ago(n.at)))));
       })) : empty('No notes yet. Add one to an assignment from the Assignments page.');
     }
-    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, 'Bookmarks and notes')),
-      tabs([['bookmarks', 'Bookmarks'], ['notes', 'Notes']], tab, (t) => ctx.act.go('library', { tab: t }), 'Library'), body);
+    return h('div', { class: 'stack' }, h('div', { class: 'head' }, h('h1', {}, tab === 'deleted' ? 'Recently deleted' : 'Bookmarks and notes')),
+      tabs([['bookmarks', 'Bookmarks'], ['notes', 'Notes'], ['deleted', 'Recently deleted']], tab, (t) => ctx.act.go('library', { tab: t }), 'Library'), body);
   }
 
   root.NexusViewsTools = { search, library, searchIndex, TYPES };

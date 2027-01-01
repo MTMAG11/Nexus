@@ -101,7 +101,7 @@
         const kept = {};
         for (const k of touched) { const id = k.slice(k.indexOf(':') + 1); kept[k] = cal.events[id] || cal.timetables[id] || null; }
         C.project(cal, cal.shared.values, touched);
-        for (const k of touched) { const id = k.slice(k.indexOf(':') + 1), now = cal.events[id] || cal.timetables[id]; if (now && kept[k]) { now.modifiedAt = kept[k].modifiedAt; now.createdAt = kept[k].createdAt || now.createdAt; } else if (now) now.modifiedAt = Date.now(); }
+        for (const k of touched) { const id = k.slice(k.indexOf(':') + 1), now = cal.events[id] || cal.timetables[id]; if (now && kept[k]) { now.modifiedAt = kept[k].modifiedAt; now.createdAt = kept[k].createdAt || now.createdAt; } else if (now) now.modifiedAt = Date.now(); if (now && now.deletedAt === 1) { const d = cal.shared.values[k + '|deleted']; now.deletedAt = d ? d.at[0] : 1; } }
         return touched.size;
       }, { quiet: true });
     }

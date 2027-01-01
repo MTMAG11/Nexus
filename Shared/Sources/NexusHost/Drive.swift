@@ -27,7 +27,7 @@ extension Engine {
         guard offered != nil, book.current != nil, let d = drive else { return ["offered": false] }
         var members: [DeviceRing.Member] = [], schools: [DeviceRing.Kept] = [], why: String?
         if full, d.isIn { do { members = try await d.members(); schools = try await d.schools() } catch { why = Self.say(error) } }
-        return answer(["offered": true, "signed": d.isSignedIn, "in": d.isIn, "on": usesDrive, "email": d.email, "trouble": d.trouble.map { "\($0)" }, "words": d.trouble?.localizedDescription ?? why, "callers": d.callers.map { ["id": $0.id, "name": $0.name] }, "joined": d.joined.map(\.name),
+        return answer(["offered": true, "signed": d.isSignedIn, "in": d.isIn, "on": usesDrive, "email": d.email, "trouble": d.trouble.map { "\($0)" }, "words": d.words ?? why, "code": full ? d.unseenCode : nil, "moveTo": d.canMoveTo, "callers": d.callers.map { ["id": $0.id, "name": $0.name] }, "joined": d.joined.map(\.name),
                        "members": members.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "me": $0.isMe, "seen": $0.seen] }, "schools": schools.filter { $0.account != data.syncLink?.account }.map { ["id": $0.account.scope, "name": $0.name.isEmpty ? $0.account.host : $0.name] }])
     }
     static func say(_ e: Error) -> String { (e as? StoreError)?.message ?? (e as? DriveTrouble)?.message ?? (e as? DriveDevices.Trouble)?.localizedDescription ?? "Google Drive couldn’t be reached. Your changes are safe here and it’ll try again." }
@@ -40,7 +40,7 @@ extension Engine {
         try keep(r.uuidString, .drive, id); try edit(id) { $0.folder = "drive:"; $0.folderName = "Google Drive" }; sharingProblem = nil; try? await shareNow()
     }
     private func signed(_ l: GoogleLogin) async throws -> Answer {
-        let d = try need(), there = try await d.signedIn(l); if d.isIn { try? await shareNow(); return ["there": true, "in": true] }
+        let d = try need(), there = try await d.signedIn(l); if let to = d.canMoveTo { return ["there": false, "in": true, "moveTo": to] }; if d.isIn { try? await shareNow(); return ["there": true, "in": true] }
         if there { try await d.join(name: device, kind: kindHere); return ["there": true, "in": false] }
         let code = try await d.make(name: device, kind: kindHere); try await enterDrive(); return ["there": false, "in": true, "code": code]
     }
@@ -79,7 +79,7 @@ extension Engine {
             case "drive.offer": googleApp = q.text("client").flatMap { $0.isEmpty ? nil : GoogleApp(client: $0, secret: q.text("secret")) }; googleBySystem = q.flag("system") ?? false
             case "drive.begin":
                 guard let a = offered else { throw StoreError("Google Drive isn’t offered yet.") }; guard let back = q.text("redirect"), let u = URL(string: back), u.host == "127.0.0.1", u.scheme == "http" else { throw StoreError("The sign-in could not be started.") }
-                let s = GoogleSignIn(a, redirect: back, hint: try need().isIn ? drive?.email : nil); signingIn = s; return ["page": s.page.absoluteString]
+                let s = GoogleSignIn(a, redirect: back, hint: q.flag("other") == true ? nil : try need().hint); signingIn = s; return ["page": s.page.absoluteString]
             case "drive.finish": guard let s = signingIn, let u = q.text("back").flatMap(URL.init(string:)) else { throw StoreError(GoogleSignIn.closedText) }; signingIn = nil; return try await signed(s.finish(u))
             case "drive.google": guard let a = offered, let p = q.text("pass"), !p.isEmpty else { throw StoreError(GoogleSignIn.closedText) }; return try await signed(GoogleLogin(app: a, pass: p, ends: Date(timeIntervalSince1970: q.number("ends") ?? 0)))
             case "drive.enter": if try need().isIn { guard data.syncLink != nil else { throw StoreError("Open one of your Schoology accounts first.") }; try await enterDrive() }
@@ -96,7 +96,12 @@ extension Engine {
             case "drive.refuse": if let id = q.text("id") { await drive?.refuse(id) }
             case "drive.unanswer": await drive?.stopAnswering()
             case "drive.seen": drive?.seen()
-            case "drive.remove": if let id = q.text("id") { try await need().remove(id); try? await shareNow() }
+            case "drive.remove": if let id = q.text("id") { let d = try need(); try await d.remove(id); try? await shareNow(); return answer(["code": d.unseenCode]) }
+            // The student has the recovery code now.
+            case "drive.kept": drive?.codeSeen()
+            // To the Google account just signed in to, or not after all.
+            case "drive.move": let all = try await need().move(); try? await shareNow(); return ["all": all]
+            case "drive.stay": drive?.stay()
             case "drive.code": return ["code": try await need().newCode()]
             case "drive.rename": if let n = q.text("name")?.trimmingCharacters(in: .whitespaces), !n.isEmpty { try await need().rename(n) }
             case "drive.restore": try await need().restore(); try? await shareNow()

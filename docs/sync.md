@@ -1,6 +1,6 @@
 # Shared changes between Nexus Desk and Nexus Extension
 
-This page is the contract for **your own changes**. Protocol 1 shares whether an assignment is done, and whether it is prioritized; protocol 2 adds your
+This page is the contract for **your own changes**. Protocols 3 to 5 are further down. Protocol 1 shares whether an assignment is done, and whether it is prioritized; protocol 2 adds your
 own events and school schedules (see "Events and schedules" below). Schoology's
 information still travels as described in [import-format.md](import-format.md); the transport and the request
 types are in [integration.md](integration.md). The reasoning behind this design is in
@@ -11,13 +11,13 @@ types are in [integration.md](integration.md). The reasoning behind this design 
 
 | | Schoology information | Your changes |
 |---|---|---|
-| Examples | title, due date, description, grade, handed in | done, prioritized, your own events, school schedules (later: notes) |
+| Examples | title, due date, description, grade, handed in | done, prioritized, your own events, school schedules, courses' looks, themes, tasks, notes, bookmarks, GPA setup |
 | Direction | Extension to Desk | both ways |
 | Rule | per-source reconciler in Desk | the newer stamp wins, per value |
 | Can change the other kind | no | no |
 
-Not shared: grades and grade history, Desk's delete and "Earlier", hand-typed Desk assignments, preferences, course
-colours, names and pictures, backups. Never shared from Desk: events read from a calendar feed or Apple Calendar.
+Not shared: grades and grade history, Desk's delete and "Earlier", hand-typed Desk assignments, grades typed in by hand, what-ifs, backups, and how one
+device is set up (notifications, layout of Home, calendar view). What each protocol added is below. Never shared from Desk: events read from a calendar feed or Apple Calendar.
 
 ## Identity
 
@@ -245,6 +245,23 @@ new is that the extension takes part.
 - The extension shows and changes title, date, course, done and deleted. The other fields stay as they came and travel on.
 - A repeating task ticked in the extension is continued by the core (`TaskSync.continueRepeats`), once, by whichever device sees it first; the next one's id comes from the first one's, so two devices make the same one.
 - A peer that speaks protocol 3 is never sent these values.
+
+## Notes, bookmarks, GPA setup and preferences (protocol 5)
+
+Since 2027-01-02, between all of a student's devices and with Nexus Desk. Code: `KeptValues.swift`, `core/keepsync.js`; cases for both in [keep-vectors.json](../Contracts/keep-vectors.json).
+
+| Key | Field | What |
+|---|---|---|
+| `me:note/<a, c or d>/<number>` | `text`, `from` | the student's own note on an assignment, a course or a discussion |
+| `me:mark/<32 hex>` | `mark` | a bookmark, `null` once it is gone. The name follows from the page, so the same page is one bookmark everywhere |
+| `me:gpa/<course>` | `setup` | level, credits, whether it counts. **Never a grade** |
+| `me:prefs` | `availability`, `sections`, `estimates`, `handedIn` | how the student works. Only the apps use them; the extension passes them on |
+
+- Two devices that wrote in one note apart: both texts stay. In the apps the older one becomes a note of its own, in the extension it is put under the newer one.
+- An assignment or course that is missing on a device says nothing about its note or setup. They are there again when it is.
+- A protocol 4 side never sees these. A note longer than one value may be (20,000 bytes) stays on its device.
+- **Deliberately not shared:** grades typed in by hand and what-ifs (a guess on one device must not look like a grade on another; shared grades have their own switch), notifications, and the arrangement of Home, which differs by screen.
+- **Recently deleted** in the extension (Bookmarks, third tab): `data.gone`, tasks for 60 days, also without any sync, and in the backup. Events keep `deletedAt`.
 
 ## Adding a field later (notes, course colours)
 

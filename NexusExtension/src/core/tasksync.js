@@ -39,9 +39,9 @@
   /** Makes the tasks agree with the values, for the keys that just changed (all of them without `keys`). */
   function project(data, keys, limit = 1000) {
     const things = {}; for (const [slot, e] of Object.entries(data.shared.values)) { const cut = slot.lastIndexOf('|'), key = slot.slice(0, cut); if (KEY.test(key) && (!keys || keys.has(key))) (things[key] = things[key] || {})[slot.slice(cut + 1)] = e.v; }
-    const names = new Map(Object.keys(data.tasks).map((id) => [keyOf(id), id]));
+    const names = new Map([...Object.keys(data.gone || {}), ...Object.keys(data.tasks)].map((id) => [keyOf(id), id]));
     for (const [key, v] of Object.entries(things)) {
-      const id = names.get(key) || 't' + key.slice(3), was = data.tasks[id]; if (v.deleted === true) { delete data.tasks[id]; continue; } if (typeof v.title !== 'string') continue; if (!was && Object.keys(data.tasks).length >= limit) continue;
+      const id = names.get(key) || 't' + key.slice(3), was = data.tasks[id]; if (v.deleted === true) { if (was) (data.gone = data.gone || {})[id] = { ...was, goneAt: data.shared.values[key + '|deleted'].at[0] }; delete data.tasks[id]; continue; } if (data.gone) delete data.gone[id]; if (typeof v.title !== 'string') continue; if (!was && Object.keys(data.tasks).length >= limit) continue;
       const due = typeof v.due === 'number' ? day(v.due) : { date: v.due || '', time: '' }, at = data.shared.values[key + '|title'].at[0];
       const next = root.NexusStore.task({ at, ...was, title: v.title, date: due.date, time: due.time, courseId: v.course || (was && v.course === undefined ? was.courseId : ''), doneAt: v.done || 0 }); if (next) data.tasks[id] = was && was.title === next.title.slice(0, 200) ? { ...next, title: was.title } : next;
     }

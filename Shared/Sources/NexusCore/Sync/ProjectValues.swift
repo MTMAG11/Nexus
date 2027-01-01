@@ -53,24 +53,26 @@ public enum ProjectSync {
     }
 
     static let from = "from"
-    private static func long(_ key: String) -> String { key.hasPrefix("nt:") ? "body" : "notes" }
+    /// A task or note lost its project because the project was deleted, not because someone took it out. That is not said, so that it is found again when the project is put back.
+    static func wentAway(_ was: JSONValue?, in data: AppData) -> Bool { guard case .string(let s)? = was, let id = UUID(uuidString: s) else { return false }; return !data.projects.contains { $0.id == id } }
+    private static func long(_ key: String) -> String { key.hasPrefix("nt:") ? "body" : KeepSync.isNote(key) ? "text" : "notes" }
     static func stamp(_ v: JSONValue?) -> Stamp? {
         guard case .array(let a)? = v, a.count == 3, case .number(let ms) = a[0], case .number(let n) = a[1], case .string(let by) = a[2], ms >= 0, ms < 1e15, n >= 0, n < 1e9, SharedSync.isReplica(by) else { return nil }; return Stamp(ms: Int64(ms), n: Int(n), by: by)
     }
     /// Texts that what arrives would write over, or that arrive too late, although whoever wrote the other one had never seen them: as notes of their own. Asked before the merge.
     /// Each device that meets the two texts makes the very same note, with the stamps of the text it saves, so it is one note and deleting it once is enough.
     static func kept(_ data: AppData, from arriving: [WireValue], account: String) -> [WireValue] {
-        let texts = arriving.filter { (isOurs($0.key) || TaskSync.isTask($0.key)) && $0.field == long($0.key) }; guard !texts.isEmpty else { return [] }
-        let held = Dictionary(data.sharedValues.filter { $0.account == account && (isOurs($0.key) || TaskSync.isTask($0.key)) }.map { ($0.wire.slot, $0.wire) }, uniquingKeysWith: { a, _ in a }), came = Dictionary(arriving.map { ($0.slot, $0) }, uniquingKeysWith: { $0.at > $1.at ? $0 : $1 }); var out: [WireValue] = []
+        let texts = arriving.filter { (isOurs($0.key) || TaskSync.isTask($0.key) || KeepSync.isNote($0.key)) && $0.field == long($0.key) }; guard !texts.isEmpty else { return [] }
+        let held = Dictionary(data.sharedValues.filter { $0.account == account && (isOurs($0.key) || TaskSync.isTask($0.key) || KeepSync.isNote($0.key)) }.map { ($0.wire.slot, $0.wire) }, uniquingKeysWith: { a, _ in a }), came = Dictionary(arriving.map { ($0.slot, $0) }, uniquingKeysWith: { $0.at > $1.at ? $0 : $1 }); var out: [WireValue] = []
         /// The newer of what is here and what came, so that two devices give the note the same name.
         func newest(_ slot: String) -> JSONValue? { [held[slot], came[slot]].compactMap { $0 }.max { $0.at < $1.at }?.value }
         for new in texts {
             guard let old = held[new.slot], old.at.by != new.at.by, old.value != new.value else { continue }
             let (won, lost, its) = new.at > old.at ? (new, old, came["\(new.key)|\(from)"]) : (old, new, held["\(new.key)|\(from)"])
             guard let base = stamp(its?.value), lost.at > base, case .string(let text) = lost.value, case .string(let other) = won.value, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !other.contains(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
-            let isProject = new.key.hasPrefix("pj:"), field = isProject ? "name" : "title"; guard let source = id(of: new.key) else { continue }
+            let isProject = new.key.hasPrefix("pj:"), field = isProject ? "name" : "title"; guard let source = KeepSync.isNote(new.key) ? UUID(uuidString: KeepSync.uuid(new.key)) : id(of: new.key) else { continue }
             let copy = "nt:" + TaskSync.nextID(source, "text|\(lost.at.ms)|\(lost.at.n)|\(lost.at.by)").uuidString.lowercased(); guard held["\(copy)|body"] == nil else { continue }
-            var title = "Note"; if case .string(let t)? = newest("\(new.key)|\(field)"), !t.isEmpty { title = t }
+            var title = "Note"; if case .string(let t)? = newest("\(new.key)|\(field)"), !t.isEmpty { title = t } else if KeepSync.isNote(new.key), let t = KeepSync.title(new.key, in: data) { title = t }
             let project: JSONValue = isProject ? .string(source.uuidString.lowercased()) : newest("\(new.key)|project") ?? .null
             out += ([("title", .string(title + " (other version)")), ("body", .string(text)), ("project", project), ("deleted", .bool(false))] as [(String, JSONValue)]).map { WireValue(key: copy, field: $0.0, value: $0.1, at: lost.at) }.filter(isValid)
         }
@@ -120,14 +122,20 @@ public enum ProjectSync {
                 let i = data.projects.firstIndex { $0.id == id }
                 if gone { if i != nil { data.projects.removeAll { $0.id == id }; for t in data.tasks.indices where data.tasks[t].projectID == id { data.tasks[t].projectID = nil }; for n in data.notes.indices where data.notes[n].projectID == id { data.notes[n].projectID = nil } }; continue }
                 guard let next = project(id: id, from: v, existing: i.map { data.projects[$0] }, now: now) else { continue }
-                if let i { if data.projects[i] != next { data.projects[i] = next; data.projects[i].modifiedAt = now } } else { data.projects.append(next) }
+                if let i { if data.projects[i] != next { data.projects[i] = next; data.projects[i].modifiedAt = now } } else {
+                    data.projects.append(next); let its = JSONValue.string(id.uuidString.lowercased())
+                    for w in data.sharedValues where w.account == account && w.field == "project" && w.value == its {
+                        if let n = data.tasks.firstIndex(where: { TaskSync.key($0.id) == w.key }), data.tasks[n].projectID == nil { data.tasks[n].projectID = id }
+                        if let n = data.notes.firstIndex(where: { Self.key($0) == w.key }), data.notes[n].projectID == nil { data.notes[n].projectID = id }
+                    }
+                }
             } else {
                 let i = data.notes.firstIndex { $0.id == id }
                 if gone { data.notes.removeAll { $0.id == id }; continue }
                 guard case .string(let title)? = v["title"] else { continue }
                 var n = i.map { data.notes[$0] } ?? { var n = Note(title: title); n.createdAt = now; n.modifiedAt = now; return n }(); n.id = id; n.title = title
                 if case .string(let s)? = v["body"] { n.body = s }
-                if case .string(let s)? = v["project"] { n.projectID = UUID(uuidString: s) } else if v["project"] != nil { n.projectID = nil }
+                if case .string(let s)? = v["project"] { let p = UUID(uuidString: s); n.projectID = data.projects.contains { $0.id == p } ? p : nil } else if v["project"] != nil { n.projectID = nil }
                 if let i { if data.notes[i] != n { data.notes[i] = n; data.notes[i].modifiedAt = now } } else { data.notes.append(n) }
             }
         }
@@ -146,6 +154,7 @@ public enum ProjectSync {
                 if let a = was[k], a[f] == value { continue }
                 if was[k] == nil, value == .null { continue }
                 if held["\(k)|\(f)"] == value { continue }
+                if f == "project", value == .null, wentAway(was[k]?[f], in: data) { continue }
                 let v = WireValue(key: k, field: f, value: value, at: SharedSync.nextStamp(after: newest, by: replica, now: now)); guard isValid(v) else { continue }       // too long to travel stays here
                 newest = max(newest ?? v.at, v.at); changed.append(v)
                 if f == long(k) {

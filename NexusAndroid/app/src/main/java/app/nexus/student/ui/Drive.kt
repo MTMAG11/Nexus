@@ -42,15 +42,18 @@ import org.json.JSONObject
     var key by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }; var typing by remember { mutableStateOf(false) }; var said by remember { mutableStateOf<String?>(null) }; var sure by remember { mutableStateOf<Pair<String, J?>?>(null) }; var naming by remember { mutableStateOf<J?>(null) }
     LaunchedEffect(again) { try { a = n.ask("drive", "full" to true) } catch (e: Refused) { n.say(e.message ?: "", bad = true) } }
     fun act(what: String, vararg q: Pair<String, Any?>, then: (J) -> Unit = {}) { busy = true; scope.launch { try { val r = n.ask(what, *q); then(r); n.refresh() } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false; again++ } } }
-    fun signed(p: String?) { if (p == null) { busy = false; n.say("You didn’t finish signing in to Google. If Google said that your school blocks Nexus, use a personal account.", bad = true); return }; val o = JSONObject(p); act("drive.google", "pass" to o.getString("pass"), "ends" to o.getDouble("ends")) { r -> key = r.maybe("code") } }
+    fun signed(p: String?) { if (p == null) { busy = false; n.say("You didn’t finish signing in to Google. If Google said that your school blocks Nexus, use a personal account.", bad = true); return }; val o = JSONObject(p); act("drive.google", "pass" to o.getString("pass"), "ends" to o.getDouble("ends")) { r -> key = r.maybe("code"); r.maybe("moveTo")?.let { sure = "move" to r } } }
     val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data)) } }
     fun google() { val c = here ?: return; busy = true; Google.signIn(c, if (a?.flag("in") == true) a?.text("email").orEmpty() else "", { asked.launch(IntentSenderRequest.Builder(it).build()) }, ::signed) }
+    // Android's own list of the accounts on this device. Without it Google would quietly go on with the one from before.
+    val chosen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME); val c = here; if (email != null && c != null) { busy = true; Google.signIn(c, email, { asked.launch(IntentSenderRequest.Builder(it).build()) }, ::signed) } }
+    fun other() { try { chosen.launch(android.accounts.AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) } catch (_: android.content.ActivityNotFoundException) { google() } }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
         item { Title("Google Drive") { IcoButton(Ic.Close, "Close") { n.back() } } }; val v = a
         said?.let { item { Words(it) } }
         if (v == null) item { Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() } }
         else if (!v.flag("offered")) item { Words("Google Drive isn’t offered yet.") }
-        else if (v.flag("in")) item { Inside(n, v, busy, ::google, { said = it }, { again++ }, { w, d -> sure = w to d }, { naming = it }) { what, q -> act(what, *q) } }
+        else if (v.flag("in")) item { v.maybe("code")?.let { c -> if (key == null) Panel(Modifier.padding(bottom = 12.dp)) { Line("You have a new recovery code", "The old one doesn’t work any more", Ic.Shield, { key = c }) } }; Inside(n, v, busy, ::google, ::other, { said = it }, { again++ }, { w, d -> sure = w to d }, { naming = it }) { what, q -> act(what, *q) } }
         else if (v.flag("signed")) item { Joining(n, typing, { typing = it }, { again++ }, { sure = "over" to null }) { what, q -> act(what, *q) { typing = false } } }
         else {
             v.maybe("words")?.let { item { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) } }
@@ -58,13 +61,14 @@ import org.json.JSONObject
         }
         item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
-    key?.let { k -> val c = androidx.compose.ui.platform.LocalContext.current; AlertDialog({}, { TextButton({ key = null }) { Text("I have saved it") } }, dismissButton = { TextButton({ copy(c, k) }) { Text("Copy") } }, title = { Text("Your recovery code") }, text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("You need it if you lose all your devices. We don’t have it and can’t send it to you again, so keep it somewhere safe."); SelectionContainer { Text(k, fontFamily = FontFamily.Monospace) } } }) }
+    key?.let { k -> val c = androidx.compose.ui.platform.LocalContext.current; AlertDialog({}, { TextButton({ key = null; act("drive.kept") }) { Text("I have saved it") } }, dismissButton = { TextButton({ copy(c, k) }) { Text("Copy") } }, title = { Text("Your recovery code") }, text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("You need it if you lose all your devices. We don’t have it and can’t send it to you again, so keep it somewhere safe."); SelectionContainer { Text(k, fontFamily = FontFamily.Monospace) } } }) }
     naming?.let { m -> var t by remember { mutableStateOf(m.text("name")) }; AlertDialog({ naming = null }, { TextButton({ act("drive.rename", "name" to t); naming = null }, enabled = t.isNotBlank()) { Text("Save") } }, dismissButton = { TextButton({ naming = null }) { Text("Cancel") } }, title = { Text("Name this device") }, text = { OutlinedTextField(t, { t = it }, singleLine = true) }) }
     sure?.let { (w, d) -> val off = { sure = null }; when (w) {
-        "remove" -> Sure("Remove ${d!!.text("name")}?", "It gets nothing new from then on, and your other devices keep working. What it already has stays on it. If you lost it, also sign it out of your Google account.", "Remove", off) { act("drive.remove", "id" to d.text("id")) }
+        "remove" -> Sure("Remove ${d!!.text("name")}?", "It gets nothing new from then on, and your other devices keep working. What it already has stays on it. You get a new recovery code, because it might know the old one. If you lost it, also sign it out of your Google account.", "Remove", off) { act("drive.remove", "id" to d.text("id")) { key = it.maybe("code") } }
         "leave" -> Sure("Stop syncing on this device?", "Everything here stays, and your other devices keep syncing.", "Stop", off) { act("drive.leave") }
         "erase" -> Sure("Delete syncing for all your devices?", "This deletes the copy in your Google Drive. Everything already on your devices stays there.", "Delete", off) { act("drive.erase") }
         "code" -> Sure("Make a new recovery code?", "The one you have now stops working.", "Make a new one", off) { act("drive.code") { key = it.maybe("code") } }
+        "move" -> { val to = d!!.text("moveTo"); Sure("Move your devices to this account?", "Everything your devices keep goes to $to, and the copy in the old account is deleted. Your other devices ask you to sign in to it once. Your recovery code stays the same.", "Move to $to", off) { act("drive.move") { said = if (it.flag("all")) "Your devices sync through $to now. Sign in to it on the others too." else "This device syncs through $to now. Sign in to it on your others, and they bring what they have." } } }
         "over" -> Sure("Start over?", "This deletes what’s in your Google Drive and starts with this device. Do this only if you don’t have your other devices or the code any more.", "Delete it and start over", off) { act("drive.over") { typing = false; key = it.maybe("code") } }
     } }
 }
@@ -88,7 +92,7 @@ import org.json.JSONObject
     }
 }
 
-@Composable private fun Inside(n: Nexus, a: J, busy: Boolean, google: () -> Unit, say: (String?) -> Unit, again: () -> Unit, sure: (String, J?) -> Unit, name: (J) -> Unit, act: (String, Array<Pair<String, Any?>>) -> Unit) {
+@Composable private fun Inside(n: Nexus, a: J, busy: Boolean, google: () -> Unit, other: () -> Unit, say: (String?) -> Unit, again: () -> Unit, sure: (String, J?) -> Unit, name: (J) -> Unit, act: (String, Array<Pair<String, Any?>>) -> Unit) {
     val l = LocalLook.current; val trouble = a.text("trouble"); var callers by remember { mutableStateOf(a.list("callers")) }; var answering by remember { mutableStateOf<String?>(null) }; var r by remember { mutableStateOf<J?>(null) }; var agreed by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope(); val came = a.texts("joined")
     fun quietly(w: String, vararg q: Pair<String, Any?>) { scope.launch { try { n.ask(w, *q) } catch (_: Refused) { } } }
     if (trouble.isEmpty()) LaunchedEffect(came.size) { while (true) { delay(if (answering == null) 4000 else 2000); try {
@@ -100,12 +104,12 @@ import org.json.JSONObject
         if (who != null) { if (x != null && x.text("digits").isNotEmpty()) Digits(x, agreed || x.text("step") == "agreed", { agreed = true; quietly("drive.agree") }, { answering = null; r = null; callers = emptyList(); quietly("drive.unanswer") }) else Card { Text("Waiting for $who…"); TextButton({ answering = null; r = null; callers = emptyList(); quietly("drive.unanswer") }) { Text("Cancel") } } }
         else for (c in callers) Card { Text("${c.text("name")} wants to sync with your devices."); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ scope.launch { try { n.ask("drive.answer", "id" to c.text("id")); agreed = false; r = null; answering = c.text("name") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } } }) { Text("Let it in") }; TextButton({ callers = callers - c; quietly("drive.refuse", "id" to c.text("id")); say("Nothing was shared. Somebody else may be signed in to your Google account, so check it.") }) { Text("That’s not mine") } } }
         a.maybe("words")?.let { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) }
-        if (trouble == "signIn" || trouble == "school") Button(google, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Sign in with Google") }; if (trouble == "emptied") Button({ act("drive.restore", arrayOf()) }, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Put it back") }
+        if (trouble == "signIn" || trouble == "school" || trouble == "moved") Button(google, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Sign in with Google") }; if (trouble == "emptied") Button({ act("drive.restore", arrayOf()) }, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Put it back") }
         if (came.isNotEmpty()) Panel(Modifier.padding(bottom = 12.dp)) { Line("${came.joinToString(", ")} can now sync with your devices", icon = Ic.Devices) { TextButton({ act("drive.seen", arrayOf()) }) { Text("OK") } } }
         Panel { for (d in a.list("members")) Line(d.text("name").ifEmpty { "A device" }, if (d.flag("me")) "This device" else d.text("seen").ifEmpty { null }?.let { "Last here $it" }, Ic.Devices, { if (d.flag("me")) name(d) else sure("remove", d) }); Line("Sync now", icon = Ic.Repeat, onClick = { act(if (a.flag("on")) "sharing.now" else "drive.enter", arrayOf()) }) }
         Words("To add a device, open Nexus on it, choose Google Drive and sign in to ${a.maybe("email") ?: "the same Google account"}. It shows up here.")
         val others = a.list("schools"); if (others.isNotEmpty()) { Head("Your other Schoology accounts"); Panel { for (s in others) Line("Open ${s.text("name")}", icon = Ic.School, onClick = { act("drive.open", arrayOf("id" to s.text("id"))) }) }; Words("Your tasks, notes and grades from there are still yours, even if you left that school.") }
-        Panel(Modifier.padding(top = 12.dp)) { Line("New recovery code", "The old one stops working", Ic.Shield, { sure("code", null) }); Line("Stop on this device", icon = Ic.Close, onClick = { sure("leave", null) }, color = l.danger); Line("Delete it from Google Drive", icon = Ic.Trash, onClick = { sure("erase", null) }, color = l.danger) }
+        Panel(Modifier.padding(top = 12.dp)) { Line("Use another Google account", "For when you leave a school", Ic.Devices, other); Line("New recovery code", "The old one stops working", Ic.Shield, { sure("code", null) }); Line("Stop on this device", icon = Ic.Close, onClick = { sure("leave", null) }, color = l.danger); Line("Delete it from Google Drive", icon = Ic.Trash, onClick = { sure("erase", null) }, color = l.danger) }
     }
 }
 

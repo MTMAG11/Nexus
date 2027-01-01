@@ -94,7 +94,7 @@ private struct Digits: View {
 public struct DriveSections: View {
     var door: DriveDoor, cards: AccountCards
     private enum Stage { case out, asking, members }
-    private enum Ask: Identifiable { case remove(DeviceRing.Member), leave, erase, over, code; var id: String { switch self { case .remove(let m): m.id; case .leave: "leave"; case .erase: "erase"; case .over: "over"; case .code: "code" } } }
+    private enum Ask: Identifiable { case remove(DeviceRing.Member), leave, erase, over, code, move(String); var id: String { switch self { case .remove(let m): m.id; case .leave: "leave"; case .erase: "erase"; case .over: "over"; case .code: "code"; case .move: "move" } } }
     @State private var stage: Stage?
     @State private var step = RingMeeting.Step.waiting
     @State private var answering: RingMeeting.Step?
@@ -129,28 +129,32 @@ public struct DriveSections: View {
         Group { switch now { case .out: outside; case .asking: joining; case .members: inside } }
             .confirmationDialog(question, isPresented: Binding { asks != nil } set: { if !$0 { asks = nil } }, titleVisibility: .visible, presenting: asks) { a in
                 switch a {
-                case .remove(let m): Button("Remove \(m.name)", role: .destructive) { run { doing = "Removing \(m.name)… This can take half a minute."; try await drive.remove(m.id); await door.now(); try await look() } }
+                case .remove(let m): Button("Remove \(m.name)", role: .destructive) { run { doing = "Removing \(m.name)… This can take half a minute."; try await drive.remove(m.id); showCode(); await door.now(); try await look() } }
                 case .leave: Button("Stop on this device", role: .destructive) { run { try await door.leave(false); stage = .out } }
                 case .erase: Button("Delete it everywhere", role: .destructive) { run { try await door.leave(true); stage = .out } }
                 case .over: Button("Delete it and start over", role: .destructive) { run { let c = try await drive.startOver(name: door.name, kind: door.kind); try await began(c) } }
-                case .code: Button("Make a new code") { run { cards.recovery = .init(code: try await drive.newCode(), isNew: false) } }
+                case .code: Button("Make a new code") { run { _ = try await drive.newCode(); showCode() } }
+                case .move(let to): Button("Move to \(to)") { run { doing = "Moving everything… Keep Nexus open."; let all = try await drive.move(); await door.now(); try await look(); door.said(all ? "Your devices sync through \(to) now. Sign in to it on the others too." : "This device syncs through \(to) now. Sign in to it on your others, and they bring what they have.") } }
                 }
             } message: { a in Text(words(a)) }
     }
-    private var question: String { switch asks { case .remove(let m): "Remove \(m.name)?"; case .leave: "Stop syncing on this device?"; case .erase: "Delete syncing for all your devices?"; case .over: "Start over?"; case .code: "Make a new recovery code?"; case nil: "" } }
+    private var question: String { switch asks { case .remove(let m): "Remove \(m.name)?"; case .leave: "Stop syncing on this device?"; case .erase: "Delete syncing for all your devices?"; case .over: "Start over?"; case .code: "Make a new recovery code?"; case .move: "Move your devices to this account?"; case nil: "" } }
     private func words(_ a: Ask) -> String {
         switch a {
-        case .remove: "It gets nothing new from then on, and your other devices keep working. What it already has stays on it. If you lost it, also sign it out of your Google account."
+        case .remove: "It gets nothing new from then on, and your other devices keep working. What it already has stays on it. You get a new recovery code, because it might know the old one. If you lost it, also sign it out of your Google account."
         case .leave: "Everything here stays, and your other devices keep syncing."
         case .erase: "This deletes the copy in your Google Drive. Everything already on your devices stays there."
         case .over: "This deletes what’s in your Google Drive and starts with this device. Do this only if you don’t have your other devices or the code any more."
         case .code: "The one you have now stops working."
+        case .move(let to): "Everything your devices keep goes to \(to), and the copy in \(drive.email ?? "the old account") is deleted. Your other devices ask you to sign in to it once. Your recovery code stays the same."
         }
     }
     @ViewBuilder private var trouble: some View { if let problem { Text(problem).foregroundStyle(.red).accessibilityIdentifier("drive-problem") } }
-    private func google(clean: Bool = false) async throws { if !drive.isIn { stage = .out }; stuck = true; let there = try await drive.signedIn(page.signIn(hint: drive.isIn ? drive.email : nil, clean: clean)); stuck = false; if drive.isIn { await door.now(); try await look(); return }
+    /// Shown until the student has said that they kept it. Taking a device off makes a new one too.
+    private func showCode() { if cards.recovery == nil, let c = drive.unseenCode { cards.seen = { drive.codeSeen() }; cards.recovery = .init(code: c, isNew: false) } }
+    private func google(clean: Bool = false, other: Bool = false) async throws { if !drive.isIn { stage = .out }; stuck = true; let there = try await drive.signedIn(page.signIn(hint: other ? nil : drive.hint, clean: clean || other)); stuck = false; if let to = drive.canMoveTo { asks = .move(to); return }; if drive.isIn { await door.now(); try await look(); return }
         if there { typing = false; try await drive.join(name: door.name, kind: door.kind); step = .waiting; stage = .asking } else { try await began(drive.make(name: door.name, kind: door.kind)) } }
-    private func began(_ c: String?) async throws { if let c { cards.recovery = .init(code: c, isNew: true) }; stage = .members; if door.school != nil { try await door.enter() }; try await look() }
+    private func began(_ c: String?) async throws { if let c { cards.seen = { drive.codeSeen() }; cards.recovery = .init(code: c, isNew: true) }; stage = .members; if door.school != nil { try await door.enter() }; try await look() }
     /// On a device that has nothing yet there is only one thing to do with the one account that is kept.
     private func openOnly() async { guard door.isEmpty, door.school == nil, schools.count == 1, !busy else { return }; run { try await door.open(schools[0]); try await look() } }
 
@@ -206,7 +210,7 @@ public struct DriveSections: View {
         }
         Section {
             Text(door.school == nil && !door.isTrouble ? (schools.isEmpty ? "Connect Schoology to start syncing." : "Open your Schoology account below, or connect Schoology.") : door.status).foregroundStyle(door.isTrouble ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)).accessibilityIdentifier("drive-status")
-            if drive.trouble == .signIn || drive.trouble == .school { Button("Sign in with Google") { run { try await google() } }.accessibilityIdentifier("drive-google") }
+            if drive.trouble == .signIn || drive.trouble == .school || drive.trouble == .moved { Button("Sign in with Google") { run { try await google() } }.accessibilityIdentifier("drive-google") }
             if drive.trouble == .emptied { Button("Put it back") { run { try await drive.restore(); await door.now(); try await look() } }.accessibilityIdentifier("drive-restore") }
             if !joined.isEmpty { HStack { Text("\(Set(joined.map(\.name)).sorted().formatted()) can now sync with your devices.").font(.footnote); Spacer(); Button("OK") { drive.seen(); joined = [] }.buttonStyle(.borderless) } }
             if members.isEmpty, !door.isTrouble { Text("Looking for your devices…").font(.footnote).foregroundStyle(.secondary) }
@@ -226,6 +230,7 @@ public struct DriveSections: View {
         #endif
         if !others.isEmpty { Section { ForEach(others, id: \.account.scope) { s in Button("Open \(s.name.isEmpty ? s.account.host : s.name)") { run { try await door.open(s) } }.accessibilityIdentifier("drive-school") } } header: { Text("Your other Schoology accounts") } footer: { Text("Your tasks, notes and grades from there are still yours, even if you left that school.") } }
         Section("Google Drive") {
+            Button("Use another Google account") { run { try await google(other: true) } }.disabled(busy).accessibilityIdentifier("drive-other")
             Button("New recovery code") { asks = .code }.disabled(busy).accessibilityIdentifier("drive-newcode")
             Button("Stop on this device", role: .destructive) { asks = .leave }.accessibilityIdentifier("drive-leave")
             Button("Delete it from Google Drive", role: .destructive) { asks = .erase }.accessibilityIdentifier("drive-erase")
@@ -237,7 +242,7 @@ public struct DriveSections: View {
         return Calendar.current.isDateInToday(d) ? "today" : Calendar.current.isDateInYesterday(d) ? "yesterday" : d.formatted(date: .abbreviated, time: .omitted)
     }
     private func stopAnswering() { answering = nil; Task { await drive.stopAnswering(); callers = drive.callers } }
-    private func look() async throws { guard drive.isIn else { return }; let m = try await drive.members(), s = try await drive.schools(); members = m; schools = s; callers = drive.callers; joined = drive.joined }
+    private func look() async throws { guard drive.isIn else { return }; let m = try await drive.members(), s = try await drive.schools(); members = m; schools = s; callers = drive.callers; joined = drive.joined; showCode() }
     private func watch() async {
         guard drive.isIn else { stage = drive.isSignedIn ? .asking : .out; return }
         guard answering != nil else { if looks > 0 || drive.others != known { known = drive.others; looks = max(0, looks - 1); try? await look() } else { try? await drive.lookForCallers() }; callers = drive.callers; return }; guard !busy else { return }

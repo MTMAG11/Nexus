@@ -134,6 +134,7 @@ public enum TaskSync {
                 if let a, a[f] == value { continue }
                 if a == nil, value == .null { continue }
                 if values["\(key(id))|\(f)"]?.value == value { continue }
+                if f == "project", value == .null, ProjectSync.wentAway(a?[f], in: data) { continue }
                 let at = SharedSync.nextStamp(after: newest, by: replica, now: now)
                 newest = max(newest ?? at, at)
                 changed.append(WireValue(key: key(id), field: f, value: value, at: at))

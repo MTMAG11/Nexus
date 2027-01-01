@@ -62,10 +62,12 @@ try:
     b.press('It matches'); time.sleep(3); check('one yes is not enough', b.has('Last here', 1), False); a.press('It matches'); check('with both it is in', b.has('Last here', 20)); check('and has the work', b.got('Bring the atlas')); b.shot('in')
     b.task('tlab', 'Lab notes'); b.tell(type='nxAccount', action='now'); check('work goes the other way', a.got('Lab notes')); a.devices(); a.shot('two')
     check('the browser that is lost is removed', a.press('Remove')); time.sleep(1); b.tell(type='nxAccount', action='now'); b.js('location.reload()'); time.sleep(1); b.until("!!document.querySelector('.nx .main,.nx .page')"); b.js("window.confirm=()=>true;chrome.permissions.request=async()=>true;0"); b.devices()
+    check('a removal shows a new recovery code', a.until("!!document.querySelector('.modal .bigcode')")); fresh = a.js("document.querySelector('.modal .bigcode')?.textContent"); a.js("document.querySelector('.modal input[type=checkbox]').click()"); a.press('Done')
     check('it is told, and keeps its work', [b.has('was removed from your devices'), b.titles()], [True, ['Bring the atlas', 'Lab notes']]); b.shot('removed')
     a.task('tafter', 'After the loss'); a.tell(type='nxAccount', action='now')
     b.choose('Google Drive'); b.press('Sign in with Google'); b.press('I don’t have another device'); b.until("document.querySelector('.nx textarea')"); b.js("(()=>{const i=document.querySelector('.nx textarea');i.value=%s;i.dispatchEvent(new Event('input',{bubbles:true}))})()" % json.dumps(code)); b.shot('recover')
-    b.press('Use this code'); check('the recovery code lets it in again', b.has('Last here', 20)); check('with everything since', b.got('After the loss'))
+    b.press('Use this code'); check('the old recovery code opens nothing any more', b.has('does not belong to the devices', 20)); b.js("(()=>{const t=document.querySelector('textarea.linkcode');t.value=%s;t.dispatchEvent(new Event('input'))})()" % json.dumps(fresh))
+    b.press('Use this code'); check('the new recovery code lets it in again', b.has('Last here', 20)); check('with everything since', b.got('After the loss'))
     check('nobody is signed in to Google through Nexus’s settings', a.js("chrome.storage.local.get(null).then((r)=>JSON.stringify(r).includes('access_token'))"), False)
 except Exception as e:
     failures += 1; print('FAIL stopped: %r' % e, flush=True)

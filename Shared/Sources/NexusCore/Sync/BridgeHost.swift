@@ -209,7 +209,7 @@ public enum BridgeHost {
         // is never sent them, and anything it sends of that kind is refused rather than half taken.
         let calendar = number >= 2 && request.calendar == true
         let look = number >= 3, tasks = number >= 4
-        func isOurs(_ key: String) -> Bool { SharedSync.isBetweenDevices(key) && !(tasks && TaskSync.isTask(key)) }
+        func isOurs(_ key: String) -> Bool { SharedSync.isBetweenDevices(key) && !(tasks && TaskSync.isTask(key)) && !(number >= 5 && KeepSync.isOurs(key)) }
         let incoming = (request.values ?? []).filter { SharedSync.isValid($0, host: account.host, now: now) && !isOurs($0.key) && (calendar || CalendarSync.kind(of: $0.key) == nil) && (look || LookSync.kind(of: $0.key) == nil) }
         guard incoming.count == (request.values ?? []).count else {
             throw StoreError("Some changes could not be read. Check that the date and time on this computer are right.")
@@ -222,7 +222,7 @@ public enum BridgeHost {
         if request.preview == true {
             if linked == nil {
                 let replica = Store.replicaName(beside: database)
-                saved = SharedSync.enrolment(data, account: account.scope, replica: replica) + (calendar ? CalendarSync.enrolment(data, replica: replica) : []) + (look ? LookSync.enrolment(data, replica: replica) : []) + (tasks ? TaskSync.enrolment(data, replica: replica) : [])
+                saved = SharedSync.enrolment(data, account: account.scope, replica: replica) + (calendar ? CalendarSync.enrolment(data, replica: replica) : []) + (look ? LookSync.enrolment(data, replica: replica) : []) + (tasks ? TaskSync.enrolment(data, replica: replica) : []) + (number >= 5 ? KeepSync.enrolment(data, replica: replica) : [])
             }
         } else {
             guard linked != nil || request.link == true else {

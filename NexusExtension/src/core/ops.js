@@ -19,9 +19,9 @@
     /** A task of the student's own: made, changed (only what is given), ticked, or deleted with `gone`. */
     setTask(d, { id, patch, gone }) {
       if (!/^t[\w-]{1,39}$/.test(String(id))) return;
-      if (gone) { delete d.tasks[id]; return; }
+      if (gone) { if (d.tasks[id]) d.gone[id] = { ...d.tasks[id], goneAt: Date.now() }; delete d.tasks[id]; return; }
       if (!U.isObject(patch) || (!d.tasks[id] && Object.keys(d.tasks).length >= root.NexusStore.LIMITS.tasks)) return;
-      const next = root.NexusStore.task({ at: Date.now(), ...d.tasks[id], ...patch }); if (next) d.tasks[id] = next;
+      const next = root.NexusStore.task({ at: Date.now(), ...d.tasks[id], ...patch }); if (next) { d.tasks[id] = next; delete d.gone[id]; }
     },
     setNote(d, { key, text }) {
       if (!itemKey(key)) return;
@@ -134,7 +134,9 @@
     clearSims(d) { d.sims = {}; },
     clearCompleted(d) { d.completed = {}; },
     clearStarred(d) { d.starred = {}; },
-    clearTasks(d) { d.tasks = {}; },
+    clearTasks(d) { for (const [id, t] of Object.entries(d.tasks)) d.gone[id] = { ...t, goneAt: Date.now() }; d.tasks = {}; },
+    /** A task that was deleted lately, back as it was. */
+    takeBack(d, { id }) { const t = d.gone[id]; if (!t || Object.keys(d.tasks).length >= root.NexusStore.LIMITS.tasks) return; const { goneAt, ...was } = t; d.tasks[id] = was; delete d.gone[id]; },
     clearAll(d) { Object.assign(d, root.NexusStore.emptyData()); },
     recordChanges(d, { found }) { if (Array.isArray(found)) d.gradeChanges = root.NexusInsights.record(d.gradeChanges, found); },
     /** Moves what you made about an item to the id it has now. Never writes over something already there. */

@@ -3,8 +3,8 @@
 (function (root) {
   'use strict';
 
-  /** The newest sync version this extension speaks. 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. 4: also your own tasks (docs/sync.md). */
-  const PROTOCOL = 4;
+  /** The newest sync version this extension speaks. 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. 4: also your own tasks. 5: also notes, bookmarks and GPA setup (docs/sync.md). */
+  const PROTOCOL = 5;
   const MAX_VALUES = 50000;
   const MAX_FUTURE = 86400000;       // a stamp further ahead would win over everything done for a long time
   const VALUE_CHARS = 20000;
@@ -80,7 +80,7 @@
     out.confirmed = out.linked && input.confirmed === true;
     if (input.account === true) out.account = true;
     if (isObject(input.values)) for (const [k, e] of Object.entries(input.values).slice(0, MAX_VALUES)) {
-      if (!/^(sgy:[\w.-]+\/[\w/.-]{1,240}|crs:[\w.-]+\/\d{4,20}|app:look|pre:[\w-]{1,40}|tk:[0-9a-f-]{36})\|[a-zA-Z][a-zA-Z0-9:._ -]{0,63}$/.test(k) || !isObject(e) || !isStamp(e.at) || e.v === undefined) continue;
+      if (!/^(sgy:[\w.-]+\/[\w/.-]{1,240}|crs:[\w.-]+\/\d{4,20}|app:look|pre:[\w-]{1,40}|tk:[0-9a-f-]{36}|me:[a-z]{1,8}(\/[acd])?(\/[0-9a-f]{1,32})?)\|[a-zA-Z][a-zA-Z0-9:._ -]{0,63}$/.test(k) || !isObject(e) || !isStamp(e.at) || e.v === undefined) continue;
       if (/^sgy:.*\|(done|star)$/.test(k) && typeof e.v !== 'boolean') continue;
       out.values[k] = isStamp(e.base) ? { v: e.v, at: e.at, base: e.base } : { v: e.v, at: e.at };
     }
@@ -98,13 +98,16 @@
     }
     // Courses' looks are applied only where the other side's value just won, so a restored backup is never undone by an older value.
     if (root.NexusLookSync && changed) root.NexusLookSync.projectCourses(data, data.shared.values, host, new Set([...changed].map((x) => x.slice(0, x.lastIndexOf('|')))));
-    if (root.NexusTaskSync) root.NexusTaskSync.project(data, changed && new Set([...changed].filter((x) => x.startsWith('tk:')).map((x) => x.slice(0, x.lastIndexOf('|')))));
+    if (root.NexusTaskSync) root.NexusTaskSync.project(data, changed && keysIn(changed, 'tk:'));
+    if (root.NexusKeepSync) root.NexusKeepSync.project(data, host, changed && keysIn(changed, 'me:'));
   }
 
+  const keysIn = (slots, start) => new Set([...slots].filter((x) => x.startsWith(start)).map((x) => x.slice(0, x.lastIndexOf('|'))));
   /** Stamps what was just ticked, unticked or starred. `before` is { completed, starred } as they were. */
   function capture(data, before, host, replica, now) {
     if (tracks(data.shared) && before.tasks && root.NexusTaskSync) root.NexusTaskSync.capture(data.shared.values, before.tasks, data.tasks || {}, replica, now);
     if (!tracks(data.shared)) return;
+    if (before.kept && root.NexusKeepSync) root.NexusKeepSync.capture(data.shared.values, before.kept, data, replica, now);
     let seen = newest(data.shared.values);
     const changed = [];
     for (const [field, name] of Object.entries(MARKS)) {
@@ -147,7 +150,8 @@
   }
   /** `agree` false: from another device. Only Nexus Desk's own answer says what Nexus Desk has. */
   function absorb(data, host, wires, how) {
-    const overridden = absorbInto(data.shared.values, wires, how);
+    const both = how && how.agree === false && root.NexusKeepSync ? root.NexusKeepSync.rescue(data.shared.values, wires) : [];       // Nexus Desk looks after its own
+    const overridden = absorbInto(data.shared.values, [...wires, ...both], how);
     project(data, host, overridden.changed);
     return overridden;
   }

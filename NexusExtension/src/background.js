@@ -1,5 +1,6 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/ring.js', 'core/drive.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
+importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/keepsync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/ring.js', 'core/drive.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
+const SHARED_OPS = new Set(['toggleComplete', 'clearCompleted', 'star', 'clearStarred', 'setCourse', 'reorderCourses', 'setTask', 'clearTasks', 'takeBack', 'setNote', 'clearNotes', 'addBookmark', 'removeBookmark', 'setBookmarkLabel', 'clearBookmarks', 'setGpaCourses']);
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -340,7 +341,7 @@ async function exchange(scope, outgoing, extra, protocol = 1) {
   } while (after || sent < outgoing.length);
   const host = accountOf(scope).host, now = Date.now();
   const stamped = (w) => NexusSync.isStamp(w && w.at) && w.at[0] <= now + NexusSync.MAX_FUTURE;
-  return { ok: true, linked, unmatched, values: got.filter((w) => NexusSync.isValid(w, host, now) || (stamped(w) && (NexusCalSync.isValid(w, host) || NexusLookSync.isValid(w, host) || NexusTaskSync.isValid(w)))) };
+  return { ok: true, linked, unmatched, values: got.filter((w) => NexusSync.isValid(w, host, now) || (stamped(w) && (NexusCalSync.isValid(w, host) || NexusLookSync.isValid(w, host) || NexusTaskSync.isValid(w) || NexusKeepSync.isValid(w)))) };
 }
 
 let shareTimer = null;
@@ -376,15 +377,15 @@ async function shareRound({ again = true } = {}) {
   const withCalendar = calState.shared.on && desk >= 2;
   // Course looks, the active theme and presets need a Desk that speaks protocol 3; an older one is never sent them.
   const withLook = desk >= 3;
-  const withTasks = desk >= 4;
-  const lookOf = (shared) => (withLook && withTasks ? shared : { ...shared, values: Object.fromEntries(Object.entries(shared.values).filter(([k]) => (withLook || !k.startsWith('crs:')) && (withTasks || !k.startsWith('tk:')))) });
+  const withTasks = desk >= 4, withKept = desk >= 5;
+  const lookOf = (shared) => (withKept ? shared : { ...shared, values: Object.fromEntries(Object.entries(shared.values).filter(([k]) => (withLook || !k.startsWith('crs:')) && (withTasks || !k.startsWith('tk:')) && !k.startsWith('me:'))) });
   const lookState = withLook ? await nx.getLook() : null;
   const dataShared = lookOf(data.shared);
   const replica = await nx.replica();
   const defaults = withLook ? await deskDefaults(scope, data, replica) : { values: [], assets: {} };
   deskDefaultArt = defaults.assets;
   const out = NexusSync.outgoing(dataShared).concat(withCalendar ? NexusSync.outgoing(calState.shared) : [], lookState ? NexusSync.outgoing(lookState) : [], defaults.values);
-  const reply = await exchange(scope, out, { link: !data.shared.confirmed, ...(withCalendar ? { calendar: true } : {}) }, withTasks ? 4 : withLook ? 3 : withCalendar ? 2 : 1);
+  const reply = await exchange(scope, out, { link: !data.shared.confirmed, ...(withCalendar ? { calendar: true } : {}) }, withKept ? 5 : withTasks ? 4 : withLook ? 3 : withCalendar ? 2 : 1);
   // The account may have changed while the app was answering: nothing is then written anywhere.
   if (gen !== (await generation()) || scope !== (await currentScope())) return { ok: false, why: 'account' };
   const before = (await shareStatus()) || {};
@@ -402,7 +403,7 @@ async function shareRound({ again = true } = {}) {
   const after = await nx.mutateData(scope, (d) => {
     if (!d.shared.linked) return;
     // Defaults (stamped 0) only ever fill an empty slot in Desk: coming back, they are not this side's choice.
-    overridden = NexusSync.absorb(d, host, reply.values.filter((w) => w.key.startsWith('sgy:') || (withTasks && w.key.startsWith('tk:')) || (withLook && NexusLookSync.kindOf(w.key) === 'course' && w.at[0] > 0)));
+    overridden = NexusSync.absorb(d, host, reply.values.filter((w) => w.key.startsWith('sgy:') || (withTasks && w.key.startsWith('tk:')) || (withKept && w.key.startsWith('me:')) || (withLook && NexusLookSync.kindOf(w.key) === 'course' && w.at[0] > 0)));
     if (withLook) Object.assign(d.art, NexusLookSync.usualFrom(reply.values.filter((w) => NexusMedia.isId('px-' + String(w.value).slice(7))), host, d, replica));
     if (reply.linked) d.shared.confirmed = true;
   }, { quiet: true });
@@ -977,7 +978,7 @@ const handlers = {
       const replica = await nx.replica();
       await nx.mutateData(scope, (d) => {
         if (d.shared.linked) return;
-        const first = NexusSync.merge(NexusSync.merge({}, NexusSync.enrolment(d, host, replica)), NexusLookSync.enrolment(d, null, host, replica, Date.now())); NexusTaskSync.enrol(first, d.tasks, replica);
+        const first = NexusSync.merge(NexusSync.merge({}, NexusSync.enrolment(d, host, replica)), NexusLookSync.enrolment(d, null, host, replica, Date.now())); NexusTaskSync.enrol(first, d.tasks, replica); NexusKeepSync.enrol(first, d, replica);
         d.shared = { ...(d.shared.account ? { account: true } : {}), linked: true, confirmed: false, values: d.shared.account ? d.shared.values : first };
       }, { quiet: true });
       await nx.enrolLook(host, Date.now());
@@ -1105,7 +1106,7 @@ const handlers = {
     const who = await writeScope(userId, sender);
     if (!who.scope) return { ok: false, error: 'Nexus could not confirm which Schoology account this is, so it saved nothing.' };
     await withRoom(() => nx.mutateData(who.scope, (d) => NexusOps.apply(d, name, args)));
-    if (name === 'toggleComplete' || name === 'clearCompleted' || name === 'star' || name === 'clearStarred' || name === 'setCourse' || name === 'reorderCourses' || name === 'setTask' || name === 'clearTasks') shareSoon();
+    if (SHARED_OPS.has(name)) shareSoon();
     if (name === 'linkReport' || name === 'unlinkReport') await linkGrades(who.scope);
     return { ok: true };
   },

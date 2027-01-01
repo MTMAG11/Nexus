@@ -32,7 +32,7 @@ public enum Deleted {
         // Built from what is kept of it, as if it had never been deleted; the values themselves stay, so that the change is seen and stamped.
         var d = data; d.sharedValues[at].value = .bool(false)
         switch k {
-        case .note, .project: ProjectSync.project(&d, keys: [id], now: now); guard d.notes != data.notes || d.projects != data.projects else { return false }; data.notes = d.notes; data.projects = d.projects
+        case .note, .project: ProjectSync.project(&d, keys: [id], now: now); guard d.notes != data.notes || d.projects != data.projects else { return false }; data.notes = d.notes; data.projects = d.projects; data.tasks = d.tasks
         case .task: TaskSync.project(&d, keys: [id], now: now); guard d.tasks != data.tasks else { return false }; data.tasks = d.tasks
         case .event: CalendarSync.project(&d, keys: [id], now: now); guard d.events != data.events else { return false }; data.events = d.events
         case .theme: LookSync.project(&d, now: now); guard d.presets != data.presets else { return false }; data.presets = d.presets

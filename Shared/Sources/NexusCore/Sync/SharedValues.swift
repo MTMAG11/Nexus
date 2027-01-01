@@ -105,8 +105,8 @@ public struct SyncAccount: Codable, Equatable, Sendable {
 }
 
 public enum SharedSync {
-    /// 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. 4: also your own tasks. Earlier versions are still answered.
-    public static let protocolVersion = 4
+    /// 1: done marks. 2: also events and schedules. 3: also courses' looks, the active theme and presets. 4: also your own tasks. 5: also notes on schoolwork, bookmarks, GPA setup and a few preferences. Earlier versions are still answered.
+    public static let protocolVersion = 5
     public static let done = "done"
     /// Prioritized: yes or no, on an assignment beside its done mark.
     public static let star = "star"
@@ -115,7 +115,7 @@ public enum SharedSync {
     public static let maxFuture: Int64 = 86_400_000
     static let valueBytes = 20_000
     /// Tasks, projects, notes, work sessions and who gives reminders go between the student's own devices only. A browser extension is never sent them and may not send them.
-    static func isBetweenDevices(_ key: String) -> Bool { TaskSync.isTask(key) || ProjectSync.isOurs(key) || DeviceSync.isOurs(key) }
+    static func isBetweenDevices(_ key: String) -> Bool { TaskSync.isTask(key) || ProjectSync.isOurs(key) || DeviceSync.isOurs(key) || KeepSync.isOurs(key) }
 
     public static func milliseconds(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
 
@@ -131,6 +131,7 @@ public enum SharedSync {
         if TaskSync.isTask(v.key) { return TaskSync.isValid(v) }
         if ProjectSync.isOurs(v.key) { return ProjectSync.isValid(v) }
         if DeviceSync.isOurs(v.key) { return DeviceSync.isValid(v) }
+        if KeepSync.isOurs(v.key) { return KeepSync.isValid(v) }
         guard v.key.hasPrefix("sgy:\(host)/"), v.key.utf8.count <= 260,
               v.field.range(of: "^[a-zA-Z]{1,40}$", options: .regularExpression) != nil else { return false }
         if v.field == done || v.field == star { if case .bool = v.value { return true }; return false }
@@ -229,6 +230,7 @@ public enum SharedSync {
         TaskSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         ProjectSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         DeviceSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
+        KeepSync.capture(before: before, after: &data, account: account, replica: replica, now: now, newest: &newest)
         LookSync.project(&data, now: now)
         guard before.assignments != data.assignments else { return }
         var was: [UUID: Assignment] = [:]
@@ -282,7 +284,7 @@ public enum SharedSync {
 
     public static func link(_ account: SyncAccount, in data: inout AppData, replica: String, now: Date) {
         data.syncLink = SyncLink(account: account, now: now)
-        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica) + DeviceSync.enrolment(data, replica: replica), account: account.scope)
+        merge(&data.sharedValues, enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica) + DeviceSync.enrolment(data, replica: replica) + KeepSync.enrolment(data, replica: replica), account: account.scope)
     }
 
     /// The account named by a setup code from another of the student's devices, for a device that has none yet. Work read from another school means this
@@ -297,10 +299,10 @@ public enum SharedSync {
     /// does know keeps its stamps, so nothing old is sent out as new.
     static func enrolMissing(_ data: inout AppData, account: SyncAccount, replica: String) {
         let known = Set(data.sharedValues.filter { $0.account == account.scope }.map(\.key))
-        let all = enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica) + DeviceSync.enrolment(data, replica: replica)
+        let all = enrolment(data, account: account.scope, replica: replica) + CalendarSync.enrolment(data, replica: replica) + LookSync.enrolment(data, replica: replica) + TaskSync.enrolment(data, replica: replica) + ProjectSync.enrolment(data, replica: replica) + DeviceSync.enrolment(data, replica: replica) + KeepSync.enrolment(data, replica: replica)
         // An assignment's marks are known one by one: a star is not known because its done mark is.
         let slots = Set(data.sharedValues.filter { $0.account == account.scope }.map { $0.key + "|" + $0.field })
-        merge(&data.sharedValues, all.filter { $0.key.hasPrefix("sgy:") ? !slots.contains($0.slot) : !known.contains($0.key) }, account: account.scope)
+        merge(&data.sharedValues, all.filter { $0.key.hasPrefix("sgy:") || $0.key == KeepSync.prefs ? !slots.contains($0.slot) : !known.contains($0.key) }, account: account.scope)
     }
 
     /// Applies what the extension sent. Returns false when it isn't for this copy of Desk.
@@ -327,6 +329,7 @@ public enum SharedSync {
             TaskSync.project(&data, keys: taskKeys, now: now)
             let was = data; if TaskSync.continueRepeats(&data, now: now) { capture(before: was, after: &data, replica: replica, now: now) }
         }
+        let keepKeys = Set(good.map(\.key).filter(KeepSync.isOurs)); if !keepKeys.isEmpty { KeepSync.project(&data, keys: keepKeys, now: now) }
         if good.contains(where: { $0.key.hasPrefix("ws:") }) { DeviceSync.project(&data, now: now) }
         data.syncLink?.lastExchange = now
         return true

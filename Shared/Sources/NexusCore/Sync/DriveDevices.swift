@@ -6,7 +6,7 @@ import Foundation
     struct Kept: Codable { var login: GoogleLogin, ring: DeviceRing?, joined: [DeviceRing.Peer]? }
     /// What stops an exchange for good, or until the student does something.
     public enum Trouble: LocalizedError, Equatable {
-        case signIn, school, emptied, removed, erased, newer
+        case signIn, school, emptied, removed, erased, moved, newer
         /// This device does not belong to them any more: the app stops sharing and keeps everything.
         public var isOver: Bool { self == .removed || self == .erased }
         /// Said wherever the student is, because syncing would stop without a word otherwise.
@@ -18,6 +18,7 @@ import Foundation
             case .emptied: "Nexus’s folder in your Google Drive is empty. Everything is still on this device."
             case .removed: "This device was removed from your devices on another one. Everything on it stayed."
             case .erased: "Syncing was deleted for all your devices on another one. Everything on this device stayed."
+            case .moved: "Your devices sync through another Google account now. Sign in to it here too. Everything is still on this device."
             case .newer: DeviceRing.newerText
             }
         }
@@ -26,6 +27,15 @@ import Foundation
     private var kept: Kept?, drive: DriveTransport?, host = RingHost(), guest: RingGuest?, last: Task<Void, Never>?
     private let keep: @CoreActor (String?) throws -> Void, pass: Pass?
     public private(set) var trouble: Trouble?
+    /// Where the devices went, when another one moved them to another Google account.
+    public private(set) var movedTo: String?
+    /// The trouble in words, with that account's name.
+    public var words: String? { if trouble == .moved, let movedTo { return "Your devices sync through \(movedTo) now. Sign in to it here too. Everything is still on this device." }; return trouble?.localizedDescription }
+    /// Which account Google's page should offer first.
+    public var hint: String? { !isIn ? nil : trouble == .moved ? movedTo : email }
+    /// Another Google account the student signed in to, which has no devices yet: the question is whether to move there.
+    public var canMoveTo: String? { moving?.login.email }
+    private var moving: (login: GoogleLogin, place: DriveTransport)?
     public init(_ text: String?, pass: Pass? = nil, keep: @escaping @CoreActor (String?) throws -> Void) { kept = text.flatMap { try? JSONDecoder().decode(Kept.self, from: Data($0.utf8)) }; self.pass = pass; self.keep = keep }
 
     public var isSignedIn: Bool { kept != nil }
@@ -39,7 +49,9 @@ import Foundation
     /// The other devices this one knows of.
     public var others: Set<String> { Set((kept?.ring?.peers ?? []).map(\.id)) }
     /// Who came in since this was last asked, in words, or nothing. A device that got in with the recovery code is seen nowhere else, so it is said on every screen.
-    public func arrivals() -> String? { defer { fresh = [] }; let names = Set(fresh.filter { others.contains($0.id) }.map(\.name)).sorted(); return names.isEmpty ? nil : "\(names.formatted()) can now sync with your devices." }
+    public func news() -> String? { defer { told = [] }; return ([arrivals()].compactMap { $0 } + told).joined(separator: " ").nonEmpty }
+    private var told: [String] = []
+    func arrivals() -> String? { defer { fresh = [] }; let names = Set(fresh.filter { others.contains($0.id) }.map(\.name)).sorted(); return names.isEmpty ? nil : "\(names.formatted()) can now sync with your devices." }
     private var fresh: [DeviceRing.Peer] = []
     /// Who asks to be let in. One that was let in, stopped or refused is gone from here at once, not when Google has been told.
     public var callers: [RingHost.Caller] { host.callers.filter { !settled.contains($0.id) } }
@@ -49,8 +61,8 @@ import Foundation
     private func store(_ k: Kept?) throws { try keep(k.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }); kept = k }
     private func hold(_ r: DeviceRing) throws { guard var k = kept else { throw CancellationError() }; k.ring = r; try store(k) }
     private func folder() throws -> DriveTransport {
-        guard let k = kept else { throw StoreError("Sign in to Google first.") }; if let drive { return drive }
-        let keeper = GoogleKeeper(k.login, other: pass) { [weak self] l in Task { @CoreActor in guard let self, var k = self.kept else { return }; var l = l; l.email = k.login.email; k.login = l; try? self.store(k) } }
+        guard let k = kept else { throw StoreError("Sign in to Google first.") }; if let drive { return drive }; let was = k.login.email
+        let keeper = GoogleKeeper(k.login, other: pass) { [weak self] l in Task { @CoreActor in guard let self, var k = self.kept, k.login.email == was else { return }; var l = l; l.email = k.login.email; k.login = l; try? self.store(k) } }
         let t = DriveTransport(k.login.app, keeper); drive = t; return t
     }
     private func ring() throws -> DeviceRing { guard let r = kept?.ring else { throw StoreError("This device isn’t syncing through Google Drive yet.") }; return r }
@@ -65,13 +77,32 @@ import Foundation
     /// The student signed in to Google. True when there are devices of theirs in that Drive already.
     public func signedIn(_ l: GoogleLogin) async throws -> Bool {
         var l = l; let t = DriveTransport(l.app, GoogleKeeper(l)); l.email = await t.email()
-        // Another Google account has another folder: with it, this device would seem to have lost all the others.
-        if isIn, let was = email, let now = l.email, was != now { throw StoreError("That’s a different Google account. Your devices sync through \(was).") }
+        // Another Google account has another folder. Either the other devices are there already, or this one may take them there; nothing changes before the student says so.
+        moving = nil
+        if isIn, let was = email, let now = l.email, was != now {
+            guard let r = kept?.ring else { throw CancellationError() }
+            if try await !r.isHere(t) {
+                guard try await !DeviceRing.isThere(t) else { throw StoreError("\(now) already has other Nexus devices in it. To join them, stop syncing on this device first and then sign in. Nothing on it gets lost.") }
+                moving = (l, t); return false
+            }
+            if let was = try? folder() { try? await r.left(was, for: now) }        // in case the one that moved was broken off before it could say so
+        }
         if l.email == nil { l.email = email }; drive = nil; trouble = nil; try store(Kept(login: l, ring: kept?.ring, joined: kept?.joined)); return try await DeviceRing.isThere(folder())
     }
+    /// Takes the devices and everything they keep to the account just signed in to. False when the old one could not be opened any more, so that only what this device has is there until the others follow.
+    public func move() async throws -> Bool {
+        try await alone {
+            guard let (l, new) = self.moving, let to = l.email else { throw StoreError("Sign in to the other Google account first.") }; let r = try self.ring(), old = try self.folder(); var all = true, n: DeviceRing
+            do { n = try await r.move(from: old, to: new, called: to) { try self.hold($0) } }
+            catch let e as DriveTrouble where e == .signedOut || e == .school { all = false; n = try await self.ring().move(from: nil, to: new, called: to) { try self.hold($0) } }
+            catch is DeviceRing.Occupied { throw StoreError("\(to) already has other Nexus devices in it.") }
+            try self.store(Kept(login: l, ring: n, joined: self.kept?.joined)); self.drive = nil; self.moving = nil; self.trouble = nil; self.movedTo = nil; return all
+        }
+    }
+    public func stay() { moving = nil }
     /// Not after all. Nothing was begun, so nothing is left.
     public func back() async { await stopJoining(); if !isIn { forget() } }
-    private func forget() { drive = nil; present = nil; host = RingHost(); guest = nil; trouble = nil; kept = nil; try? keep(nil) }
+    private func forget() { drive = nil; present = nil; host = RingHost(); guest = nil; trouble = nil; moving = nil; movedTo = nil; told = []; kept = nil; try? keep(nil) }
 
     // MARK: Becoming one of them
 
@@ -115,8 +146,9 @@ import Foundation
 
     private func look() async throws -> DeviceRing.Look {
         let l = try await ring().look(folder()) { try self.hold($0) }
-        switch l.standing { case .fine: break; case .emptied: trouble = .emptied; case .removed: trouble = .removed; case .erased: trouble = .erased; case .newer: trouble = .newer }
+        switch l.standing { case .fine: break; case .emptied: trouble = .emptied; case .removed: trouble = .removed; case .erased: trouble = .erased; case .moved: trouble = .moved; movedTo = l.to; case .newer: trouble = .newer }
         if let t = trouble, l.standing != .fine { throw t }; trouble = nil
+        if !l.gone.isEmpty { told.append("\(l.gone.map(\.name).formatted()) was removed on another device.") }; if l.isRecoded { told.append("Your recovery code was changed on another device. The old one doesn’t work any more.") }
         if var k = kept { k.ring = l.ring; if !l.new.isEmpty { fresh += l.new; k.joined = Array(((k.joined ?? []) + l.new).suffix(10)) }; try store(k) }
         if !host.isBusy { var h = host; try await h.look(folder(), l.names); host = h }; return l
     }
@@ -126,7 +158,10 @@ import Foundation
     public func seen() { if var k = kept { k.joined = nil; try? store(k) } }
     /// Takes a device off. The others go on by themselves.
     public func remove(_ id: String) async throws { try await alone { let r = try await self.look().ring; try self.hold(await r.removing([id], self.folder()) { try self.hold($0) }); if var k = self.kept, k.joined?.contains(where: { $0.id == id }) == true { k.joined?.removeAll { $0.id == id }; try self.store(k) } } }
-    public func newCode() async throws -> String { try await alone { let n = try await self.look().ring.newCode(self.folder()); try self.hold(n.ring); return n.code } }
+    public func newCode() async throws -> String { try await alone { let n = try await self.look().ring.newCode(self.folder()) { try self.hold($0) }; try self.hold(n.ring); return n.code } }
+    /// A recovery code the student has not seen yet: taking a device off changes it. `codeSeen` once it is on the screen.
+    public var unseenCode: String? { kept?.ring?.code }
+    public func codeSeen() { if let r = kept?.ring, r.code != nil { try? hold(r.codeSeen()) } }
     public func rename(_ n: String) async throws { try await alone { try self.hold(await self.look().ring.renamed(n, self.folder())) } }
     /// The Drive was emptied, and the student wants it back: from what this device has.
     public func restore() async throws { try await alone { try await self.ring().restore(self.folder()); self.trouble = nil } }

@@ -23,12 +23,12 @@ static class GoogleHere
     static CancellationTokenSource? waiting;
     public static void Stop() { waiting?.Cancel(); waiting = null; }
     /// <summary>Google's own page in the student's own browser. The answer comes back to this computer alone, to a door that is open only meanwhile.</summary>
-    public static async Task<J?> SignIn()
+    public static async Task<J?> SignIn(bool other = false)
     {
         Stop(); var stop = waiting = new CancellationTokenSource(TimeSpan.FromMinutes(5)); var door = new TcpListener(IPAddress.Loopback, 0);
         try
         {
-            door.Start(1); var at = $"http://127.0.0.1:{((IPEndPoint)door.LocalEndpoint).Port}/"; var page = (await Shell.Ask("drive.begin", ("redirect", at))).Text("page");
+            door.Start(1); var at = $"http://127.0.0.1:{((IPEndPoint)door.LocalEndpoint).Port}/"; var page = (await Shell.Ask("drive.begin", ("redirect", at), ("other", other))).Text("page");
             if (!page.StartsWith("https://") && !page.StartsWith("http://127.0.0.1:") && !page.StartsWith("http://localhost:")) return null; Process(page);
             while (true)
             {
@@ -56,7 +56,10 @@ static partial class Pages
         Across(8, r.Text("step") == "agreed" ? null : Button("It matches", yes, true), Button(r.Text("step") == "agreed" ? "Cancel" : "It doesn’t", no))).At(16, 14);
     /// <summary>One question to the engine every two seconds while this page is open; `each` answers false to end it.</summary>
     static async Task Watch(int turn, Func<Task<bool>> each) { while (turn == driveTurn && Shell.At == "drive") { await Task.Delay(2000); if (turn != driveTurn || Shell.At != "drive") return; try { if (!await each()) return; } catch (Refused e) { Shell.Say(e.Message, bad: true); await Task.Delay(4000); } } }
-    static async Task SignInGoogle() { if (await GoogleHere.SignIn() is { } r) { typing = false; await Shell.Refresh(); if (r.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c)); } }
+    static void Kept() => _ = Shell.Ask("drive.kept");
+    static async Task SignInGoogle(bool other = false) { if (await GoogleHere.SignIn(other) is { } r) { typing = false; await Shell.Refresh(); if (r.Maybe("moveTo") is { } to) { Editors.After(() => Move(to)); return; } if (r.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c, Kept)); } }
+
+    static Task Move(string to) => Shell.Sure("Move your devices to this account?", $"Everything your devices keep goes to {to}, and the copy in the old account is deleted. Your other devices ask you to sign in to it once. Your recovery code stays the same.", "Move to " + to, async () => { if (await Shell.Act("drive.move") is { } r) { driveSaid = r.Flag("all") ? $"Your devices sync through {to} now. Sign in to it on the others too." : $"This computer syncs through {to} now. Sign in to it on your others, and they bring what they have."; await Shell.Refresh(); } });
 
     static async Task<Control> DrivePage()
     {
@@ -78,7 +81,7 @@ static partial class Pages
         if (typing)
         {
             var code = Field("", "Recovery code", true); all.Add(Panel(Down(12, Labelled("Recovery code", code), Across(8, Button("Use this code", async () => { if (await Shell.Act("drive.recover", ("code", code.Text ?? "")) != null) typing = false; }, true), Button("Back", () => { typing = false; _ = Shell.Here!.Render(); }))).At(16, 14)));
-            all.Add(Panel(Row("I don’t have the code either", "Start over with this computer", Ic.Trash, () => _ = Shell.Sure("Start over?", "This deletes what’s in your Google Drive and starts with this computer. Do this only if you don’t have your other devices or the code any more.", "Delete it and start over", async () => { if ((await Shell.Act("drive.over"))?.Maybe("code") is { } c) { typing = false; Editors.After(() => Editors.Recovery(c)); } }), ink: L.Danger)).At(0, 14)); all.Add(cancel); return;
+            all.Add(Panel(Row("I don’t have the code either", "Start over with this computer", Ic.Trash, () => _ = Shell.Sure("Start over?", "This deletes what’s in your Google Drive and starts with this computer. Do this only if you don’t have your other devices or the code any more.", "Delete it and start over", async () => { if ((await Shell.Act("drive.over"))?.Maybe("code") is { } c) { typing = false; Editors.After(() => Editors.Recovery(c, Kept)); } }), ink: L.Danger)).At(0, 14)); all.Add(cancel); return;
         }
         var place = new Border(); var agreed = false; var last = "";
         void Show(J r)
@@ -109,12 +112,13 @@ static partial class Pages
         }
         Callers(a.List("callers")); var trouble = a.Text("trouble");
         if (a.Maybe("words") is { } w) all.Add(Text(w, 13, L.Danger, wrap: true).At(4, 0, 4, 12));
-        if (trouble is "signIn" or "school") all.Add(Button("Sign in with Google", () => _ = SignInGoogle(), true).At(0, 0, 0, 14)); if (trouble == "emptied") all.Add(Button("Put it back", () => _ = Shell.Act("drive.restore"), true).At(0, 0, 0, 14));
+        if (a.Maybe("code") is { } unseen) all.Add(Panel(Row("You have a new recovery code", "The old one doesn’t work any more", Ic.Shield, () => _ = Editors.Recovery(unseen, Kept))).At(0, 0, 0, 14));
+        if (trouble is "signIn" or "school" or "moved") all.Add(Button("Sign in with Google", () => _ = SignInGoogle(), true).At(0, 0, 0, 14)); if (trouble == "emptied") all.Add(Button("Put it back", () => _ = Shell.Act("drive.restore"), true).At(0, 0, 0, 14));
         if (a.Texts("joined") is { Length: > 0 } came) all.Add(Panel(Row($"{string.Join(", ", came)} can now sync with your devices", null, Ic.Check, end: Button("OK", () => _ = Shell.Act("drive.seen")))).At(0, 0, 0, 14));
-        all.Add(Panel(Down(0, [.. a.List("members").Select(m => Row(m.Text("name", "A device"), m.Flag("me") ? "This computer" : m.Maybe("seen") is { Length: > 0 } s ? "Last here " + s : null, Ic.Devices, () => _ = m.Flag("me") ? Editors.DriveName(m) : Shell.Sure($"Remove {m.Text("name")}?", "It gets nothing new from then on, and your other devices keep working. What it already has stays on it. If you lost it, also sign it out of your Google account.", "Remove", () => Shell.Act("drive.remove", ("id", m.Text("id")))))), Row("Sync now", null, Ic.Repeat, () => _ = Shell.Act(a.Flag("on") ? "sharing.now" : "drive.enter"))])));
+        all.Add(Panel(Down(0, [.. a.List("members").Select(m => Row(m.Text("name", "A device"), m.Flag("me") ? "This computer" : m.Maybe("seen") is { Length: > 0 } s ? "Last here " + s : null, Ic.Devices, () => _ = m.Flag("me") ? Editors.DriveName(m) : Shell.Sure($"Remove {m.Text("name")}?", "It gets nothing new from then on, and your other devices keep working. What it already has stays on it. You get a new recovery code, because it might know the old one. If you lost it, also sign it out of your Google account.", "Remove", async () => { if ((await Shell.Act("drive.remove", ("id", m.Text("id"))))?.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c, Kept)); }))), Row("Sync now", null, Ic.Repeat, () => _ = Shell.Act(a.Flag("on") ? "sharing.now" : "drive.enter"))])));
         all.Add(Text($"To add a device, open Nexus on it, choose Google Drive and sign in to {a.Maybe("email") ?? "the same Google account"}. It shows up here.", 13, L.Quiet, wrap: true).At(4, 10));
         if (a.List("schools") is { Length: > 0 } others) { all.Add(Head("Your other Schoology accounts")); all.Add(Panel(Down(0, [.. others.Select(x => Row("Open " + x.Text("name"), null, Ic.School, () => _ = Shell.Act("drive.open", ("id", x.Text("id")))))]))); all.Add(Text("Your tasks, notes and grades from there are still yours, even if you left that school.", 13, L.Quiet, wrap: true).At(4, 10)); }
-        all.Add(Panel(Down(0, Row("New recovery code", "The old one stops working", Ic.Shield, () => _ = Shell.Sure("Make a new recovery code?", "The one you have now stops working.", "Make a new one", async () => { if ((await Shell.Act("drive.code"))?.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c)); })),
+        all.Add(Panel(Down(0, Row("Use another Google account", "For when you leave a school", Ic.Devices, () => _ = SignInGoogle(true)), Row("New recovery code", "The old one stops working", Ic.Shield, () => _ = Shell.Sure("Make a new recovery code?", "The one you have now stops working.", "Make a new one", async () => { if ((await Shell.Act("drive.code"))?.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c, Kept)); })),
             Row("Stop on this computer", null, Ic.Close, () => _ = Shell.Sure("Stop syncing on this computer?", "Everything here stays, and your other devices keep syncing.", "Stop", () => Shell.Act("drive.leave")), ink: L.Danger),
             Row("Delete it from Google Drive", null, Ic.Trash, () => _ = Shell.Sure("Delete syncing for all your devices?", "This deletes the copy in your Google Drive. Everything already on your devices stays there.", "Delete", () => Shell.Act("drive.erase")), ink: L.Danger))).At(0, 14, 0, 0));
         if (trouble == "") _ = Watch(turn, async () =>

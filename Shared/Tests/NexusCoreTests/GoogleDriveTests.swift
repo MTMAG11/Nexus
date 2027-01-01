@@ -7,10 +7,10 @@ import FoundationNetworking
 /// With the stand-in for Google on this computer (Cloud/test/google.mjs): started by Cloud/test/drive.mjs, which also has a browser on the other side.
 @CoreActor final class GoogleDriveTests: XCTestCase {
     private final class Stay: NSObject, URLSessionTaskDelegate { func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) } }
-    private func signIn(_ app: GoogleApp) async throws -> GoogleLogin {
-        let g = GoogleSignIn(app), (_, r) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(from: g.page); return try await g.finish(XCTUnwrap(URL(string: XCTUnwrap((r as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location")))))
+    private func signIn(_ app: GoogleApp, as who: String? = nil) async throws -> GoogleLogin {
+        let g = GoogleSignIn(app, hint: who), (_, r) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(from: g.page); return try await g.finish(XCTUnwrap(URL(string: XCTUnwrap((r as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location")))))
     }
-    private func app() throws -> GoogleApp { try XCTUnwrap(GoogleApp.onThisComputer(XCTUnwrap(ProcessInfo.processInfo.environment["NEXUS_GOOGLE"]))) }
+    private func app() throws -> GoogleApp { guard let at = ProcessInfo.processInfo.environment["NEXUS_GOOGLE"] else { throw XCTSkip("no stand-in here") }; return try XCTUnwrap(GoogleApp.onThisComputer(at)) }
     func testOnlyThisComputerIsTakenForATest() { XCTAssertNil(GoogleApp.onThisComputer("https://evil.example")); XCTAssertNil(GoogleApp.onThisComputer("http://evil.example")); XCTAssertNotNil(GoogleApp.onThisComputer("http://127.0.0.1:8899")) }
     func testAnAnswerThatIsNotOursOrARefusal() async throws {
         let g = GoogleSignIn(GoogleApp(client: "1-a.apps.googleusercontent.com")); XCTAssertTrue(g.page.absoluteString.contains("code_challenge_method=S256")); XCTAssertEqual(g.redirect, "com.googleusercontent.apps.1-a:/oauth2redirect"); let state = URLComponents(url: g.page, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "state" }!.value!
@@ -39,6 +39,15 @@ import FoundationNetworking
         // One that is refused is gone from the screen before Google has answered.
         let c = DriveDevices(nil) { _ in }; _ = try await c.signedIn(signIn(app)); try await c.join(name: "Other", kind: "mac"); try await a.lookForCallers(); let id = try XCTUnwrap(a.callers.first?.id)
         let no = Task { await a.refuse(id) }; await Task.yield(); XCTAssertTrue(a.callers.isEmpty); await no.value; try await a.lookForCallers(); XCTAssertTrue(a.callers.isEmpty); try await a.erase()
+    }
+    /// A student who leaves their school takes their devices to their own Google account. The other one is asked to sign in there, and nothing is lost in between.
+    func testMovingToAnotherGoogleAccount() async throws {
+        DriveTransport.second = 0.01; defer { DriveTransport.second = 1 }; let app = try app(), a = DriveDevices(nil) { _ in }, b = DriveDevices(nil) { _ in }, school = SyncAccount(host: "demo.schoology.com", userId: "77")
+        _ = try await a.signedIn(signIn(app, as: "old@example.org")); let code = try await a.make(name: "Mac", kind: "mac"); XCTAssertEqual(a.unseenCode, code); _ = try await b.signedIn(signIn(app, as: "old@example.org")); try await b.recover(code, name: "iPhone", kind: "iphone"); let p = try await a.ready(for: school, name: "S"); try await p.place.write("x", Data("1".utf8)); _ = try await b.ready(for: school, name: "S")
+        a.codeSeen(); XCTAssertNil(a.unseenCode); _ = try await a.signedIn(signIn(app, as: "new@example.org")); XCTAssertEqual(a.canMoveTo, "new@example.org"); XCTAssertEqual(a.email, "old@example.org", "nothing changes before the student says so"); let all = try await a.move(); XCTAssertTrue(all); XCTAssertEqual(a.email, "new@example.org")
+        do { _ = try await b.members(); XCTFail() } catch { XCTAssertEqual(error as? DriveDevices.Trouble, .moved) }; XCTAssertEqual(b.hint, "new@example.org"); XCTAssertTrue(b.words?.contains("new@example.org") == true); XCTAssertFalse(b.trouble!.isOver)
+        _ = try await b.signedIn(signIn(app, as: "new@example.org")); XCTAssertNil(b.canMoveTo); let q = try await b.ready(for: school, name: "S"), d = try await q.place.read("x"); XCTAssertEqual(d, Data("1".utf8)); let m = try await a.members(); XCTAssertEqual(m.count, 2)
+        let c = DriveDevices(nil) { _ in }; _ = try await c.signedIn(signIn(app, as: "third@example.org")); _ = try await c.make(name: "Other", kind: "mac"); do { _ = try await a.signedIn(signIn(app, as: "third@example.org")); XCTFail() } catch { XCTAssertTrue((error as? StoreError)?.message.contains("already has other") == true) }; XCTAssertEqual(a.email, "new@example.org"); try await c.erase(); try await a.erase()
     }
     /// A browser made the ring. This device asks to be let in, and the script lets it in there; then work goes both ways.
     func testWithABrowserInGoogleDrive() async throws {

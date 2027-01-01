@@ -7,9 +7,10 @@
 
   const SCHEMA = 2;   // 2: course pictures live in separate asset keys (see images.js)
   const K = { schema: 'nx:schema', settings: 'nx:settings', scope: 'nx:scope', bg: 'nx:bg', look: 'nx:look', replica: 'nx:replica', account: 'nx:account', data: (scope) => 'nx:data:' + scope, asset: (scope, id) => 'nx:img:' + scope + ':' + id, assetPrefix: (scope) => 'nx:img:' + scope + ':', grades: (scope) => 'nx:grades:' + scope };
-  const LIMITS = { noteChars: 5000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30, tasks: 1000 };
+  const LIMITS = { noteChars: 18000, notes: 1500, bookmarks: 600, history: 600, recent: 30, searches: 10, sims: 30, tasks: 1000 };
 
-  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, starred: {}, tasks: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
+  const GONE = { most: 200, days: 60 };
+  const emptyData = () => ({ v: 1, notes: {}, bookmarks: [], completed: {}, starred: {}, tasks: {}, gone: {}, courses: {}, art: {}, pictures: [], sims: {}, official: {}, gradeConfig: {}, gpaCourses: [], officialGrades: {}, reportLinks: {}, schedule: null, shared: { linked: false, confirmed: false, values: {} }, gradeHistory: [], gradeChanges: [], setAside: [], gpaConfig: null, history: [], recent: [], searches: [], seenGrades: {} });
 
 
   const ID_RE = /^[\w-]{1,40}$/;
@@ -72,6 +73,8 @@
     if (U.isObject(s.completed)) for (const [k, v] of Object.entries(s.completed)) if (/^[\w-]{1,40}$/.test(k) && U.num(v) !== null) d.completed[k] = v;
     // The student's own tasks. They are not assignments, and Schoology knows nothing of them.
     if (U.isObject(s.tasks)) for (const [k, v] of Object.entries(s.tasks).slice(0, LIMITS.tasks)) { const t = task(v); if (/^t[\w-]{1,39}$/.test(k) && t) d.tasks[k] = t; }
+    // Tasks deleted lately, here or on another device, and when: for taking back (docs/sync.md).
+    if (U.isObject(s.gone)) for (const [k, v] of Object.entries(s.gone).sort((a, b) => (b[1] && b[1].goneAt || 0) - (a[1] && a[1].goneAt || 0)).slice(0, GONE.most)) { const t = task(v); if (/^t[\w-]{1,39}$/.test(k) && t && !d.tasks[k] && U.num(v.goneAt) !== null && v.goneAt > Date.now() - GONE.days * 86400000) d.gone[k] = { ...t, goneAt: v.goneAt }; }
     if (U.isObject(s.starred)) for (const [k, v] of Object.entries(s.starred)) if (/^[\w-]{1,40}$/.test(k) && U.num(v) !== null) d.starred[k] = v;      // prioritized, and since when
     if (U.isObject(s.courses)) for (const [id, c] of Object.entries(s.courses)) {
       if (!/^[\w-]{1,40}$/.test(id) || !U.isObject(c)) continue;
@@ -351,7 +354,7 @@
       if (newer) throw new Error('This data was saved by a newer version of Nexus, so nothing was changed. Update the extension.');
       const d = sanitizeData(await get(K.data(scope)));
       const artApart = (await getSettings()).share.art === false; Object.defineProperty(d, 'artApart', { value: artApart });      // known to the change, never stored
-      const before = { completed: { ...d.completed }, starred: { ...d.starred }, tasks: { ...d.tasks } };
+      const before = { completed: { ...d.completed }, starred: { ...d.starred }, tasks: { ...d.tasks }, kept: root.NexusKeepSync && root.NexusSync.tracks(d.shared) ? root.NexusKeepSync.facts(d) : null };
       const beforeCourses = JSON.parse(JSON.stringify(d.courses || {}));
       const r = change(d);
       let next = r || d;
@@ -374,7 +377,7 @@
       if (action === 'adopt') {
         const mine = sanitizeData(await get(K.data(scope))), was = sanitizeData(await get(K.data(old)));
         // What this account already has always wins.
-        for (const f of ['notes', 'completed', 'starred', 'tasks', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
+        for (const f of ['notes', 'completed', 'starred', 'tasks', 'gone', 'courses', 'sims', 'official', 'gradeConfig', 'officialGrades', 'seenGrades']) mine[f] = { ...was[f], ...mine[f] };
         const urls = new Set(mine.bookmarks.map((b) => b.url));
         mine.bookmarks = [...mine.bookmarks, ...was.bookmarks.filter((b) => !urls.has(b.url))];
         if (!mine.gpaCourses.length) mine.gpaCourses = was.gpaCourses;

@@ -17,7 +17,7 @@ import NexusCore
     var feedFetch: (@Sendable (URL) async throws -> String)?
     /// Rises with every change to what is kept, whoever made it.
     var revision = 0
-    var undoes: UndoChange?, notice: String?
+    var undoes: UndoChange?, notice: String?, news: String?
     /// What could not be done since the start, by the word that was asked and nothing else (`trouble`).
     var refusals: [String: Int] = [:]
     /// The system's appearance, as the program last said.
@@ -149,7 +149,7 @@ import NexusCore
             tick(); out = try await reply(what, Ask(o)); out["ok"] = true
         } catch { if refusals.count < 40 || refusals[asked] != nil { refusals[asked, default: 0] += 1 }; out = ["ok": false, "error": (error as? StoreError)?.message ?? Self.words(error)] }
         out["revision"] = revision
-        if let n = notice { out["notice"] = answer(["text": n, "undo": undoes != nil]); notice = nil }
+        if let n = notice { out["notice"] = answer(["text": n, "undo": undoes != nil]); notice = nil } else if let n = news { out["notice"] = answer(["text": n, "undo": false]); news = nil }
         return (try? JSONSerialization.data(withJSONObject: out, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data(#"{"ok":false,"error":"The answer could not be written."}"#.utf8)
     }
     private static func words(_ e: Error) -> String { if case HostCalls.Failure.failed(let t) = e { return t }; return e.localizedDescription }

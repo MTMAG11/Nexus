@@ -229,7 +229,7 @@ final class SharedSyncTests: XCTestCase {
         let handed = item("1111", "Lab").dropLast() + #","submission":"submitted"}"#
         try store.mutate { ExtensionImport.apply(try self.payload([String(handed)]), to: &$0) }
         XCTAssertEqual(done(store, "1111"), true)
-        XCTAssertTrue(store.data.sharedValues.isEmpty)
+        XCTAssertTrue(store.data.sharedValues.allSatisfy { !$0.key.hasPrefix("sgy:") })
     }
 
     // MARK: Accounts
@@ -278,14 +278,14 @@ final class SharedSyncTests: XCTestCase {
         XCTAssertEqual(reply.values?.map(\.key), [key("1111")])
         XCTAssertEqual(reply.unmatched, 0)
         XCTAssertTrue(SyncQueue.isEmpty(inbox))
-        XCTAssertEqual(try ask(["type": "ping"]).protocols, ["sync": 4])
+        XCTAssertEqual(try ask(["type": "ping"]).protocols, ["sync": SharedSync.protocolVersion])
     }
 
     func testBadRequestsAreRefused() throws {
         _ = try store([item("1111", "Lab")])
         XCTAssertEqual(try ask(request()).code, "not-linked")
         var newer = try request(link: true)
-        newer["protocol"] = 5
+        newer["protocol"] = SharedSync.protocolVersion + 1
         XCTAssertEqual(try ask(newer).code, "version")
         XCTAssertFalse(try ask(request([value("1111", true, now + 3 * SharedSync.maxFuture)], link: true)).ok, "a stamp far ahead")
         let elsewhere = WireValue(key: "sgy:b.schoology.com/a/1111", field: "done", value: .bool(true), at: Stamp(ms: 1, by: "ext-1"))

@@ -145,7 +145,7 @@
     out.gradeHistory = byTime(union(mine.gradeHistory, theirs.gradeHistory, historyKey));
     out.gradeChanges = byTime(union(mine.gradeChanges, theirs.gradeChanges, (e) => JSON.stringify([e.c, e.p, e.t, e.n, e.from, e.to, e.at])));
     if (out.gradeHistory.length > HISTORY_MAX || out.gradeChanges.length > CHANGES_MAX) return { why: 'Together there is more grade history than Nexus can keep, so nothing was restored. Nothing was removed.' };
-    for (const f of ['completed', 'starred', 'tasks', 'courses', 'sims', 'official', 'gradeConfig', 'seenGrades', 'reportLinks']) out[f] = table(mine[f], theirs[f], prefer);
+    for (const f of ['completed', 'starred', 'tasks', 'gone', 'courses', 'sims', 'official', 'gradeConfig', 'seenGrades', 'reportLinks']) out[f] = table(mine[f], theirs[f], prefer);
     // The backup's artwork wins: a fresh profile has only just picked its own.
     out.art = { ...mine.art, ...theirs.art };
     // A scenario is one of a list per course: both sides' scenarios stay.
@@ -189,6 +189,7 @@
     S.merge(data.shared.values, S.outgoing(theirs.shared));
     S.merge(data.shared.values, S.enrolment(data, host, replica || 'ext-restored').filter((w) => !data.shared.values[w.key + '|' + w.field]));
     if (root.NexusTaskSync) root.NexusTaskSync.enrol(data.shared.values, data.tasks, replica || 'ext-restored');
+    if (root.NexusKeepSync) root.NexusKeepSync.enrol(data.shared.values, data, replica || 'ext-restored');
     S.project(data, host);
   }
 

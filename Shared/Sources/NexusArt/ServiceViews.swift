@@ -71,13 +71,15 @@ struct MainButton: View {
     struct Shown: Identifiable { var id: String { code }; var code: String, isNew: Bool }
     struct Link: Identifiable { var id: String { text }; var text: String, until: Date }
     var recovery: Shown?
+    /// Called once the student said that they kept the code.
+    var seen: () -> Void = {}
     var link: Link?
     public init() {}
 }
 public extension View {
     func accountCards(_ c: AccountCards) -> some View {
         @Bindable var c = c
-        return sheet(item: $c.recovery) { RecoveryCode(code: $0.code, isNew: $0.isNew) }.background { Color.clear.sheet(item: $c.link) { LinkCode(text: $0.text, until: $0.until) } }
+        return sheet(item: $c.recovery, onDismiss: { c.seen(); c.seen = {} }) { RecoveryCode(code: $0.code, isNew: $0.isNew) }.background { Color.clear.sheet(item: $c.link) { LinkCode(text: $0.text, until: $0.until) } }
     }
 }
 
@@ -196,7 +198,7 @@ private struct RecoveryCode: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Your recovery code").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("You need it if you lose all your devices. We don’t have it and can’t send it to you again, so keep it somewhere safe.").fixedSize(horizontal: false, vertical: true)
+            Text("\(isNew ? "" : "This is a new one, and the old one doesn’t work any more. ")You need it if you lose all your devices. We don’t have it and can’t send it to you again, so keep it somewhere safe.").fixedSize(horizontal: false, vertical: true)
             Text(code).font(.system(.title3, design: .monospaced)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10)).privacySensitive().accessibilityIdentifier("recovery-code")
             HStack { Button(copied ? "Copied" : "Copy") { ServicePlace.copy(code); copied = true }; ShareLink("Save or print", item: "Nexus recovery code\n\n\(code)\n\nIt gets your Nexus things back if you lose all your devices. Keep it to yourself.") }.buttonStyle(.bordered)
             Toggle("I have kept this code", isOn: $kept).accessibilityIdentifier("recovery-kept")

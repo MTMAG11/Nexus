@@ -16,6 +16,7 @@ import Crypto
 ///     l-<tag>                 which Schoology accounts there are, sealed
 ///     j-<number>-…            a device that is joining (RingMeeting.swift)
 ///     gone-<id>               everything here was deleted on purpose
+///     moved-<id>              the devices meet in another place now, which one is sealed
 ///
 /// The same rules in the extension: src/core/ring.js. Contracts/ring-vectors.json holds both to them. Why it is so: docs/device-ring.md.
 public struct DeviceRing: Codable, Equatable, Sendable {
@@ -25,7 +26,7 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         var key: String
     }
     public struct Member: Equatable, Sendable, Identifiable { public var id: String, name: String, kind: String, seen: String, isMe: Bool }
-    struct Next: Codable, Equatable, Sendable { var master: Data, epoch: Int, removing: [String] }
+    struct Next: Codable, Equatable, Sendable { var master: Data, epoch: Int, removing: [String]; var lock: String?, code: String? }
 
     public let id: String, device: String
     public private(set) var epoch: Int, name: String, kind: String
@@ -36,6 +37,8 @@ public struct DeviceRing: Codable, Equatable, Sendable {
     private(set) var next: Next?
     /// Devices taken off here whose removal another change of keys has passed over.
     private(set) var unwanted: [String]?
+    /// The recovery code this device made with the newest keys, until the student has seen it.
+    public internal(set) var code: String?
 
     public init?(kept: String) { guard let r = try? JSONDecoder().decode(Self.self, from: Data(kept.utf8)) else { return nil }; self = r }
     public var kept: String { (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
@@ -83,10 +86,10 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         guard try await !isThere(t) else { throw Occupied() }
         let (code, pub) = RingBox.recovery(), master = PairingKey().bytes, id = RingBox.random(16), made = (now.timeIntervalSince1970 * 1000).rounded()
         let wrap = try NexusAccount.b64(RingBox.seal(master, for: pub, what: "recovery|\(id)|1"))
-        let r = DeviceRing(id: id, device: RingBox.random(6), epoch: 1, name: name, kind: kind, made: made, master: master, lock: pub, wrap: wrap, peers: [], secret: RingBox.secret())
+        var r = DeviceRing(id: id, device: RingBox.random(6), epoch: 1, name: name, kind: kind, made: made, master: master, lock: pub, wrap: wrap, peers: [], secret: RingBox.secret())
         try await t.write(fileName(id), file(id: id, made: made, epoch: 1, lock: pub, wrap: wrap, master: master))
         if let first = try await find(t), first.id != id { try await t.remove(fileName(id)); throw Occupied() }
-        try await r.sayHello(t, now: now); return (r, code.text)
+        r.code = code.text; try await r.sayHello(t, now: now); return (r, code.text)
     }
     public static func recover(_ text: String, _ t: SyncTransport, name: String, kind: String, now: Date = Date()) async throws -> DeviceRing {
         guard let code = PairingKey(text: text) else { throw StoreError("That code has a mistake in it. Check it letter by letter.") }
@@ -94,13 +97,15 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         guard let f = found else { throw StoreError("There are no Nexus devices in this place.") }
         guard let s = RingBox.recovery(code), let m = NexusAccount.unb64(f.wrap).flatMap({ RingBox.open($0, with: s, what: "recovery|\(f.id)|\(f.epoch)") }), m.count == 32, RingBox.pub(s) == f.lock, opens(f, m) else { throw StoreError("This code does not belong to the devices in this place.") }
         var r = DeviceRing(id: f.id, device: RingBox.random(6), epoch: f.epoch, name: name, kind: kind, made: f.made, master: m, lock: f.lock, wrap: f.wrap, peers: [], secret: RingBox.secret())
-        r.peers = try await r.members(t, t.names()).map(\.0); try await r.sayHello(t, now: now); return r
+        r.peers = try await r.members(t, t.names()).map(\.0); try await r.sayHello(t, now: now); try? await r.give(r.peers, r.peers + [r.me], from: byCode, s, t); return r
     }
-    /// A new recovery code. The one before it opens nothing from then on.
-    public func newCode(_ t: SyncTransport) async throws -> (ring: DeviceRing, code: String) {
-        guard let f = try await Self.read(id, t), f.epoch == epoch, Self.opens(f, master), next == nil else { throw StoreError("Your devices are being changed right now. Try again in a minute.") }
-        let (code, pub) = RingBox.recovery(); var r = self; r.lock = pub; r.wrap = try NexusAccount.b64(RingBox.seal(master, for: pub, what: "recovery|\(id)|\(epoch)")); try await r.put(t); return (r, code.text)
+    /// A new recovery code. The keys change with it: whoever has the old code, and an old copy of the ring's file (Google keeps them for a while), opens nothing that comes after.
+    public func newCode(_ t: SyncTransport, now: Date = Date(), keep: (DeviceRing) throws -> Void) async throws -> (ring: DeviceRing, code: String) {
+        guard next == nil else { throw StoreError("Your devices are being changed right now. Try again in a minute.") }
+        let r = try await removing([], t, now: now, keep: keep); guard let c = r.code else { throw StoreError("Your devices are being changed right now. Try again in a minute.") }; return (r, c)
     }
+    /// The student has the code now, so it is kept nowhere any more.
+    public func codeSeen() -> DeviceRing { var r = self; r.code = nil; return r }
     private func put(_ t: SyncTransport) async throws { try await t.write(Self.fileName(id), Self.file(id: id, made: made, epoch: epoch, lock: lock, wrap: wrap, master: master)) }
 
     // MARK: Who is in it
@@ -135,13 +140,21 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         case emptied
         /// Everything was deleted on purpose, on another device.
         case erased
+        /// They meet in another place now: in `Look.to`, when this device could read it.
+        case moved
         case newer
     }
-    public struct Look: Sendable { public var standing: Standing, ring: DeviceRing, new: [Peer] = []; public var names: [String] = [] }
+    public struct Look: Sendable { public var standing: Standing, ring: DeviceRing, new: [Peer] = []; public var names: [String] = []
+        /// Devices that another one took off, and whether the recovery code was changed elsewhere.
+        public var gone: [Peer] = [], isRecoded = false, to: String? }
     /// Asked before every exchange. Takes new keys from members it knows, puts back a file that an older set of keys wrote over, and ends a change of keys that was broken off.
     /// `ring` in the answer is to be kept before anything else is asked.
     public func look(_ t: SyncTransport, now: Date = Date(), keep: (DeviceRing) throws -> Void = { _ in }) async throws -> Look {
         var r = self; let names = try await t.names()
+        if names.contains(Self.movedName(id)) {
+            let raw = try await t.read(Self.movedName(id)), to: String? = [master, next?.master].compactMap { $0 }.lazy.compactMap { m -> String? in Self.unseal(m, String(decoding: raw, as: UTF8.self), "moved") }.first
+            if to != nil || !names.contains(Self.fileName(id)) { var l = Look(standing: .moved, ring: self); l.to = to; return l }        // one that cannot be read counts only when the ring itself is gone
+        }
         guard names.contains(Self.fileName(id)) else {
             let marker = "gone-" + id; if names.contains(marker) { let raw = try await t.read(marker); if [master, next?.master].compactMap({ $0 }).contains(where: { m in let s: String? = Self.unseal(m, String(decoding: raw, as: UTF8.self), "gone"); return s == id }) { return Look(standing: .erased, ring: self) } }
             return Look(standing: .emptied, ring: self)
@@ -150,11 +163,12 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         guard let f = found else { throw StoreError("What your devices keep could not be read just now. It is tried again.") }
         if f.epoch < epoch { try await put(t) }        // an older set of keys wrote over it: a device that was removed still could
         else if f.epoch == epoch, Self.opens(f, master) { if f.lock != lock || f.wrap != wrap { r.lock = f.lock; r.wrap = f.wrap } }
-        else if let n = r.next, f.epoch == n.epoch, Self.opens(f, n.master) { r = r.taking(n.master, f, peers.filter { !n.removing.contains($0.id) }); try keep(r) }
+        else if let n = r.next, f.epoch == n.epoch, Self.opens(f, n.master) { r = r.taking(n.master, f, peers.filter { !n.removing.contains($0.id) }); r.code = n.code; try keep(r) }
         else {
             let was = r.next
             guard let new = try await r.follow(f, names, t) else { return Look(standing: .removed, ring: self) }
-            r = new; if let was { try? await Self.sweep(was.master, t, names); let left = was.removing.filter { id in r.peers.contains { $0.id == id } }; r.unwanted = left.isEmpty ? nil : left }; try keep(r)
+            r = new; let places = ((try? await r.schools(t)) ?? []).map(\.account); try? await Self.sweep(master, t, places)      // also what a device wrote with the old keys in the moment they changed
+            if let was { try? await Self.sweep(was.master, t, places); let left = was.removing.filter { id in r.peers.contains { $0.id == id } }; r.unwanted = left.isEmpty ? nil : left }; try keep(r)
         }
         if let n = r.next { r = try await r.finish(n, t, now: now, keep: keep) } else if let u = r.unwanted { r = try await r.removing(u, t, now: now, keep: keep) }
         // Who is new, and whether this device's own card is there and of this month.
@@ -162,56 +176,94 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         for (p, _) in cards where p.id != device { if let i = r.peers.firstIndex(where: { $0.id == p.id }) { if r.peers[i].key == p.key { r.peers[i].name = p.name } } else { r.peers.append(p); new.append(p) } }
         if cards.first(where: { $0.0.id == device })?.1 != Self.day(now) { try await r.sayHello(t, now: now) }
         if r != self { try keep(r) }
-        return Look(standing: .fine, ring: r, new: new, names: names)
+        let mine = Set((next?.removing ?? []) + (unwanted ?? [])), gone = r.epoch == epoch ? [] : peers.filter { p in !mine.contains(p.id) && !r.peers.contains { $0.id == p.id } }
+        return Look(standing: .fine, ring: r, new: new, names: names, gone: gone, isRecoded: r.lock != lock && r.code == nil)
     }
-    private func taking(_ m: Data, _ f: File, _ p: [Peer]) -> DeviceRing { var r = self; r.master = m; r.epoch = f.epoch; r.lock = f.lock; r.wrap = f.wrap; r.peers = p.filter { $0.id != device }; r.next = nil; r.unwanted = nil; return r }
+    private func taking(_ m: Data, _ f: File, _ p: [Peer]) -> DeviceRing { var r = self; if f.lock != lock { r.code = nil }; r.master = m; r.epoch = f.epoch; r.lock = f.lock; r.wrap = f.wrap; r.peers = p.filter { $0.id != device }; r.next = nil; r.unwanted = nil; return r }
     /// Puts everything back after the place was emptied. The sealed files follow with the next exchange, from each device's own data.
     public func restore(_ t: SyncTransport, now: Date = Date()) async throws { guard try await Self.find(t) == nil else { throw Occupied() }; try await put(t); try await sayHello(t, now: now) }
 
+    // MARK: Another place, such as the Drive of another Google account
+
+    static func movedName(_ id: String) -> String { "moved-" + id }
+    /// Whether this very ring is there: the devices moved, and another one was first.
+    public func isHere(_ t: SyncTransport) async throws -> Bool { try await t.names().contains(Self.fileName(id)) }
+    /// Takes everything to `new`. Nothing counts there before the ring's own file is written, and nothing old goes before that, so it may be broken off and begun again.
+    /// `old` is nil when the old place cannot be opened any more: then the others bring what they have once they follow. `to` is what the others are told, sealed.
+    public func move(from old: SyncTransport?, to new: SyncTransport, called to: String, now: Date = Date(), keep: (DeviceRing) throws -> Void) async throws -> DeviceRing {
+        guard try await Self.find(new) == nil else { throw Occupied() }; var r = self, taken: [String] = []
+        if let old {
+            let l = try await look(old, now: now, keep: keep)
+            switch l.standing { case .fine: r = l.ring; case .emptied: break; case .newer: throw StoreError(Self.newerText); default: throw StoreError("This device isn’t one of them any more.") }
+            if l.standing == .fine { for n in try await old.names() where Self.isOurs(n) && !["ring-", "j-", "gone-", "moved-"].contains(where: n.hasPrefix) { try await new.write(n, old.read(n)); taken.append(n) } }
+        }
+        for n in try await new.names() where n == "gone-" + id || n == Self.movedName(id) { try await new.remove(n) }
+        let there = try await Set(new.names()); guard taken.allSatisfy(there.contains) else { throw StoreError("Not everything arrived in the other Google account. Nothing was changed. Try again.") }
+        try await r.sayHello(new, now: now); try await r.put(new); if let old { try? await r.left(old, for: to) }; return r
+    }
+    /// Says in the old place where they went, and empties it. Done by whoever moves, and again by any that follows, should it have been broken off.
+    public func left(_ old: SyncTransport, for to: String) async throws {
+        let names = try await old.names(); if !names.contains(Self.movedName(id)) { guard let f = try await Self.read(id, old), Self.opens(f, master) else { return }; try await old.write(Self.movedName(id), Data(Self.seal(master, to, "moved").utf8)) }
+        for n in names.filter({ $0.hasPrefix("ring-") }) + names.filter({ !$0.hasPrefix("ring-") }) where Self.isOurs(n) && !n.hasPrefix("gone-") && !n.hasPrefix("moved-") { try await old.remove(n) }
+    }
+
     // MARK: New keys, for when a device was lost
 
-    private struct Gift: Codable { var master: String, epoch: Int, peers: [Peer] }
+    /// Keys for one member, and who the members are. Of the same epoch as the ring, it says who came in: the member has the keys already, but may not have been there to see it,
+    /// and would not believe new keys from somebody it never met.
+    private struct Gift: Codable { var master: String, epoch: Int, peers: [Peer], lock: String? }
+    /// In the place of a device's name: whoever had the recovery code.
+    private static let byCode = "000000000000"
     private static func giftName(_ id: String, _ e: Int, _ to: String, _ from: String) -> String { "k-\(id)-\(e)-\(to)-\(from)" }
     private static func giftUse(_ id: String, _ e: Int, _ to: String, _ from: String) -> String { "keys|\(id)|\(e)|\(to)|\(from)" }
+    private func give(_ who: [Peer], _ all: [Peer], from: String, _ key: Data, _ t: SyncTransport) async throws {
+        let gift = try JSONEncoder().encode(Gift(master: NexusAccount.b64(master), epoch: epoch, peers: all, lock: lock)); for p in who { try await t.write(Self.giftName(id, epoch, p.id, from), RingBox.seal(gift, for: p.key, from: key, what: Self.giftUse(id, epoch, p.id, from))) }
+    }
+    /// Tells the others who was let in here, and this device itself, which has not seen the new one's card yet.
+    func vouch(for new: Peer, _ t: SyncTransport) async { try? await give(peers.filter { $0.id != new.id } + [me], peers.filter { $0.id != new.id } + [new, me], from: device, secret, t) }
     /// The keys that count now, from members this device knew before. One that was away for several changes takes them one after the other.
     private func follow(_ f: File, _ names: [String], _ t: SyncTransport) async throws -> DeviceRing? {
         var r = self
         for e in epoch...max(epoch, f.epoch) {
-            for p in r.peers {
-                let n = Self.giftName(id, e, device, p.id); guard names.contains(n) else { continue }
-                let raw = try await t.read(n); guard raw.count < Self.most, let d = RingBox.open(raw, with: secret, from: p.key, what: Self.giftUse(id, e, device, p.id)), let g = try? JSONDecoder().decode(Gift.self, from: d), g.epoch == e, let m = NexusAccount.unb64(g.master), m.count == 32 else { continue }
-                let next = r.taking(m, f, g.peers); if Self.opens(f, m) { return next }
-                if e > epoch { r.master = m; r.peers = next.peers; break }
+            var again = true; while again {
+                again = false
+                for p in r.peers + [Peer(id: Self.byCode, name: "", kind: "", key: r.lock), me] {
+                    let n = Self.giftName(id, e, device, p.id); guard names.contains(n) else { continue }
+                    let raw = try await t.read(n); guard raw.count < Self.most, let d = RingBox.open(raw, with: secret, from: p.key, what: Self.giftUse(id, e, device, p.id)), let g = try? JSONDecoder().decode(Gift.self, from: d), g.epoch == e, let m = NexusAccount.unb64(g.master), m.count == 32 else { continue }
+                    if r.epoch == e, m == r.master { let more = g.peers.filter { x in x.id != device && RingBox.isKey(x.key) && !r.peers.contains { $0.id == x.id } }; if !more.isEmpty { r.peers += more; again = true; break }; continue }
+                    guard p.id != Self.byCode, p.id != device else { continue }; if Self.opens(f, m) { return r.taking(m, f, g.peers) }
+                    if e > r.epoch { r.master = m; r.peers = g.peers.filter { $0.id != device }; r.epoch = e; r.lock = g.lock ?? r.lock; again = true; break }
+                }
             }
         }
         return nil
     }
     /// Takes devices off: everything gets new keys, which the devices that stay receive by themselves. What a removed device knows opens nothing that comes after.
-    /// What it had shared stays, since it may be the only copy.
+    /// What it had shared stays, since it may be the only copy. The recovery code changes too: the removed device may have known it, or made it itself.
     public func removing(_ ids: [String], _ t: SyncTransport, now: Date = Date(), keep: (DeviceRing) throws -> Void) async throws -> DeviceRing {
         guard next == nil else { return try await finish(next!, t, now: now, keep: keep) }
         guard let f = try await Self.read(id, t), f.epoch == epoch, Self.opens(f, master) else { throw StoreError("Your devices are being changed right now. Try again in a minute.") }
-        var r = self; r.next = Next(master: PairingKey().bytes, epoch: epoch + 1, removing: ids); r.unwanted = nil; try keep(r); return try await r.finish(r.next!, t, now: now, keep: keep)
+        let (code, lock) = RingBox.recovery(); var r = self; r.next = Next(master: PairingKey().bytes, epoch: epoch + 1, removing: ids, lock: lock, code: code.text); r.unwanted = nil; try keep(r); return try await r.finish(r.next!, t, now: now, keep: keep)
     }
     /// May be done again from the start at any point: nothing counts before the ring's own file is written, and nothing old goes before that.
     private func finish(_ n: Next, _ t: SyncTransport, now: Date, keep: (DeviceRing) throws -> Void) async throws -> DeviceRing {
         let names = try await t.names(), cards = try await members(t, names), stay = cards.filter { c in c.0.id != device && !n.removing.contains(c.0.id) && peers.contains { $0.id == c.0.id && $0.key == c.0.key } }
         for s in try await schools(t) { try await Self.carry(s.account, from: master, to: n.master, names, t) }
         if let l = try? await t.read(Self.listName(master)), let d = NexusAccount.unwrap(master, String(decoding: l, as: UTF8.self), "schools") { try await t.write(Self.listName(n.master), Data(NexusAccount.wrap(n.master, d, "schools").utf8)) }
-        let all = stay.map(\.0) + [me], gift = try JSONEncoder().encode(Gift(master: NexusAccount.b64(n.master), epoch: n.epoch, peers: all))
+        let all = stay.map(\.0) + [me], lock = n.lock ?? lock, gift = try JSONEncoder().encode(Gift(master: NexusAccount.b64(n.master), epoch: n.epoch, peers: all, lock: lock))
         for (p, seen) in stay { try await Self.write(p, seen: seen, n.master, t); try await t.write(Self.giftName(id, n.epoch, p.id, device), RingBox.seal(gift, for: p.key, from: secret, what: Self.giftUse(id, n.epoch, p.id, device))) }
         try await Self.write(me, seen: Self.day(now), n.master, t)
         // Somebody else may have changed the keys meanwhile: theirs count then, and this is taken up again after them (`look`).
         guard let f = try await Self.read(id, t), f.epoch == epoch, Self.opens(f, master) else { throw StoreError("Another device changed the keys at the same moment. It is tried again.") }
-        let w = try NexusAccount.b64(RingBox.seal(n.master, for: lock, what: "recovery|\(id)|\(n.epoch)")), e = DeviceRing(id: id, device: device, epoch: n.epoch, name: name, kind: kind, made: made, master: n.master, lock: lock, wrap: w, peers: stay.map(\.0), secret: secret)
+        let w = try NexusAccount.b64(RingBox.seal(n.master, for: lock, what: "recovery|\(id)|\(n.epoch)")); var e = DeviceRing(id: id, device: device, epoch: n.epoch, name: name, kind: kind, made: made, master: n.master, lock: lock, wrap: w, peers: stay.map(\.0), secret: secret); e.code = n.code
         try await e.put(t); try keep(e)
-        try? await Self.sweep(master, t, names)
+        try? await Self.sweep(master, t, ((try? await e.schools(t)) ?? []).map(\.account))
         for x in names where n.removing.contains(where: { x.hasPrefix("k-\(id)-") && x.split(separator: "-").dropFirst(3).first.map(String.init) == $0 }) { try? await t.remove(x) }
         return e
     }
     /// What was sealed with a set of keys that no longer counts.
-    private static func sweep(_ master: Data, _ t: SyncTransport, _ names: [String]) async throws {
-        let list = listName(master), cards = cardName(master, ""); var heads = [cards]; if let raw = try? await t.read(list), let l: List = unseal(master, String(decoding: raw, as: UTF8.self), "schools") { heads += l.schools.map { spaceHead(master, $0.account) } }
+    private static func sweep(_ master: Data, _ t: SyncTransport, _ places: [SyncAccount]) async throws {
+        let list = listName(master), cards = cardName(master, ""); var heads = [cards] + places.map { spaceHead(master, $0) }; if let raw = try? await t.read(list), let l: List = unseal(master, String(decoding: raw, as: UTF8.self), "schools") { heads += l.schools.map { spaceHead(master, $0.account) } }
         for n in try await t.names() where n == list || heads.contains(where: n.hasPrefix) { try await t.remove(n) }
     }
     /// The sealed files of one Schoology account, sealed again with the new keys.
@@ -252,7 +304,7 @@ public struct DeviceRing: Codable, Equatable, Sendable {
     }
     /// Only for a student who has neither another device nor the code: what is there cannot be opened by anybody any more.
     public static func clear(_ t: SyncTransport) async throws { for n in try await t.names() where isOurs(n) { try await t.remove(n) } }
-    static func isOurs(_ n: String) -> Bool { ["ring-", "m-", "k-", "s-", "l-", "j-", "gone-"].contains(where: n.hasPrefix) }
+    static func isOurs(_ n: String) -> Bool { ["ring-", "m-", "k-", "s-", "l-", "j-", "gone-", "moved-"].contains(where: n.hasPrefix) }
 }
 
 /// One Schoology account's files among the others in the same place.

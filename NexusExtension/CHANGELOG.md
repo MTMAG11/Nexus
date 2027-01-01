@@ -6,7 +6,10 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 - **An answer to your feedback** is at the top of Home within a minute of opening it. It could take a quarter of an hour, longer if you had just checked. Reports older than three days are still asked about every quarter of an hour.
 - A report that was deleted says "Deleted" and not "No longer kept".
-- **Google Drive sync, built and hidden:** devices can meet in a hidden folder of the student's own Drive, sealed, and let each other in by comparing six digits (`docs/device-ring.md`). It is on no screen until there is a Google Cloud project, and never in the store's copy. New optional permission `identity`, asked for only when it is used.
+- **Google Drive sync, built and hidden:** devices can meet in a hidden folder of the student's own Drive, sealed, and let each other in by comparing six digits (`docs/device-ring.md`). It is on no screen until there is a Google Cloud project, and never in the store's copy. New optional permission `identity`, asked for only when it is used. Moving to another Google account, and a new recovery code whenever a device is removed.
+- **Recently deleted**, next to Bookmarks and Notes: tasks and events you deleted in the last 60 days, to put back.
+- **Notes, bookmarks and GPA setup** (level, credits, what counts) are the same on your devices when you sync. Grades you typed in stay where they are.
+- A note can be longer, up to 18,000 characters.
 
 ## 1.5.0, seventh release candidate, 2027-01-01 (not published)
 
