@@ -50,8 +50,9 @@ async function stopSync() {
 /** The grades this browser gives the others, only while the student shares them. The time on them moves only when they do. */
 async function gradesFor(a, scope, data, was) {
   if (!a.grades) return was && was.shared !== false ? { shared: false, at: Math.max(Date.now(), was.at + 1) } : was || null;
+  const since = was && was.shared ? was.since ?? was.at : Math.max(Date.now(), was ? was.at + 1 : 0);
   const held = heldOfficials((await area.get('nx:deskFacts'))['nx:deskFacts']), snapshot = NexusGradeShare.build(data, Date.now(), held && held.scope === scope ? held.map : {}), digest = NexusGradeShare.digest(snapshot);
-  if (was && was.shared && was.digest === digest) return was; const at = Math.max(Date.now(), was ? was.at + 1 : 0); return { shared: true, at, digest, snapshot: { ...snapshot, at } };
+  if (was && was.shared && was.digest === digest) return { ...was, since }; const at = Math.max(Date.now(), was ? was.at + 1 : 0); return { shared: true, at, since, digest, snapshot: { ...snapshot, at } };
 }
 /** Looks after this browser's own key, one at a time and in the same queue as the rounds: changed once a week, and settled if a change of the account's keys was cut off. */
 async function tended() {
@@ -79,7 +80,11 @@ async function oneRound() {
     const { id, key } = d || await NexusSealed.space(NexusSealed.unb64(a.master), scope); let grades = memory.grades || null;
     const covers = async () => { const d = await nx.getData(scope), out = new Set(); for (const c of Object.values(d.courses)) for (const v of [c.cover, c.coverArt]) { const m = /^asset:([a-f0-9]{24})$/.exec(v || ''); if (m) out.add(m[1]); } for (const [k, e] of Object.entries(d.shared.values)) { const m = k.startsWith('crs:') && /^asset:([a-f0-9]{24})$/.exec(e.v); if (m) out.add(m[1]); } return [...out].slice(0, 40); };
     const r = await NexusDevices.round({ at: d ? d.at : NexusDevices.place(a.base, a.token, id), scope, key, replica, name: a.name || deviceName().name, memory, still,
-      async take(wires) {
+      async take(wires, e) {
+        if (e && (e.records || e.takenBack || (e.grades && e.grades.shared === false)) && (await nx.getSettings()).features.gradeHistory) {
+          const news = { records: e.records, takenBack: { ...e.takenBack, ...(e.grades && e.grades.shared === false ? { [e.replica]: e.grades.at } : {}) }, replica, max: NexusGradebook.HISTORY_MAX };
+          if (NexusGradeShare.receive({ ...(await nx.getData(scope)) }, news)) await nx.mutateData(scope, (d) => { NexusGradeShare.receive(d, news); }, { quiet: true });
+        }
         const of = (...k) => wires.filter((w) => k.some((x) => w.key.startsWith(x)));
         const mine = of('sgy:', 'crs:', 'tk:', 'me:'); if (mine.length) await nx.mutateData(scope, (d) => { NexusSync.absorb(d, host, mine, how); }, { quiet: true });
         const days = of('ev:', 'tt:'); if (days.length) await cal.absorb(days, host, how); const look = of('app:', 'pre:'); if (look.length) await nx.absorbLook(look, how);
@@ -92,10 +97,12 @@ async function oneRound() {
         }
         const d = await nx.getData(scope); grades = await gradesFor(a, scope, d, grades); return [...NexusSync.outgoing(d.shared), ...NexusSync.outgoing((await cal.read()).shared), ...NexusSync.outgoing(await nx.getLook())];
       },
-      async extra() { const f = (await area.get('nx:deskFacts'))['nx:deskFacts'], out = {}; if (f && f.scope === scope && f.timeZone) out.zone = { id: f.timeZone }; if (grades) out.grades = { shared: grades.shared, at: grades.at, ...(grades.snapshot ? { snapshot: grades.snapshot } : {}) }; return out; },
+      async extra() { const f = (await area.get('nx:deskFacts'))['nx:deskFacts'], out = {}; if (f && f.scope === scope && f.timeZone) out.zone = { id: f.timeZone };
+        const d = await nx.getData(scope), kept = NexusGradeShare.records(d, replica, grades && grades.shared ? grades.since ?? grades.at : null); if (Object.keys(kept).length) out.records = kept; if (Object.keys(d.gradeBack || {}).length) out.takenBack = d.gradeBack;
+        if (grades) out.grades = { shared: grades.shared, at: grades.at, ...(grades.snapshot ? { snapshot: grades.snapshot } : {}) }; return out; },
       wanted: covers, have: async (x) => (await nx.getAssets(scope, [x]))[x], keep: (x, text) => nx.putAsset(scope, x, text) });
     if (r.stopped || !(await still())) return { ok: false, why: 'account' };
-    const slim = grades && { shared: grades.shared, at: grades.at, digest: grades.digest, ...(grades.snapshot ? { snapshot: grades.snapshot } : {}) };
+    const slim = grades && { shared: grades.shared, at: grades.at, since: grades.since, digest: grades.digest, ...(grades.snapshot ? { snapshot: grades.snapshot } : {}) };
     await note({ state: r.report.newer ? 'newer' : r.report.full ? 'full' : 'ok', why: '', at: Date.now(), tries: 0, share: undefined, devices: r.report.devices.map((d) => ({ name: d.name, at: d.at })), memory: { ...all.memory, [scope]: { ...r.memory, grades: slim } } });
     return { ok: true, ...r.report };
   } catch (e) {

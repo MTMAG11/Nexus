@@ -39,15 +39,17 @@ public struct BackupFile: Codable {
 public struct BackupExtras: Codable, Equatable {
     public var grades: GradeSnapshot?
     public var history: [GradeReading]?
+    /// Whole histories other devices of the student gave this one, by the device that read them.
+    public var records: [String: GradeRecord]?
     public var pictures: [String]?
     /// What the extension inside the app keeps, as its own backup files. Older versions pass over it.
     public var extensions: [String]?
 
-    /// This device's own readings and the pictures in use. What another device gave is that device's to keep.
+    /// This device's own readings, the histories it was given by the others, and the pictures in use.
     public static func gather(_ data: AppData, home: URL) throws -> BackupExtras {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
         let used = data.picturesInUse
-        return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) },
+        return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), records: { $0.isEmpty ? nil : $0 }(try DeviceExchange.records(home)), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) },
                             extensions: { $0.isEmpty ? nil : $0 }(ExtensionKeeping(home).all))
     }
     /// Puts them back beside what is there. Readings are added to, never replaced: a restore cannot shorten a history.
@@ -55,6 +57,7 @@ public struct BackupExtras: Codable, Equatable {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
         for p in pictures ?? [] where AssetStore.isPicture(p) { if AssetStore.store(p, in: assets, owner: account?.scope) == .full { throw StoreError("There is no room for the pictures in this backup.") } }
         try GradeHistory.add((history ?? []).filter(\.isSound), in: folder)
+        for (r, g) in records ?? [:] { try DeviceExchange.file(g, of: r, home: home) }
         if let account { for t in extensions ?? [] { try ExtensionKeeping(home).put(t, prefer: "file", for: account) } }
         guard var g = grades.flatMap({ try? JSONEncoder().encode($0) }).flatMap(GradeShare.validate), g.account == nil || g.account == account else { return }
         g.account = account

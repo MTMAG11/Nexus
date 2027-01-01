@@ -194,4 +194,23 @@ public enum GradeHistory {
         for r in fresh { out.append(try JSONEncoder().encode(r)); out.append(10) }
         try h.seekToEnd(); try h.write(contentsOf: out); try h.synchronize()
     }
+    /// Forgets what is recorded here. Only for what another device gave, when the student takes it back.
+    static func erase(in folder: URL) -> Bool {
+        let f = file(folder); guard FileManager.default.fileExists(atPath: f.path) else { return true }
+        do { try FileManager.default.removeItem(at: f); return true } catch { return false }
+    }
+    /// What a screen shows of a record when nothing else is known: for each course its newest reading, and the line.
+    static func snapshot(_ list: [GradeReading], account: SyncAccount?) -> GradeSnapshot? {
+        guard !list.isEmpty else { return nil }
+        let by = Dictionary(grouping: list, by: \.course).compactMapValues { all -> CourseGrade? in
+            // A total and a single period read at the same moment are two lines: then the total is the course's.
+            let totals = all.filter { $0.period.isEmpty }, times = Set(totals.map(\.at)), both = all.contains { !$0.period.isEmpty && times.contains($0.at) }
+            let all = (both ? totals : all).sorted { $0.at < $1.at }; guard let last = all.last, last.pct != nil || !last.letter.isEmpty else { return nil }
+            return CourseGrade(period: last.period, letter: last.letter, pct: last.pct, at: last.at, src: "schoology", series: all.compactMap { r in r.pct.map { [r.at, $0] } }, changes: [])
+        }
+        return GradeSnapshot(v: 1, at: list.map(\.at).max() ?? 0, courses: by, account: account)
+    }
 }
+/// The whole record of one device, as the others keep it and pass it on, so that it outlives that device. `since` is when the student began to share it there:
+/// taking it back ends everything shared until then, wherever it has got to, and a newer `since` takes the place of an older one.
+public struct GradeRecord: Codable, Equatable, Sendable { public var since: Double, list: [GradeReading] }

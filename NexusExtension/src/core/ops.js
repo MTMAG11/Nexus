@@ -119,7 +119,7 @@
       const g = root.NexusGradebook.gpaConfig(config, d.gpaCourses, null);
       d.gpaConfig = { ...g, weighted: typeof config.weighted === 'boolean' ? config.weighted : g.weighted };
     },
-    clearGradeHistory(d) { d.gradeHistory = []; d.gradeChanges = []; d.setAside = []; },
+    clearGradeHistory(d) { d.gradeHistory = []; d.gradeChanges = []; d.setAside = []; d.historyCleared = Date.now(); },
     setGradeConfig(d, { courseId, config }) { if (ID.test(String(courseId)) && U.isObject(config)) d.gradeConfig[courseId] = config; },
     setGpaCourses(d, { courses }) { if (Array.isArray(courses)) d.gpaCourses = courses.slice(0, 200); },
     addRecent(d, { key, title, url }) {

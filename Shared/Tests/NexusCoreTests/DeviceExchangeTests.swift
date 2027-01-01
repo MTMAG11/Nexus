@@ -256,6 +256,24 @@ import XCTest
         try await sync(phone, t); XCTAssertNil(seen(phone), "refused while a file was on its way")
         try await sync(phone, t); XCTAssertNil(seen(phone)); try DeviceExchange.acceptGrades(true, home: phone.home); try await sync(phone, t); XCTAssertNotNil(seen(phone))
     }
+    /// The whole grade history outlives the device that read it: a laptop that is gone, a school that closed. Taking it back reaches every copy, also by way of others.
+    func testTheWholeGradeHistoryOutlivesItsDevice() async throws {
+        let laptop = try device(), phone = try device(), t = Memory(), gr = laptop.home.appendingPathComponent("Grades"), start = Date().timeIntervalSince1970 * 1000 - 9e9
+        let all = (0..<400).map { GradeReading(course: "7101", period: "S1", letter: "B", pct: 80 + Double($0 % 7), at: start + Double($0) * 1e6) }; try GradeHistory.add(all, in: gr)
+        XCTAssertTrue(GradeShare.write(grades("B", at: start + 4e8), to: gr)); try await sync(laptop, t); try await sync(phone, t)
+        XCTAssertEqual(try DeviceExchange.records(phone.home), [:], "nothing without the student's word")
+        try DeviceExchange.shareGrades(true, home: laptop.home); try await sync(laptop, t); try await sync(phone, t)
+        XCTAssertEqual(try DeviceExchange.records(phone.home)[laptop.store.replica]?.list, all)
+        t.files[DeviceExchange.name(laptop.store.replica)] = nil                // the laptop is gone for good
+        let tablet = try device(); try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home)[laptop.store.replica]?.list, all); XCTAssertEqual(seen(tablet)?.courses["7101"]?.series.count, 400); XCTAssertEqual(seen(tablet)?.courses["7101"]?.pct, all.last?.pct)
+        XCTAssertNil(held(tablet), "and never taken for its own"); let quiet = try await sync(tablet, t); XCTAssertFalse(quiet.changed)
+        // A backup of a device that was only given it has it too.
+        let more = try BackupExtras.gather(tablet.store.data, home: tablet.home), fresh = try device(); try more.put(home: fresh.home, account: account); XCTAssertEqual(try DeviceExchange.records(fresh.home)[laptop.store.replica]?.list, all)
+        // Taken back: also from the one that had it at second hand, and an old file brings nothing back.
+        let old = t.files; try DeviceExchange.shareGrades(false, home: laptop.home); try await sync(laptop, t); try await sync(phone, t); t.files[DeviceExchange.name(laptop.store.replica)] = nil
+        try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home), [:]); XCTAssertNil(seen(tablet)); for (k, v) in old { t.files[k] = v }; try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home), [:]); XCTAssertEqual(try GradeHistory.read(in: gr), all, "the laptop's own record stays")
+        try DeviceExchange.shareGrades(true, home: laptop.home); try await sync(laptop, t); try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home)[laptop.store.replica]?.list, all, "shared again")
+    }
     /// A reading that stopped half way does not keep out what a complete, older one knows, and is not passed on as complete.
     func testAnIncompleteReadingIsFilledInAndNotCalledComplete() async throws {
         let desk = try device(), phone = try device(), t = Memory(); var two = work(due: "2026-12-18"), second = two.assignments[0]; second.schoologyId = "81002"; second.title = "Quiz"; two.assignments.append(second)

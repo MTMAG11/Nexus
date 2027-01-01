@@ -16,7 +16,7 @@ types are in [integration.md](integration.md). The reasoning behind this design 
 | Rule | per-source reconciler in Desk | the newer stamp wins, per value |
 | Can change the other kind | no | no |
 
-Not shared: grades and grade history, Desk's delete and "Earlier", hand-typed Desk assignments, grades typed in by hand, what-ifs, backups, and how one
+Not shared: grades and grade history (between a student's own devices they have a switch of their own: [device-ring.md](device-ring.md)), Desk's delete and "Earlier", hand-typed Desk assignments, grades typed in by hand, what-ifs, backups, and how one
 device is set up (notifications, layout of Home, calendar view). What each protocol added is below. Never shared from Desk: events read from a calendar feed or Apple Calendar.
 
 ## Identity

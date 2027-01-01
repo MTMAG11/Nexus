@@ -102,10 +102,13 @@
     if (root.NexusSchedule) d.schedule = root.NexusSchedule.sanitize(s.schedule);
     if (root.NexusSync) d.shared = root.NexusSync.sanitize(s.shared);
     const readings = (list) => (Array.isArray(list) ? list : []).filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c))).slice(-20000)
-      .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}) }));
+      .map((e) => ({ c: String(e.c), p: str(e.p, 30), l: str(e.l, 6), pct: numOr(e.pct) === undefined ? null : U.clamp(e.pct, 0, 1000), at: U.num(e.at, 0), src: e.src === 'schoology' ? 'schoology' : 'entered', ...(e.gap === true ? { gap: true } : {}), ...(/^[a-z0-9-]{1,40}$/.test(String(e.by || '')) ? { by: e.by } : {}) }));
     const seen = (list) => (Array.isArray(list) ? list : []).filter((e) => U.isObject(e) && /^[\w-]{1,40}$/.test(String(e.c)) && /^(graded|rescored|withdrawn|missing|unmissing|exempt|unexempt|category|weight)$/.test(e.t) && U.num(e.at) !== null).slice(-5000)
       .map((e) => ({ c: String(e.c), p: String(e.p || '').slice(0, 30), t: e.t, n: String(e.n || '').slice(0, 150), from: String(e.from || '').slice(0, 30), to: String(e.to || '').slice(0, 30), at: e.at }));
     d.gradeHistory = readings(s.gradeHistory);
+    // Since when other devices of yours share their history with this browser, when one took it back, and when you cleared it here (gradeshare.js, receive).
+    for (const f of ['gradeFrom', 'gradeBack']) if (U.isObject(s[f])) { const l = Object.entries(s[f]).filter(([id, at]) => /^[a-z0-9-]{1,40}$/.test(id) && U.num(at) !== null).slice(-60); if (l.length) d[f] = Object.fromEntries(l); }
+    if (U.num(s.historyCleared) > 0) d.historyCleared = s.historyCleared;
     d.gradeChanges = seen(s.gradeChanges);
     // Readings taken under a course link you removed: kept, but shown under no course until the report course is linked again.
     if (Array.isArray(s.setAside)) d.setAside = s.setAside.filter((g) => U.isObject(g) && /^[\w-]{1,40}$/.test(String(g.reportId))).slice(0, 200)
