@@ -33,7 +33,9 @@ import Foundation
     public var email: String? { kept?.login.email }
     public var name: String? { kept?.ring?.name }
     /// Devices that came in since the student last looked. One they do not know is a reason to remove it.
-    public var joined: [DeviceRing.Peer] { (kept?.joined ?? []).filter { j in others.contains(j.id) } }
+    public var joined: [DeviceRing.Peer] { (kept?.joined ?? []).filter { j in others.contains(j.id) && present?.contains(j.id) != false } }
+    /// Who was there when the list was last made. A device that left by itself is not there any more.
+    private var present: Set<String>?
     /// The other devices this one knows of.
     public var others: Set<String> { Set((kept?.ring?.peers ?? []).map(\.id)) }
     /// Who came in since this was last asked, in words, or nothing. A device that got in with the recovery code is seen nowhere else, so it is said on every screen.
@@ -69,7 +71,7 @@ import Foundation
     }
     /// Not after all. Nothing was begun, so nothing is left.
     public func back() async { await stopJoining(); if !isIn { forget() } }
-    private func forget() { drive = nil; host = RingHost(); guest = nil; trouble = nil; kept = nil; try? keep(nil) }
+    private func forget() { drive = nil; present = nil; host = RingHost(); guest = nil; trouble = nil; kept = nil; try? keep(nil) }
 
     // MARK: Becoming one of them
 
@@ -118,7 +120,7 @@ import Foundation
         if var k = kept { k.ring = l.ring; if !l.new.isEmpty { fresh += l.new; k.joined = Array(((k.joined ?? []) + l.new).suffix(10)) }; try store(k) }
         if !host.isBusy { var h = host; try await h.look(folder(), l.names); host = h }; return l
     }
-    public func members() async throws -> [DeviceRing.Member] { try await alone { try await self.look().ring.list(self.folder()) } }
+    public func members() async throws -> [DeviceRing.Member] { try await alone { let l = try await self.look().ring.list(self.folder()); self.present = Set(l.map(\.id)); return l } }
     /// The Schoology accounts that are kept there, also of a school the student has left.
     public func schools() async throws -> [DeviceRing.Kept] { try await alone { try await self.look().ring.schools(self.folder()) } }
     public func seen() { if var k = kept { k.joined = nil; try? store(k) } }
