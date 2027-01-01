@@ -59,7 +59,7 @@ fi
 # A bundle identifier must be nobody else's in the world, so it is made from the team.
 DEV="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; TEST="$DEV.test"
 case "$what" in sample|test) ID=$TEST; MARK=" Test"; DD=DD-device-test;; *) ID=$DEV; MARK=" Dev"; DD=DD-device; [ -n "${DRIVE:-}" ] || GOOGLE="";; esac
-SIGN=(NEXUS_GOOGLE_APPLE="${GOOGLE:-}" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
+SIGN=(NEXUS_GOOGLE_APPLE="${GOOGLE:-}" NEXUS_GOOGLE_CALENDAR="${GOOGLE:+YES}" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
 [ -n "${GROUPS_ON:-}" ] || SIGN+=("CODE_SIGN_ENTITLEMENTS=")
 full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
 tests() { # label, seconds, tests...

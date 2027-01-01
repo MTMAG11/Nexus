@@ -17,7 +17,7 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 
 ## One Nexus on every device (foundation built 2027-01-01, offered nowhere)
 Without an account, through the student's own Google Drive, or through Nexus Cloud: [device-ring.md](device-ring.md). In order:
-1. Done: the owner's Google Cloud project, in Testing mode. Still to make there: the clients for Windows and Android, and the Calendar API with its two permissions (`calendar.md`, "Other calendars").
+1. Done: the owner's Google Cloud project, in Testing mode. Still to make there: the clients for Windows and Android. The Calendar API is on (2027-01-02; `calendar.md`, "Other calendars").
 2. **A real Drive:** a Mac and an iPhone did it. Left: a Windows computer, an Android device, the extension, and two real devices for a week. School accounts are often blocked.
 3. Done: Google Calendar beside Apple's (hidden), Recently deleted in the extension, moving to another Google account, and notes, bookmarks and GPA setup on every device.
 4. Somebody else looks at the keys and the digits.

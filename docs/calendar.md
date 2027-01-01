@@ -64,7 +64,7 @@ Apple Calendar (Mac, iPhone, iPad) and Google Calendar (everywhere) can stand be
 - **What is shown:** at first the calendars Google's own page shows; after that only what the student ticked. 35 days back and 200 ahead, asked every five minutes while Nexus is in front, and after the first time only for what changed. Without a connection the last state stays.
 - **Nothing twice:** the same event in two calendars, in Apple's and Google's, or already in Nexus as an own event or a deadline, is drawn once (same identity and start, or same title and times).
 - **Where it is kept:** on that device, in no Nexus backup and not sent to other devices. In the extension `nx:days:<account>`, the sign-in in `vault.js`; no Schoology page can ask for it.
-- **Offered nowhere yet.** It shows only when a build says so: `GOOGLE_CALENDAR` in `util.js`, `NEXUS_GOOGLE_CALENDAR=YES` for the apps, or with the stand-in. First the Google project needs the Calendar API and the two permissions. Google calls them sensitive and reviews them before the public may use them.
+- **Offered nowhere yet.** It shows only when a build says so: `GOOGLE_CALENDAR` in `util.js`, `NEXUS_GOOGLE_CALENDAR=YES` for the apps (test copies for a phone have it, and so has Windows with a Google file brought along), or with the stand-in. The Calendar API and the two permissions are on in the owner's Google project since 2027-01-02, for its listed test users. Google calls `calendar.events.readonly` sensitive and reviews it before the public may use it.
 - Code: `GoogleCalendars.swift`, `GoogleCalendarViews.swift`, `OtherCalendars.swift` (Windows, Android), `googledays.js`. Tests: `drive.mjs`, `days.test.mjs`, `tests/e2e/drive.py`.
 
 ## Where each thing lives

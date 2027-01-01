@@ -12,7 +12,7 @@ static class GoogleHere
 {
     /// <summary>The program's numbers at Google, put into the build and never into the repository. For a program on a computer Google does not count this "secret" as one.</summary>
     static string Built(string name) => typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == name)?.Value ?? "";
-    public static Task Offer() { var (client, secret) = Built("GoogleClient") is { Length: > 0 } c ? (c, Built("GoogleSecret")) : Brought(); return Engine.Ask("drive.offer", ("client", client), ("secret", secret), ("calendars", Built("GoogleCalendar") == "YES")); }
+    public static Task Offer() { var own = Built("GoogleClient") is not { Length: > 0 }; var (client, secret) = own ? Brought() : (Built("GoogleClient"), Built("GoogleSecret")); return Engine.Ask("drive.offer", ("client", client), ("secret", secret), ("calendars", own || Built("GoogleCalendar") == "YES")); }
     /// <summary>A test copy has no numbers in its build, because anybody can load those from GitHub. It takes the file Google gives the owner (client_secret….json) from Nexus's own folder on this computer.</summary>
     static (string Client, string Secret) Brought()
     {
