@@ -25,7 +25,7 @@ One device or a few tests: `NexusMobile/scripts/sim-test.sh only WorkTests/testE
 | `App/MobileModel.swift` | app | What the screens read; every change goes through `change`, which can be undone |
 | `School/SchoolSource.swift` | app | One protocol, three ways of reading: signed-in page, calendar link, invented data. An official API would be a fourth |
 | `School/SchoolSession.swift` | app | The web session: sign-in, reading in a script world the page cannot see, the school's own pages, attachments |
-| `App/Readers/reader.js` | app | Runs the **extension's own** page readers, bundled unchanged from `NexusExtension/src` |
+| `Shared/School/Readers/reader.js` | iPhone, Mac, Android | Runs the **extension's own** page readers, bundled unchanged from `NexusExtension/src` |
 | `Sync/` | app, core | `DeviceExchange` over a `SyncTransport`: a folder now; `CloudTransport` is a placeholder that says it is unavailable |
 | `Screens/`, `Look/` | app | Today, Tasks, Calendar, Courses, settings; themes come from the shared theme list, artwork from the extension |
 

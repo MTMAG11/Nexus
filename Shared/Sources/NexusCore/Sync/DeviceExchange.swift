@@ -235,14 +235,18 @@ public struct DeviceExchange {
     /// Grades the extension on this phone gives. Apart from what Nexus read itself: the extension takes its own back when the student says so there, and
     /// that must not reach what is recorded here.
     static func byExtension(_ home: URL) -> URL { home.appendingPathComponent("GradesFrom/extension", isDirectory: true) }
+    /// What Nexus Desk read itself, signed in to Schoology on the Mac. There the extension's grades are in "Grades" and each of its snapshots replaces
+    /// the one before, so Desk's own readings have a folder of their own, one for each account.
+    public static func school(_ home: URL, _ account: SyncAccount) -> URL { home.appendingPathComponent("Schoology/" + (account.userId + "-" + account.host).filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." }, isDirectory: true) }
+    private static func bySignIn(_ home: URL, _ account: SyncAccount?) -> [URL] { account.map { [school(home, $0).appendingPathComponent("Grades", isDirectory: true)] } ?? [] }
     /// What this device can speak for: its own readings and those of the extension beside it.
-    private static func here(_ home: URL, _ account: SyncAccount?) -> GradeSnapshot? { GradeShare.merged([own(home), byExtension(home)].compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }) }
+    private static func here(_ home: URL, _ account: SyncAccount?) -> GradeSnapshot? { GradeShare.merged(([own(home), byExtension(home)] + bySignIn(home, account)).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }) }
     @discardableResult public static func eraseExtensionGrades(home: URL) -> Bool { GradeShare.erase(in: byExtension(home)) }
 
     /// The grades to show: for each course the newest reading, with every reading any of the devices recorded. `mine` false leaves this device's own out.
     public static func grades(home: URL, account: SyncAccount?, mine: Bool = true) -> GradeSnapshot? {
         let others = givers(home).map { given(home, by: $0) }
-        let all = ((mine ? [own(home), byExtension(home)] : []) + others).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }
+        let all = ((mine ? [own(home), byExtension(home)] + bySignIn(home, account) : []) + others).compactMap { GradeShare.read(in: $0) }.filter { $0.account == nil || $0.account == account }
         return GradeShare.merged(all + others.compactMap { f in (try? GradeHistory.read(in: f)).flatMap { GradeHistory.snapshot($0, account: account) } })
     }
 
@@ -403,7 +407,7 @@ public struct DeviceExchange {
         if grades?.shared == true, let held = Self.here(home, account) {
             let at = max(grades?.at ?? 0, held.at)
             grades?.snapshot = held; grades?.at = max(at, (memory.sent ?? 0) + (memory.gave == true ? 0 : 1))
-        } else if grades?.shared == true, memory.gave != nil, ![Self.own(home), Self.byExtension(home)].contains(where: { FileManager.default.fileExists(atPath: GradeShare.file(in: $0).path) }) {
+        } else if grades?.shared == true, memory.gave != nil, !([Self.own(home), Self.byExtension(home)] + Self.bySignIn(home, account)).contains(where: { FileManager.default.fileExists(atPath: GradeShare.file(in: $0).path) }) {
             // Erased or withdrawn here (the extension can do that): the others erase theirs, and get them again if they come back.
             grades = Grades(shared: false, at: max(grades?.at ?? 0, (memory.sent ?? 0) + (memory.gave == true ? 1 : 0)), snapshot: nil)
         }
@@ -415,6 +419,9 @@ public struct DeviceExchange {
         if grades?.shared == true {
             var list = try GradeHistory.read(in: Self.own(home))
             if list.isEmpty, let s = GradeShare.read(in: Self.own(home)), s.account == nil || s.account == account { list = s.courses.sorted { $0.key < $1.key }.flatMap { id, c in c.series.compactMap { $0.count == 2 ? GradeReading(course: id, period: "", letter: "", pct: $0[1], at: $0[0]) : nil } } }
+            // Two readers on one Mac: a moment both know is one reading.
+            let both = try Self.bySignIn(home, account).flatMap { try GradeHistory.read(in: $0) }, known = Set(list.map { "\($0.course) \($0.at)" })
+            if !both.isEmpty { list = (list + both.filter { !known.contains("\($0.course) \($0.at)") }).sorted { $0.at < $1.at } }
             if !list.isEmpty { records[replica] = GradeRecord(since: max(memory.mine?.at ?? 0, (memory.took ?? -1) + 1), list: list) }
         }
         return Envelope(replica: replica, name: name.map(Device.tidy), account: account, values: data.sharedValues.filter { $0.account == account.scope }.map(\.wire), grades: grades, work: work, scores: grades?.shared == true ? scores(data) : nil, records: records.isEmpty ? nil : records, takenBack: memory.takenBack.flatMap { $0.isEmpty ? nil : $0 }, zone: SchoolTime.known(data.preferences))

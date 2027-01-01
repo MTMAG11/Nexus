@@ -247,12 +247,14 @@ struct AssignmentEditor: View {
                 }
                 TextField("Link", text: Binding(get: { draft.url ?? "" }, set: { draft.url = $0.isEmpty ? nil : $0 }))
                 if let link = TextNormalize.webURL(draft.url), let url = URL(string: link) {
-                    Link(link.contains("schoology.com") ? "Open in Schoology" : "Open assignment", destination: url)
+                    if model.school.opensHere(url) { Button("Open in Schoology") { dismiss(); model.school.open(link, draft.title, itself: true) }.buttonStyle(.link) }
+                    else { Link(link.contains("schoology.com") ? "Open in Schoology" : "Open assignment", destination: url) }
                 }
                 ForEach(draft.resources, id: \.self) { r in
                     if let link = TextNormalize.webURL(r.url), let url = URL(string: link) { Link(destination: url) { Label(r.title.isEmpty ? r.url : r.title, systemImage: "paperclip") } }
                 }
             }
+            if model.school.hasPages, !isNew, base.schoologyID != nil { SwiftUI.Section { Button("See the files, comments and feedback") { dismiss(); model.school.show(base.id) } } }
             if let info = base.school { schoology(info) }
             SwiftUI.Section {
                 DueFields(date: $draft.dueDate, hasTime: $draft.hasTime)

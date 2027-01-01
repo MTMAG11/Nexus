@@ -18,11 +18,11 @@ struct SearchView: View {
     }
 
     var body: some View {
-        let results = results
+        let results = results, lessons = Array(model.school.pages.find(query).prefix(40)), posts = Array(model.school.pages.findPosts(query).prefix(20))
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search tasks, assignments, projects, events and notes", text: $query)
+                TextField("Search your work, courses, events and notes", text: $query)
                     .textFieldStyle(.plain).deskFont(.title3).focused($focused)
                     .onSubmit { open(results) }
                     .onKeyPress(.downArrow) { selection = min(selection + 1, max(0, results.count - 1)); return .handled }
@@ -31,7 +31,7 @@ struct SearchView: View {
             }
             .padding(14)
             Divider()
-            if results.isEmpty {
+            if results.isEmpty, lessons.isEmpty, posts.isEmpty {
                 ContentUnavailableView(query.isEmpty ? "Type to search" : "No results", systemImage: "magnifyingglass")
             } else {
                 ScrollViewReader { proxy in
@@ -55,6 +55,22 @@ struct SearchView: View {
                                 .onTapGesture { model.open(result) }
                                 .id(index)
                             }
+                            if !lessons.isEmpty {
+                                Text("Course materials").deskFont(.caption, weight: .semibold).foregroundStyle(.secondary).padding(.top, 8)
+                                ForEach(lessons) { f in
+                                    line(f.item.title, ([model.courseLabel(f.course)] + f.place.path).joined(separator: " › "), MaterialsPane.symbol(f.item.kind)) {
+                                        model.school.go(f.course.id, "materials")
+                                        if f.place.folder != nil { model.school.path = [.folder(f.place)] }
+                                        if f.item.kind == "folder" { model.school.path.append(.folder(FolderPlace(course: f.course.id, school: f.place.school, folder: f.item.folder, path: f.place.path + [f.item.title], color: f.item.color))) }
+                                        else { Task { if let u = await model.school.pages.address(of: f.item) { model.school.open(u.absoluteString, f.item.title) } } }
+                                        dismiss()
+                                    }
+                                }
+                            }
+                            if !posts.isEmpty {
+                                Text("Updates").deskFont(.caption, weight: .semibold).foregroundStyle(.secondary).padding(.top, 8)
+                                ForEach(posts) { p in line(p.post.text, model.courseLabel(p.course) + " · " + p.post.who, "megaphone") { model.school.go(p.course.id, "updates"); dismiss() } }
+                            }
                         }
                         .padding(10)
                     }
@@ -65,6 +81,15 @@ struct SearchView: View {
         .frame(width: 620, height: 440)
         .onAppear { focused = true; query = model.searchFor; model.searchFor = "" }
         .onChange(of: query) { selection = 0 }
+    }
+
+    private func line(_ title: String, _ under: String, _ symbol: String, _ go: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 18)
+            VStack(alignment: .leading) { Text(title).lineLimit(1); Text(under).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer()
+        }
+        .padding(8).contentShape(Rectangle()).rowAction { go() }
     }
 
     private func open(_ results: [SearchResult]) {

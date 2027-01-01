@@ -19,7 +19,8 @@ struct SchoolView: View {
         let selected = selection.intersection(groups.flatMap { $0.items.map(\.id) })
 
         VStack(spacing: 0) {
-            PageHeader(title: model.selectedCourseID == nil ? "Courses" : "Assignments", subtitle: model.selectedCourseID == nil ? subtitle : "") {
+            if model.selectedCourseID == nil {
+            PageHeader(title: "Courses", subtitle: subtitle) {
                 TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(minWidth: 80, idealWidth: 160, maxWidth: 160)
                 if model.hasFeedURL {
                     Button { Task { await model.syncFeed(announce: true) } } label: {
@@ -28,10 +29,10 @@ struct SchoolView: View {
                     }
                     .disabled(model.syncingFeed)
                 } else {
-                    Button("Connect Schoology") { model.section = .settings }
+                    if !model.school.isIn { Button("Connect Schoology") { model.school.isSigningIn = true } }
                 }
-                Button { model.newAssignment(course: model.course(model.selectedCourseID)) } label: { Label("New Assignment", systemImage: "plus").fixedSize() }
-                    .buttonStyle(.borderedProminent)
+                newAssignment
+            }
             }
             if let error = model.feedError {
                 Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(.red)
@@ -41,8 +42,13 @@ struct SchoolView: View {
                 CoursesOverview { editingCourse = $0 }
             } else {
             if let course = model.course(model.selectedCourseID) {
-                CourseHeader(course: course) { editingCourse = course }.padding(.horizontal, 28).padding(.bottom, 12)
+                if model.school.hasPages, !(model.school.tab == "work" && model.school.path.isEmpty) { CourseWorkspace(course: course) { editingCourse = course } }
+                else {
+                    CourseHeader(course: course) { editingCourse = course }.padding(.horizontal, 28).padding(.top, 18).padding(.bottom, 16)
+                    if model.school.hasPages { CourseTabs(course: course).padding(.horizontal, 28).padding(.bottom, 12) } else { SchoolDoor().padding(.horizontal, 28).padding(.bottom, 10) }
+                }
             }
+            if !model.school.hasPages || model.school.tab == "work" && model.school.path.isEmpty {
             HStack {
                 Picker("Show", selection: $model.assignmentFilter) {
                     ForEach(AssignmentFilter.allCases, id: \.self) { f in
@@ -57,8 +63,10 @@ struct SchoolView: View {
                     Button("Mark \(handedIn.count) Handed In as Done") { model.bulk(.complete, handedIn) }
                         .help("Marks everything Schoology shows as handed in as done. ⌘Z undoes.")
                 }
+                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(minWidth: 80, idealWidth: 140, maxWidth: 140)
+                newAssignment
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 28)
             .padding(.bottom, 8)
             if let course = model.course(model.selectedCourseID), let scanned = course.lastScannedAt {
                 VStack(alignment: .leading, spacing: 2) {
@@ -92,19 +100,28 @@ struct SchoolView: View {
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     AssignmentMenu(ids: ids)
                 } primaryAction: { ids in
-                    if ids.count == 1, let a = all.first(where: { $0.id == ids.first }) { model.editor = .assignment(a, isNew: false) }
+                    if ids.count == 1, let a = all.first(where: { $0.id == ids.first }) { if model.school.hasPages { model.school.path = [.work(a.id)] } else { model.editor = .assignment(a, isNew: false) } }
                 }
                 .onDeleteCommand { if !selected.isEmpty { model.bulk(.delete, selected) } }
             }
             if selected.count > 1 { selectionBar(selected) }
             }
+            }
         }
         .onChange(of: model.assignmentFilter) { selection = [] }
+        .onChange(of: model.selectedCourseID) { old, new in if old != nil, new != nil, old != new, !model.school.path.isEmpty, !model.school.belongs(new) { model.school.path = [] } }
         .sheet(item: $editingCourse) { CourseEditor(course: $0).environment(model) }
     }
 
+    private var newAssignment: some View {
+        Button { model.newAssignment(course: model.course(model.selectedCourseID)) } label: { Label("New Assignment", systemImage: "plus").fixedSize() }.buttonStyle(.borderedProminent)
+    }
+
     private var subtitle: String {
-        guard model.hasFeedURL else { return "Schoology calendar not connected" }
+        if model.school.isReading { return "Reading Schoology…" }
+        if let p = model.school.problem { return p.title }
+        if let last = model.school.lastRead { return "Schoology read \(last.formatted(.relative(presentation: .named)))" }
+        guard model.hasFeedURL else { return "Not signed in to Schoology on this Mac" }
         return "Feed last synced \(Format.stamp(SyncHistory.lastSuccess(.ical, in: model.data)))"
     }
 

@@ -274,6 +274,20 @@ import XCTest
         try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home), [:]); XCTAssertNil(seen(tablet)); for (k, v) in old { t.files[k] = v }; try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home), [:]); XCTAssertEqual(try GradeHistory.read(in: gr), all, "the laptop's own record stays")
         try DeviceExchange.shareGrades(true, home: laptop.home); try await sync(laptop, t); try await sync(tablet, t); XCTAssertEqual(try DeviceExchange.records(tablet.home)[laptop.store.replica]?.list, all, "shared again")
     }
+    /// Nexus Desk reads Schoology itself and has the extension beside it, whose snapshots replace each other: neither costs the other a reading.
+    func testWhatTheMacReadItselfStandsBesideTheExtensions() async throws {
+        let desk = try device(), phone = try device(), t = Memory(), now = Date().timeIntervalSince1970 * 1000
+        let signedIn = DeviceExchange.school(desk.home, account).appendingPathComponent("Grades"), ext = desk.home.appendingPathComponent("Grades")
+        let mine = (0..<30).map { GradeReading(course: "7101", period: "S1", letter: "A", pct: 90 + Double($0 % 5), at: now - 9e8 + Double($0) * 1e6) }
+        try GradeHistory.add(mine, in: signedIn); XCTAssertTrue(GradeShare.write(grades("A", at: now - 5e5), to: signedIn))
+        XCTAssertTrue(GradeShare.write(grades("B", at: now - 9e5), to: ext)); XCTAssertEqual(seen(desk)?.courses["7101"]?.letter, "A", "the newer of the two")
+        XCTAssertTrue(GradeShare.write(grades("B+", at: now - 1e5), to: ext)); XCTAssertEqual(seen(desk)?.courses["7101"]?.letter, "B+")
+        XCTAssertEqual(try GradeHistory.read(in: signedIn), mine, "the extension's snapshot replaced nothing of the Mac's own")
+        XCTAssertNil(DeviceExchange.grades(home: desk.home, account: SyncAccount(host: account.host, userId: "99")), "and another student sees none of it")
+        let b = try BackupExtras.gather(desk.store.data, home: desk.home); XCTAssertTrue(Set(b.history ?? []).isSuperset(of: mine)); XCTAssertEqual(b.grades?.courses["7101"]?.letter, "B+")
+        try await sync(desk, t); try DeviceExchange.shareGrades(true, home: desk.home); try await sync(desk, t); try await sync(phone, t)
+        XCTAssertTrue(Set(try DeviceExchange.records(phone.home)[desk.store.replica]?.list ?? []).isSuperset(of: mine), "both reach the student's other devices")
+    }
     /// A reading that stopped half way does not keep out what a complete, older one knows, and is not passed on as complete.
     func testAnIncompleteReadingIsFilledInAndNotCalledComplete() async throws {
         let desk = try device(), phone = try device(), t = Memory(); var two = work(due: "2026-12-18"), second = two.assignments[0]; second.schoologyId = "81002"; second.title = "Quiz"; two.assignments.append(second)

@@ -2,6 +2,15 @@ import SwiftUI
 import WebKit
 import NexusCore
 
+/// One way of getting schoolwork. The app does not know which it is using: a signed-in page, the calendar link, or invented data for tests. The
+/// official API would be another, if a school ever grants it.
+@MainActor protocol SchoolSource {
+    func read(wantsGrades: Bool) async throws -> SchoolReading
+    /// The calendar link and the signed-in pages fail separately, and one that works does not hide that the other did not.
+    var isFeed: Bool { get }
+}
+extension SchoolSource { var isFeed: Bool { false } }
+
 /// A school's address. Tests use an invented school on this Mac ("lab"), only in debug builds.
 struct SchoolSite: Equatable {
     var host: String
@@ -11,7 +20,7 @@ struct SchoolSite: Equatable {
     var isLab: Bool { false }
     #endif
     static let labHost = "lab.schoology.com"
-    static let lab = URL(string: "http://127.0.0.1:\(Launch.value("labport") ?? ProcessInfo.processInfo.environment["LABPORT"] ?? "8765")")!
+    static let lab = URL(string: "http://127.0.0.1:\(SchoolFolders.labPort)")!
     var origin: String { "https://" + host }
     var base: URL { isLab ? Self.lab : URL(string: origin)! }
     init(host: String) { self.host = host }
@@ -19,7 +28,7 @@ struct SchoolSite: Equatable {
     func real(_ u: URL) -> URL { isLab && u.host == host ? URL(string: Self.lab.absoluteString + u.path + (u.query.map { "?" + $0 } ?? ""))! : u }
 }
 
-/// One signed-in web session: its own cookies, kept by WebKit on this phone, shared with no other account and never read by Nexus. The student signs
+/// One signed-in web session: its own cookies, kept by WebKit on this device, shared with no other account and never read by Nexus. The student signs
 /// in on the school's own page. The page readers run where the page cannot see them.
 @MainActor final class SchoolSession: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     let site: SchoolSite, web: WKWebView
@@ -28,7 +37,7 @@ struct SchoolSite: Equatable {
     @Published private(set) var user: SyncAccount?
     /// Google's own answer to signing in inside an app. It is respected, not worked around.
     @Published private(set) var refusedByGoogle = false
-    let files = Attachments(folder: AccountBook.copies)
+    let files = Attachments(folder: SchoolFolders.copies)
     /// The school is not known until its page is reached: chosen on Schoology's page, or by a printed code.
     private let hostIsOpen: Bool
     /// The one that is reading right now, so that taking back "read my grades" reaches it.
@@ -51,7 +60,10 @@ struct SchoolSite: Equatable {
 
     init(site: SchoolSite, session: UUID, hostIsOpen: Bool = false) {
         self.site = site; self.hostIsOpen = hostIsOpen
-        let c = WKWebViewConfiguration(); c.websiteDataStore = WebStores.open(session); c.defaultWebpagePreferences.preferredContentMode = .mobile
+        let c = WKWebViewConfiguration(); c.websiteDataStore = WebStores.open(session); 
+        #if os(iOS)
+        c.defaultWebpagePreferences.preferredContentMode = .mobile
+        #endif
         c.preferences.inactiveSchedulingPolicy = .none        // the page that reads is never on screen; iOS would slow it to a crawl
         let parts = Parts(); c.userContentController.add(parts, contentWorld: Self.world, name: "part")
         web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c)
@@ -106,7 +118,7 @@ struct SchoolSite: Equatable {
         let out = try await answer(try Self.script("reader"), ["args": ["origin": here.origin, "local": here.isLab, "mode": mode, "wantsGrades": wantsGrades, "known": known, "seconds": seconds, "whole": whole, "parts": part != nil, "shapes": Self.keepsShapes, "report": report ?? NSNull()]])
         guard let t = out as? String, let o = try JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any] else { throw SchoolProblem.failed("The page was not understood.") }
         #if DEBUG
-        if let s = o["shapes"] as? [String], !s.isEmpty { try? s.joined(separator: "\n\n").write(to: AccountBook.root.appendingPathComponent("page-shapes.txt"), atomically: true, encoding: .utf8) }
+        if let s = o["shapes"] as? [String], !s.isEmpty { try? s.joined(separator: "\n\n").write(to: SchoolFolders.notes.appendingPathComponent("page-shapes.txt"), atomically: true, encoding: .utf8) }
         #endif
         return o
     }
@@ -200,7 +212,24 @@ struct SchoolSite: Equatable {
     func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { isLoading = false; files.take(d) }
     func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { isLoading = false; files.take(d) }
     /// Only Schoology's own page may ask for the camera, for its sign-in by printed code. iOS asks the person as well.
-    func webView(_ w: WKWebView, decideMediaCapturePermissionsFor o: WKSecurityOrigin, initiatedBy f: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { type == .camera && o.protocol == "https" && o.host.hasSuffix(".schoology.com") ? .grant : .deny }
+    func webView(_ w: WKWebView, decideMediaCapturePermissionsFor o: WKSecurityOrigin, initiatedBy f: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { 
+        #if os(iOS)
+        type == .camera && o.protocol == "https" && o.host.hasSuffix(".schoology.com") ? .grant : .deny
+        #else
+        .deny
+        #endif
+    }
+    // What a page asks in a box of its own, such as "Submit this assessment?". Without an answer WebKit says no by itself, and the page goes no further.
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo) async { _ = await PageQuestion.ask(m, from: f, in: w, cancel: false) }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo) async -> Bool { await PageQuestion.ask(m, from: f, in: w, cancel: true) }
+    #if os(macOS)
+    /// Choosing files to hand in. Only what is picked here reaches the page.
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo) async -> [URL]? {
+        let panel = NSOpenPanel(); panel.allowsMultipleSelection = p.allowsMultipleSelection; panel.canChooseDirectories = p.allowsDirectories; panel.canChooseFiles = true
+        let r = await withCheckedContinuation { c in if let window = w.window { panel.beginSheetModal(for: window) { c.resume(returning: $0) } } else { panel.begin { c.resume(returning: $0) } } }
+        return r == .OK ? panel.urls : nil
+    }
+    #endif
 }
 
 /// Reads the school's own pages with the student's own session, in a page that is never shown.
@@ -247,4 +276,29 @@ struct WebSource: SchoolSource {
     }
 }
 
+#if os(iOS)
 struct WebBox: UIViewRepresentable { let web: WKWebView; func makeUIView(context: Context) -> WKWebView { web }; func updateUIView(_ v: WKWebView, context: Context) {} }
+#else
+struct WebBox: NSViewRepresentable { let web: WKWebView; func makeNSView(context: Context) -> WKWebView { web }; func updateNSView(_ v: WKWebView, context: Context) {} }
+#endif
+
+/// A page's own question, in the system's box, with the page's address on it so nobody takes it for Nexus asking.
+@MainActor enum PageQuestion {
+    static func ask(_ text: String, from f: WKFrameInfo, in w: WKWebView, cancel: Bool) async -> Bool {
+        let who = f.securityOrigin.host
+        #if os(iOS)
+        guard var top = w.window?.rootViewController else { return false }
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        return await withCheckedContinuation { c in
+            let a = UIAlertController(title: who, message: text, preferredStyle: .alert)
+            if cancel { a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in c.resume(returning: false) }) }
+            a.addAction(UIAlertAction(title: "OK", style: .default) { _ in c.resume(returning: true) })
+            top.present(a, animated: true)
+        }
+        #else
+        guard let window = w.window else { return false }
+        let a = NSAlert(); a.messageText = who; a.informativeText = text; a.addButton(withTitle: "OK"); if cancel { a.addButton(withTitle: "Cancel") }
+        return await a.beginSheetModal(for: window) == .alertFirstButtonReturn
+        #endif
+    }
+}

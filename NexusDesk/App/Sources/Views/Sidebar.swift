@@ -76,6 +76,7 @@ struct SidebarView: View {
                 row(.grades)
                 row(.projects)
                 row(.inbox, count: attention, alert: counts.overdue > 0)
+                if model.school.hasPages { row(.letters, count: model.school.messages.page?.items.filter { $0.isNew == true }.count ?? 0) }
                 coursesHeader
                 if coursesOpen || compact {
                     ForEach(model.sidebarCourses) { c in courseRow(c) }

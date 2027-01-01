@@ -21,8 +21,12 @@ Without an account, through the student's own Google Drive, or through Nexus Clo
 2. **A real Drive:** a Mac and an iPhone did it. Left: a Windows computer, an Android device, the extension, and two real devices for a week. School accounts are often blocked.
 3. Done: Google Calendar beside Apple's (hidden), Recently deleted in the extension, moving to another Google account, and notes, bookmarks and GPA setup on every device.
 4. Somebody else looks at the keys and the digits.
-5. Privacy page, the store's data form, the store's manifest; then the owner decides on the version it is offered in.
-6. Nexus Cloud stays shut until its own list is done (`accounts.md`).
+5. What is left to try with real accounts and devices: [real-world-tests.md](real-world-tests.md). Windows needs a signature first; the Microsoft Store gives one for free (`windows.md`, "Signing").
+6. Privacy page, the store's data form, the store's manifest; then the owner decides on the version it is offered in.
+7. Nexus Cloud stays shut until its own list is done (`accounts.md`).
+
+## Nexus Desk as a place for Schoology (built 2027-01-02)
+Everything a course has, read on the Mac itself: `schoology-coverage.md`. In order: a real school; what the owner finds; the look, together with the owner; then the same for Windows.
 
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
 1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-05).

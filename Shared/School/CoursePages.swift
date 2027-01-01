@@ -110,14 +110,26 @@ struct MaterialFound: Identifiable {
     }
 }
 
+/// The signed-in account pages are asked for.
+struct PagesReader { var id: UUID, school: SyncAccount?, webSession: UUID?, readsGrades: Bool }
+/// Whose pages these are, where they are kept and what may be read: the phone's open account, or the Mac's one.
+@MainActor protocol PagesOwner: AnyObject {
+    var reader: PagesReader? { get }
+    var home: URL? { get }
+    var data: AppData { get }
+    var courses: [Course] { get }
+    /// Counts up when the student takes back "read my grades".
+    var gradesTakenBack: Int { get }
+}
+
 /// Asks the school for one page at a time, in the student's own session, and keeps the page that asks ready for the next one.
 @MainActor @Observable final class CoursePages {
-    @ObservationIgnored private weak var model: MobileModel?
+    @ObservationIgnored private weak var model: PagesOwner?
     @ObservationIgnored private var desk: (session: UUID, page: SchoolSession)?
     @ObservationIgnored private var arriving: (session: UUID, task: Task<SchoolSession, Error>)?
-    init(_ m: MobileModel) { model = m }
-    /// Signed in on this phone, so pages can be asked for.
-    var canAsk: Bool { model?.book.current?.webSession != nil && model?.book.current?.school != nil }
+    init(_ m: PagesOwner) { model = m }
+    /// Signed in on this device, so pages can be asked for.
+    var canAsk: Bool { model?.reader?.webSession != nil && model?.reader?.school != nil }
     var shelf: PageShelf? { model?.home.map(PageShelf.init) }
     /// Where a material leads: a link kept in the materials to its place, everything else to its own page.
     func address(of i: MaterialItem) async -> URL? {
@@ -133,22 +145,31 @@ struct MaterialFound: Identifiable {
         let words = query.split(separator: " ").map(String.init); guard words.joined().count > 1 else { return [] }
         if index?.home != home || Date().timeIntervalSince(index?.at ?? .distantPast) > 60 { index = (home, Date(), MaterialFound.all(PageShelf(home), m.courses)) }
         let known = Set(m.data.assignments.filter { $0.deletedAt == nil }.compactMap(\.schoologyID))       // work is found as work
-        let hits = index!.all.filter { f in f.item.work.map { !known.contains($0) } != false && words.allSatisfy { w in ([f.item.title] + (f.item.files ?? []).map(\.title)).contains { $0.localizedStandardContains(w) } } }
+        let hits = index!.all.filter { f in f.item.work.map { !known.contains($0) } != false && words.allSatisfy { w in ([f.item.title] + (f.item.files ?? []).map(\.title) + [f.item.about ?? ""]).contains { $0.localizedStandardContains(w) } } }
         // "lab" means the labs before every syllabus.
         let front = Set(hits.filter { $0.begins(with: words) }.map(\.id)); return hits.filter { front.contains($0.id) } + hits.filter { !front.contains($0.id) }
+    }
+    /// What teachers and classmates wrote in the updates that were read before.
+    struct PostFound: Identifiable { var post: FeedPage.Post, course: Course; var id: String { course.id.uuidString + post.id } }
+    func findPosts(_ query: String) -> [PostFound] {
+        guard let m = model, let shelf else { return [] }
+        let words = query.split(separator: " ").map(String.init); guard words.joined().count > 1 else { return [] }
+        return m.courses.flatMap { c in
+            (c.sections.first.flatMap { shelf.read("updates-\($0)", FeedPage.self)?.page.items } ?? []).filter { p in words.allSatisfy { w in ([p.who, p.text] + (p.files ?? []).map(\.title)).contains { $0.localizedStandardContains(w) } } }.map { PostFound(post: $0, course: c) }
+        }
     }
     func close() { arriving?.task.cancel(); arriving = nil; desk?.page.close(); desk = nil }
 
     /// Whom a page is asked for, and by which permission. An answer that comes when this no longer holds is nobody's: it is neither shown nor kept.
     struct Ticket: Hashable { var account: UUID, session: UUID?, grades: Int? }
-    func ticket(_ kind: String) -> Ticket? { model.flatMap { m in m.book.current.map { Ticket(account: $0.id, session: $0.webSession, grades: Self.graded.contains(kind) ? m.gradesTakenBack : nil) } } }
+    func ticket(_ kind: String) -> Ticket? { model.flatMap { m in m.reader.map { Ticket(account: $0.id, session: $0.webSession, grades: Self.graded.contains(kind) ? m.gradesTakenBack : nil) } } }
     /// Pages that say how the student did: the grade report, and what the teacher wrote on handed-in work.
     private static let graded: Set = ["grades", "submission"]
-    var mayReadGrades: Bool { model?.book.current?.readsGrades == true }
+    var mayReadGrades: Bool { model?.reader?.readsGrades == true }
     /// A page as the student allows it at this moment: without their grades, nothing says that one was posted.
     func allowed<T>(_ p: T) -> T { if !mayReadGrades, let n = p as? NotePage, let out = n.withoutGrades as? T { return out }; return p }
     func holds(_ t: Ticket) -> Bool {
-        guard let m = model, let a = m.book.current, a.id == t.account, a.webSession == t.session else { return false }
+        guard let m = model, let a = m.reader, a.id == t.account, a.webSession == t.session else { return false }
         return t.grades == nil || a.readsGrades && t.grades == m.gradesTakenBack
     }
     /// The page has to say whose it is. One that names nobody is no proof of anything.
@@ -159,7 +180,7 @@ struct MaterialFound: Identifiable {
 
     private func ready(_ ticket: Ticket) async throws -> SchoolSession {
         guard holds(ticket) else { throw CancellationError() }
-        guard let who = model?.book.current?.school, let w = ticket.session else { throw SchoolProblem.signedOut }
+        guard let who = model?.reader?.school, let w = ticket.session else { throw SchoolProblem.signedOut }
         if let desk, desk.session == w { return desk.page }
         if let arriving, arriving.session == w { return try await arriving.task.value }
         close()
@@ -185,7 +206,7 @@ struct MaterialFound: Identifiable {
             do {
                 let text: String
                 if let testAnswer { guard holds(ticket) else { throw CancellationError() }; text = try await testAnswer(kind, url) }
-                else { text = try await ready(ticket).page(kind, url, preview, user: model?.book.current?.school?.userId ?? "") }
+                else { text = try await ready(ticket).page(kind, url, preview, user: model?.reader?.school?.userId ?? "") }
                 let d = Data(text.utf8)
                 if let p = try JSONSerialization.jsonObject(with: d) as? [String: Any], let w = p["problem"] as? String {
                     guard holds(ticket) else { throw CancellationError() }

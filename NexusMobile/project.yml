@@ -18,10 +18,12 @@ targets:
       - { path: Config/PrivacyInfo.xcprivacy, buildPhase: resources }
       - App/Sources
       - Common
+      # Signing in, reading and keeping Schoology's pages: the same files as Nexus Desk.
+      - { path: ../Shared/School, excludes: [Readers] }
       - Glance
       - { path: App/Assets.xcassets }
       - { path: App/Icons, buildPhase: resources }
-      - { path: App/Readers, buildPhase: resources }
+      - { path: ../Shared/School/Readers, buildPhase: resources }
       # The extension's own files, used as they are: one set of page readers, one set of artwork.
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
       - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, timetable.js, report.js, scope.js, assignments.js, whatif.js] }
@@ -96,6 +98,7 @@ targets:
       - { path: Config/PrivacyInfo.xcprivacy, buildPhase: resources }
       - App/Sources
       - Common
+      - { path: ../Shared/School, excludes: [Readers] }
       - Glance
       - { path: One, excludes: [UITests] }
       - Enhanced/App/SchoolBrowser.swift
@@ -103,7 +106,7 @@ targets:
       - Enhanced/App/Places.swift
       - { path: App/Assets.xcassets }
       - { path: App/Icons, buildPhase: resources }
-      - { path: App/Readers, buildPhase: resources }
+      - { path: ../Shared/School/Readers, buildPhase: resources }
       - { path: Enhanced/Built, type: folder, buildPhase: resources }      # the extension, run by the app itself
       - { path: ../NexusExtension/src/media/pixel, group: Shared from the extension, buildPhase: resources, includes: ["*.gif"] }
       - { path: ../NexusExtension/src/core, group: Shared from the extension, buildPhase: resources, includes: [util.js, grades.js, gpa.js, gradebook.js, timetable.js, report.js, scope.js, assignments.js, whatif.js] }
@@ -145,7 +148,7 @@ targets:
   EnhancedSchoology:
     type: application
     platform: iOS
-    sources: [Enhanced/App, Common, { path: App/Assets.xcassets }, { path: Config/PrivacyInfo.xcprivacy, buildPhase: resources }]
+    sources: [Enhanced/App, Common, ../Shared/School/Attachments.swift, ../Shared/School/WebStores.swift, ../Shared/School/SchoolPicker.swift, { path: App/Assets.xcassets }, { path: Config/PrivacyInfo.xcprivacy, buildPhase: resources }]
     dependencies: [{ target: NexusSafari, embed: true }, { package: NexusShared, product: NexusCore }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_ID).schoology, PRODUCT_NAME: EnhancedSchoology, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor } }
     entitlements: { path: Enhanced/App/Nexus.entitlements, properties: { com.apple.security.application-groups: [group.$(NEXUS_ID)] } }

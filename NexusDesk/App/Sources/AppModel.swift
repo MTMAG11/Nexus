@@ -7,7 +7,7 @@ import NexusArt
 import NexusNativeMessaging
 
 enum Section: String, CaseIterable, Identifiable {
-    case dashboard = "Today", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "Courses", grades = "Grades", projects = "Projects", inbox = "Needs attention", settings = "Settings"
+    case dashboard = "Today", schedule = "Schedule", calendar = "Calendar", tasks = "Tasks", school = "Courses", grades = "Grades", projects = "Projects", inbox = "Needs attention", letters = "Inbox", settings = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -19,6 +19,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .grades: return "chart.xyaxis.line"
         case .projects: return "square.stack.3d.up"
         case .inbox: return "tray"
+        case .letters: return "bell"
         case .settings: return "gearshape"
         }
     }
@@ -31,7 +32,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .school: return Theme.accent
         case .grades: return Theme.moss
         case .projects: return Theme.violet
-        case .inbox: return Theme.rose
+        case .inbox, .letters: return Theme.rose
         case .settings: return .secondary
         }
     }
@@ -101,6 +102,8 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var exports = CalendarExports(calendar.store)
     @ObservationIgnored let notifications = NotificationService()
     let devices = DeviceSync()
+    /// Schoology itself, signed in on this Mac.
+    @ObservationIgnored private(set) lazy var school = SchoolDesk(self)
     @ObservationIgnored private let capturePanel = QuickCaptureController()
     @ObservationIgnored private var hotKey: HotKey?
     @ObservationIgnored private var timer: Timer?
@@ -219,6 +222,17 @@ final class AppModel {
     /// Another device's changes are in the store: show them.
     /// This Mac took the account of the device that showed the setup code.
     func adopted() { data = store.data }
+    /// Schoology was read on this Mac: show what it said.
+    func schoolNews() { data = store.data; refreshGrades(); reschedule(); devices.soon(self) }
+    /// This Mac keeps one Schoology account. Signing in here makes it this one, if it had none.
+    func linkSchool(_ who: SyncAccount) throws {
+        guard store.data.syncLink?.account != who else { return }
+        if store.data.syncLink == nil { try Backup.safetyCopy(store, directory: AppPaths.backups, label: "before-sign-in") }
+        let replica = store.replica; var failure: Error?
+        try save { do { try SharedSync.adopt(who, in: &$0, replica: replica, now: Date()) } catch { failure = error } }
+        if let failure { throw failure }
+        dropGradesOfAnotherAccount()
+    }
     func deviceNews(_ r: DeviceExchange.Report) {
         let shown = shownGrades(); if shown != grades { grades = shown; gradesRevision += 1 }
         guard r.changed else { return }
@@ -226,9 +240,9 @@ final class AppModel {
     }
 
     func eraseGrades() {
-        GradeShare.erase()
+        GradeShare.erase(); school.eraseGrades()
         refreshGrades(); devices.soon(self)
-        statusMessage = "Grades erased from Nexus Desk. Turn sharing off in the extension to stop them returning."
+        statusMessage = "Grades erased from Nexus Desk. Turn sharing off in the extension too, or they come back from there."
     }
 
     var isTestData: Bool { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] != nil }
@@ -243,11 +257,12 @@ final class AppModel {
             MainActor.assumeIsolated { self?.showQuickCapture() }
         }
         applyHotKeySetting()
+        Task { await school.start() }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: calendar.store, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.externalChanged() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if let self { self.devices.returned(self); self.tick(); self.google.watch(true) } }
+            MainActor.assumeIsolated { if let self { self.devices.returned(self); self.tick(); self.google.watch(true); Task { await self.school.readIfDue() } } }
         }
         // After sleep or a change of zone, "now" and the pending alerts must be recomputed from the clock.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -323,6 +338,7 @@ final class AppModel {
                 reschedule(); leaveGlanceSoon()
             }
         }
+        Task { await school.readIfDue() }
         mail?.renew(); takeMail(); countFocus()       // a folder that does not tell is still looked into every minute
         if hasFeedURL && current.timeIntervalSince(lastFeedAttempt) >= Double(max(5, data.preferences.icalRefreshMinutes) * 60) {
             Task { await syncFeed() }

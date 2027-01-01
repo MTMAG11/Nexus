@@ -19,6 +19,12 @@ final class OwnPhoneTests: PhoneCase {
         remember("theme", id); wear("paper"); app.terminate(); app.launch(); settings(); press("appearance"); XCTAssertTrue(see("theme-paper").isSelected, "kept after closing the app")
         wear(String(id.dropFirst(6))); kept.removeObject(forKey: "theme")
     }
+    /// The calendars of others and the way into one's own are offered, and nothing is switched on: iOS and Google ask the person, never this.
+    func testCalendarsAreOffered() {
+        settings(); press("apple-calendar"); let on = el("export-stop").waitForExistence(timeout: 3)
+        XCTAssertTrue(on || el("export-apple-start").waitForExistence(timeout: 6)); shot("apple-calendar"); say("schoolwork goes into Apple Calendar: \(on)")
+        app.terminate(); app.launch(); tab("Calendar"); XCTAssertTrue(el("new-event").waitForExistence(timeout: 8)); tab("Courses"); XCTAssertTrue(app.tabBars.firstMatch.exists); say("calendar and courses open")
+    }
     func testReminder() {
         settings(); press("reminders"); let on = app.switches.firstMatch; XCTAssertTrue(on.waitForExistence(timeout: 6)); let was = on.value as? String
         if was != "1" { remember("reminders", "off"); flip(on) }

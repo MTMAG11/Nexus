@@ -1,21 +1,6 @@
 import SwiftUI
 import NexusCore
 
-/// A folder of a course's materials.
-struct FolderPlace: Hashable { var course: UUID, school: String, folder: String?, path: [String], color: String? }
-
-/// One section of a course: Nexus's own, or one the school has in the course's menu.
-struct CourseSection: Hashable, Identifiable {
-    var key: String, title: String, symbol: String, url: String?, count: Int? = nil
-    var id: String { key }
-    /// Shown here. The others open their own page of Schoology's inside Nexus.
-    var isNative: Bool { ["materials", "grades", "work", "updates", "members"].contains(key) }
-    static func symbol(_ key: String, tool: Bool) -> String {
-        switch key { case "updates": "megaphone"; case "members": "person.2"; case "student_mastery": "chart.bar.doc.horizontal"; case "attendance": "checkmark.rectangle"; case "template", "profile": "info.circle"; case "calendar": "calendar"
-        case "analytics": "chart.xyaxis.line"; case "conferences", "conference": "video"; default: tool ? "puzzlepiece.extension" : "doc.text" }
-    }
-}
-
 struct CourseScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look

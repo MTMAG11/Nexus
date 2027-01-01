@@ -36,6 +36,7 @@ struct RootView: View {
                 case .grades: GradesView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .letters: SchoolInboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
                 case .settings: EmptyView()
                 }
             }
@@ -73,6 +74,8 @@ struct RootView: View {
         .asksAboutDevices(model)
         .onChange(of: model.settingsRequests) { openSettings() }
         .onChange(of: model.focusRequests) { openWindow(id: "focus") }
+        .onChange(of: model.school.visits) { if let v = model.school.visit { openWindow(id: "schoology", value: v) } }
+        .sheet(isPresented: Binding(get: { model.school.isSigningIn }, set: { model.school.isSigningIn = $0 })) { SchoolSignIn().environment(model) }
         .onOpenURL { u in if let l = DeepLink(u) { model.open(l) } }
         .onAppear { model.undoManager = undoManager }
         .onChange(of: undoManager) { model.undoManager = undoManager }

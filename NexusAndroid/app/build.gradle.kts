@@ -36,7 +36,7 @@ android {
 
 // The page readers are the extension's own, and the iPhone's: the same files, not copies.
 val readers = tasks.register<Sync>("readers") {
-    into(layout.buildDirectory.dir("readers/readers")); from("../../NexusMobile/App/Readers") { include("*.js") }
+    into(layout.buildDirectory.dir("readers/readers")); from("../../Shared/School/Readers") { include("*.js") }
     from("../../NexusExtension/src/core") { for (n in listOf("util", "grades", "gpa", "gradebook", "report", "scope", "assignments", "whatif", "timetable")) include("$n.js") }
     from("../../NexusExtension/src") { include("parser.js", "scanner.js", "shared.js") }
 }

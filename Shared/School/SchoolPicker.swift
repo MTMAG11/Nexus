@@ -1,6 +1,16 @@
 import SwiftUI
 import NexusCore
 
+private extension View {
+    #if os(iOS)
+    func schoolName() -> some View { textContentType(.organizationName).textInputAutocapitalization(.words) }
+    func webAddress() -> some View { keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never) }
+    #else
+    func schoolName() -> some View { self }
+    func webAddress() -> some View { self }
+    #endif
+}
+
 /// Finding one's school by name, city or postal code, with Schoology's own search. The same in Nexus Mobile and Enhanced Schoology.
 /// Goes inside a Form.
 struct SchoolPicker: View {
@@ -29,10 +39,10 @@ struct SchoolPicker: View {
         return URL(string: "https://app.schoology.com")!
     }
     var body: some View {
-        Section {
+        SwiftUI.Section {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(quiet).accessibilityHidden(true)
-                TextField("School name, city or ZIP", text: $typed).textContentType(.organizationName).autocorrectionDisabled().textInputAutocapitalization(.words).submitLabel(.search).focused($searching).accessibilityIdentifier("school-search")
+                TextField("School name, city or ZIP", text: $typed).autocorrectionDisabled().schoolName().submitLabel(.search).focused($searching).accessibilityIdentifier("school-search")
                 if isSearching { ProgressView().controlSize(.small) }
                 else if !typed.isEmpty { Button { typed = ""; searching = true } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(quiet).frame(width: 32, height: 32) }.buttonStyle(.plain).accessibilityLabel("Clear") }
             }
@@ -47,13 +57,15 @@ struct SchoolPicker: View {
         .task(id: typed) { await search() }
         .onAppear { if used.isEmpty { searching = true } }
         if typed.isEmpty, !used.isEmpty {
-            Section("Used before") { ForEach(used) { row($0) }.onDelete { for i in $0 { SchoolList.remove(used[i], .standard) }; used = SchoolList.read(.standard) } }
+            SwiftUI.Section("Used before") { ForEach(used) { row($0) }.onDelete { for i in $0 { SchoolList.remove(used[i], .standard) }; used = SchoolList.read(.standard) } }
         }
-        Section("Not there?") {
+        SwiftUI.Section("Not there?") {
             if case .silent = state {} else { theirs }
+            #if os(iOS)
             Button("My school gave me a QR code") { choose(.withCard) }.accessibilityIdentifier("school-card")
+            #endif
             if showsAddress {
-                TextField("school.schoology.com", text: $address).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(go).accessibilityIdentifier("school-address")
+                TextField("school.schoology.com", text: $address).webAddress().autocorrectionDisabled().submitLabel(.go).onSubmit(go).accessibilityIdentifier("school-address")
                 if badAddress { Text("That is not a Schoology address. It ends in schoology.com.").font(.footnote).foregroundStyle(wrong) }
                 Button("Continue", action: go).disabled(address.isEmpty).accessibilityIdentifier("continue")
             } else { Button("I know its Schoology address") { showsAddress = true }.accessibilityIdentifier("type-address") }

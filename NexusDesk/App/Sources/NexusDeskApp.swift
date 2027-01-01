@@ -48,7 +48,7 @@ struct NexusDeskApp: App {
                     .onAppear {
                         model.start()
                         #if DEBUG
-                        CalendarCheck.runIfRequested(model)
+                        CalendarCheck.runIfRequested(model); SchoolCheck.runIfRequested(model)
                         // Tests send one link through the same path a click takes.
                         if let link = ProcessInfo.processInfo.environment["NEXUSDESK_OPEN_URL"].flatMap(URL.init(string:)) {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { BrowserRouter.open(link) { model.showBrowserSettings() } }
@@ -69,6 +69,11 @@ struct NexusDeskApp: App {
             if let model { FocusView().deskThemed().unpictured().environment(model) }
         }
         .windowResizability(.contentSize).windowStyle(.hiddenTitleBar).handlesExternalEvents(matching: [])
+        // Schoology's own pages, each in a window of its own, so that one can stand beside what is being written in another.
+        WindowGroup("Schoology", id: "schoology", for: SchoolVisit.self) { $visit in
+            if let model, let visit { SchoolPageWindow(visit: visit).deskThemed().unpictured().environment(model).browserRouting(model) }
+        }
+        .defaultSize(width: 1040, height: 760).handlesExternalEvents(matching: [])
         Settings {
             if let model { SettingsView().asksAboutDevices(model).deskThemed().unpictured().environment(model).browserRouting(model) }
         }

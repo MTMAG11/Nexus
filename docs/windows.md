@@ -72,6 +72,26 @@ Kept in `beta-builds/` (not in Git), made by GitHub from commit `84dcae7`, run 5
 | `Nexus-Windows-0.1.0-alpha-setup.exe` | 55,860,154 | `2cdda40fb83423ad5b13428f9575c0eafd8f79a43aa1369005be9b55f7085daf` |
 | `Nexus-Windows-0.1.0-alpha.zip` | 72,729,204 | `00df7c3c45c8859b9d531f01bb7986c037d141373aaeae4a4acf34c018c8483e` |
 
+## Signing and giving it out (looked up 2027-01-02, nothing bought)
+Smart App Control stops an unsigned program with no way past, and switching it off is not something a student should be told to do. So the public gets a signed one or none.
+
+| Way | Cost | What it asks for | What it gives |
+|---|---|---|---|
+| **Microsoft Store, packed as MSIX** | an individual account is free | a personal Microsoft account, a government ID and a selfie, a privacy page, a working way in for the reviewers | Microsoft signs it. Updates by itself |
+| The installer (EXE) in the Store | the same account | **already signed by us**, silent install, a fixed https address | only a place to be found |
+| Azure Artifact Signing | about $10 a month, by Microsoft's guide (its price page showed no number) | individuals only in the US and Canada, a government ID, a paid Azure account | our own signed installer. Trust in SmartScreen still has to grow |
+| A certificate from a company | yearly; not looked up | identity papers | the same as above |
+
+**Recommended: the Store with an MSIX.** It is the only free one. No page says how old somebody has to be, and both want a government ID, so this is a question for the owner and a parent.
+
+Before that, two things have to be tried with a package on the real laptop:
+1. **The browser's bridge.** The extension finds Nexus through the registry, and a packed program's own registry entries may not be seen by other programs. Microsoft has a permission for that which has to be asked for with a reason; its pages did not settle it. If it is refused, Windows goes on with Google Drive and reads Schoology by itself, without the bridge.
+2. Reminders, start with Windows and the `nexus:` links, which a package declares and does not write itself.
+
+Until then testers use the unsigned installer on a computer where Smart App Control is already off. Nobody is asked to switch it off.
+
+Read: Microsoft's [signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart), [developer accounts](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/opening-a-developer-account), [installer rules](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements), [Store policies](https://learn.microsoft.com/en-us/legal/windows/agreements/store-policies), [Smart App Control](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003).
+
 ## First time on a real computer
 1. Copy `beta-builds/Nexus-Windows-0.1.0-alpha-setup.exe` to the laptop (or fetch `Nexus-for-Windows` from the newest green run on GitHub, signed in). Start it; at SmartScreen: More info, Run anyway. Without installing: unpack the inner ZIP and start `Nexus.exe`.
 2. Choose the sample student. Look at Today, Tasks, Calendar, Courses, Appearance; change the theme; make the window narrow and wide; try 125 % and 150 % scaling.

@@ -1296,3 +1296,15 @@ Prompt: the owner asked to close the remaining sync gaps, make it possible to ch
 - **The empty laptop:** Windows and Android waited for a press on "Your other Schoology accounts". A single kept account opens by itself now. A new part of the Drive page says which account is which. Windows finds the Google file in Downloads, without a restart.
 - Seen: in Chrome (28 checks, two browsers), in the Android emulator (a browser let in with one press), and the Mac and iPhone card drawn by a test. Mac and iPhone build; the Windows interface passes its check. Shared 695 with 9 skipped; `drive.mjs` 7 with the stand-in; the extension's suites 1,924. Not seen: the card inside the running Mac, iPhone and Windows apps, and any of it with the real Google.
 - Found on the way: an emulator run without `scripts/android-app.sh core` tests the old engine. `package.sh` could say at random that a file was missing; it reads the list in another way now.
+
+### 2027-01-02, Nexus Desk as a place for Schoology   (agent: Claude Code, Claude Opus 5.6)
+
+Prompt: bring sync and calendars as near to done as possible, then make Desk do nearly everything a student opens Schoology for, reusable on the other platforms, without a redesign. The owner was away.
+
+- **One Schoology engine for iPhone and Mac.** Session, page reading, copies, school search and readers moved from NexusMobile to `Shared/School/`. Both compile the same files; Android takes its readers from there too.
+- **Desk signs in by itself:** materials with nested folders, files and links, assignments with text, attachments, what was handed in, feedback, rubric and comments, grades by period with what-if, updates, members, discussions, Inbox, search in materials and updates. Handing in and everything else that changes something opens Schoology's own page.
+- **Found while building:** each snapshot of the extension replaces `Grades/grades.json` whole, so Desk's own readings would have been lost there. They have a folder for each account and are merged for showing, sharing and backup. A test of it: `testWhatTheMacReadItselfStandsBesideTheExtensions`.
+- **Windows signing looked into, nothing bought:** the Microsoft Store signs for free (`windows.md`).
+- Not seen: a real school in Desk, and the calendar export against the real Google.
+- **Checked:** Desk against the invented school 28 of 28, with a picture of each screen; Shared 749 (744 passed, 5 skipped, none failed), Desk's own 5; the service 155; the page readers in Chrome; iPhone unit tests 62, course screens 11, sign-in screens 7. Android builds with all readers in it; its screens were not run again. The iPhone app was built, put on the owner's phone over the one before and opened there; it went on running and left no crash report. **Nothing was touched on the phone:** it asks for its passcode first, and Device Hub needed the owner's permission.
+- A calendar drag test stood still in one run, because XCTest missed the end of a keyboard's animation (known, `HANDOFF.md`, "Checking"). Run again by itself it passed, as did the schoolwork going into Apple Calendar and out again. Nexus One and Enhanced Schoology build with the moved files.

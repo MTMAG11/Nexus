@@ -1,15 +1,6 @@
 import Foundation
 import NexusCore
 
-/// One way of getting schoolwork. The app does not know which it is using: a signed-in page, the calendar link, or invented data for tests. The
-/// official API would be another, if a school ever grants it.
-@MainActor protocol SchoolSource {
-    func read(wantsGrades: Bool) async throws -> SchoolReading
-    /// The calendar link and the signed-in pages fail separately, and one that works does not hide that the other did not.
-    var isFeed: Bool { get }
-}
-extension SchoolSource { var isFeed: Bool { false } }
-
 /// The calendar link Schoology gives every student: due dates and titles, no sign-in, no grades.
 struct FeedSource: SchoolSource {
     var address: String, zone: TimeZone, now: Date
@@ -183,4 +174,14 @@ extension MobileModel {
         } catch { notice = Notice(text: "Your grades could not be erased. \(error.localizedDescription)") }
         reload(); syncSoon()
     }
+}
+
+/// Where the shared page reader keeps what it needs here.
+enum SchoolFolders {
+    static var copies: URL { AccountBook.copies }
+    static var notes: URL { AccountBook.root }
+    static var labPort: String { Launch.value("labport") ?? ProcessInfo.processInfo.environment["LABPORT"] ?? "8765" }
+}
+extension MobileModel: PagesOwner {
+    var reader: PagesReader? { book.current.map { PagesReader(id: $0.id, school: $0.school, webSession: $0.webSession, readsGrades: $0.readsGrades) } }
 }

@@ -191,6 +191,7 @@ struct SettingsView: View {
                 get: { model.data.preferences.completeWhenSubmitted == true },
                 set: { on in model.edit { $0.preferences.completeWhenSubmitted = on } }))
         }
+        SwiftUI.Section("Schoology on this Mac") { SchoolAccountRows() }
         SwiftUI.Section("Done marks sync") {
             if let link = model.data.syncLink {
                 LabeledContent("Linked to", value: "\(link.account.host), account \(link.account.userId)")

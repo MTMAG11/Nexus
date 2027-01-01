@@ -49,7 +49,8 @@ public struct BackupExtras: Codable, Equatable {
     public static func gather(_ data: AppData, home: URL) throws -> BackupExtras {
         let folder = home.appendingPathComponent("Grades"), assets = home.appendingPathComponent("Assets")
         let used = data.picturesInUse
-        return BackupExtras(grades: GradeShare.read(in: folder), history: try GradeHistory.read(in: folder), records: { $0.isEmpty ? nil : $0 }(try DeviceExchange.records(home)), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) },
+        let signedIn = try data.syncLink.map { try GradeHistory.read(in: DeviceExchange.school(home, $0.account).appendingPathComponent("Grades")) } ?? []      // what Nexus Desk read by itself
+        return BackupExtras(grades: GradeShare.merged(([folder] + (data.syncLink.map { [DeviceExchange.school(home, $0.account).appendingPathComponent("Grades")] } ?? [])).compactMap { GradeShare.read(in: $0) }), history: try GradeHistory.read(in: folder) + signedIn, records: { $0.isEmpty ? nil : $0 }(try DeviceExchange.records(home)), pictures: used.sorted().compactMap { AssetStore.read($0, in: assets) },
                             extensions: { $0.isEmpty ? nil : $0 }(ExtensionKeeping(home).all))
     }
     /// Puts them back beside what is there. Readings are added to, never replaced: a restore cannot shorten a history.
