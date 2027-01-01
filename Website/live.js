@@ -1,4 +1,4 @@
-// The pages that ask the Nexus service something: community, feedback, status. No cookies, nothing kept but an unsent message in its own tab, and everything that comes back is put in as text.
+// The pages that ask the Nexus service something: beta, community, feedback, status. No cookies, nothing kept but an unsent message in its own tab, and everything that comes back is put in as text.
 (() => {
   'use strict';
   const at = document.querySelector('meta[name=nexus-service]').content + '/v1/', $ = (s, r = document) => r.querySelector(s), COLOR = /^#[0-9a-f]{6}$/i;
@@ -80,6 +80,14 @@
     };
     back.onsubmit = (e) => { e.preventDefault(); go('GET'); }; gone.onclick = () => go('DELETE');
   }
+  const beta = $('[data-beta]');
+  if (beta) ask('beta').then(({ latest: r }) => {
+    const say = $('[data-say=beta]'), put = (k, l, none) => $(`[data-${k}]`).replaceChildren(...(l.length ? l : [none]).map((x) => el('li', {}, x)));
+    if (!r) { say.textContent = 'There’s no beta right now. When there is one, it’ll be here.'; return; }
+    if (!/^https:\/\/drive\.google\.com\//.test(r.url)) throw new Error('The download link is wrong right now. Try again later.');
+    $('[data-version]').textContent = 'Nexus ' + r.version + ' beta'; $('[data-day]').textContent = ['Released ' + day(r.day), r.build && 'build ' + r.build].filter(Boolean).join(', '); $('[data-get]').href = r.url;
+    put('notes', r.notes, ''); put('issues', r.issues, 'None that I know of.'); say.hidden = true; $('[data-release]').hidden = false;
+  }).catch((e) => { $('[data-say=beta]').textContent = e.message; });
   const state = $('[data-list=status]');
   if (state) ask('status').then((r) => {
     const names = { accounts: 'New accounts', sync: 'Sharing between devices', publishing: 'Publishing to the community', feedback: 'Feedback' }, off = Object.keys(names).filter((k) => r.open[k] === false); $('[data-say=status]').textContent = off.length ? 'Some of it is switched off at the moment.' : 'Everything is working.';

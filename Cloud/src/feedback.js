@@ -8,6 +8,10 @@ const KIND = { appearance: 'general', other: 'general' };
 export const AREAS = ['home', 'assignments', 'calendar', 'courses', 'grades', 'schedule', 'search', 'notes', 'studio', 'settings', 'schoology', 'website', 'install', 'other'];
 /** The only facts that may come along, each short. Anything else a program sends is dropped, not kept. */
 export const ABOUT = { system: 60, browser: 60, screen: 20, page: 40, theme: 40, language: 20, motion: 10, zoom: 10 };
+/** Which copy of the extension it came from. Every build has the same number, so the number does not say it; the browser does, in a header no page can change: a beta has the name its manifest's key
+ *  gives it, and the store's copy the one the store gave it (STORE_ID). Anything else stays unknown. A program that is no browser could claim either, so this sorts reports and decides nothing. */
+export const BETA_ID = 'dnbacdgjknkfkiokddeebkfkaeeblbdd', CHANNELS = ['beta', 'stable'];
+export const copyOf = (product, origin, env) => { const k = product === 'extension' && /^chrome-extension:\/\/([a-p]{32})$/.exec(origin || ''); return !k ? '' : k[1] === BETA_ID ? 'beta' : k[1] === env.STORE_ID ? 'stable' : ''; };
 const PICTURES = 3, PICTURE = 1_500_000;
 /** Cleaned while it is whole, and only then cut: half a code would not be known for one. */
 const short = (v, n) => personal(scrub(words(v, 5000))).slice(0, n);
@@ -35,7 +39,7 @@ export async function send(request, env) {
   if (pictures.length) { await limit(env, 'feedback-pictures', who, 30, 'That is a lot of pictures for one day. Send the words without them.'); if ((await env.DB.prepare('SELECT count(*) n FROM feedback_files').first()).n + pictures.length > (Number(env.PICTURES_MAX) || KEPT)) throw new Refuse(503, 'pictures', 'Pictures cannot be taken at the moment. Send the words without them.'); }
   // The very same words once more stand behind the first, as long as that one is open.
   const now = Date.now(), print = (await shaHex(kind + '|' + plain(text))).slice(0, 32), lead = await env.DB.prepare("SELECT id, status, request FROM feedback WHERE same = ? AND lead = '' AND status NOT IN ('done', 'declined', 'spam') ORDER BY made LIMIT 1").bind(print).first() || { id: '', status: 'new', request: '' };
-  await env.DB.batch([env.DB.prepare('INSERT INTO feedback (id, made, kind, product, version, platform, text, contact, about, receipt, source, changed, area, error, same, lead, status, request) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?2, ?12, ?13, ?14, ?15, ?16, ?17)').bind(key, now, kind, product, /^\d+(\.\d+){0,3}$/.test(v.version) ? words(v.version, 20) : '', short(v.platform, 60), text, contact, JSON.stringify(about), hash, who, area, error, print, lead.id, lead.status, lead.request),
+  await env.DB.batch([env.DB.prepare('INSERT INTO feedback (id, made, kind, product, version, platform, text, contact, about, receipt, source, changed, area, error, same, lead, status, request, channel) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?2, ?12, ?13, ?14, ?15, ?16, ?17, ?18)').bind(key, now, kind, product, /^\d+(\.\d+){0,3}$/.test(v.version) ? words(v.version, 20) : '', short(v.platform, 60), text, contact, JSON.stringify(about), hash, who, area, error, print, lead.id, lead.status, lead.request, copyOf(product, request.headers.get('origin'), env)),
     ...pictures.map((p, n) => env.DB.prepare('INSERT INTO feedback_files VALUES (?, ?, ?, ?, ?, ?)').bind(key, n, p.type, p.width, p.height, p.data))]);
   await count(env, 'feedback'); return json({ id: key, receipt }, 201);
 }

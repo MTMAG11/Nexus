@@ -1,6 +1,6 @@
 // The public side of the service: /v1/… and /dav/…. No cookies anywhere, so no page can act in somebody's name.
 import { Refuse, alike, answer, shaHex, count, empty, fault, id, json, limit, quick, readJSON, source, today } from './lib.js';
-import * as feedback from './feedback.js'; import * as community from './community.js'; import { closed, open, status, tidy, updates } from './updates.js';
+import * as feedback from './feedback.js'; import * as community from './community.js'; import { latest } from './betas.js'; import { closed, open, status, tidy, updates } from './updates.js';
 import { leave } from './account.js'; export { Account } from './account.js';
 
 const HEX32 = /^[a-f0-9]{32}$/, KEY = /^[A-Za-z0-9_-]{43}$/, TOKEN = /^nx1\.([a-f0-9]{32})\.([a-f0-9]{12})\.([A-Za-z0-9_-]{43})$/, SMALL = /^[a-f0-9]{12}$/;
@@ -73,6 +73,7 @@ async function route(request, env) {
   if (!p.startsWith('/v1/')) throw new Refuse(404, 'not-there', 'There is nothing here.'); const path = p.slice(4).split('/').filter(Boolean), m = request.method, [a, b, c] = path;
   if (p === '/v1/health') return json({ ok: true });
   if (p === '/v1/status' && m === 'GET') return status(env);
+  if (p === '/v1/beta' && m === 'GET') return latest(env);
   if (p === '/v1/live') { if (request.headers.get('upgrade') !== 'websocket') throw new Refuse(426, 'invalid', 'There is nothing to see here.'); return files(request, env, 'live'); }
   if (a === 'updates' && m === 'GET' && path.length === 3) return updates(env, b, c);
   if (a === 'feedback') { if (m === 'POST' && !b) { await open(env, 'feedback'); return feedback.send(request, env); } if (HEX32.test(b || '') && !c) { if (m === 'GET') return feedback.status(request, env, b); if (m === 'DELETE') return feedback.takeBack(request, env, b); } }

@@ -70,6 +70,8 @@ button,input,select,textarea{font:inherit;color:inherit}button.button{border:0;f
 .schools,.notices{list-style:none;padding:0;margin:20px 0 48px}.schools summary span{display:block;font-weight:400;color:var(--soft);font-size:15px}.schools table{border-collapse:collapse;margin-top:10px;font-size:15px}.schools :is(th,td){text-align:left;vertical-align:top;padding:6px 16px 6px 0;border-top:1px solid var(--line)}
 .state{display:grid;grid-template-columns:max-content 1fr;gap:10px 32px;margin:26px 0}.state dd{margin:0;color:var(--soft)}.wrap>section{padding-top:30px}
 [hidden]{display:none!important}.text h1+.lead{margin-top:18px}
+.newest .words{max-width:none}.release{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 48px;margin-top:34px;padding:30px;border:1px solid var(--line);border-radius:min(var(--r),14px);background:var(--panel)}.release ul{padding-left:20px;margin:12px 0 0}.release li{margin:8px 0;overflow-wrap:anywhere}.release .button{margin-top:10px;white-space:nowrap;padding-inline:20px}
+@media (max-width:860px){.release{grid-template-columns:minmax(0,1fr);padding:22px}}
 .demo+.after .button{display:none}
 @media (max-width:860px){.name{flex-basis:100%}.demo{display:none}.demo+.after .button{display:inline-block}.demo+.after a:not(.button),.demo+.after span{display:none}.find{flex-direction:column;align-items:stretch}.find input{max-width:none;flex:none}}
 
@@ -97,6 +99,7 @@ button,input,select,textarea{font:inherit;color:inherit}button.button{border:0;f
 .picker label{animation:rise .7s cubic-bezier(.2,.9,.2,1) backwards;animation-delay:calc(.45s + var(--i,0)*.07s)}.picker legend .arrow path{animation:draw .7s 1.1s ease-out backwards}.picker legend .arrow path+path{animation-delay:1.7s;animation-duration:.25s}
 .picker label{transition:translate .25s cubic-bezier(.2,.9,.2,1)}.picker label:hover{translate:0 -6px}.picker label img{transition:filter .2s}
 details::details-content{opacity:0;translate:0 -8px;transition:opacity .25s,translate .25s}details[open]::details-content{opacity:1;translate:0 0}@starting-style{details[open]::details-content{opacity:0;translate:0 -8px}}
+.release{animation:rise .7s cubic-bezier(.2,.9,.2,1) backwards}.release .button{animation:pop .6s .35s backwards}
 .tiles a{transition:translate .25s cubic-bezier(.2,.9,.2,1)}.tiles a:hover{translate:0 -5px}
 }
 :is(.picker>div,.reel,.tiles,.steps,.facts,.day)>:nth-child(6n+2){--i:1}:is(.picker>div,.reel,.tiles,.steps,.facts,.day)>:nth-child(6n+3){--i:2}:is(.picker>div,.reel,.tiles,.steps,.facts,.day)>:nth-child(6n+4){--i:3}:is(.picker>div,.reel,.tiles,.steps,.facts,.day)>:nth-child(6n+5){--i:4}:is(.picker>div,.reel,.tiles,.steps,.facts,.day)>:nth-child(6n+6){--i:5}

@@ -13,7 +13,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         try: super().copyfile(a, b)
         except OSError: pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); BASE = 'http://127.0.0.1:%d/' % srv.server_port
-c = CDP(tempfile.mkdtemp(), ('--host-resolver-rules=MAP *.cloudflareinsights.com ~NOTFOUND, MAP cloudflareinsights.com ~NOTFOUND',)); results = []
+c = CDP(tempfile.mkdtemp(), ('--host-resolver-rules=MAP *.cloudflareinsights.com ~NOTFOUND, MAP cloudflareinsights.com ~NOTFOUND, MAP *.workers.dev ~NOTFOUND',)); results = []
 def check(name, got, want=True): ok = got == want; results.append(ok); print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> got %s, want %s' % (str(got)[:500], want)), flush=True)
 def open_(url, w=1280, h=800):
     s = c.attach(c.send('Target.createTarget', {'url': 'about:blank'})['targetId']); c.send('Page.enable', session=s); c.send('Emulation.setDeviceMetricsOverride', {'width': w, 'height': h, 'deviceScaleFactor': 1, 'mobile': w < 500}, session=s); c.send('Page.navigate', {'url': BASE + url}, session=s); time.sleep(1.2); return s
@@ -30,7 +30,7 @@ def until(f, cap=15):
 try:
     for f in sorted(x for x in os.listdir(W + '/site') if x.endswith('.html') and not x.startswith('google')):      # Google's own file is no page
         for w in (390, 1280):
-            s = open_(f, w); r = json.loads(c.ev(s, "JSON.stringify([document.documentElement.scrollWidth<=innerWidth,!!document.querySelector('h1'),performance.getEntriesByType('resource').filter((e)=>!e.name.startsWith(location.origin)&&!e.name.startsWith('data:')&&!e.name.startsWith('blob:')%s).map((e)=>e.name),/not affiliated with/.test(document.querySelector('footer').innerText)])".replace('%s', "&&!e.name.startsWith('https://challenges.cloudflare.com/')" if f == 'feedback.html' else "&&!/^https:\\/\\/(static\\.)?cloudflareinsights\\.com\\//.test(e.name)" ), raw=True)); check('%s at %d: fits, has its title, asks nobody else, says it is independent' % (f, w), r, [True, True, [], True]); picture(s, '%s-%d' % (f[:-5], w))
+            s = open_(f, w); r = json.loads(c.ev(s, "JSON.stringify([document.documentElement.scrollWidth<=innerWidth,!!document.querySelector('h1'),performance.getEntriesByType('resource').filter((e)=>!e.name.startsWith(location.origin)&&!e.name.startsWith('data:')&&!e.name.startsWith('blob:')%s).map((e)=>e.name),/not affiliated with/.test(document.querySelector('footer').innerText)])".replace('%s', "&&!e.name.startsWith('https://challenges.cloudflare.com/')" if f == 'feedback.html' else "&&!/^https:\\/\\/nexus-api\\.[a-z0-9-]+\\.workers\\.dev\\/v1\\/beta$/.test(e.name)" if f == 'beta.html' else "&&!/^https:\\/\\/(static\\.)?cloudflareinsights\\.com\\//.test(e.name)" ), raw=True)); check('%s at %d: fits, has its title, asks nobody else, says it is independent' % (f, w), r, [True, True, [], True]); picture(s, '%s-%d' % (f[:-5], w))
             c.send('Page.navigate', {'url': 'about:blank'}, session=s)
     s = open_('demo/index.html'); text = lambda: c.ev(s, 'document.body.innerText', raw=True) or ''; go = lambda v: c.ev(s, "location.hash='#%s';0" % v, raw=True)
     check('the demo draws the home page with its courses', until(lambda: 'Algebra' in text() and 'Customize' in text())); picture(s, 'demo-home')

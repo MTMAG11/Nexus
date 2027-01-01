@@ -9,9 +9,9 @@ W = os.path.dirname(os.path.abspath(__file__)); OUT = W + '/site'; R = os.path.d
 SITE = json.load(open(W + '/site.json', encoding='utf8')); SITE.update(a[2:].split('=', 1) for a in sys.argv[1:] if re.match('--(service|feedback|address|turnstile|store)=', a)); SERVICE = SITE['service'].rstrip('/'); FEEDBACK = SERVICE or SITE['feedback'].rstrip('/')
 if any(u and not re.fullmatch(r'(https://[a-z0-9.-]+|http://(localhost|127\.0\.0\.1):\d+)(/~?[A-Za-z0-9_/-]+)?', u) for u in (SERVICE, FEEDBACK)) or SITE['address'] and not re.fullmatch(r'https://[a-z0-9.-]+', SITE['address']) or '--release' in sys.argv and FEEDBACK.startswith('http:'): sys.exit('site.json: an address is not usable')
 BEACON = 'https://static.cloudflareinsights.com/beacon.min.js'  # counts visits: no cookies, nobody recognized again
-LIVE = ['community', 'feedback', 'status']  # need the service, and a script of ours to ask it
+LIVE = ['beta', 'community', 'feedback', 'status']; FIRST = ['beta', 'feedback']  # need the service (FIRST: only the part that is open now), and a script of ours to ask it
 NAV = [('demo', 'Try it'), ('themes', 'Themes'), *([('community', 'Community')] if SERVICE else []), ('downloads', 'Get Nexus'), ('support', 'Support')]
-FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), ('privacy', 'Privacy'), *([('feedback', 'Feedback')] if FEEDBACK else []), *([('status', 'Service status')] if SERVICE else [])]
+FOOT = [('looks', 'Pictures'), ('changelog', 'Changes'), ('install', 'Install and update'), *([('beta', 'Beta Program')] if FEEDBACK else []), ('privacy', 'Privacy'), *([('feedback', 'Feedback')] if FEEDBACK else []), *([('status', 'Service status')] if SERVICE else [])]
 MEDIA = R + '/NexusExtension/src/media/art'; ART = json.load(open(R + '/Artwork/catalog.json', encoding='utf8'))
 REEL = ['noodle-bar', 'hanami', 'galleon', 'event-horizon', 'hearth', 'mixtape']
 # The worlds the front page can be: theme, the picture around the screen, its name here. Colours, corners and type are the themes' own.
@@ -80,7 +80,7 @@ def found(name, title, about, body):
 def page(name):
     t = chosen(open(f'{W}/pages/{name}.html', encoding='utf8').read()); title, about = re.match(r'<!-- (.*?) \| (.*?) -->\n', t).groups(); body = t.split('-->\n', 1)[1].replace('REEL', ''.join(map(moves, REEL))).replace('PICKER', picker()).replace('COUNT', str(len(ART['art']))).replace('GALLERY', gallery() if name == 'looks' else '').replace('THEMES', themes() if name == 'themes' else '')
     body = re.sub('ARROW-([a-z]+)', lambda m: arrow(m.group(1)), body)
-    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; count = SITE['count'] if '--release' in sys.argv and not live else ''; at = FEEDBACK if name == 'feedback' else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
+    menu = ''.join(f'<a href="{n}.html"{" aria-current=page" if n == name else ""}>{x}</a>' for n, x in NAV); live = name in LIVE; count = SITE['count'] if '--release' in sys.argv and not live else ''; at = FEEDBACK if name in FIRST else SERVICE; origin = '/'.join(at.split('/')[:3]); person = 'https://challenges.cloudflare.com' if name == 'feedback' and SITE['turnstile'] else ''
     foot = ''.join(f'<a href="{n}.html">{x}</a>' for n, x in FOOT); policy = "default-src 'none'; img-src 'self'" + (" blob:; script-src 'self' " + person + '; connect-src ' + origin if live else f'; script-src {BEACON}; connect-src https://cloudflareinsights.com' if count else '') + ("; frame-src 'self'" if name == 'demo' else '; frame-src ' + person if person else '') + "; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
     head = ('<meta name="robots" content="noindex">' if name in HIDDEN else found(name, title, about, body) if SITE['address'] else '') + (f'<meta name="nexus-service" content="{at}"><script src="live.js" defer></script>' if live else '') + (f'<script src="{person}/turnstile/v0/api.js" defer></script>' if person else '')
     return f'''<!doctype html>
@@ -134,7 +134,7 @@ missing = demo()
 seen = {}; bad = ['demo lacks ' + x for x in missing]; todo = [] if SITE['turnstile'] or not FEEDBACK else ['site.json: turnstile, the public key of the check on the feedback form (docs/launch.md). Without it the service takes nothing from the website']
 if FEEDBACK: shutil.copy(W + '/live.js', OUT)
 for f in sorted(os.listdir(W + '/pages')):
-    if f[:-5] in LIVE and not (FEEDBACK if f == 'feedback.html' else SERVICE): continue
+    if f[:-5] in LIVE and not (FEEDBACK if f[:-5] in FIRST else SERVICE): continue
     n = f[:-5]; t = page(n); open(f'{OUT}/{f}', 'w', encoding='utf8').write(t); l = Look(); l.feed(t); seen[f] = l
     bad += [f + ': ' + b for b in l.bad]; todo += [f + ': ' + re.sub('<.*?>', '', x) for x in re.findall(r'class="todo">(.*?)</span>', t)]
     if l.h.count(1) != 1 or any(b - a > 1 for a, b in zip(l.h, l.h[1:])): bad.append(f + ': headings out of order ' + str(l.h))

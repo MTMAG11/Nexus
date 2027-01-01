@@ -119,6 +119,19 @@ It needs you: signing up for Zero Trust means accepting Cloudflare's terms, choo
 
 Read 2026-12-31: [Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 free limits](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/).
 
+## Betas on the website
+
+Dashboard › Beta releases. Nothing is built or deployed for a new beta.
+
+1. Upload the beta ZIP from `beta-builds/` to Google Drive (never the store ZIP), share it as "Anyone with the link", and copy the link. Open it in a private window to see that it works.
+2. New beta: version, build (the folder's date and commit, as Settings › About shows it), release date, the link, what changed, known issues. **Save draft** keeps it in the dashboard.
+3. **Publish** puts it on nexus-for-school.pages.dev/beta within a minute or two. Changes to a published one go out the same way.
+4. **Withdraw** takes it away. If an older one is still published, that one is shown again. The file in Drive is yours to delete.
+
+Only links to drive.google.com are taken, and nothing is published without a link, notes and a date. Publishing, changing what is published and withdrawing ask for the passkey again if it was used a while ago. All of it is in the Record. The public address is `GET /v1/beta`: the newest published one and nothing else.
+
+**Beta or store version in the inbox:** every build has the same number, so the service goes by the extension's ID, which the browser adds itself. Betas are known already. For the store's copy, put its ID (the 32 letters in the listing's address) in `STORE_ID` in `Cloud/api/wrangler.jsonc` and deploy the service. Until then its reports say "not known", as do reports from the website and all from before 2027-01-01.
+
 ## Analytics in the dashboard
 
 Cloudflare's own counts need no token: the binding `STATS` reads them. Before a new dashboard is sent, its table has to be there: `npx wrangler d1 migrations apply` for the production database, then deploy `admin`. Visits to the website are counted by Cloudflare Web Analytics (`count` in `Website/site.json`; no cookies). The store has no interface for ratings: they are typed in.
