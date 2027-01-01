@@ -70,6 +70,8 @@ public struct SyncWays: View {
     public var school: SyncAccount?
     /// Nothing is here yet, so that what the devices share can simply be opened when there is one Schoology account.
     public var isEmpty = false
+    /// Tells the student something wherever they are in the app.
+    public var said: (String) -> Void = { _ in }
     /// Shares through the Drive from now on; leaves it; exchanges now; opens the work of a Schoology account that is kept there.
     public var enter: () async throws -> Void, leave: (_ all: Bool) async throws -> Void, now: () async -> Void, open: (DeviceRing.Kept) async throws -> Void
     public init(drive: DriveDevices, name: String, kind: String, status: String, isTrouble: Bool, other: String?, school: SyncAccount?, enter: @escaping () async throws -> Void, leave: @escaping (Bool) async throws -> Void, now: @escaping () async -> Void, open: @escaping (DeviceRing.Kept) async throws -> Void) {
@@ -169,7 +171,7 @@ public struct DriveSections: View {
                 Button("Back") { typing = false; again() }
             } else {
                 switch step {
-                case .compare(let d, let w): Digits(digits: d, other: w, agreed: false, yes: { drive.agreeHere(); step = .agreed(d, with: w) }, no: cancel)
+                case .compare(let d, let w): Digits(digits: d, other: w, agreed: false, yes: { let door = door; drive.agreeHere { await door.now(); if door.school != nil { door.said("This device now syncs with your others.") } }; step = .agreed(d, with: w) }, no: cancel)
                 case .agreed(let d, let w): Digits(digits: d, other: w, agreed: true, yes: {}, no: cancel)
                 case .waiting: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Open Nexus on a device you already use. Go to Settings, then Devices, and press “Let it in”.") }
                 case .refused, .elsewhere, .over: Text(step == .over ? "That took too long." : "This device was not let in."); Button("Try again") { again() }.accessibilityIdentifier("drive-again")
@@ -216,7 +218,7 @@ public struct DriveSections: View {
             if let doing { HStack(spacing: 10) { ProgressView().controlSize(.small); Text(doing).font(.footnote) }.accessibilityIdentifier("drive-doing") }
             Button("Sync now") { run { await door.now(); try await look() } }.disabled(busy).accessibilityIdentifier("drive-now"); trouble
         } header: { Text("Your devices") } footer: { Text("To add one, open Nexus on it, choose Google Drive and sign in to \(drive.email ?? "the same Google account"). It shows up here.") }
-        .task { joined = drive.joined; await door.now(); try? await look(); await openOnly(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(answering == nil ? 5 : 2)); await watch() } }
+        .task { joined = drive.joined; try? await look(); await openOnly(); await door.now(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(answering == nil ? 5 : 2)); await watch() } }
         #if os(macOS)
         let others = door.school == nil ? schools : []                  // a Mac has one Schoology account at a time
         #else

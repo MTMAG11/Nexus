@@ -86,7 +86,7 @@ extension Engine {
             case "drive.back": await drive?.back()
             case "drive.join": try await need().join(name: device, kind: kindHere)
             case "drive.step": let d = try need(); var o = said(try await d.joining()); if d.isIn { o["in"] = true; try await enterDrive() }; return o
-            case "drive.agree": drive?.agreeHere()
+            case "drive.agree": drive?.agreeHere { [weak self] in if let self, !self.usesDrive, self.drive?.isIn == true { try? await self.enterDrive() } }
             case "drive.stop": await drive?.stopJoining()
             case "drive.recover": try await need().recover(q.text("code") ?? "", name: device, kind: kindHere); try await enterDrive()
             case "drive.over": let c = try await need().startOver(name: device, kind: kindHere); try await enterDrive(); return ["code": c]

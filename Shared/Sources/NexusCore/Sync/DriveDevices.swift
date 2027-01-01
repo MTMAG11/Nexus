@@ -88,9 +88,13 @@ import Foundation
     }
     private var guestAgreed = false, hostAgreed = false
     /// The student compared the digits here. It may be pressed while a look is on its way, so it is noted beside it.
-    public func agreeHere() { if guest != nil { guestAgreed = true; guest?.agree(); finish() } else { hostAgreed = true; host.agree() } }
+    /// `then` is called once this device is one of them, wherever the student is by then: being let in is not yet sharing.
+    public func agreeHere(then: @escaping @CoreActor () async -> Void = {}) { if guest != nil { guestAgreed = true; guest?.agree(); finish(then) } else { hostAgreed = true; host.agree() } }
     /// Goes on after the student said yes, also when they leave the screen before the other device has answered.
-    private func finish() { Task { @CoreActor [weak self] in while let self, self.guest != nil, self.guestAgreed { _ = try? await self.joining(); try? await Task.sleep(for: .seconds(2 * DriveTransport.second)) } } }
+    private func finish(_ then: @escaping @CoreActor () async -> Void) { Task { @CoreActor [weak self] in
+        while let self, self.guest != nil, self.guestAgreed { _ = try? await self.joining(); try? await Task.sleep(for: .seconds(2 * DriveTransport.second)) }
+        if self?.isIn == true { await then() }
+    } }
     public func stopJoining() async { guard let g = guest else { return }; guest = nil; guestAgreed = false; if let t = try? folder() { await g.stop(t) } }
 
     // MARK: Letting one in

@@ -292,8 +292,9 @@ extension SettingsView {
             }
         }
         private var driveDoor: DriveDoor {
-            DriveDoor(drive: sync.drive, name: Host.current().localizedName ?? "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn && !sync.usesDrive ? sync.folderName : nil, school: model.data.syncLink?.account,
+            var d = DriveDoor(drive: sync.drive, name: Host.current().localizedName ?? "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn && !sync.usesDrive ? sync.folderName : nil, school: model.data.syncLink?.account,
                       enter: { try await sync.enterDrive(model) }, leave: { all in if all { try await sync.eraseDrive() } else if sync.usesDrive { try await sync.stop() } else { await sync.drive.leave() } }, now: { if sync.usesDrive { await sync.exchange(model) } else if model.data.syncLink != nil { try? await sync.enterDrive(model) } }, open: { try await sync.openKept($0, model: model) })
+            d.said = { model.statusMessage = $0 }; return d
         }
         private var door: AccountDoor {
             AccountDoor(account: sync.account, name: "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn ? sync.folderName : nil, first: nil,

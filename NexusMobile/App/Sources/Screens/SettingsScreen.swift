@@ -222,6 +222,7 @@ struct SyncScreen: View {
         guard let d = model.drive else { return nil }
         var door = DriveDoor(drive: d, name: UIDevice.current.model, kind: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", status: model.sync.problem ?? (model.sync.isRunning ? "Syncing…" : model.sync.last.map { "Up to date, \($0.formatted(.relative(presentation: .named)))." } ?? "Getting ready…"), isTrouble: model.sync.problem != nil, other: model.sync.isOn && !model.usesDrive ? model.sync.folderName : nil, school: model.data.syncLink?.account,
                          enter: { try await model.enterDrive() }, leave: { all in if all, model.usesDrive { try await model.eraseDrive() } else if all { try await d.erase() } else if model.usesDrive { await model.stopSync() } else { await d.leave() } }, now: { if model.usesDrive { await model.syncDevices() } else if d.isIn, model.data.syncLink != nil { try? await model.enterDrive() } }, open: { try await model.openKept($0) })
+        door.said = { model.notice = .init(text: $0) }
         door.isEmpty = model.data.syncLink == nil && model.data.tasks.isEmpty && model.data.courses.isEmpty; return door
     }
     private var door: AccountDoor {
