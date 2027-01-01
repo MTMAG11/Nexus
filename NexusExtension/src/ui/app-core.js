@@ -247,7 +247,7 @@
 
     /** Puts the screen in, without lifting Studio out of the page: it keeps its scroll, its focus and what is being pointed at. */
     function place(host, stay, kids) {
-      const here = stay.filter((x) => x && x.parentNode === host && kids.includes(x)), toast = host.querySelector(':scope>.toast'), over = [...host.querySelectorAll(':scope>.modalback.over')];
+      const here = stay.filter((x) => x && x.parentNode === host && kids.includes(x)), toast = host.querySelector(':scope>.toast'), over = [...host.querySelectorAll(':scope>.modalback.over,:scope>.knock')];
       if (!here.length) { const bye = host.querySelector(':scope>.mk.bye'); U.setChildren(host, kids); if (bye) host.append(bye); if (toast) host.append(toast); host.append(...over); return; }
       for (const c of [...host.childNodes]) if (!here.includes(c) && c !== toast && !over.includes(c)) c.remove();
       let at = host.firstChild; for (const c of kids) { if (c === at) { at = c.nextSibling; continue; } host.insertBefore(c, at); }
@@ -415,6 +415,22 @@
       life.timeout(() => { const i = host.querySelector('input[type=search], .main input'); if (i) i.focus(); }, 80);
     });
     life.add(() => { c.storage.onChanged.removeListener(onChange); catchUp.stop(); });
+    // A new device of the student's wants in: asked wherever they are in Nexus. A Schoology page only says so, and the question is on Nexus's own page.
+    let knocking = null; const knock = async () => {
+      if (state.destroyed) return; let r = null; if (!doc.hidden) r = await send(env === 'page' ? { type: 'nxKnock' } : { type: 'nxRing', action: 'tend' }); if (state.destroyed) return;
+      const p = r && r.ok && !r.off ? (env === 'page' ? (r.name ? { name: r.name, digits: '' } : null) : r.prompt) : null, key = p ? p.name + p.digits : '';
+      if (r && r.ok && key !== (knocking ? knocking.key : '')) { if (knocking) knocking.el.remove(); knocking = p ? { key, el: knockCard(p) } : null; if (knocking) host.append(knocking.el); }
+      life.timeout(knock, r && r.busy ? 2000 : r && r.off ? 10000 : 8000);
+    };
+    /** The digits are beside both answers, and nothing is given before Yes. */
+    const knockCard = (p) => {
+      const h = (...a) => U.h(doc, ...a), b = (label, run, main) => h('button', { type: 'button', class: main ? 'btn primary' : 'btn', on: { click: run } }, label), say = h('p', { class: 'small', role: 'status' }), shut = () => { el.remove(); knocking = null; };
+      const go = async (action) => { for (const x of el.querySelectorAll('button')) x.disabled = true; say.textContent = action === 'yes' ? 'Letting it in…' : ''; const r = await send({ type: 'nxRing', action, text: p.digits }); shut(); act.toast(action === 'no' ? 'Nothing was shared. If that wasn’t you, somebody might be in your Google account, so check it.' : r && r.ok ? `${p.name} can now sync with your devices.` : (r && r.error) || 'That didn’t work.'); };
+      const el = h('div', { class: 'knock card stack', role: 'alertdialog', 'aria-label': 'A new device' }, h('b', {}, p.digits ? 'Is this you?' : `${p.name} wants to sync with your devices.`),
+        ...(p.digits ? [h('p', {}, `${p.name} wants to sync with your devices. It has to show this number:`), h('p', { class: 'bigcode digits', 'aria-label': p.digits.replace(/\D/g, '').split('').join(' ') }, p.digits), h('div', { class: 'row' }, b('Yes, let it in', () => go('yes'), true), b('No', () => go('no'))), say]
+          : [h('div', { class: 'row' }, b('Look', () => { send({ type: 'openPage', path: 'app/app.html' }); }, true))])); return el;
+    };
+    if (!options.quiet) life.timeout(knock, 1500);
     // Google Calendar, while somebody is looking. The worker knows when it is time again.
     if (env !== 'page') life.interval(() => { if (state.ctx && state.ctx.googleOn && !doc.hidden) c.runtime.sendMessage({ type: 'nxDays', action: 'look' }).catch(() => {}); }, 60000);
     // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.

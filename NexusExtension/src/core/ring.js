@@ -142,13 +142,13 @@
   const giveKey = async (s, theirs, x) => hkdf(await meet(s, theirs), x, 'nexus-ring|give'), part = async (t, n, what, names) => { const d = names.includes(jn(n, what)) ? await t.read(jn(n, what)) : null, o = d && d.length < MOST ? json(d) : null; return o && typeof o === 'object' && Object.values(o).every((x) => ['string', 'number'].includes(typeof x)) ? o : null; }, toOf = async (o) => X.b64(await sum([o.device, o.key, o.nonce]));
   const wipe = async (n, t, all) => { for (const w of ['ask', 'offer', 'open', 'give', ...(all ? ['no'] : [])]) await Promise.resolve(t.remove(jn(n, w))).catch(() => {}); };
   /** The device that wants in. In memory only: closing it ends it. `step()` answers { step, digits, with, ring }. */
-  async function guest({ name, kind }, now = Date.now()) {
-    const n = random(16), once = await secret(), still = await secret(), nonce = random(32), device = random(6), a = { v: 1, name: tidy(name), kind }, o = { device, still: await pub(still), key: await pub(once), nonce }; a.promise = await promise(n, a, o); let asked = false, opened = false, agreed = false, offer = null, over = null;
-    const end = async (t, why, all) => { over = why; if (!all) await t.write(jn(n, 'no'), text({})).catch(() => {}); await wipe(n, t, all); return { step: why }; };
+  async function guest({ name, kind, group }, now = Date.now()) {
+    const n = random(16), once = await secret(), still = await secret(), nonce = random(32), device = random(6), a = { v: 1, name: tidy(name), kind, ...(group ? { group } : {}) }, o = { device, still: await pub(still), key: await pub(once), nonce }; a.promise = await promise(n, a, o); let asked = false, opened = false, agreed = false, offer = null, over = null;
+    const end = async (t, why, all) => { over = why; if (!all && offer) await t.write(jn(n, 'no'), text({})).catch(() => {}); await wipe(n, t, all); return { step: why }; };
     return { agree() { if (offer) agreed = true; }, stop: (t) => (asked && !over ? end(t, 'refused') : (over = over || 'refused')),
-      async step(t, at = Date.now()) {
+      async step(t, at = Date.now(), seen = null) {
         if (over) return { step: over }; if (at - now >= LASTS || at < now - 60000) return end(t, 'over'); if (!asked) { await t.write(jn(n, 'ask'), text(a)); asked = true; return { step: 'waiting' }; }
-        const names = await t.names(); if (names.includes(jn(n, 'no'))) return end(t, 'refused', true);
+        const names = seen || await t.names(); if (names.includes(jn(n, 'no'))) return end(t, 'refused', true);
         if (!offer) { const f = await part(t, n, 'offer', names); if (!f || !isID(f.ring) || !isDevice(f.device) || !await isKey(f.key)) return { step: 'waiting' }; offer = f; }
         if (!opened) { await t.write(jn(n, 'open'), text({ to: await toOf(offer), ...o })); opened = true; } const x = await talk(n, a, offer, o), said = { digits: await digits(x), with: tidy(offer.name) };
         if (!agreed) return { step: 'compare', ...said }; if (!names.includes(jn(n, 'give'))) return { step: 'agreed', ...said };
@@ -156,21 +156,50 @@
         const r = await ringOf({ id: g.id, device, epoch: g.epoch, name: a.name, kind, made: g.made, master: g.master, lock: g.lock, wrap: g.wrap, peers: g.peers.map(peer).filter((p) => p.id !== device), secret: X.b64(still) }); await hello(r, t, at); over = 'over'; await wipe(n, t, true); return { step: 'agreed', ...said, ring: r };
       } };
   }
-  /** What a member keeps while somebody asks. Nobody is answered before the student pressed on it here. */
+  /** What a member keeps while somebody asks. Nobody is given anything before the student said yes here. */
   function host() {
     const asks = new Map(), done = new Set(); let callers = [], cur = null, once = null, offer = null, open = null, agreed = false; const forget = () => { if (cur) { callers = callers.filter((x) => x.id !== cur); asks.delete(cur); } cur = null; offer = open = once = null; agreed = false; }, no = async (n, t) => { await Promise.resolve(t.write(jn(n, 'no'), text({}))).catch(() => {}); done.add(n); };
-    return { callers: () => callers, busy: () => !!cur, agree() { if (open) agreed = true; }, async stop(t) { if (cur) { await no(cur, t); forget(); } }, async refuse(id, t) { await no(id, t); callers = callers.filter((x) => x.id !== id); },
+    return { callers: () => callers, busy: () => !!cur, outdated: () => { const c = callers.find((x) => x.id === cur); return !!c && !agreed && callers.some((x) => x.group !== c.group && x.name === c.name && x.kind === c.kind && x.seen > c.seen); }, agree() { if (open) agreed = true; }, async stop(t) { if (cur) { await no(cur, t); forget(); } }, async refuse(id, t) { await no(id, t); callers = callers.filter((x) => x.id !== id); },
       async look(t, names, now = Date.now()) {
-        const asked = names.map((x) => /^j-([a-f0-9]{32})-ask$/.exec(x)).filter(Boolean).map((x) => x[1]); for (const n of asked.slice(0, 5)) { if (asks.has(n) || done.has(n)) continue; const a = await part(t, n, 'ask', names); if (!a || a.v !== 1 || typeof a.name !== 'string' || typeof a.kind !== 'string') continue; asks.set(n, a); callers.push({ id: n, name: tidy(a.name), kind: a.kind.slice(0, 20), seen: now }); }
+        const asked = names.map((x) => /^j-([a-f0-9]{32})-ask$/.exec(x)).filter(Boolean).map((x) => x[1]); for (const n of asked.slice(0, 12)) { if (asks.has(n) || done.has(n)) continue; const a = await part(t, n, 'ask', names); if (!a || a.v !== 1 || typeof a.name !== 'string' || typeof a.kind !== 'string') continue; asks.set(n, a); callers.push({ id: n, name: tidy(a.name), kind: a.kind.slice(0, 20), seen: now, group: isID(a.group) ? a.group : n }); }
         for (const x of callers) if (now - x.seen >= LASTS) { done.add(x.id); await wipe(x.id, t, true); } callers = callers.filter((x) => x.id === cur || (!done.has(x.id) && asked.includes(x.id) && !names.includes(jn(x.id, 'offer')))); return callers;
       },
       async answer(id, r, t) { if (!asks.has(id) || cur) return; once = await secret(); const o = { ring: r.id, device: r.device, name: r.name, kind: r.kind, key: await pub(once), nonce: random(32) }; await t.write(jn(id, 'offer'), text(o)); cur = id; offer = o; open = null; agreed = false; },
-      async step(r, t, now = Date.now()) {
-        const n = cur, a = asks.get(n); if (!n || !a) return { step: 'over' }; const names = await t.names(); if (names.includes(jn(n, 'no'))) { await wipe(n, t, true); done.add(n); forget(); return { step: 'refused' }; } const x = callers.find((y) => y.id === n); if (x && now - x.seen >= LASTS) { await no(n, t); forget(); return { step: 'over' }; }
+      async step(r, t, now = Date.now(), seen = null) {
+        const n = cur, a = asks.get(n); if (!n || !a) return { step: 'over' }; const names = seen || await t.names(), gone = async (step) => { await wipe(n, t, true); done.add(n); forget(); return { step }; }; if (names.includes(jn(n, 'no'))) return gone('refused'); if (!open && !names.includes(jn(n, 'ask')) && !names.includes(jn(n, 'open'))) return gone('over'); const x = callers.find((y) => y.id === n); if (x && now - x.seen >= LASTS) { await no(n, t); forget(); return { step: 'over' }; }
         if (!open) { const p = await part(t, n, 'open', names); if (!p) return { step: 'waiting' }; if (p.to !== await toOf(offer)) { done.add(n); forget(); return { step: 'elsewhere' }; } if (!isDevice(p.device) || !await isKey(p.key) || !await isKey(p.still) || await promise(n, a, p) !== a.promise) { await no(n, t); forget(); return { step: 'refused' }; } open = p; }
         const k = await talk(n, a, offer, open), said = { digits: await digits(k), with: tidy(a.name) }; if (!agreed) return { step: 'compare', ...said };
         await t.write(jn(n, 'give'), await gcm(await giveKey(once, open.key, k), text({ id: r.id, made: r.made, epoch: r.epoch, master: r.master, lock: r.lock, wrap: r.wrap, peers: [...r.peers, await me(r)] }), k)); await vouch(r, { id: open.device, name: tidy(a.name), kind: a.kind.slice(0, 20), key: open.still }, t); done.add(n); forget(); return { step: 'agreed', ...said, given: true };
       } };
   }
-  root.NexusRing = { LASTS, NEWER, isThere, make, recover, newCode, rename, list, look, restore, isHere, move, left, removing, schools, adding, space, leave, erase, clear, guest, host, parts: { box, unbox, pub, recovery, sum, promise, talk, digits, giveKey, derive, tag, file, opens, gcm } };
+  /** The new device as the student meets it: it asks a few times at once, so that several of their devices can answer, each with digits of its own (DriveDevices.join says when its own yes is needed). */
+  async function newcomer(me, { empty = false } = {}) {
+    const group = random(16), yes = new Set(); let all = []; for (let i = 0; i < 3; i++) all.push(await guest({ ...me, group })); let going = null;
+    const once = async (t) => {
+      const mine = all, left = [], numbers = []; let end = 'over', said = null; if (!mine.length) return { step: end, numbers }; const seen = await t.names();
+      for (const g of mine) {
+        let r = await g.step(t, undefined, seen); if (r.step === 'compare' && (empty || yes.has(r.digits))) { g.agree(); r = await g.step(t, undefined, seen); }
+        if (r.ring) { all = []; for (const o of mine) if (o !== g) await o.stop(t); return { ...r, numbers: [] }; } if (['refused', 'over', 'elsewhere'].includes(r.step)) { end = r.step; continue; }
+        if (r.digits) { numbers.push({ digits: r.digits, with: r.with }); if (r.step === 'agreed' || !said) said = r; } left.push(g);
+      }
+      if (all !== mine) return { step: 'over', numbers: [] }; all = left; return left.length ? { step: 'waiting', ...said, numbers } : { step: end, numbers };
+    };
+    return { agree: (d) => yes.add(d), async stop(t) { const l = all; all = []; for (const g of l) await g.stop(t); }, step: (t) => going || (going = once(t).finally(() => { going = null; })) };
+  }
+  /** A member as the student meets it: one question at a time, with the digits ready, so that one press is all it takes (DriveDevices.tend). */
+  function keeper() {
+    const h = host(), settled = new Set(); let prompt = null, group = '', admitted = '', begun = 0, refusals = 0, going = null;
+    const once = async (ring, t) => {
+      const was = refusals, names = await t.names(); await h.look(t, names); if (h.busy() && h.outdated()) { await h.stop(t); prompt = null; } if (was !== refusals) return false;
+      if (!h.busy()) { const c = h.callers().find((x) => !settled.has(x.group)); if (!c) { prompt = null; return false; } const r = await ring(true); if (was !== refusals) return false; await h.answer(c.id, r, t); group = c.group; begun = Date.now(); return false; }
+      if (prompt && prompt.yes) h.agree(); const s = await h.step(await ring(false), t, undefined, names); if (was !== refusals) return false;
+      if (s.step === 'compare') { if (!prompt || prompt.digits !== s.digits) prompt = { id: group, name: s.with, digits: s.digits, yes: false }; return false; } if (s.step === 'waiting') { if (Date.now() - begun > 20000 && h.callers().some((x) => x.group !== group && !settled.has(x.group))) await h.stop(t); return false; } prompt = null; if (s.given) { settled.add(group); admitted = group; return true; } return false;
+    };
+    return { look: (t, names) => (h.busy() ? null : h.look(t, names)), prompt: () => prompt, busy: () => h.busy(),
+      /** `ring(fresh)` gives the ring; true when a device has just been let in. */
+      tend: (ring, t) => going || (going = once(ring, t).finally(() => { going = null; })),
+      async yes(ring, t) { if (!prompt) return false; const { id } = prompt; prompt.yes = true; for (let i = 0; i < 20 && prompt; i++) await this.tend(ring, t); if (prompt) prompt.yes = false; return admitted === id; },
+      async no(t) { if (!prompt) return; const g = prompt.id, more = h.callers().filter((x) => x.group === g).map((x) => x.id); settled.add(g); prompt = null; refusals++; await h.stop(t); for (const id of more) await h.refuse(id, t); } };
+  }
+  root.NexusRing = { LASTS, NEWER, isThere, make, recover, newCode, rename, list, look, restore, isHere, move, left, removing, schools, adding, space, leave, erase, clear, guest, host, newcomer, keeper, parts: { box, unbox, pub, recovery, sum, promise, talk, digits, giveKey, derive, tag, file, opens, gcm } };
 })(globalThis);

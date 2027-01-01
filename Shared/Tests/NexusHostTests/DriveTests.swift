@@ -47,17 +47,12 @@ import NexusCore
 
         // The second knows no school yet. It is let in by the digits alone.
         let second = try await google(b); XCTAssertEqual(second["there"] as? Bool, true); XCTAssertEqual(second["in"] as? Bool, false)
-        let seen = try await ask(a, "drive.look"), caller = try XCTUnwrap((seen["callers"] as? [[String: Any]])?.first); XCTAssertEqual(caller["name"] as? String, "Tablet")
-        try await ask(a, "drive.answer", ["id": caller["id"] as? String ?? ""]); var digits: [String: String] = [:], done = false
-        for _ in 0..<40 where !done {
-            let x = try await ask(a, "drive.answering"), y = try await ask(b, "drive.step")
-            if x["step"] as? String == "compare", digits["a"] == nil { digits["a"] = x["digits"] as? String; try await ask(a, "drive.agree") }
-            if y["step"] as? String == "compare", digits["b"] == nil { digits["b"] = y["digits"] as? String; try await ask(b, "drive.agree") }
-            done = y["in"] as? Bool == true
-        }
-        XCTAssertTrue(done); XCTAssertNotNil(digits["a"]); XCTAssertEqual(digits["a"], digits["b"])
-        let v = try await ask(b, "drive", ["full": true]); XCTAssertEqual((v["members"] as? [Any])?.count, 2); let kept = try XCTUnwrap((v["schools"] as? [[String: Any]])?.first?["id"] as? String)
-        try await ask(b, "drive.open", ["id": kept]); XCTAssertTrue(b.data.tasks.contains { $0.title == "Bring the atlas" })
+        var shown: [String: Any]?, theirs = ""
+        for _ in 0..<60 where shown == nil { shown = try await ask(a, "drive.tend")["ask"] as? [String: Any]; let y = try await ask(b, "drive.step"); theirs = (y["numbers"] as? [[String: Any]])?.first?["digits"] as? String ?? theirs; XCTAssertNotEqual(y["in"] as? Bool, true) }
+        let p = try XCTUnwrap(shown); XCTAssertEqual(p["name"] as? String, "Tablet"); let digits = try XCTUnwrap(p["digits"] as? String); XCTAssertEqual(theirs, digits); try await ask(a, "drive.yes", ["digits": "000 000x"], fails: true)
+        // One yes, and what is kept is opened without another press: an empty Nexus would look as if nothing had happened.
+        try await ask(a, "drive.yes", ["digits": digits]); for _ in 0..<60 where !b.data.tasks.contains(where: { $0.title == "Bring the atlas" }) { _ = try? await ask(b, "drive.step"); try await Task.sleep(for: .milliseconds(50)) }; XCTAssertTrue(b.data.tasks.contains { $0.title == "Bring the atlas" })
+        let v = try await ask(b, "drive", ["full": true]); XCTAssertEqual((v["members"] as? [Any])?.count, 2); XCTAssertEqual(v["school"] as? String, "school")
 
         // A second account on the same computer shares with the same devices, and taking the first away leaves that alone.
         let old = try XCTUnwrap(b.book.currentID); try await b.add(HostAccount(kind: .local, name: "Next school")); let next = try XCTUnwrap(b.book.currentID)

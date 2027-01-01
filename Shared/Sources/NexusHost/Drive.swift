@@ -24,10 +24,11 @@ extension Engine {
     private func need() throws -> DriveDevices { guard book.current?.kind != .sample, let d = drive else { throw StoreError("The sample student has no other devices.") }; return d }
 
     private func view(_ full: Bool) async throws -> Answer {
+        if full { try? await openOnly() }
         guard offered != nil, book.current != nil, let d = drive else { return ["offered": false, "could": offered != nil] }      // could: the first screen, where there is no account yet
         var members: [DeviceRing.Member] = [], schools: [DeviceRing.Kept] = [], why: String?
         if full, d.isIn { do { members = try await d.members(); schools = try await d.schools() } catch { why = Self.say(error) } }
-        return answer(["offered": true, "signed": d.isSignedIn, "in": d.isIn, "on": usesDrive, "email": d.email, "trouble": d.trouble.map { "\($0)" }, "words": d.words ?? why, "code": full ? d.unseenCode : nil, "moveTo": d.canMoveTo, "callers": d.callers.map { ["id": $0.id, "name": $0.name] }, "joined": d.joined.map(\.name),
+        return answer(["offered": true, "signed": d.isSignedIn, "in": d.isIn, "on": usesDrive, "email": d.email, "trouble": d.trouble.map { "\($0)" }, "words": d.words ?? why, "code": full ? d.unseenCode : nil, "moveTo": d.canMoveTo, "calendar": googleDays?.email, "school": data.syncLink.map { $0.account.host.replacingOccurrences(of: ".schoology.com", with: "") }, "joined": d.joined.map(\.name),
                        "members": members.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "me": $0.isMe, "seen": $0.seen] }, "schools": schools.filter { $0.account != data.syncLink?.account }.map { ["id": $0.account.scope, "name": $0.name.isEmpty ? $0.account.host : $0.name] }])
     }
     static func say(_ e: Error) -> String { (e as? StoreError)?.message ?? (e as? DriveTrouble)?.message ?? (e as? DriveDevices.Trouble)?.localizedDescription ?? "Google Drive couldn’t be reached. Your changes are safe here and it’ll try again." }
@@ -39,9 +40,10 @@ extension Engine {
         guard let id = book.currentID, let r = ref, data.syncLink != nil else { return }; if !usesDrive, book.current?.folder != nil { try await stopSharing() }
         try keep(r.uuidString, .drive, id); try edit(id) { $0.folder = "drive:"; $0.folderName = "Google Drive" }; sharingProblem = nil; try? await shareNow()
     }
+    private func join(_ d: DriveDevices) async throws { try await d.join(name: device, kind: kindHere, isEmpty: isEmpty) { [weak self] in if let self, !self.usesDrive, self.drive?.isIn == true { try? await self.arrived() } } }
     private func signed(_ l: GoogleLogin) async throws -> Answer {
         let d = try need(), there = try await d.signedIn(l); if let to = d.canMoveTo { return ["there": false, "in": true, "moveTo": to] }; if d.isIn { try? await shareNow(); return ["there": true, "in": true] }
-        if there { try await d.join(name: device, kind: kindHere); return ["there": true, "in": false] }
+        if there { try await join(d); return ["there": true, "in": false] }
         let code = try await d.make(name: device, kind: kindHere); try await enterDrive(); return ["there": false, "in": true, "code": code]
     }
     /// This account shares with them no longer. The device stays one of them while another account here still does.
@@ -54,6 +56,13 @@ extension Engine {
         guard let r = ref else { return }; for a in book.accounts where secret(.drive, a.id) == r.uuidString { try? keep(nil, .drive, a.id); try? edit(a.id) { $0.folder = nil; $0.folderName = nil; $0.last = nil } }
         drives(r).over(); report = nil; sharingProblem = why.localizedDescription
     }
+    /// On a device that has nothing yet there is only one thing to do with the one Schoology account that is kept: open it. Signing in to Google would seem to have done nothing otherwise.
+    private func openOnly() async throws {
+        guard book.current?.kind != .sample, let d = drive, d.isIn, isEmpty else { return }; let all = try await d.schools(); guard all.count == 1, isEmpty else { return }; try await openKept(all[0].account.scope)
+    }
+    private var isEmpty: Bool { book.current != nil && data.syncLink == nil && data.tasks.isEmpty && data.courses.isEmpty }
+    /// Where a device goes on once it is one of them.
+    private func arrived() async throws { if isEmpty { try? await openOnly() } else { try await enterDrive() } }
     private func openKept(_ scope: String) async throws {
         let d = try need(); guard let r = ref, let k = try await d.schools().first(where: { $0.account.scope == scope }) else { throw StoreError("That account is not there any more.") }
         if data.syncLink == nil, let store { await exchange.stop(); try store.mutate { try SharedSync.adopt(k.account, in: &$0, replica: store.replica, now: now) }; if let id = book.currentID { try edit(id) { $0.school = k.account } }; reload() }
@@ -84,17 +93,21 @@ extension Engine {
             case "drive.google": guard let a = offered, let p = q.text("pass"), !p.isEmpty else { throw StoreError(GoogleSignIn.closedText) }; return try await signed(GoogleLogin(app: a, pass: p, ends: Date(timeIntervalSince1970: q.number("ends") ?? 0)))
             case "drive.enter": if try need().isIn { guard data.syncLink != nil else { throw StoreError("Open one of your Schoology accounts first.") }; try await enterDrive() }
             case "drive.back": await drive?.back()
-            case "drive.join": try await need().join(name: device, kind: kindHere)
-            case "drive.step": let d = try need(); var o = said(try await d.joining()); if d.isIn { o["in"] = true; try await enterDrive() }; return o
-            case "drive.agree": drive?.agreeHere { [weak self] in if let self, !self.usesDrive, self.drive?.isIn == true { try? await self.enterDrive() } }
+            case "drive.join": try await join(need())
+            case "drive.step": let d = try need(); var o = said(try await d.joining()); o["numbers"] = d.numbers.map { ["digits": $0.digits, "with": $0.with] }; if d.isIn { o["in"] = true; if !usesDrive { try await arrived() } }; return o
+            case "drive.agree": drive?.agreeHere(q.text("digits")) { [weak self] in if let self, !self.usesDrive, self.drive?.isIn == true { try? await self.arrived() } }
             case "drive.stop": await drive?.stopJoining()
-            case "drive.recover": try await need().recover(q.text("code") ?? "", name: device, kind: kindHere); try await enterDrive()
+            case "drive.recover": try await need().recover(q.text("code") ?? "", name: device, kind: kindHere); try await arrived()
             case "drive.over": let c = try await need().startOver(name: device, kind: kindHere); try await enterDrive(); return ["code": c]
-            case "drive.look": try await drive?.lookForCallers(); return try await view(false)
-            case "drive.answer": if let id = q.text("id") { try await need().answer(id) }
-            case "drive.answering": let d = try need(), s = try await d.answering(); var o = said(s); if case .agreed = s, !d.isAnswering { o["done"] = true; d.seen(); try? await shareNow() }; return o
-            case "drive.refuse": if let id = q.text("id") { await drive?.refuse(id) }
-            case "drive.unanswer": await drive?.stopAnswering()
+            /// Asked again and again while the program is in front of the student, on every screen: whether a new device wants in, and the digits it shows too.
+            case "drive.tend":
+                guard book.current != nil, book.current?.kind != .sample, let d = drive, d.isIn else { return ["wait": 10] }; if await d.tend() { Task { try? await self.shareNow() } }
+                return answer(["wait": Int(d.wait), "ask": d.prompt.flatMap { $0.saidYes ? nil : ["name": $0.name, "digits": $0.digits] }])
+            /// The digits come back with the answer, so that it is about the question that was on the screen.
+            case "drive.yes":
+                let d = try need(); guard let p = d.prompt, p.digits == q.text("digits") else { throw StoreError("That device isn’t asking anymore.") }
+                guard await d.letIn() else { throw StoreError("That didn’t work. Press Try again on the other device.") }; Task { try? await self.shareNow() }; return ["name": p.name]
+            case "drive.no": if let d = drive, d.prompt?.digits == q.text("digits") { await d.keepOut() }
             case "drive.seen": drive?.seen()
             case "drive.remove": if let id = q.text("id") { let d = try need(); try await d.remove(id); try? await shareNow(); return answer(["code": d.unseenCode]) }
             // The student has the recovery code now.

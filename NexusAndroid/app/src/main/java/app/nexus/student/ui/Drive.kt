@@ -30,11 +30,14 @@ import org.json.JSONObject
 @Composable private fun Words(t: String) = Text(t, Modifier.padding(20.dp, 10.dp), color = LocalLook.current.quiet, style = MaterialTheme.typography.bodyMedium)
 @Composable private fun Card(content: @Composable ColumnScope.() -> Unit) = Panel(Modifier.padding(bottom = 12.dp)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
 
-/** The digits on both screens, and the one question about them. */
-@Composable private fun Digits(r: J, agreed: Boolean, yes: () -> Unit, no: () -> Unit) = Card {
-    val d = r.text("digits"); Text(if (agreed) "Now press “It matches” on ${r.text("with")}." else "Does ${r.text("with")} show the same number?")
-    Text(d, Modifier.fillMaxWidth().testTag("digits").semantics { contentDescription = d.filter { it.isDigit() }.toList().joinToString(" ") }, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (!agreed) Button(yes) { Text("It matches") }; TextButton(no) { Text(if (agreed) "Cancel" else "It doesn’t") } }
+@Composable private fun Digits(d: String) = Text(d, Modifier.fillMaxWidth().testTag("digits").semantics { contentDescription = d.filter { it.isDigit() }.toList().joinToString(" ") }, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+
+/** A new device wants in: asked on every screen. One press, and nothing is given before it. */
+@Composable fun Knock(n: Nexus) {
+    val a = n.knock ?: return; val name = a.text("name"); val digits = a.text("digits"); val scope = rememberCoroutineScope(); var busy by remember(digits) { mutableStateOf(false) }
+    AlertDialog({}, { Button({ busy = true; scope.launch { try { n.ask("drive.yes", "digits" to digits); n.say("$name can now sync with your devices."); n.refresh() } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { n.knock = null } } }, enabled = !busy) { Text(if (busy) "Letting it in…" else "Yes, let it in") } },
+        dismissButton = { TextButton({ n.knock = null; n.say("Nothing was shared. If that wasn’t you, somebody might be in your Google account, so check it.", bad = true); scope.launch { try { n.ask("drive.no", "digits" to digits) } catch (_: Refused) { } } }, enabled = !busy) { Text("No") } },
+        title = { Text("Is this you?") }, text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("$name wants to sync with your devices. It has to show this number:"); Digits(digits) } })
 }
 
 @Composable fun DriveScreen(n: Nexus) {
@@ -74,18 +77,21 @@ import org.json.JSONObject
 }
 
 @Composable private fun Joining(n: Nexus, typing: Boolean, type: (Boolean) -> Unit, again: () -> Unit, over: () -> Unit, act: (String, Array<Pair<String, Any?>>) -> Unit) {
-    var r by remember { mutableStateOf(J(JSONObject().put("step", "waiting"))) }; var agreed by remember { mutableStateOf(false) }; var tries by remember { mutableIntStateOf(0) }; val scope = rememberCoroutineScope()
-    fun quietly(w: String) { scope.launch { try { n.ask(w) } catch (_: Refused) { } } }
+    var r by remember { mutableStateOf(J(JSONObject().put("step", "waiting"))) }; var agreed by remember { mutableStateOf("") }; var tries by remember { mutableIntStateOf(0) }; val scope = rememberCoroutineScope()
+    fun quietly(w: String, vararg q: Pair<String, Any?>) { scope.launch { try { n.ask(w, *q) } catch (_: Refused) { } } }
     if (!typing) LaunchedEffect(tries) {
-        agreed = false; r = J(JSONObject().put("step", "waiting")); try { n.ask("drive.join") } catch (e: Refused) { n.say(e.message ?: "", bad = true); r = J(JSONObject().put("step", "refused")); return@LaunchedEffect }
+        agreed = ""; r = J(JSONObject().put("step", "waiting")); try { n.ask("drive.join") } catch (e: Refused) { n.say(e.message ?: "", bad = true); r = J(JSONObject().put("step", "refused")); return@LaunchedEffect }
         while (true) { delay(2000); if (r.text("step") in setOf("refused", "elsewhere", "over")) return@LaunchedEffect; try { val x = n.ask("drive.step"); if (x.flag("in")) { n.refresh(); again(); return@LaunchedEffect }; if (r.text("step") != "refused") r = x } catch (e: Refused) { n.say(e.message ?: "", bad = true) } }
     }
     Column {
         Words("You already sync through this Google Drive.")
         if (typing) { var t by remember { mutableStateOf("") }; Card { OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth().testTag("recovery"), label = { Text("Recovery code") }); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ act("drive.recover", arrayOf("code" to t.trim())) }, enabled = t.length > 20) { Text("Use this code") }; TextButton({ type(false) }) { Text("Back") } }; TextButton(over) { Text("I don’t have the code either", color = LocalLook.current.danger) } } }
         else when (r.text("step")) {
-            "compare", "agreed" -> Digits(r, agreed || r.text("step") == "agreed", { agreed = true; quietly("drive.agree") }, { r = J(JSONObject().put("step", "refused")); quietly("drive.stop") })
-            "waiting" -> Card { Text("Open Nexus on a device you already use. Go to Settings, then Devices, and press “Let it in”.") }
+            "compare", "agreed" -> Card {
+                val yes = agreed.isNotEmpty() || r.text("step") == "agreed"; val l = r.list("numbers"); Text(if (yes) "Now press Yes on your other device. It has to show this number." else "Press Yes here if your other device shows the same number, and then there too.")
+                for (x in l) { val d = x.text("digits"); if (l.size > 1) Text(x.text("with"), color = LocalLook.current.quiet); Digits(d); if (!yes) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ agreed = d; quietly("drive.agree", "digits" to d) }) { Text("Yes, it’s the same") }; TextButton({ r = J(JSONObject().put("step", "refused")); quietly("drive.stop") }) { Text("It’s different") } } }
+            }
+            "waiting" -> Card { Text("Open Nexus on a device you already use. It asks you there if this is you.") }
             else -> Card { Text(if (r.text("step") == "over") "That took too long." else "This device was not let in."); Button({ tries++ }) { Text("Try again") } }
         }
         Row(Modifier.padding(horizontal = 8.dp)) { if (!typing) TextButton({ quietly("drive.stop"); type(true) }) { Text("I don’t have another device") }; TextButton({ act("drive.back", arrayOf()) }) { Text("Cancel") } }
@@ -93,21 +99,15 @@ import org.json.JSONObject
 }
 
 @Composable private fun Inside(n: Nexus, a: J, busy: Boolean, google: () -> Unit, other: () -> Unit, say: (String?) -> Unit, again: () -> Unit, sure: (String, J?) -> Unit, name: (J) -> Unit, act: (String, Array<Pair<String, Any?>>) -> Unit) {
-    val l = LocalLook.current; val trouble = a.text("trouble"); var callers by remember { mutableStateOf(a.list("callers")) }; var answering by remember { mutableStateOf<String?>(null) }; var r by remember { mutableStateOf<J?>(null) }; var agreed by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope(); val came = a.texts("joined")
-    fun quietly(w: String, vararg q: Pair<String, Any?>) { scope.launch { try { n.ask(w, *q) } catch (_: Refused) { } } }
-    if (trouble.isEmpty()) LaunchedEffect(came.size) { while (true) { delay(if (answering == null) 4000 else 2000); try {
-        val who = answering; if (who == null) { val v = n.ask("drive.look"); callers = v.list("callers"); if (v.texts("joined").size != came.size) again() }
-        else { val x = n.ask("drive.answering"); if (answering != null) { if (x.flag("done")) { answering = null; r = null; callers = emptyList(); say("$who can now sync with your devices."); delay(1500); again() } else if (x.text("step") in setOf("refused", "elsewhere", "over")) { answering = null; r = null; callers = emptyList(); n.say("That device was not let in. Nothing was shared.", bad = true) } else r = x } }
-    } catch (e: Refused) { n.say(e.message ?: "", bad = true); delay(4000) } } }
+    val l = LocalLook.current; val trouble = a.text("trouble"); val came = a.texts("joined")
+    if (trouble.isEmpty()) LaunchedEffect(came.size) { while (true) { delay(4000); try { if (n.ask("drive").texts("joined").size != came.size) again() } catch (_: Refused) { delay(4000) } } }
     Column {
-        val who = answering; val x = r
-        if (who != null) { if (x != null && x.text("digits").isNotEmpty()) Digits(x, agreed || x.text("step") == "agreed", { agreed = true; quietly("drive.agree") }, { answering = null; r = null; callers = emptyList(); quietly("drive.unanswer") }) else Card { Text("Waiting for $who…"); TextButton({ answering = null; r = null; callers = emptyList(); quietly("drive.unanswer") }) { Text("Cancel") } } }
-        else for (c in callers) Card { Text("${c.text("name")} wants to sync with your devices."); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button({ scope.launch { try { n.ask("drive.answer", "id" to c.text("id")); agreed = false; r = null; answering = c.text("name") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } } }) { Text("Let it in") }; TextButton({ callers = callers - c; quietly("drive.refuse", "id" to c.text("id")); say("Nothing was shared. Somebody else may be signed in to your Google account, so check it.") }) { Text("That’s not mine") } } }
         a.maybe("words")?.let { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) }
         if (trouble == "signIn" || trouble == "school" || trouble == "moved") Button(google, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Sign in with Google") }; if (trouble == "emptied") Button({ act("drive.restore", arrayOf()) }, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Put it back") }
         if (came.isNotEmpty()) Panel(Modifier.padding(bottom = 12.dp)) { Line("${came.joinToString(", ")} can now sync with your devices", icon = Ic.Devices) { TextButton({ act("drive.seen", arrayOf()) }) { Text("OK") } } }
         Panel { for (d in a.list("members")) Line(d.text("name").ifEmpty { "A device" }, if (d.flag("me")) "This device" else d.text("seen").ifEmpty { null }?.let { "Last here $it" }, Ic.Devices, { if (d.flag("me")) name(d) else sure("remove", d) }); Line("Sync now", icon = Ic.Repeat, onClick = { act(if (a.flag("on")) "sharing.now" else "drive.enter", arrayOf()) }) }
-        Words("To add a device, open Nexus on it, choose Google Drive and sign in to ${a.maybe("email") ?: "the same Google account"}. It shows up here.")
+        Words("To add a device, open Nexus on it, choose Google Drive and sign in to ${a.maybe("email") ?: "the same Google account"}. This one asks you then if it’s you.")
+        Head("Which account is which"); Panel { Line("This device syncs with", a.maybe("email") ?: "Google Drive", Ic.Devices); Line("Schoology", a.maybe("school") ?: "Not connected", Ic.School); Line("Google Calendar", a.maybe("calendar") ?: "Off", Ic.Calendar) }; Words("Your devices all have to use the same Google account to sync. Schoology and your calendar can be different ones.")
         val others = a.list("schools"); if (others.isNotEmpty()) { Head("Your other Schoology accounts"); Panel { for (s in others) Line("Open ${s.text("name")}", icon = Ic.School, onClick = { act("drive.open", arrayOf("id" to s.text("id"))) }) }; Words("Your tasks, notes and grades from there are still yours, even if you left that school.") }
         Panel(Modifier.padding(top = 12.dp)) { Line("Use another Google account", "For when you leave a school", Ic.Devices, other); Line("New recovery code", "The old one stops working", Ic.Shield, { sure("code", null) }); Line("Stop on this device", icon = Ic.Close, onClick = { sure("leave", null) }, color = l.danger); Line("Delete it from Google Drive", icon = Ic.Trash, onClick = { sure("erase", null) }, color = l.danger) }
     }

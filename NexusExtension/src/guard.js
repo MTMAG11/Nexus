@@ -19,7 +19,7 @@ function whoAsks(sender) {
 const schoolUrl = (sender) => (whoAsks(sender) === 'frame' ? sender.tab?.url || '' : sender?.url || sender?.tab?.url || '');
 
 // ---------- what each may ask for
-const FRAME_MESSAGES = new Set(['nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'nxShare', 'openPage', 'nxRefresh', 'nxCancel', 'nxIndex', 'nxFeedback', 'nxCommunity', 'nxFrameHello', 'nxStand']);
+const FRAME_MESSAGES = new Set(['nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'nxShare', 'openPage', 'nxRefresh', 'nxCancel', 'nxIndex', 'nxFeedback', 'nxCommunity', 'nxFrameHello', 'nxStand', 'nxKnock']);
 const PAGE_MESSAGES = new Set(['nxParts', 'scanned', 'signedOut', 'nxEnsure', 'nxRead', 'nxFrameOpen', 'nxOp', 'nxSettings', 'openPage']);
 /** Of these, what Nexus's frames in a Schoology tab may ask for. The rest (publishing) belongs to Nexus's own pages. */
 const FRAME_ACTIONS = { nxFeedback: ['list', 'send', 'draft', 'keep', 'check', 'notices', 'takeBack', 'replies', 'read'], nxCommunity: ['find', 'report'] };

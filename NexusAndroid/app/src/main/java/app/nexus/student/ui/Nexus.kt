@@ -42,6 +42,8 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     var revision by mutableIntStateOf(0); private set
     var due by mutableIntStateOf(0); private set
     var notice by mutableStateOf<Notice?>(null)
+    /** A new device of the student's that wants in, with the digits it shows too. */
+    var knock by mutableStateOf<J?>(null)
     var tab by mutableStateOf(Tab.Today)
     val path = mutableStateListOf<Place>()
     var sheet by mutableStateOf<Sheet?>(null)
@@ -77,6 +79,8 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     /** While the app is in front: the minute turns, and other devices may have left something. */
     /** Once a day at most, and only when there is a service. What is found stands in Settings. */
     private suspend fun lookForUpdate() { val me = arrayOf<Pair<String, Any?>>("build" to BuildConfig.VERSION_CODE, "system" to android.os.Build.VERSION.RELEASE); try { val u = ask("updates", *me); if (u.flag("open") && u.flag("due")) ask("updates.check", *me) } catch (_: Refused) { } }
+    /** While the app is in front, on every screen. */
+    suspend fun tend() { var said = ""; while (true) { var wait = 10; try { val r = ask("drive.tend"); wait = r.int("wait"); val a = r.obj("ask"); val d = a?.text("digits").orEmpty(); if (d != said) { said = d; knock = a } } catch (_: Refused) { }; delay(maxOf(2, wait) * 1000L) } }
     suspend fun live() { SchoolWeb.sweep(app); lookForUpdate(); if (school?.flag("due") == true) readSchool(); share(); while (true) { delay(15_000); val before = revision; refresh(); try { if (ask("sharing.look").flag("news")) share() } catch (_: Refused) { }; if (revision != before) Background.changed(app) } }
 
     // MARK: Schoology

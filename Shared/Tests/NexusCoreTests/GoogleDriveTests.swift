@@ -28,17 +28,23 @@ import FoundationNetworking
         DriveTransport.second = 0.01; defer { DriveTransport.second = 1 }; let app = try app(), a = DriveDevices(nil) { _ in }, b = DriveDevices(nil) { _ in }
         _ = try await a.signedIn(signIn(app)); _ = try await a.make(name: "Mac", kind: "mac"); let there = try await b.signedIn(signIn(app)); XCTAssertTrue(there)
         async let one: Void = b.join(name: "iPhone", kind: "iphone"), two: Void = b.join(name: "iPhone", kind: "iphone"); _ = try await (one, two)
-        try await a.lookForCallers(); XCTAssertEqual(a.callers.count, 1); try await a.answer(a.callers[0].id); var said: RingMeeting.Step = .waiting
-        for _ in 0..<50 { said = try await b.joining(); if case .compare = said { break } }; try await b.join(name: "iPhone", kind: "iphone"); let again = try await b.joining(); XCTAssertEqual(said, again)
-        let asks = try await DriveTransport(app, GoogleKeeper(signIn(app))).names().filter { $0.hasSuffix("-ask") }; XCTAssertEqual(asks.count, 1)
-        var shares = false; b.agreeHere { shares = b.isIn }; _ = try await a.answering(); a.agreeHere(); for _ in 0..<5 where a.isAnswering { _ = try await a.answering() }      // nobody asks b any more: its screen is closed
-        XCTAssertTrue(a.callers.isEmpty, "let in, so it is asked about no more"); try await a.lookForCallers(); XCTAssertTrue(a.callers.isEmpty)
+        func prompt(_ d: DriveDevices) async throws -> DriveDevices.Prompt { for _ in 0..<60 { _ = await d.tend(); _ = try? await b.joining(); if let p = d.prompt { return p } }; throw StoreError("nobody asked") }
+        let asks = try await DriveTransport(app, GoogleKeeper(signIn(app))).names().filter { $0.hasSuffix("-ask") }; XCTAssertEqual(asks.count, DriveDevices.doors, "asked once, at a few doors")
+        let p = try await prompt(a), said = try await b.joining(); XCTAssertEqual(p.name, "iPhone"); guard case .compare(let d, "Mac") = said else { return XCTFail("\(said)") }; XCTAssertEqual(d, p.digits); try await b.join(name: "iPhone", kind: "iphone"); let again = try await b.joining(); XCTAssertEqual(said, again)
+        // It has work of its own, so it is asked too: nothing happens before both have said yes, and it goes on while its screen is closed.
+        var shares = false; let letting = Task { await a.letIn() }; try await Task.sleep(for: .milliseconds(200)); XCTAssertFalse(b.isIn); b.agreeHere(d) { shares = b.isIn }; let ok = await letting.value; XCTAssertTrue(ok); XCTAssertNil(a.prompt, "let in, so it is asked about no more"); _ = await a.tend(); XCTAssertNil(a.prompt)
         for _ in 0..<200 where !b.isIn { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(b.isIn); for _ in 0..<100 where !shares { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(shares, "being let in goes on to sharing"); let names = try await a.members().map(\.name).sorted(); XCTAssertEqual(names, ["Mac", "iPhone"])
         // Who came in is said once and stays on the list to look at, until it is removed.
         XCTAssertEqual(a.arrivals(), "iPhone can now sync with your devices."); XCTAssertNil(a.arrivals()); XCTAssertEqual(a.joined.count, 1); let came = a.joined[0].id; await b.leave(); _ = try await a.members(); XCTAssertTrue(a.joined.isEmpty, "it left, so nothing is said about it"); try await a.remove(came); XCTAssertEqual(a.joined.count, 0); XCTAssertTrue(a.others.isEmpty)
-        // One that is refused is gone from the screen before Google has answered.
-        let c = DriveDevices(nil) { _ in }; _ = try await c.signedIn(signIn(app)); try await c.join(name: "Other", kind: "mac"); try await a.lookForCallers(); let id = try XCTUnwrap(a.callers.first?.id)
-        let no = Task { await a.refuse(id) }; await Task.yield(); XCTAssertTrue(a.callers.isEmpty); await no.value; try await a.lookForCallers(); XCTAssertTrue(a.callers.isEmpty); try await a.erase()
+        // Nothing is on this one yet, so one press is enough, and any of the student's devices can give it: both show a number of their own.
+        let c = DriveDevices(nil) { _ in }; _ = try await c.signedIn(signIn(app)); try await c.join(name: "Laptop", kind: "windows", isEmpty: true); for _ in 0..<60 where a.prompt == nil { _ = await a.tend(); try await Task.sleep(for: .milliseconds(20)) }; let first = await a.letIn(); XCTAssertTrue(first)
+        for _ in 0..<200 where !c.isIn { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(c.isIn); _ = try await a.members(); _ = try await c.members()
+        let e = DriveDevices(nil) { _ in }; _ = try await e.signedIn(signIn(app)); try await e.join(name: "Tablet", kind: "android", isEmpty: true); for _ in 0..<60 where a.prompt == nil || c.prompt == nil { _ = await a.tend(); _ = await c.tend(); try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(a.prompt); XCTAssertNotNil(c.prompt); XCTAssertNotEqual(a.prompt?.digits, c.prompt?.digits); XCTAssertEqual(Set(e.numbers.map(\.digits)), Set([a.prompt?.digits, c.prompt?.digits].compactMap { $0 })); XCTAssertFalse(e.isIn, "its own sign-in to Google is not enough")
+        let second = await c.letIn(); XCTAssertTrue(second); for _ in 0..<200 where !e.isIn { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(e.isIn); for _ in 0..<60 where a.prompt != nil { _ = await a.tend() }; XCTAssertNil(a.prompt, "answered on another one")
+        // No is no at all of its doors, and gone from the screen before Google has answered.
+        let f = DriveDevices(nil) { _ in }; _ = try await f.signedIn(signIn(app)); try await f.join(name: "Other", kind: "mac", isEmpty: true); for _ in 0..<60 where a.prompt == nil { _ = await a.tend(); try await Task.sleep(for: .milliseconds(20)) }; XCTAssertNotNil(a.prompt)
+        let no = Task { await a.keepOut() }; await Task.yield(); XCTAssertNil(a.prompt); await no.value; _ = await a.tend(); _ = await a.tend(); XCTAssertNil(a.prompt); for _ in 0..<100 { let s = try await f.joining(); if s == .refused || s == .over { break }; try await Task.sleep(for: .milliseconds(20)) }; XCTAssertFalse(f.isIn); try await a.erase()
     }
     /// A student who leaves their school takes their devices to their own Google account. The other one is asked to sign in there, and nothing is lost in between.
     func testMovingToAnotherGoogleAccount() async throws {

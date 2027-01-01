@@ -19,7 +19,9 @@ import Crypto
 public enum RingMeeting {
     /// How long a question is answered after this device has first seen it.
     public static let lasts: TimeInterval = 600
-    struct Ask: Codable { var v = 1; var promise: String, name: String, kind: String }
+    struct Ask: Codable { var v = 1; var promise: String, name: String, kind: String
+        /// A new device asks a few times at once, so that several of the student's devices can answer it, each with digits of its own. What belongs together has the same group. Only for showing: nothing is believed because of it.
+        var group: String? }
     struct Offer: Codable { var ring: String, device: String, name: String, kind: String, key: String, nonce: String }
     struct Open: Codable { var to: String, device: String, still: String, key: String, nonce: String }
     struct Give: Codable { var id: String, made: Double, epoch: Int, master: String, lock: String, wrap: String, peers: [DeviceRing.Peer] }
@@ -54,18 +56,18 @@ public struct RingGuest: Sendable {
     /// Tells this question from any other.
     let n = RingBox.random(16)
     private let once = RingBox.secret(), still = RingBox.secret(), nonce = RingBox.random(32), device = RingBox.random(6), name: String, kind: String, began: Date
-    private var hasAsked = false, hasOpened = false, agreed = false, offer: RingMeeting.Offer?
-    public init(name: String, kind: String, now: Date = Date()) { self.name = Device.tidy(name); self.kind = kind; began = now }
+    private var hasAsked = false, hasOpened = false, agreed = false, offer: RingMeeting.Offer?, group: String?
+    public init(name: String, kind: String, group: String? = nil, now: Date = Date()) { self.name = Device.tidy(name); self.kind = kind; self.group = group; began = now }
     private var open: RingMeeting.Open { .init(to: offer.map { NexusAccount.b64(RingMeeting.sum([$0.device, $0.key, $0.nonce])) } ?? "", device: device, still: RingBox.pub(still), key: RingBox.pub(once), nonce: nonce) }
-    private var ask: RingMeeting.Ask { .init(promise: RingMeeting.promise(n, (name, kind), open), name: name, kind: kind) }
+    private var ask: RingMeeting.Ask { .init(promise: RingMeeting.promise(n, (name, kind), open), name: name, kind: kind, group: group) }
     private var talk: Data? { offer.map { RingMeeting.talk(n, ask, $0, open) } }
     /// The student has compared the digits here.
     public mutating func agree() { if offer != nil { agreed = true } }
     /// One look. The ring is there once both have said yes.
-    public mutating func step(_ t: SyncTransport, now: Date = Date()) async throws -> (step: RingMeeting.Step, ring: DeviceRing?) {
+    public mutating func step(_ t: SyncTransport, seen: [String]? = nil, now: Date = Date()) async throws -> (step: RingMeeting.Step, ring: DeviceRing?) {
         guard now.timeIntervalSince(began) < RingMeeting.lasts, now > began.addingTimeInterval(-60) else { await stop(t); return (.over, nil) }
         if !hasAsked { try await t.write(RingMeeting.name(n, "ask"), JSONEncoder().encode(ask)); hasAsked = true; return (.waiting, nil) }
-        let names = Set(try await t.names()); if names.contains(RingMeeting.name(n, "no")) { await RingMeeting.clear(n, t); return (.refused, nil) }
+        let names: Set<String>; if let seen { names = Set(seen) } else { names = Set(try await t.names()) }; if names.contains(RingMeeting.name(n, "no")) { await RingMeeting.clear(n, t); return (.refused, nil) }
         if offer == nil {
             guard let o: RingMeeting.Offer = await RingMeeting.get(t, RingMeeting.name(n, "offer"), names), RingBox.isKey(o.key), DeviceRing.isID(o.ring), RingBox.isDevice(o.device) else { return (.waiting, nil) }
             offer = o             // the first answer is the one that counts; what is written there later is not looked at
@@ -80,12 +82,12 @@ public struct RingGuest: Sendable {
         try await r.sayHello(t, now: now); await RingMeeting.clear(n, t); return (.agreed(digits, with: who), r)
     }
     /// The numbers differ, or the student gave up.
-    public func stop(_ t: SyncTransport) async { if hasAsked { try? await t.write(RingMeeting.name(n, "no"), Data("{}".utf8)); for w in ["ask", "offer", "open", "give"] { try? await t.remove(RingMeeting.name(n, w)) } } }
+    public func stop(_ t: SyncTransport) async { if hasAsked { if offer != nil { try? await t.write(RingMeeting.name(n, "no"), Data("{}".utf8)) }; for w in ["ask", "offer", "open", "give"] { try? await t.remove(RingMeeting.name(n, w)) } } }
 }
 
-/// What a member keeps while somebody asks to be let in. Nobody is answered before the student pressed on it here.
+/// What a member keeps while somebody asks to be let in. Nobody is given anything before the student said yes here.
 public struct RingHost: Sendable {
-    public struct Caller: Equatable, Identifiable, Sendable { public var id: String, name: String, kind: String; var seen: Date }
+    public struct Caller: Equatable, Identifiable, Sendable { public var id: String, name: String, kind: String; var seen: Date, group: String }
     public private(set) var callers: [Caller] = []
     private var asks: [String: RingMeeting.Ask] = [:], current: String?, once = Data(), offer: RingMeeting.Offer?, open: RingMeeting.Open?, agreed = false, done: Set<String> = []
     public init() {}
@@ -94,24 +96,27 @@ public struct RingHost: Sendable {
     /// Who asks. What is older than it may be is cleared away.
     public mutating func look(_ t: SyncTransport, _ names: [String], now: Date = Date()) async {
         let asked = names.filter { $0.hasPrefix("j-") && $0.hasSuffix("-ask") }.map { String($0.dropFirst(2).dropLast(4)) }.filter(DeviceRing.isID)
-        for n in asked.prefix(5) where asks[n] == nil && !done.contains(n) {
+        for n in asked.prefix(12) where asks[n] == nil && !done.contains(n) {
             guard let a: RingMeeting.Ask = await RingMeeting.get(t, RingMeeting.name(n, "ask"), Set(names)), a.v == 1 else { continue }
-            asks[n] = a; callers.append(Caller(id: n, name: Device.tidy(a.name), kind: String(a.kind.prefix(20)), seen: now))
+            asks[n] = a; callers.append(Caller(id: n, name: Device.tidy(a.name), kind: String(a.kind.prefix(20)), seen: now, group: a.group.flatMap { DeviceRing.isID($0) ? $0 : nil } ?? n))
         }
         for c in callers where now.timeIntervalSince(c.seen) >= RingMeeting.lasts { done.insert(c.id); await RingMeeting.clear(c.id, t) }
         callers.removeAll { done.contains($0.id) || !asked.contains($0.id) && $0.id != current }
         let all = Set(names); if current == nil { callers.removeAll { all.contains(RingMeeting.name($0.id, "offer")) } }       // another device answers it
     }
-    /// The student pressed on it.
+    /// The same device asks anew, because Nexus was closed there and opened again: what is being answered here is nobody's any more.
+    var isOutdated: Bool { guard let c = callers.first(where: { $0.id == current }), !agreed else { return false }; return callers.contains { $0.group != c.group && $0.name == c.name && $0.kind == c.kind && $0.seen > c.seen } }
+    /// Gives it a key for this once, so that the digits can be worked out. Nothing of the ring is given before `agree`.
     public mutating func answer(_ id: String, as ring: DeviceRing, _ t: SyncTransport) async throws {
         guard asks[id] != nil, current == nil else { return }; once = RingBox.secret(); let o = RingMeeting.Offer(ring: ring.id, device: ring.device, name: ring.name, kind: ring.kind, key: RingBox.pub(once), nonce: RingBox.random(32))
         try await t.write(RingMeeting.name(id, "offer"), JSONEncoder().encode(o)); current = id; offer = o; open = nil; agreed = false
     }
     public mutating func agree() { if open != nil { agreed = true } }
     /// One look at the one that is being answered. Once the student has said yes, it is given the keys: then `.agreed`, and this is over.
-    public mutating func step(as ring: DeviceRing, _ t: SyncTransport, now: Date = Date()) async throws -> RingMeeting.Step {
+    public mutating func step(as ring: DeviceRing, _ t: SyncTransport, seen: [String]? = nil, now: Date = Date()) async throws -> RingMeeting.Step {
         guard let n = current, let a = asks[n], let o = offer else { return .over }
-        let names = Set(try await t.names()); if names.contains(RingMeeting.name(n, "no")) { await end(t); return .refused }
+        let names: Set<String>; if let seen { names = Set(seen) } else { names = Set(try await t.names()) }; if names.contains(RingMeeting.name(n, "no")) { await end(t); return .refused }
+        if open == nil, !names.contains(RingMeeting.name(n, "ask")), !names.contains(RingMeeting.name(n, "open")) { await end(t); return .over }       // it has gone, or another device let it in
         if let c = callers.first(where: { $0.id == n }), now.timeIntervalSince(c.seen) >= RingMeeting.lasts { await stop(t); return .over }
         if open == nil {
             guard let p: RingMeeting.Open = await RingMeeting.get(t, RingMeeting.name(n, "open"), names) else { return .waiting }

@@ -106,6 +106,7 @@
 .nx .tabs{display:flex;gap:2px;margin:0 0 calc(20px*var(--s)) -11px;flex-wrap:wrap}
 .nx .tabs button,.nx .views button{background:none;border:0;padding:7px 11px;border-radius:var(--r);cursor:pointer;color:color-mix(in srgb,var(--nx-text-muted) 78%,var(--nx-text))}.nx :is(.tabs,.views) button:hover{background:var(--nx-raise);color:var(--nx-text)}
 .nx .tabs button[aria-selected=true],.nx .views button[aria-pressed=true]{color:var(--nx-text);background:var(--nx-line)}
+.nx .knock{position:fixed;right:18px;bottom:18px;width:min(92vw,380px);z-index:2147482500;box-shadow:0 18px 50px -14px rgba(0,0,0,.5);animation:nx-knock .28s cubic-bezier(.2,.9,.3,1)}.nx .knock p{margin:0}.nx.flow .knock{position:absolute;top:12px;right:12px;bottom:auto}
 .nx .toast{animation:nx-toast .28s cubic-bezier(.2,.9,.3,1);max-width:min(92vw,620px);box-shadow:0 12px 34px -12px rgba(0,0,0,.45);position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--nx-text);color:var(--nx-bg);padding:8px 16px;border-radius:var(--nx-radius);z-index:2147482600;display:flex;gap:14px;align-items:center}.nx .toast button{border:0;background:none;padding:0;color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .nx .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .nx .swatch{display:inline-grid;grid-template-columns:repeat(4,12px);gap:0;border:1px solid var(--nx-border);border-radius:5px;overflow:hidden;height:12px}
@@ -371,7 +372,7 @@
 .nx .tick:hover{background:color-mix(in srgb,var(--c,var(--nx-accent)) 45%,transparent)}.nx .tick:active{transform:scale(.88)}
 .nx .tick:checked{background:var(--c,var(--nx-accent));animation:nxpop .4s cubic-bezier(.3,1.7,.5,1)}@keyframes nxpop{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c,var(--nx-accent)) 55%,transparent)}40%{transform:scale(1.2)}100%{box-shadow:0 0 0 9px transparent}}
 .nx .tick::after{content:"";opacity:0;width:8px;height:4px;border-left:2px solid var(--c,var(--nx-text-muted));border-bottom:2px solid var(--c,var(--nx-text-muted));transform:rotate(-45deg) translate(1px,-1px);transition:opacity .15s}.nx .wrow:hover .tick:not(:checked)::after{opacity:.6}.nx .wrow .tick:not(:checked):hover::after,.nx .tick:focus-visible::after{opacity:1}
-@keyframes nx-toast{from{opacity:0;transform:translate(-50%,14px)}}
+@keyframes nx-knock{from{opacity:0;transform:translateY(14px)}}@keyframes nx-toast{from{opacity:0;transform:translate(-50%,14px)}}
 .nx .bulk{padding:2px 0 10px}
 .nx .tick:checked::after{opacity:1;content:"";width:8px;height:4px;border-left:2px solid var(--nx-bg);border-bottom:2px solid var(--nx-bg);transform:rotate(-45deg) translate(1px,-1px)}
 .nx .quietline{padding-top:8px;font-size:.88em}.nx .quietline .btn{padding-left:0}

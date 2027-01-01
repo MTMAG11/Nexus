@@ -4,11 +4,13 @@ The current state of the work, for whichever agent picks it up next. Read it (wi
 anything; **rewrite it before ending a session**. This file is current state, not history: history goes, append-only, in
 [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep it short. No credentials, tokens or private student data.
 
-Last updated: 2027-01-01, with extension 1.5.1 in progress (1.5.0 is in the store's review), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.1, on `main`.
+Last updated: 2027-01-02, with extension 1.5.1 in progress (1.5.0 is in the store's review), Mobile 0.10.0 and Desk 1.5.0 (build 70; the owner's phone and Mac still have build 69), Windows and Android 0.7.1, on `main`.
 
 ## State
 
 - **One Nexus on every device (2027-01-01, foundation built, offered nowhere):** sync through the student's own Google Drive beside "only this device" and Nexus Cloud, in the extension and all apps. **Read [device-ring.md](device-ring.md) first.** It shows itself nowhere because the client IDs are empty (`NexusUtil.GOOGLE`, `NEXUS_GOOGLE_*`) and the store's copy leaves it out. The Google Cloud project exists, in Testing mode; client IDs go into test builds only (`GOOGLE=` in `NexusMobile/device.local`). **A Mac and an iPhone synced through the real Drive on 2027-01-01, with invented work,** also after changes made offline, and removing the iPhone and its recovery by code worked, and so did the digits and leaving. Deleting it all is still to be tried there, then a Windows laptop from scratch. Never revoke the access at Google when a device leaves: that deletes the folder for all. New too: in the apps a text written on two devices while apart (a note, or the notes of a task or project) is kept twice, and they offer back what was deleted for 60 days.
+
+- **Letting a device in (2027-01-02, after the first try by the owner):** any open device answers, the extension too, with one press (`device-ring.md`, "What a student does"). Windows and Android open the kept Schoology account by themselves now; the owner's laptop looked empty because they did not. The Windows package `a04607d` does **not** have this. **The owner put the laptop away and says when Windows goes on: build no package before that**, then one big one, with as few files to carry as possible (the Google file is found in Downloads now). To be tried with real devices: this whole way, and a real Google Calendar.
 
 - **Google Calendar (2027-01-01, built, offered nowhere):** read only, in the extension and all apps, with a sign-in of its own. `calendar.md`, "Other calendars". The Google project allows it since 2027-01-02 (test users only); signing in with a real calendar is still to be tried.
 

@@ -65,6 +65,7 @@ struct RootView: View {
                 .id(model.book.currentID)
                 .overlay(alignment: .bottom) { if let n = model.notice { NoticeBar(notice: n).padding(.bottom, model.focus == nil ? 62 : 118).transition(.move(edge: .bottom).combined(with: .opacity)) } }
                 .animation(.snappy(duration: 0.22), value: model.notice?.id)
+                .asksAboutDevices(model, isActive: phase == .active)
             }
         }
         .environment(\.look, look).fontDesign(look.design).tint(look.accent)

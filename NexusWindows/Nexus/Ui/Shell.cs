@@ -42,6 +42,8 @@ sealed class Shell : Window
         Closing += (_, e) => { Prefs.Set("large", WindowState == WindowState.Maximized); if (WindowState == WindowState.Normal) { Prefs.Set("width", Bounds.Width); Prefs.Set("height", Bounds.Height); Prefs.Set("x", (double)Position.X); Prefs.Set("y", (double)Position.Y); } if (!Quitting && e.CloseReason is not (WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) && Prefs.Flag("tray", true) && System_.Here) { e.Cancel = true; Hide(); } };
         AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var minute = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; minute.Tick += (_, _) => _ = Live(); minute.Start();
+        knock.VerticalAlignment = VerticalAlignment.Bottom; knock.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetRowSpan(knock, 2); root.Children.Insert(root.Children.IndexOf(over), knock);
+        var door = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; door.Tick += (_, _) => _ = Tend(); door.Start();
     }
     /// <summary>Where it was, if that is still on a screen: one may have been unplugged since.</summary>
     bool Placed()
@@ -71,6 +73,18 @@ sealed class Shell : Window
     void Soon() { sharing?.Cancel(); sharing = new(); var t = sharing.Token; _ = Task.Delay(3000, t).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = Share()), t, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default); }
     static async Task Share() { try { if ((await Engine.Ask("sharing")).Flag("on")) { await Engine.Ask("sharing.now"); await Refresh(); } } catch (Refused) { } }
     /// <summary>Every few seconds while the program runs: the browser may have said something, the minute has turned, another device may have left something.</summary>
+    /// <summary>Whether a new device of the student's wants in. Asked on whatever page they are on.</summary>
+    readonly ContentControl knock = new(); int rest; bool tending; string knocked = "";
+    async Task Tend()
+    {
+        if (tending || !IsVisible || Account == null || rest-- > 0) return; tending = true;
+        try
+        {
+            var r = await Engine.Ask("drive.tend"); rest = Math.Max(0, r.Int("wait") / 2 - 1); var a = r.Obj("ask"); var now = a?.Text("digits") ?? ""; if (now == knocked) return; knocked = now;
+            knock.Content = a == null ? null : Pages.Knock(a.Text("name"), now, () => { knock.Content = null; });
+        }
+        catch (Refused) { rest = 10; } finally { tending = false; }
+    }
     public async Task Live(bool back = false)
     {
         try

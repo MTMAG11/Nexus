@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) { intent.getStringExtra("now")?.toDoubleOrNull()?.let { Core.stoppedAt = it }; sample = intent.getBooleanExtra("sample", false) }
         if (b == null) follow(intent)
         setContent { App(n, if (sample) ({ if (!n.ask("state").has("account")) n.ask("account.sample") }) else null) }
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { n.isReady }.first { it }; n.live() } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { snapshotFlow { n.isReady }.first { it }; launch { n.tend() }; n.live() } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); follow(i) }
     /** A shortcut, a widget or a reminder opened the app at something. */
@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             Ground(l, Modifier.fillMaxSize())
             when { n.broken != null -> Nothing("Nexus could not open", n.broken!!, Modifier.align(Alignment.Center)); !n.isReady -> {}; n.account == null -> when (val p = n.path.lastOrNull()) { null -> Welcome(n); else -> { BackHandler { n.back() }; when (p) { is Place.SignIn -> Narrow { SignInScreen(p.again, n) }; Place.OtherWays -> Narrow { OtherWaysScreen(n) }; Place.Sharing -> { LaunchedEffect(Unit) { n.act("account.local") } }; else -> Welcome(n) } } } else -> Shell(n) }
+            app.nexus.student.ui.Knock(n)
             if (n.account == null) Notices(n, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     } }

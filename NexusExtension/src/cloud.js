@@ -21,7 +21,7 @@ async function cloudAlarm(on) { if (!on) return chrome.alarms?.clear('nexus-clou
 function leaveQuietly(a) { if (!a) return; if (!a.drive) { NexusAccount.drop(a, a.device).catch(() => {}); return; } driveAt({ token: a.token }).then((t) => NexusRing.leave(a.ring, t)).catch(() => {}); }
 
 // ---------- the student's own Google Drive
-let renewing = null, atDrive = null, moving = null, ringHost = NexusRing.host(), ringGuest = null;
+let renewing = null, atDrive = null, moving = null, ringHost = NexusRing.keeper(), ringGuest = null;
 /** A pass that is not `old`, asked for quietly when the one here has run out. */
 async function drivePass(old, app) {
   const d = await heldDrive(); if (!d) throw new NexusDrive.Trouble('google'); if (d.token && d.token !== old && d.ends > Date.now() + 60000) return d.token;
@@ -39,8 +39,12 @@ async function driveReady(a, scope) {
   await keepRing(l.ring); await ringHost.look(t, l.names); await NexusRing.adding(l.ring, accountOf(scope), accountOf(scope).host, t); const { head, key } = await NexusRing.space(l.ring, scope); return { at: t.under(head), key, added: l.added.map((x) => ({ id: x.id, name: x.name })), told: toldOf(l) };
 }
 
+/** Sees whether a new device asks to be let in, while the student looks at Nexus. `null` when this browser does not share through Drive. Anything in the way is said by the next round instead. */
+const ringNow = async (fresh) => { const d = await heldDrive(); if (!d || !d.ring) throw new Error('This browser isn’t syncing.'); if (!fresh) return d.ring; const l = await NexusRing.look(d.ring, await driveAt(), keepRing); if (l.standing !== 'fine') throw new Error('not now'); await keepRing(l.ring); return l.ring; };
+async function ringTend() { await ready; const d = await heldDrive(); if (!d || !d.ring) return null; try { if (await ringHost.tend(ringNow, await driveAt())) cloudRound(); } catch (_) { /* the next look */ } const p = ringHost.prompt(); return { busy: ringHost.busy(), prompt: p && !p.yes ? { name: p.name, digits: p.digits } : null }; }
+
 async function stopSync() {
-  await keepAccount(null); ringHost = NexusRing.host(); ringGuest = null; moving = null; await area.remove(CLOUD); await cloudAlarm(false);
+  await keepAccount(null); ringHost = NexusRing.keeper(); ringGuest = null; moving = null; await area.remove(CLOUD); await cloudAlarm(false);
   for (const key of Object.keys(await area.get(null))) if (key.startsWith('nx:data:')) await nx.mutateData(key.slice(8), (d) => { delete d.shared.account; if (!d.shared.linked) d.shared = NexusSync.empty(); }, { quiet: true }).catch(() => {});
 }
 /** The grades this browser gives the others, only while the student shares them. The time on them moves only when they do. */
@@ -112,7 +116,7 @@ Object.assign(handlers, {
     const keep = async (made) => { a = { ...made, name: deviceName().name, grades: false, scopes: scope ? [scope] : [] }; await keepAccount(a); await area.remove(CLOUD); if (scope) await NexusAccount.vault(a, accountOf(scope)).catch(() => {}); cloudRound(); };
     try {
       switch (action) {
-        case 'status': { const s = (await area.get(CLOUD))[CLOUD] || {}, { memory, ...state } = s, d = await heldDrive(); return { ok: true, open: !!base, drive: !!(await NexusDrive.app(area)), kind: a ? (a.drive ? 'drive' : 'cloud') : '', google: d ? d.email || ' ' : '', callers: ringHost.callers().length, signedIn: !!a, scope: !!scope, here: !!a && (a.scopes || []).includes(scope), grades: !!a?.grades, state }; }
+        case 'status': { const s = (await area.get(CLOUD))[CLOUD] || {}, { memory, ...state } = s, d = await heldDrive(); return { ok: true, open: !!base, drive: !!(await NexusDrive.app(area)), kind: a ? (a.drive ? 'drive' : 'cloud') : '', google: d ? d.email || ' ' : '', signedIn: !!a, scope: !!scope, school: scope ? accountOf(scope).host.replace(/\.schoology\.com$/, '') : '', here: !!a && (a.scopes || []).includes(scope), grades: !!a?.grades, state }; }
         case 'make': { if (a) return { ok: false, error: 'This browser is in an account already.' }; if (!base) return { ok: false, error: 'Accounts are not open yet.' }; const m = await NexusAccount.make(base, deviceName()); await keep(m.account); return { ok: true, code: m.code }; }
         case 'recover': case 'join': { if (a) return { ok: false, error: 'This browser is in an account already.' }; if (!base) return { ok: false, error: 'Accounts are not open yet.' }; await keep((action === 'join' ? await NexusAccount.join(text, deviceName(), base) : await NexusAccount.recover(base, text, deviceName())).account); return { ok: true }; }
       }
@@ -148,11 +152,14 @@ Object.assign(handlers, {
 /** One after the other with the rounds: both change what the devices know of each other. */
 const ringWork = (work) => { const p = cloudQueue.then(work, work); cloudQueue = p.catch(() => {}); return p; };
 Object.assign(handlers, {
+  /** A Schoology page asks whether a new device is at the door. It gets its name and nothing else: the question itself is on Nexus's own pages. */
+  async nxKnock() { const r = await ringTend().catch(() => null); return r ? { ok: true, busy: r.busy, name: r.prompt ? r.prompt.name : '' } : { ok: true, off: true }; },
   /** The student's devices through their own Google Drive: signing in to Google, the first device, letting others in, and taking them off. Only Nexus's own pages ask (guard.js). */
   async nxRing({ action, text, id, other }) {
     await ready; const who = deviceName(), me = { name: who.name, kind: who.kind }, scope = await currentScope(), out = { ok: true };
     const begin = async (ring) => { ringGuest = null; await NexusVault.update(DRIVE, (v) => ({ ...v, drive: true, ring, name: ring.name, grades: false, scopes: scope ? [scope] : [] })); await area.remove(CLOUD); cloudRound(); };
     try {
+      if (action === 'tend') return { ...out, ...(await ringTend() || { off: true }) };
       if (action === 'google') {
         const app = await NexusDrive.app(area); if (!app) return { ok: false, error: 'Google Drive isn’t offered here.' }; if (await NexusVault.get(ACCOUNT, area)) return { ok: false, error: 'Leave your Nexus account on this browser first.' };
         const was = await heldDrive(), at = ((await area.get(CLOUD))[CLOUD] || {}), v = await NexusDrive.signIn(app, { hint: was && was.ring && !other ? (at.state === 'moved' && at.to) || was.email : '' }), email = await NexusDrive.place(app, async () => v.token).email();
@@ -166,6 +173,7 @@ Object.assign(handlers, {
         atDrive = null; await NexusVault.update(DRIVE, (x) => ({ ...x, drive: true, ...v, email: email || (x && x.email) || '' })); if (was && was.ring) { cloudRound(); return out; } return { ...out, there: await NexusRing.isThere(await driveAt()) };
       }
       const d = await heldDrive(); if (!d) return { ok: false, code: 'google', error: 'Sign in to Google first.' }; const t = await driveAt();
+      const seen = async (r) => { if (r.ring) await begin(r.ring); return { ...out, step: r.step, numbers: r.numbers, joined: !!r.ring }; };
       if (!d.ring) switch (action) {
         case 'back': ringGuest && await ringGuest.stop(t); ringGuest = null; await NexusVault.remove(DRIVE); atDrive = null; return out;
         case 'there': return { ...out, there: await NexusRing.isThere(t) };
@@ -173,19 +181,20 @@ Object.assign(handlers, {
         case 'recover': return await ringWork(async () => { await begin(await NexusRing.recover(words(text, 200), t, me)); return out; });
         case 'clear': await NexusRing.clear(t); return out;
         // A question that is still open goes on: coming back to this page never asks the other devices twice.
-        case 'join': if (ringGuest) { const r = await ringGuest.step(t); if (r.ring) await begin(r.ring); if (r.ring || !['refused', 'over', 'elsewhere'].includes(r.step)) return { ...out, step: r.step, digits: r.digits, with: r.with, joined: !!r.ring }; }
-          ringGuest = await NexusRing.guest(me); return { ...out, ...(await ringGuest.step(t)) };
-        case 'look': { if (!ringGuest) return { ...out, step: 'over' }; const r = await ringGuest.step(t); if (r.ring) await begin(r.ring); return { ...out, step: r.step, digits: r.digits, with: r.with, joined: !!r.ring }; }
-        case 'agree': ringGuest && ringGuest.agree(); return out; case 'stop': ringGuest && await ringGuest.stop(t); ringGuest = null; return out;
+        case 'join': if (ringGuest) { const r = await seen(await ringGuest.step(t)); if (r.joined || !['refused', 'over', 'elsewhere'].includes(r.step)) return r; }
+          // Nothing of the student's here yet: then their yes on the other device is enough (DriveDevices.join).
+          ringGuest = await NexusRing.newcomer(me, { empty: !scope && !Object.keys((await area.get('items')).items || {}).length }); return await seen(await ringGuest.step(t));
+        case 'look': return ringGuest ? await seen(await ringGuest.step(t)) : { ...out, step: 'over', numbers: [] };
+        case 'agree': ringGuest && ringGuest.agree(words(text, 9)); return out; case 'stop': ringGuest && await ringGuest.stop(t); ringGuest = null; return out;
         default: return { ok: false, error: 'This browser isn’t syncing yet.' };
       }
       const ring = async () => (await heldDrive()).ring, sure = async () => { const l = await NexusRing.look(await ring(), t, keepRing); if (l.standing === 'moved') throw new Error(`Your devices sync through ${l.to || 'another Google account'} now. Sign in to it here too.`); if (l.standing !== 'fine') throw new Error(ENDED[l.standing] || (l.standing === 'newer' ? NexusRing.NEWER : 'What your devices keep isn’t in Google Drive right now.')); await keepRing(l.ring); const all = (await area.get(CLOUD))[CLOUD] || {}; if (heard(all, { added: l.added.map((x) => ({ id: x.id, name: x.name })), told: toldOf(l) })) await area.set({ [CLOUD]: all }); return l; };
       switch (action) {
         case 'show': return await ringWork(async () => { const l = await sure(); return { ...out, code: l.ring.code || '', devices: await NexusRing.list(l.ring, t), schools: (await NexusRing.schools(l.ring, t)).length }; });
-        case 'callers': { const names = await t.names(); await ringHost.look(t, names); return { ...out, members: names.filter((x) => x.startsWith('m-')).length, busy: ringHost.busy(), callers: ringHost.callers().map((x) => ({ id: x.id, name: x.name })) }; }
-        case 'answer': return await ringWork(async () => { await ringHost.answer(words(id, 32), (await sure()).ring, t); return out; });
-        case 'look': { const r = await ringHost.step(await ring(), t); return { ...out, ...r }; }
-        case 'agree': ringHost.agree(); return out; case 'stop': await ringHost.stop(t); return out; case 'refuse': await ringHost.refuse(words(id, 32), t); return out;
+        case 'members': return { ...out, members: (await t.names()).filter((x) => x.startsWith('m-')).length };
+        // A new device asks: its name and the digits it shows too (ringTend). The digits are sent back with the answer, so that it is about the question that was on the screen.
+        case 'yes': { const p = ringHost.prompt(); if (!p || p.digits !== text) return { ok: false, error: 'That device isn’t asking anymore.' }; if (!await ringHost.yes(ringNow, t)) return { ok: false, error: 'That didn’t work. Press Try again on the other device.' }; await NexusRing.look(await ring(), t, keepRing).then((l) => keepRing(l.ring)).catch(() => {}); cloudRound(); return { ...out, name: p.name }; }
+        case 'no': { const p = ringHost.prompt(); if (p && p.digits === text) await ringHost.no(t); return out; }
         case 'seen': { const all = (await area.get(CLOUD))[CLOUD] || {}; delete all.joined; delete all.told; await area.set({ [CLOUD]: all }); return out; }
         case 'remove': { const n = await ringWork(async () => { const l = await sure(); return NexusRing.removing(l.ring, [words(id, 12)], t, keepRing); }); return { ...(await cloudRound()), code: n.code || '' }; }
         // The student has the recovery code now, so it is kept nowhere any more.

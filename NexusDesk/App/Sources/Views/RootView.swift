@@ -70,6 +70,7 @@ struct RootView: View {
                 if !Task.isCancelled { model.statusMessage = nil }
             }
         }
+        .asksAboutDevices(model)
         .onChange(of: model.settingsRequests) { openSettings() }
         .onChange(of: model.focusRequests) { openWindow(id: "focus") }
         .onOpenURL { u in if let l = DeepLink(u) { model.open(l) } }

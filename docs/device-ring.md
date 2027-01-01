@@ -10,8 +10,11 @@ Nexus works the same without any of this. A student who wants the same Nexus on 
 
 ## What a student does
 1. First device: Google Drive, Sign in with Google. It shows a recovery code, once.
-2. Another device: the same, with the same Google account. It says that it is waiting.
-3. A device that is already in asks "Let it in". Both then show six digits, and the student presses "It matches" on both.
+2. Another device: the same, with the same Google account. It shows a number.
+3. Every device that is already in and open, the extension too, asks "Is this you?" with the same number on whatever screen it shows. The student presses "Yes, let it in" on any one of them.
+4. Only a new device that already holds work is asked as well ("Yes, it's the same"). An empty one goes on by itself, and a kept Schoology account opens without being asked for.
+
+"Which account is which" on the same page says what this device syncs with, which Schoology account is open and which Google Calendar is shown.
 
 Nobody types or sends a code. The recovery code is for somebody who has lost every device. Without a device and without the code what is in the Drive cannot be read by anybody; then the student can start over from whatever device they have.
 
@@ -38,7 +41,9 @@ A hidden folder that Google gives each app (`appDataFolder`). Nexus cannot see o
 - Kept with the app's other secrets: the keychain on Apple's systems, DPAPI on Windows, the Keystore on Android, `vault.js` in the extension. Never in a backup.
 
 ## The six digits
-They are compared, never typed, as with Bluetooth. Whoever can write in the Drive could try to stand between two devices. So the new device first publishes a promise (a hash) of its keys, the other answers with its own, and only then are the promised keys shown. The digits are worked out from everything both have said. Somebody in between has to choose before they can know the digits: one guess in a million each time, and a wrong one shows as two different numbers. Nothing secret is given before the student has said yes on the device that gives it, and the new device takes nothing before its own yes. A question is answered for ten minutes.
+They are compared, never typed, as with Bluetooth. Whoever can write in the Drive could try to stand between two devices. So the new device first publishes a promise (a hash) of its keys, the other answers with its own, and only then are the promised keys shown. The digits are worked out from everything both have said. Somebody in between has to choose before they can know the digits: one guess in a million each time, and a wrong one shows as two different numbers. Nothing secret is given before the student has said yes on the device that gives it, and a new device that has work of its own gives and takes nothing before its own yes. An empty device has nothing to give, so it waits for no yes of its own. A question is answered for ten minutes.
+
+A new device asks up to three times at once (`group` in the ask), so that several devices can answer, each with its own number; it shows all of them by name. Answering by itself gives away only a key for this one question. "No" refuses the whole group. On Schoology's own pages the extension says only that a device is asking; the number is on Nexus's page. Copies from before this still understand the files.
 
 ## When things go wrong
 - **A lost device:** Remove on any other. A new epoch is made, the others get the new keys boxed to them and go on by themselves, and the lost one gets nothing from then on. What it already had stays on it, which the button says; its Google sign-in is ended in the Google account, and Nexus says to do that. Nothing written after the change can be opened with what the lost device holds: old keys, old files or an old recovery code (`ring.test.mjs`, `testARemovedDeviceOpensNothingNew`).

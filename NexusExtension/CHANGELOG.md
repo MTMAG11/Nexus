@@ -10,6 +10,7 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - **Recently deleted**, next to Bookmarks and Notes: tasks and events you deleted in the last 60 days, to put back.
 - **Notes, bookmarks and GPA setup** (level, credits, what counts) are the same on your devices when you sync. Grades you typed in stay where they are.
 - A note can be longer, up to 18,000 characters.
+- **Letting a device in, easier:** every open device asks "Is this you?" with the number, this browser too, on any page. One press is enough when the new one is empty. Settings says which account is which. Still hidden with the rest of Google Drive.
 - **Google Calendar, built and hidden:** your events beside your classes and deadlines, read only, with a sign-in of its own. It is on no screen until the Google project may ask for calendars.
 
 ## 1.5.0, seventh release candidate, 2027-01-01 (not published)

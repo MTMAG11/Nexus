@@ -72,6 +72,8 @@ public struct SyncWays: View {
     public var isEmpty = false
     /// Tells the student something wherever they are in the app.
     public var said: (String) -> Void = { _ in }
+    /// The Google account whose calendars are shown here, when there is one. It has nothing to do with the one the devices sync through.
+    public var calendar: String?
     /// Shares through the Drive from now on; leaves it; exchanges now; opens the work of a Schoology account that is kept there.
     public var enter: () async throws -> Void, leave: (_ all: Bool) async throws -> Void, now: () async -> Void, open: (DeviceRing.Kept) async throws -> Void
     public init(drive: DriveDevices, name: String, kind: String, status: String, isTrouble: Bool, other: String?, school: SyncAccount?, enter: @escaping () async throws -> Void, leave: @escaping (Bool) async throws -> Void, now: @escaping () async -> Void, open: @escaping (DeviceRing.Kept) async throws -> Void) {
@@ -79,16 +81,45 @@ public struct SyncWays: View {
     }
 }
 
-/// The digits on both screens, and the one question about them.
-private struct Digits: View {
-    var digits: String, other: String, agreed: Bool, yes: () -> Void, no: () -> Void
+private struct BigNumber: View {
+    var digits: String
+    var body: some View { Text(digits).font(.system(size: 40, weight: .semibold, design: .rounded)).monospacedDigit().frame(maxWidth: .infinity).accessibilityLabel(digits.map(String.init).joined(separator: " ")).accessibilityIdentifier("drive-digits") }
+}
+
+/// The question itself.
+struct AskCard: View {
+    var name: String, digits: String, busy: Bool, yes: () -> Void, no: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(agreed ? "Now press “It matches” on \(other)." : "Does \(other) show the same number?")
-            Text(digits).font(.system(size: 40, weight: .semibold, design: .rounded)).monospacedDigit().frame(maxWidth: .infinity).accessibilityLabel(digits.map(String.init).joined(separator: " ")).accessibilityIdentifier("drive-digits")
-            HStack { if agreed { ProgressView().controlSize(.small) } else { SmallMainButton("It matches", yes).accessibilityIdentifier("drive-matches") }; Spacer(); Button(agreed ? "Cancel" : "It doesn’t", role: .destructive, action: no).buttonStyle(.borderless).accessibilityIdentifier("drive-differs") }
-        }.padding(.vertical, 4)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Is this you?").font(.headline)
+            Text("\(name) wants to sync with your devices. It has to show this number:").fixedSize(horizontal: false, vertical: true)
+            BigNumber(digits: digits)
+            if busy { HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Letting it in…") } }
+            else { HStack { SmallMainButton("Yes, let it in") { yes() }.accessibilityIdentifier("drive-yes"); Spacer(); Button("No", role: .destructive) { no() }.accessibilityIdentifier("drive-no") } }
+        }.padding(18).frame(maxWidth: 420).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.primary.opacity(0.1))).shadow(color: .black.opacity(0.25), radius: 24, y: 8).accessibilityElement(children: .contain)
     }
+}
+
+/// A new device wants in: asked wherever the student is in the app, on whichever device they have in front of them. One press, and nothing is given before it.
+public struct DriveAsks: ViewModifier {
+    var drive: () -> DriveDevices?, isActive: Bool, now: () async -> Void, said: (String) -> Void
+    @State private var prompt: DriveDevices.Prompt?
+    @State private var busy = false
+    public func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) { if let p = prompt { AskCard(name: p.name, digits: p.digits, busy: busy, yes: { yes(p) }, no: no).padding(16).transition(.move(edge: .bottom).combined(with: .opacity)) } }.animation(.easeOut(duration: 0.25), value: prompt)
+            .task(id: isActive) {
+                while isActive, !Task.isCancelled {
+                    guard let d = drive(), d.isIn else { prompt = nil; try? await Task.sleep(for: .seconds(10)); continue }
+                    if await d.tend(), !busy { await now() }; if !busy { prompt = d.prompt }; try? await Task.sleep(for: .seconds(d.wait))
+                }
+            }
+    }
+    private func yes(_ p: DriveDevices.Prompt) { guard let d = drive() else { return }; busy = true; Task { let ok = await d.letIn(); prompt = nil; busy = false; said(ok ? "\(p.name) can now sync with your devices." : "That didn’t work. Press Try again on the other device."); if ok { await now() } } }
+    private func no() { guard let d = drive() else { return }; prompt = nil; said("Nothing was shared. If that wasn’t you, somebody might be in your Google account, so check it."); Task { await d.keepOut() } }
+}
+extension View {
+    /// `now` exchanges, which a device that was just let in is waiting for.
+    public func driveAsks(_ drive: @escaping () -> DriveDevices?, isActive: Bool, now: @escaping () async -> Void, said: @escaping (String) -> Void) -> some View { modifier(DriveAsks(drive: drive, isActive: isActive, now: now, said: said)) }
 }
 
 public struct DriveSections: View {
@@ -97,10 +128,9 @@ public struct DriveSections: View {
     private enum Ask: Identifiable { case remove(DeviceRing.Member), leave, erase, over, code, move(String); var id: String { switch self { case .remove(let m): m.id; case .leave: "leave"; case .erase: "erase"; case .over: "over"; case .code: "code"; case .move: "move" } } }
     @State private var stage: Stage?
     @State private var step = RingMeeting.Step.waiting
-    @State private var answering: RingMeeting.Step?
-    /// Which of those who ask is being answered.
-    @State private var answered = ""
-    @State private var callers: [RingHost.Caller] = []
+    @State private var numbers: [DriveDevices.Number] = []
+    /// The number the student said is the same.
+    @State private var agreed = ""
     @State private var members: [DeviceRing.Member] = []
     @State private var schools: [DeviceRing.Kept] = []
     @State private var joined: [DeviceRing.Peer] = []
@@ -153,7 +183,7 @@ public struct DriveSections: View {
     /// Shown until the student has said that they kept it. Taking a device off makes a new one too.
     private func showCode() { if cards.recovery == nil, let c = drive.unseenCode { cards.seen = { drive.codeSeen() }; cards.recovery = .init(code: c, isNew: false) } }
     private func google(clean: Bool = false, other: Bool = false) async throws { if !drive.isIn { stage = .out }; stuck = true; let there = try await drive.signedIn(page.signIn(hint: other ? nil : drive.hint, clean: clean || other)); stuck = false; if let to = drive.canMoveTo { asks = .move(to); return }; if drive.isIn { await door.now(); try await look(); return }
-        if there { typing = false; try await drive.join(name: door.name, kind: door.kind); step = .waiting; stage = .asking } else { try await began(drive.make(name: door.name, kind: door.kind)) } }
+        if there { typing = false; stage = .asking; step = .waiting; try await ask() } else { try await began(drive.make(name: door.name, kind: door.kind)) } }
     private func began(_ c: String?) async throws { if let c { cards.seen = { drive.codeSeen() }; cards.recovery = .init(code: c, isNew: true) }; stage = .members; if door.school != nil { try await door.enter() }; try await look() }
     /// On a device that has nothing yet there is only one thing to do with the one account that is kept.
     private func openOnly() async { guard door.isEmpty, door.school == nil, schools.count == 1, !busy else { return }; run { try await door.open(schools[0]); try await look() } }
@@ -175,9 +205,13 @@ public struct DriveSections: View {
                 Button("Back") { typing = false; again() }
             } else {
                 switch step {
-                case .compare(let d, let w): Digits(digits: d, other: w, agreed: false, yes: { let door = door; drive.agreeHere { await door.now(); if door.school != nil { door.said("This device now syncs with your others.") } }; step = .agreed(d, with: w) }, no: cancel)
-                case .agreed(let d, let w): Digits(digits: d, other: w, agreed: true, yes: {}, no: cancel)
-                case .waiting: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Open Nexus on a device you already use. Go to Settings, then Devices, and press “Let it in”.") }
+                case .compare, .agreed:
+                    Text(isAgreed ? "Now press Yes on your other device. It has to show this number." : "Press Yes here if your other device shows the same number, and then there too.")
+                    ForEach(numbers) { n in
+                        if numbers.count > 1 { Text(n.with).font(.footnote).foregroundStyle(.secondary) }; BigNumber(digits: n.digits)
+                        if !isAgreed { HStack { SmallMainButton("Yes, it’s the same") { agreed = n.digits; drive.agreeHere(n.digits, then: after) }.accessibilityIdentifier("drive-matches"); Spacer(); Button("It’s different", role: .destructive, action: cancel).buttonStyle(.borderless).accessibilityIdentifier("drive-differs") } }
+                    }
+                case .waiting: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Open Nexus on a device you already use. It asks you there if this is you.") }
                 case .refused, .elsewhere, .over: Text(step == .over ? "That took too long." : "This device was not let in."); Button("Try again") { again() }.accessibilityIdentifier("drive-again")
                 }
                 Button("I don’t have another device") { typing = true; Task { await drive.stopJoining() } }.accessibilityIdentifier("drive-nodevice")
@@ -186,28 +220,20 @@ public struct DriveSections: View {
         } header: { Text("You already sync through this Google Drive") }
         .task(id: typing) { if !typing { if stage == nil { again() }; await wait() } }
     }
+    private var isAgreed: Bool { if case .agreed = step { true } else { !agreed.isEmpty } }
+    /// Being let in goes on to sharing, also when this screen was left meanwhile.
+    private func after() async { await door.now(); if door.school != nil { door.said("This device now syncs with your others.") } }
+    private func ask() async throws { agreed = ""; numbers = []; try await drive.join(name: door.name, kind: door.kind, isEmpty: door.isEmpty, then: after) }
     private func cancel() { Task { await drive.stopJoining() }; step = .refused }
-    private func again() { step = .waiting; stage = .asking; run { try await drive.join(name: door.name, kind: door.kind) } }
+    private func again() { step = .waiting; stage = .asking; run { try await ask() } }
     private func wait() async {
         while !Task.isCancelled, now == .asking {
             try? await Task.sleep(for: .seconds(2)); if step == .refused || step == .over || busy { continue }
-            do { let s = try await drive.joining(); if drive.isIn { try await began(nil); return }; if case .agreed = step, case .compare = s {} else if step != .refused { step = s } } catch { problem = ServicePlace.say(error) }
+            do { let s = try await drive.joining(); if drive.isIn { try await began(nil); return }; numbers = drive.numbers; if step != .refused { step = s } } catch { problem = ServicePlace.say(error) }
         }
     }
 
     @ViewBuilder private var inside: some View {
-        ForEach(callers.filter { c in drive.callers.contains { $0.id == c.id } }) { c in      // never one that is settled already, while the first exchange with it goes on
-            Section {
-                switch c.id == answered ? answering : nil {
-                case .compare(let d, let w): Digits(digits: d, other: w, agreed: false, yes: { drive.agreeHere(); answering = .agreed(d, with: w) }, no: stopAnswering)
-                case .agreed(let d, let w): Digits(digits: d, other: w, agreed: true, yes: {}, no: stopAnswering)
-                case .some: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Waiting for \(c.name)…"); Spacer(); Button("Cancel", action: stopAnswering).buttonStyle(.borderless) }
-                case nil:
-                    Text("\(c.name) wants to sync with your devices.")
-                    HStack { SmallMainButton("Let it in") { answered = c.id; answering = .waiting; run { do { try await drive.answer(c.id) } catch { answering = nil; throw error } } }.disabled(answering != nil).accessibilityIdentifier("drive-letin"); Spacer(); Button("That’s not mine", role: .destructive) { callers.removeAll { $0.id == c.id }; Task { await drive.refuse(c.id); callers = drive.callers; problem = "Nothing was shared. Somebody else may be signed in to your Google account, so check it." } }.buttonStyle(.borderless) }
-                }
-            }
-        }
         Section {
             Text(door.school == nil && !door.isTrouble ? (schools.isEmpty ? "Connect Schoology to start syncing." : "Open your Schoology account below, or connect Schoology.") : door.status).foregroundStyle(door.isTrouble ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)).accessibilityIdentifier("drive-status")
             if drive.trouble == .signIn || drive.trouble == .school || drive.trouble == .moved { Button("Sign in with Google") { run { try await google() } }.accessibilityIdentifier("drive-google") }
@@ -221,8 +247,13 @@ public struct DriveSections: View {
             }
             if let doing { HStack(spacing: 10) { ProgressView().controlSize(.small); Text(doing).font(.footnote) }.accessibilityIdentifier("drive-doing") }
             Button("Sync now") { run { await door.now(); try await look() } }.disabled(busy).accessibilityIdentifier("drive-now"); trouble
-        } header: { Text("Your devices") } footer: { Text("To add one, open Nexus on it, choose Google Drive and sign in to \(drive.email ?? "the same Google account"). It shows up here.") }
-        .task { joined = drive.joined; try? await look(); await openOnly(); await door.now(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(answering == nil ? 5 : 2)); await watch() } }
+        } header: { Text("Your devices") } footer: { Text("To add one, open Nexus on it, choose Google Drive and sign in to \(drive.email ?? "the same Google account"). This one asks you then if it’s you.") }
+        .task { joined = drive.joined; try? await look(); await openOnly(); await door.now(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); await watch() } }
+        Section {
+            LabeledContent("This device syncs with", value: drive.email ?? "Google Drive").accessibilityIdentifier("drive-account")
+            LabeledContent("Schoology", value: door.school.map { $0.host.replacingOccurrences(of: ".schoology.com", with: "") } ?? "Not connected")
+            LabeledContent("Google Calendar", value: door.calendar ?? "Off")
+        } header: { Text("Which account is which") } footer: { Text("Your devices all have to use the same Google account to sync. Schoology and your calendar can be different ones.") }
         #if os(macOS)
         let others = door.school == nil ? schools : []                  // a Mac has one Schoology account at a time
         #else
@@ -241,14 +272,10 @@ public struct DriveSections: View {
         guard let d = LocalDate(s)?.instant(minute: 12 * 60, in: Calendar.current.timeZone) else { return s }
         return Calendar.current.isDateInToday(d) ? "today" : Calendar.current.isDateInYesterday(d) ? "yesterday" : d.formatted(date: .abbreviated, time: .omitted)
     }
-    private func stopAnswering() { answering = nil; Task { await drive.stopAnswering(); callers = drive.callers } }
-    private func look() async throws { guard drive.isIn else { return }; let m = try await drive.members(), s = try await drive.schools(); members = m; schools = s; callers = drive.callers; joined = drive.joined; showCode() }
+    private func look() async throws { guard drive.isIn else { return }; let m = try await drive.members(), s = try await drive.schools(); members = m; schools = s; joined = drive.joined; showCode() }
     private func watch() async {
         guard drive.isIn else { stage = drive.isSignedIn ? .asking : .out; return }
-        guard answering != nil else { if looks > 0 || drive.others != known { known = drive.others; looks = max(0, looks - 1); try? await look() } else { try? await drive.lookForCallers() }; callers = drive.callers; return }; guard !busy else { return }
-        do { let s = try await drive.answering(); switch s { case .refused: answering = nil; problem = "That device was not let in. Nothing was shared."; case .elsewhere, .over: answering = nil
-            case .agreed: if !drive.isAnswering { answering = nil; callers = drive.callers; drive.seen(); looks = 5; await door.now(); try await look() }
-            default: if case .agreed = answering {} else if answering != nil { answering = s } }; callers = drive.callers } catch { problem = ServicePlace.say(error) }
+        if looks > 0 || drive.others != known { if drive.others != known { looks = 3 }; known = drive.others; looks = max(0, looks - 1); try? await look() }
     }
     static func symbol(_ k: String) -> String { AccountSections.symbol(k) }
 }

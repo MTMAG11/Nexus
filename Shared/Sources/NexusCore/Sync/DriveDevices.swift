@@ -24,7 +24,7 @@ import Foundation
         }
     }
     public typealias Pass = @Sendable () async throws -> (pass: String, ends: Date)
-    private var kept: Kept?, drive: DriveTransport?, host = RingHost(), guest: RingGuest?, last: Task<Void, Never>?
+    private var kept: Kept?, drive: DriveTransport?, host = RingHost(), guests: [RingGuest] = [], last: Task<Void, Never>?
     private let keep: @CoreActor (String?) throws -> Void, pass: Pass?
     public private(set) var trouble: Trouble?
     /// Where the devices went, when another one moved them to another Google account.
@@ -53,11 +53,6 @@ import Foundation
     private var told: [String] = []
     func arrivals() -> String? { defer { fresh = [] }; let names = Set(fresh.filter { others.contains($0.id) }.map(\.name)).sorted(); return names.isEmpty ? nil : "\(names.formatted()) can now sync with your devices." }
     private var fresh: [DeviceRing.Peer] = []
-    /// Who asks to be let in. One that was let in, stopped or refused is gone from here at once, not when Google has been told.
-    public var callers: [RingHost.Caller] { host.callers.filter { !settled.contains($0.id) } }
-    private var settled: Set<String> = [], answered = ""
-    /// Whether one of them is being answered right now.
-    public var isAnswering: Bool { host.isBusy }
     private func store(_ k: Kept?) throws { try keep(k.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }); kept = k }
     private func hold(_ r: DeviceRing) throws { guard var k = kept else { throw CancellationError() }; k.ring = r; try store(k) }
     private func folder() throws -> DriveTransport {
@@ -102,7 +97,7 @@ import Foundation
     public func stay() { moving = nil }
     /// Not after all. Nothing was begun, so nothing is left.
     public func back() async { await stopJoining(); if !isIn { forget() } }
-    private func forget() { drive = nil; present = nil; host = RingHost(); guest = nil; trouble = nil; moving = nil; movedTo = nil; told = []; kept = nil; try? keep(nil) }
+    private func forget() { drive = nil; present = nil; host = RingHost(); guests = []; numbers = []; prompt = nil; trouble = nil; moving = nil; movedTo = nil; told = []; kept = nil; try? keep(nil) }
 
     // MARK: Becoming one of them
 
@@ -111,36 +106,83 @@ import Foundation
     public func recover(_ code: String, name: String, kind: String) async throws { try await alone { try self.hold(await DeviceRing.recover(code, self.folder(), name: name, kind: kind)) } }
     /// For a student who has neither another device nor the code: what is there is deleted, and this device begins anew.
     public func startOver(name: String, kind: String) async throws -> String { guard !isIn else { throw StoreError("This device is one of them.") }; try await alone { try await DeviceRing.clear(self.folder()) }; return try await make(name: name, kind: kind) }
+    /// The digits one of the student's devices should show too.
+    public struct Number: Equatable, Identifiable, Sendable { public var digits: String, with: String; public var id: String { digits + with } }
+    /// One for each device that is answering this one. Usually that is one.
+    public private(set) var numbers: [Number] = []
+    /// As many of the student's devices can answer at once, so the question is on whichever one they have in their hand.
+    static let doors = 3
     /// Asks to be let in. While a question is open already it goes on with that one, so that leaving the screen and coming back never asks the other devices twice.
-    public func join(name: String, kind: String) async throws { if isIn { return }; if guest != nil { _ = try await joining(); if guest != nil || isIn { return } }; guest = RingGuest(name: name, kind: kind); _ = try await joining() }
+    ///
+    /// `isEmpty`: nothing of the student's is on this device yet. Then the yes on the other device is enough. Otherwise this one is asked too, because somebody who got into the
+    /// Google account could answer in the other device's place, and would be given the work that is here. What is on the other devices is safe either way: each gives its keys only after its own yes.
+    /// `then` is called once this device is one of them, wherever the student is by then: being let in is not yet sharing.
+    public func join(name: String, kind: String, isEmpty: Bool = false, then: @escaping @CoreActor () async -> Void = {}) async throws {
+        if isIn { return }; if !guests.isEmpty { _ = try await joining(); if !guests.isEmpty || isIn { return } }
+        let group = RingBox.random(16); guests = (0..<Self.doors).map { _ in RingGuest(name: name, kind: kind, group: group) }; agreedTo = []; trusts = isEmpty; numbers = []; _ = try await joining(); if isEmpty { finish(then) }
+    }
     /// One look, every second or two while the screen is open. Afterwards `isIn` says whether it went all the way.
     public func joining() async throws -> RingMeeting.Step {
         if let looking { return try await looking.value }; let t = Task { @CoreActor in try await self.lookOnce() }; looking = t; defer { looking = nil }; return try await t.value
     }
     /// The look that is on its way. Whoever wants one meanwhile gets its answer: two at once would undo each other's.
     private var looking: Task<RingMeeting.Step, Error>?
+    private var agreedTo: Set<String> = [], trusts = false
     private func lookOnce() async throws -> RingMeeting.Step {
-        guard var g = guest else { return .over }; let t = try folder(), r = try await g.step(t); guard guest?.n == g.n else { await g.stop(t); return .waiting }; guest = g; if guestAgreed { guest?.agree() }
-        if let made = r.ring { try hold(made); guest = nil; guestAgreed = false }; if r.step == .refused || r.step == .over { guest = nil; guestAgreed = false }; return r.step
+        guard let first = guests.first?.n else { return .over }; let t = try folder(); var end = RingMeeting.Step.over, left: [RingGuest] = [], shown: [Number] = [], yes: Number?
+        let seen = try await t.names(); for var g in guests {
+            var r = try await g.step(t, seen: seen); if case .compare(let d, _) = r.step, trusts || agreedTo.contains(d) { g.agree(); r = try await g.step(t, seen: seen) }
+            guard guests.first?.n == first else { await g.stop(t); continue }
+            if let made = r.ring { try hold(made); for o in guests where o.n != g.n { await o.stop(t) }; guests = []; numbers = []; agreedTo = []; return r.step }
+            switch r.step { case .refused, .over, .elsewhere: end = r.step; continue; case .compare(let d, let w): shown.append(Number(digits: d, with: w)); case .agreed(let d, let w): shown.append(Number(digits: d, with: w)); yes = Number(digits: d, with: w); case .waiting: break }; left.append(g)
+        }
+        guard guests.first?.n == first else { return .waiting }; guests = left; numbers = shown; if left.isEmpty { return end }
+        if let yes { return .agreed(yes.digits, with: yes.with) }; return shown.first.map { .compare($0.digits, with: $0.with) } ?? .waiting
     }
-    private var guestAgreed = false, hostAgreed = false
-    /// The student compared the digits here. It may be pressed while a look is on its way, so it is noted beside it.
-    /// `then` is called once this device is one of them, wherever the student is by then: being let in is not yet sharing.
-    public func agreeHere(then: @escaping @CoreActor () async -> Void = {}) { if guest != nil { guestAgreed = true; guest?.agree(); finish(then) } else { hostAgreed = true; host.agree() } }
+    /// The student compared the digits here. It may be pressed while a look is on its way, so it is noted beside it. Nil: the only ones there are.
+    public func agreeHere(_ digits: String? = nil, then: @escaping @CoreActor () async -> Void = {}) { guard let d = digits ?? (numbers.count == 1 ? numbers[0].digits : nil), numbers.contains(where: { $0.digits == d }) else { return }; agreedTo.insert(d); finish(then) }
     /// Goes on after the student said yes, also when they leave the screen before the other device has answered.
-    private func finish(_ then: @escaping @CoreActor () async -> Void) { Task { @CoreActor [weak self] in
-        while let self, self.guest != nil, self.guestAgreed { _ = try? await self.joining(); try? await Task.sleep(for: .seconds(2 * DriveTransport.second)) }
-        if self?.isIn == true { await then() }
+    private func finish(_ then: @escaping @CoreActor () async -> Void) { let mine = guests.first?.n; Task { @CoreActor [weak self] in
+        while let self, !self.guests.isEmpty { _ = try? await self.joining(); try? await Task.sleep(for: .seconds(2 * DriveTransport.second)) }
+        if mine != nil, self?.isIn == true { await then() }
     } }
-    public func stopJoining() async { guard let g = guest else { return }; guest = nil; guestAgreed = false; if let t = try? folder() { await g.stop(t) } }
+    public func stopJoining() async { let all = guests; guests = []; numbers = []; agreedTo = []; if let t = try? folder() { for g in all { await g.stop(t) } } }
 
     // MARK: Letting one in
 
-    public func lookForCallers() async throws { guard isIn, !host.isBusy else { return }; let t = try folder(), names = try await t.names(); var h = host; await h.look(t, names); if !host.isBusy { host = h } }
-    public func answer(_ id: String) async throws { try await alone { let r = try await self.look().ring; var h = self.host; try await h.answer(id, as: r, self.folder()); self.hostAgreed = false; self.host = h; self.answered = id } }
-    public func answering() async throws -> RingMeeting.Step { let r = try ring(); var h = host; let s = try await h.step(as: r, folder()); host = h; if hostAgreed { host.agree() }; if !host.isBusy { hostAgreed = false }; return s }
-    public func stopAnswering() async { settled.insert(answered); guard let t = try? folder() else { return }; var h = host; await h.stop(t); host = h; hostAgreed = false }
-    public func refuse(_ id: String) async { settled.insert(id); guard let t = try? folder() else { return }; var h = host; await h.refuse(id, t); host = h }
+    /// A new device wants in: its name, and the digits it shows too. There is one question at a time.
+    public struct Prompt: Equatable, Identifiable, Sendable { public var id: String, name: String, digits: String; public var saidYes = false }
+    public private(set) var prompt: Prompt?
+    private var settled: Set<String> = [], tending = false, refusals = 0
+    /// How long to wait before the next `tend`.
+    public var wait: Double { host.isBusy ? 2 : 8 }
+    /// Called again and again while the app is in front of the student: sees who asks, and has the digits ready, so that one press is all it takes. Nothing but a one-time key is given before
+    /// that press. True when a device has just been let in, which is the time for an exchange.
+    public func tend() async -> Bool {
+        guard isIn, trouble == nil, !tending, let t = try? folder() else { return false }; tending = true; defer { tending = false }; let was = refusals
+        guard let names = try? await t.names() else { return false }; var h = host; await h.look(t, names); if h.isBusy, h.isOutdated { await h.stop(t); prompt = nil }; guard was == refusals else { return false }; host = h
+        if !host.isBusy {
+            guard let c = host.callers.first(where: { !settled.contains($0.group) }) else { prompt = nil; return false }
+            do { try await alone { let r = try await self.look().ring; guard was == self.refusals else { return }; var h = self.host; try await h.answer(c.id, as: r, self.folder()); self.host = h } } catch { return false }; group = c.group; begun = Date(); return false
+        }
+        if prompt?.saidYes == true { h.agree() }; guard let r = try? ring(), let s = try? await h.step(as: r, t, seen: names), was == refusals else { return false }; host = h
+        switch s {
+        case .compare(let d, let w): if prompt?.digits != d { prompt = Prompt(id: group, name: w, digits: d) }; return false
+        case .agreed: settled.insert(group); admitted = group; prompt = nil; seen(); return true
+        case .refused, .over, .elsewhere: prompt = nil; return false
+        case .waiting:
+            // Nobody is there any more, and another device asks: that one is next.
+            if Date().timeIntervalSince(begun) > 20, host.callers.contains(where: { $0.group != group && !settled.contains($0.group) }) { await h.stop(t); if was == refusals { host = h } }; return false
+        }
+    }
+    private var group = "", admitted = "", begun = Date()
+    /// The student pressed yes: the same digits are on the new device. True when it is in.
+    public func letIn() async -> Bool { guard let id = prompt?.id else { return false }; prompt?.saidYes = true; for _ in 0..<20 { _ = await tend(); if prompt == nil { return admitted == id }; try? await Task.sleep(for: .seconds(0.5 * DriveTransport.second)) }; prompt?.saidYes = false; return false }
+    /// Not the student's, or other digits. All of its questions are answered with no, so that it asks on no other device either.
+    public func keepOut() async {
+        guard let p = prompt else { return }; settled.insert(p.id); prompt = nil; refusals += 1; guard let t = try? folder() else { host = RingHost(); return }
+        var h = host; let more = h.callers.filter { $0.group == p.id }; host = RingHost(); await h.stop(t); for c in more { await h.refuse(c.id, t) }; host = h
+    }
 
     // MARK: Those who are in
 

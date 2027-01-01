@@ -9,7 +9,7 @@ try {
   assert.ok(await swift(['testMovingToAnotherGoogleAccount', 'testGoogleCalendar'], { NEXUS_GOOGLE: s.base }));
   const b = await browser({ google: s.base, base: '' }), ring = async (action, m) => { const r = await b.tell('nxRing', { action, ...m }); assert.ok(r.ok, r.error); return r; }, now = async () => { const r = await b.tell('nxAccount', { action: 'now' }); assert.ok(r.ok, r.error); return r; };
   await ring('google'); await ring('make'); await b.op('setTask', { id: 'tlongago', patch: { title: 'From the browser', date: '2027-01-12' } }); await now();
-  const other = swift(['testWithABrowserInGoogleDrive'], { NEXUS_GOOGLE: s.base, NEXUS_CROSS: f }).finally(() => { over = true; }); let id = '', said = '';
-  while (!over && !said) { if (!id) { id = (await ring('callers')).callers[0]?.id || ''; if (id) await ring('answer', { id }); } else { const r = await ring('look'); if (r.step === 'compare' && existsSync(f)) { said = readFileSync(f, 'utf8'); assert.equal(r.digits, said); await ring('agree'); await ring('look'); } } await new Promise((d) => setTimeout(d, 60)); }
+  const other = swift(['testWithABrowserInGoogleDrive'], { NEXUS_GOOGLE: s.base, NEXUS_CROSS: f }).finally(() => { over = true; }); let said = '';
+  while (!over && !said) { const p = (await ring('tend')).prompt; if (p && existsSync(f)) { said = readFileSync(f, 'utf8'); assert.equal(p.digits, said); await ring('yes', { text: said }); } await new Promise((d) => setTimeout(d, 60)); }
   assert.ok(await other); assert.match(said, /^\d{3} \d{3}$/); const r = await now(); assert.deepEqual(r.devices.map((d) => d.name), ['Mac']); assert.deepEqual(Object.values((await b.data()).tasks).map((x) => [x.title, !!x.doneAt]).sort(), [['From the Mac', false], ['From the browser', true]]); console.log(`Both showed ${said}, and agree.`);
 } finally { await s.stop(); rmSync(dir, { recursive: true }); } process.exit(0);

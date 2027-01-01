@@ -222,7 +222,7 @@ struct SyncScreen: View {
         guard let d = model.drive else { return nil }
         var door = DriveDoor(drive: d, name: UIDevice.current.model, kind: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", status: model.sync.problem ?? (model.sync.isRunning ? "Syncing…" : model.sync.last.map { "Up to date, \($0.formatted(.relative(presentation: .named)))." } ?? "Getting ready…"), isTrouble: model.sync.problem != nil, other: model.sync.isOn && !model.usesDrive ? model.sync.folderName : nil, school: model.data.syncLink?.account,
                          enter: { try await model.enterDrive() }, leave: { all in if all, model.usesDrive { try await model.eraseDrive() } else if all { try await d.erase() } else if model.usesDrive { await model.stopSync() } else { await d.leave() } }, now: { if model.usesDrive { await model.syncDevices() } else if d.isIn, model.data.syncLink != nil { try? await model.enterDrive() } }, open: { try await model.openKept($0) })
-        door.said = { model.notice = .init(text: $0) }
+        door.said = { model.notice = .init(text: $0) }; door.calendar = model.google.isOn ? model.google.all.email ?? "On" : nil
         door.isEmpty = model.data.syncLink == nil && model.data.tasks.isEmpty && model.data.courses.isEmpty; return door
     }
     private var door: AccountDoor {
@@ -302,4 +302,9 @@ struct AddDeviceScreen: View {
         .onChange(of: code) { _, c in if let c, let f = Launch.value("code-file") { try? c.text.write(toFile: f.hasPrefix("/") ? f : NSTemporaryDirectory() + f, atomically: true, encoding: .utf8) } }      // tests only
     }
     private func renew() { copied = false; do { code = try model.newCode(); problem = nil } catch { code = nil; problem = error.localizedDescription } }
+}
+
+extension View {
+    /// A new device of the student's that wants in, asked on whatever screen they are.
+    func asksAboutDevices(_ model: MobileModel, isActive: Bool) -> some View { driveAsks({ model.drive }, isActive: isActive, now: { if model.usesDrive { await model.syncDevices() } }, said: { model.notice = .init(text: $0) }) }
 }

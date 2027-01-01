@@ -70,7 +70,7 @@ struct NexusDeskApp: App {
         }
         .windowResizability(.contentSize).windowStyle(.hiddenTitleBar).handlesExternalEvents(matching: [])
         Settings {
-            if let model { SettingsView().deskThemed().unpictured().environment(model).browserRouting(model) }
+            if let model { SettingsView().asksAboutDevices(model).deskThemed().unpictured().environment(model).browserRouting(model) }
         }
         MenuBarExtra(isInserted: $menuBarEnabled) {
             if let model { MenuBarContent().environment(model).browserRouting(model) } else { Text("Nexus Desk couldn’t open its data.") }

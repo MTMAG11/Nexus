@@ -392,8 +392,8 @@ settings({ mode: 'redesigned', enabled: false }); await apply();
 check('master switch off: nothing is added', ours(), []);
 
 // ---- 13. Messages
-const allowed = new Set(['scanned', 'nxOp', 'nxCal', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel']);
-// Here Nexus's own frames send from the page as well (frames.js), and Home asks whether feedback was answered. A real page is not among those who may (PAGE_MESSAGES in src/guard.js).
+const allowed = new Set(['scanned', 'nxOp', 'nxCal', 'nxSettings', 'openPage', 'nxRefresh', 'nxCancel', 'nxKnock']);
+// Here Nexus's own frames send from the page as well (frames.js), Home asks whether feedback was answered, and the workspace whether a new device wants in. A real page is not among those who may (PAGE_MESSAGES in src/guard.js).
 check('the page only sends messages the background accepts from pages', sent.filter((m) => !allowed.has(m.type) && !(m.type === 'nxFeedback' && Object.values(m).includes('replies'))), []);
 check('every data-changing message names the account of this tab', sent.filter((m) => m.type === 'nxOp').every((m) => 'userId' in m), true);
 
