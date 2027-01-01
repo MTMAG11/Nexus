@@ -130,7 +130,7 @@ Dashboard › Beta releases. Nothing is built or deployed for a new beta.
 
 Only links to drive.google.com are taken, and nothing is published without a link, notes and a date. Publishing, changing what is published and withdrawing ask for the passkey again if it was used a while ago. All of it is in the Record. The public address is `GET /v1/beta`: the newest published one and nothing else.
 
-**Beta or store version in the inbox:** every build has the same number, so the service goes by the extension's ID, which the browser adds itself. Betas are known already. For the store's copy, put its ID (the 32 letters in the listing's address) in `STORE_ID` in `Cloud/api/wrangler.jsonc` and deploy the service. Until then its reports say "not known", as do reports from the website and all from before 2027-01-01.
+**Beta or store version in the inbox:** every build has the same number, so the service goes by the extension's ID, which the browser adds itself. Betas are known already. The store's copy is known by `STORE_ID` in `Cloud/api/wrangler.jsonc`. Reports from the website and all from before 2027-01-01 say "not known".
 
 ## Analytics in the dashboard
 

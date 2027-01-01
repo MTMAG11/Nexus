@@ -16,7 +16,7 @@
     // extension (src/core/service.js) and the website (site.json). STORE_ID is the 32 letters the store gave the listing: with it, feedback from the store's copy is marked as such. SITE_ORIGINS gets the website's address once it has one. `npm run ready` says what is missing.
     "production": {
       "name": "nexus-api", "workers_dev": true,
-      "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "SITE_ORIGINS": "https://nexus-for-school.pages.dev", "STORE_ID": "", "PICTURES": "off", "FEEDBACK_A_DAY": "1000", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
+      "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "SITE_ORIGINS": "https://nexus-for-school.pages.dev", "STORE_ID": "cphfmoobaampjomiiijookdnjihgghif", "PICTURES": "off", "FEEDBACK_A_DAY": "1000", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
       "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "fc9dd3dd-1e04-4859-adaf-c7c18f6a46c5", "migrations_dir": "../migrations" }],
       "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] }, "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } }, { "name": "FILES", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } }, { "name": "SOURCE", "namespace_id": "2003", "simple": { "limit": 1200, "period": 60 } }],

@@ -1257,3 +1257,4 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Seventh candidate (`5d77976`):** the owner took the sixth back from review. Everything of this day is in it; three store pictures were made anew. The beta's instructions name the website's Beta page and the Feedback button.
 - **Beta releases:** the version is filled in, an empty one is named as such, and publishing the number of an earlier beta asks once more. Dashboard deployed.
 - **Published by the owner:** the first beta (`5d77976`) on the website, its Drive file the same bytes as the tested one; and the seventh candidate uploaded to the Chrome Web Store.
+- **The store's ID** is known and in the service: reports from the store's copy say so. The listing is pending review.
