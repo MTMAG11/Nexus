@@ -205,7 +205,7 @@ import NexusArt
                 self.report = r; self.problem = nil; self.last = Date(); UserDefaults.standard.set(Date(), forKey: "devicesLast")
                 model.deviceNews(r)
             case .failure(let e):
-                if let t = e as? DriveDevices.Trouble, t.isOver { Task { try? await self.stop(); self.problem = t.localizedDescription }; return }
+                if let t = e as? DriveDevices.Trouble, t.isOver { Task { try? await self.stop(); self.problem = t.localizedDescription; model.statusMessage = t.news }; return }
                 self.problem = (e as? StoreError)?.localizedDescription ?? (e as? DriveDevices.Trouble)?.localizedDescription ?? (e as? DriveTrouble)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."
             }
         })

@@ -119,6 +119,7 @@ extension MobileModel {
     /// Removed on another device, or all of it was deleted there: every account here that shared with them stops, and keeps what it has.
     private func driveOver(_ why: DriveDevices.Trouble) async {
         guard let id = book.currentID, let ref = SyncState.driveID(id) else { return }; for a in book.accounts where SyncState.driveID(a.id) == ref { try? Secrets.write(nil, .drive, a.id) }; driveDevices(ref).over(); sync = SyncState(); sync.problem = why.localizedDescription
+        notice = Notice(text: why.news)
     }
     func eraseDrive() async throws { guard let id = book.currentID, let drive, let ref = SyncState.driveID(id) else { return }; await exchange.stop(); try await drive.erase(); for a in book.accounts where SyncState.driveID(a.id) == ref { try? Secrets.write(nil, .drive, a.id) }; sync = SyncState() }
 

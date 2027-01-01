@@ -104,6 +104,8 @@ public struct DriveSections: View {
     @State private var joined: [DeviceRing.Peer] = []
     @State private var problem: String?
     @State private var busy = false
+    /// What is being done, when it takes longer than a moment.
+    @State private var doing: String?
     @State private var typing = false
     @State private var code = ""
     @State private var naming = false
@@ -117,13 +119,13 @@ public struct DriveSections: View {
     private var drive: DriveDevices { door.drive }
     private var now: Stage { stage ?? (drive.isIn ? .members : drive.isSignedIn ? .asking : .out) }
     public init(_ door: DriveDoor, cards: AccountCards) { self.door = door; self.cards = cards }
-    private func run(_ work: @escaping () async throws -> Void) { problem = nil; busy = true; Task { do { try await work() } catch { problem = ServicePlace.say(error) }; busy = false } }
+    private func run(_ work: @escaping () async throws -> Void) { problem = nil; busy = true; Task { do { try await work() } catch { problem = ServicePlace.say(error) }; busy = false; doing = nil } }
 
     public var body: some View {
         Group { switch now { case .out: outside; case .asking: joining; case .members: inside } }
             .confirmationDialog(question, isPresented: Binding { asks != nil } set: { if !$0 { asks = nil } }, titleVisibility: .visible, presenting: asks) { a in
                 switch a {
-                case .remove(let m): Button("Remove \(m.name)", role: .destructive) { run { try await drive.remove(m.id); await door.now(); try await look() } }
+                case .remove(let m): Button("Remove \(m.name)", role: .destructive) { run { doing = "Removing \(m.name)… This can take half a minute."; try await drive.remove(m.id); await door.now(); try await look() } }
                 case .leave: Button("Stop on this device", role: .destructive) { run { try await door.leave(false); stage = .out } }
                 case .erase: Button("Delete it everywhere", role: .destructive) { run { try await door.leave(true); stage = .out } }
                 case .over: Button("Delete it and start over", role: .destructive) { run { let c = try await drive.startOver(name: door.name, kind: door.kind); try await began(c) } }
@@ -207,8 +209,9 @@ public struct DriveSections: View {
             ForEach(members) { m in
                 HStack { Image(systemName: Self.symbol(m.kind)).accessibilityHidden(true); VStack(alignment: .leading, spacing: 1) { Text(m.name.isEmpty ? "A device" : m.name); Text(m.isMe ? "This device" : m.seen.isEmpty ? "" : "Last here \(Self.day(m.seen))").font(.footnote).foregroundStyle(.secondary) }; Spacer()
                     if m.isMe { Button("Rename") { named = m.name; naming = true }.buttonStyle(.borderless).alert("Name this device", isPresented: $naming) { TextField("Name", text: $named); Button("Cancel", role: .cancel) {}; Button("Save") { let n = named.trimmingCharacters(in: .whitespaces); if !n.isEmpty { run { try await drive.rename(n); try await look() } } } } }
-                    else { Button("Remove", role: .destructive) { asks = .remove(m) }.buttonStyle(.borderless).accessibilityLabel("Remove \(m.name)") } }
+                    else { Button("Remove", role: .destructive) { asks = .remove(m) }.buttonStyle(.borderless).accessibilityLabel("Remove \(m.name)").disabled(busy) } }
             }
+            if let doing { HStack(spacing: 10) { ProgressView().controlSize(.small); Text(doing).font(.footnote) }.accessibilityIdentifier("drive-doing") }
             Button("Sync now") { run { await door.now(); try await look() } }.disabled(busy).accessibilityIdentifier("drive-now"); trouble
         } header: { Text("Your devices") } footer: { Text("To add one, open Nexus on it, choose Google Drive and sign in to \(drive.email ?? "the same Google account"). It shows up here.") }
         .task { joined = drive.joined; await door.now(); try? await look(); await openOnly(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(answering == nil ? 5 : 2)); await watch() } }

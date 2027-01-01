@@ -9,6 +9,8 @@ import Foundation
         case signIn, school, emptied, removed, erased, newer
         /// This device does not belong to them any more: the app stops sharing and keeps everything.
         public var isOver: Bool { self == .removed || self == .erased }
+        /// Said wherever the student is, because syncing would stop without a word otherwise.
+        public var news: String { self == .erased ? "Syncing stopped. It was deleted on another device." : "Syncing stopped. This device was removed on another one." }
         public var errorDescription: String? {
             switch self {
             case .signIn: DriveTrouble.signedOut.message
@@ -108,7 +110,7 @@ import Foundation
     public func schools() async throws -> [DeviceRing.Kept] { try await alone { try await self.look().ring.schools(self.folder()) } }
     public func seen() { if var k = kept { k.joined = nil; try? store(k) } }
     /// Takes a device off. The others go on by themselves.
-    public func remove(_ id: String) async throws { try await alone { let r = try await self.look().ring; try self.hold(await r.removing([id], self.folder()) { try self.hold($0) }) } }
+    public func remove(_ id: String) async throws { try await alone { let r = try await self.look().ring; try self.hold(await r.removing([id], self.folder()) { try self.hold($0) }); if var k = self.kept, k.joined?.contains(where: { $0.id == id }) == true { k.joined?.removeAll { $0.id == id }; try self.store(k) } } }
     public func newCode() async throws -> String { try await alone { let n = try await self.look().ring.newCode(self.folder()); try self.hold(n.ring); return n.code } }
     public func rename(_ n: String) async throws { try await alone { try self.hold(await self.look().ring.renamed(n, self.folder())) } }
     /// The Drive was emptied, and the student wants it back: from what this device has.
