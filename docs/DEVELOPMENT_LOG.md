@@ -1258,3 +1258,4 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Beta releases:** the version is filled in, an empty one is named as such, and publishing the number of an earlier beta asks once more. Dashboard deployed.
 - **Published by the owner:** the first beta (`5d77976`) on the website, its Drive file the same bytes as the tested one; and the seventh candidate uploaded to the Chrome Web Store.
 - **The store's ID** is known and in the service: reports from the store's copy say so. The listing is pending review.
+- **Resolving a report:** the answer and its end are one box ("Send and mark done", "Send and decline", or only the answer), with "Open it again" afterwards. State, priority, labels, spam and delete are folded under More options and save by themselves. What is being written outlives a change beside it. Asked for by the owner. Dashboard deployed.
