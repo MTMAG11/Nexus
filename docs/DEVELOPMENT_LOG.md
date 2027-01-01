@@ -1256,3 +1256,4 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Beta or store in the inbox:** by the extension's ID in the browser's Origin header (`copyOf` in `feedback.js`), since the number is the same. The store's ID is not known here yet (`STORE_ID`).
 - **Seventh candidate (`5d77976`):** the owner took the sixth back from review. Everything of this day is in it; three store pictures were made anew. The beta's instructions name the website's Beta page and the Feedback button.
 - **Beta releases:** the version is filled in, an empty one is named as such, and publishing the number of an earlier beta asks once more. Dashboard deployed.
+- **Published by the owner:** the first beta (`5d77976`) on the website, its Drive file the same bytes as the tested one; and the seventh candidate uploaded to the Chrome Web Store.
