@@ -1,7 +1,7 @@
 {
   "extension": {
-    "public": "1.5.0",
-    "hold": "1.5.0",
+    "public": "1.5.1",
+    "hold": "1.5.1",
     "stage": "development"
   },
   "native": {
@@ -314,7 +314,13 @@
         "version": "1.5.0",
         "date": "2026-12-30",
         "restart": true,
-        "note": "the code of 1.7.0 under one number, for the wider beta (owner): public and manifest number are the same from here on, and count up from 1.5.0. Not the 1.5.0 of the same day further up (manifest 1.10.0, commit in the changelog)"
+        "note": "the code of 1.7.0 under one number, for the wider beta (owner): public and manifest number are the same from here on, and count up from 1.5.0. Not the 1.5.0 of the same day further up (manifest 1.10.0, commit in the changelog)",
+        "commit": "5d77976"
+      },
+      {
+        "version": "1.5.1",
+        "date": "2027-01-01",
+        "note": "what comes after 1.5.0, which was submitted to the Chrome Web Store (owner); collects until it is published"
       }
     ]
   },

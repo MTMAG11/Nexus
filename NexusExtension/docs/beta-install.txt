@@ -1,4 +1,4 @@
-NEXUS EXTENSION 1.5.0 BETA
+NEXUS EXTENSION 1.5.1 BETA
 ==========================
 
 Nexus gives Schoology a clearer home page, a to-do list, search, grade tools and
@@ -10,7 +10,7 @@ only from https://nexus-for-school.pages.dev/beta, and send friends there too.
 UPDATING FROM AN EARLIER BETA? READ THIS FIRST
 ----------------------------------------------
 
-Version numbers started again. 1.5.0 is NEWER than 1.6.0, 1.6.1 and 1.7.0.
+Version numbers started again. 1.5.1 is NEWER than 1.6.0, 1.6.1 and 1.7.0.
 Your settings, grades, notes and themes stay, as long as you follow these steps
 and never press Remove.
 
@@ -23,13 +23,13 @@ and never press Remove.
    manifest.json lies directly inside it. Keep the folder itself.
 5. Leave Developer mode ON. Press the round reload arrow on the Nexus card.
 6. Reload any Schoology tabs that are open.
-7. The Nexus card should now say 1.5.0. Open Nexus: your courses, themes and
+7. The Nexus card should now say 1.5.1. Open Nexus: your courses, themes and
    grade history should be as you left them.
 
 Can't find the old folder? Choose "Load unpacked" and pick the new folder. That
 also keeps your data. Do not delete the new folder afterwards.
 
-Already on 1.5.0? Every beta is called 1.5.0 for now. Settings, About in Nexus
+Already on 1.5.1? Two betas can have the same number. Settings, About in Nexus
 shows the build, with its date, so you can tell them apart.
 
 Did it still say an older number? The files went into another folder. Look at

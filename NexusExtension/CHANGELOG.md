@@ -2,6 +2,11 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
+## 1.5.1, in progress (no package yet)
+
+- **An answer to your feedback** is at the top of Home within a minute of opening it. It could take a quarter of an hour, longer if you had just checked. Reports older than three days are still asked about every quarter of an hour.
+- A report that was deleted says "Deleted" and not "No longer kept".
+
 ## 1.5.0, seventh release candidate, 2027-01-01 (not published)
 
 From commit `5d77976`, in `beta-builds/2027-01-01-5d77976/`. It replaces the sixth, which the owner took back from the store's review.

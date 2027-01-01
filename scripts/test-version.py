@@ -15,13 +15,13 @@ fails = lambda w: lambda r, t: r.returncode == 1 and w in r.stdout
 S = [('sync',)]
 case('as it is', lambda v: None, lambda r, t: r.returncode == 0)
 case('a second number for Chrome', lambda v: v['extension'].update(manifest='1.12.1'), fails('one number'), *S)
-case('a new number before a public release', lambda v: (v['extension'].update(public='1.5.1'), v['milestones']['extension'].append({'version': '1.5.1'})), fails('stays 1.5.0 until the owner approves'), *S)
+case('a new number before a public release', lambda v: (v['extension'].update(public='1.5.2'), v['milestones']['extension'].append({'version': '1.5.2'})), fails('stays 1.5.1 until the owner publishes'), *S)
 case('the hold taken out while in development', lambda v: v['extension'].pop('hold'), fails('extension.hold is missing'), *S)
 free = lambda v: (v['extension'].pop('hold'), v['extension'].update(stage='release'))      # as after an approved release
 case('a number below the last release', lambda v: (v['extension'].update(public='1.4.3'), v['milestones']['extension'].append({'version': '1.4.3'})), fails('must be above the last release'), *S)
 case('a number that goes back again', lambda v: (v['extension'].update(public='1.4.9'), v['milestones']['extension'].append({'version': '1.4.9'})), fails('milestones must rise'), *S)
 case('a second restart', lambda v: (v['extension'].update(public='1.4.9'), v['milestones']['extension'].append({'version': '1.4.9', 'restart': True})), fails('restarted once'), *S)
-case('the next number reaches Chrome whole', lambda v: (free(v), v['extension'].update(public='1.5.0.1'), v['milestones']['extension'].append({'version': '1.5.0.1'})), lambda r, t: r.returncode == 0 and [json.load(open(t + '/' + FILES[1]))[k] for k in ('version', 'version_name')] == ['1.5.0.1'] * 2, *S)
+case('the next number reaches Chrome whole', lambda v: (free(v), v['extension'].update(public='1.5.1.1'), v['milestones']['extension'].append({'version': '1.5.1.1'})), lambda r, t: r.returncode == 0 and [json.load(open(t + '/' + FILES[1]))[k] for k in ('version', 'version_name')] == ['1.5.1.1'] * 2, *S)
 case('a build that goes back', lambda v: v['native'].update(build=22), fails('never reset'), *S)
 case('a build nobody listed', lambda v: v['native'].update(build=99), fails('not the last one listed'), *S)
 case('Mobile past the shared number', lambda v: (v['native'].update(mobile='1.6.0'), v['milestones']['mobile'].append({'version': '1.6.0'})), fails('past the native target'), *S)

@@ -84,7 +84,7 @@
   }
 
   // ---------- feedback
-  const KINDS = [['bug', 'Something is wrong'], ['feature', 'An idea'], ['general', 'Something else']], STATE = { new: 'Sent', seen: 'Read', planned: 'Planned', doing: 'Being worked on', done: 'Done', declined: 'Not planned', gone: 'No longer kept' };
+  const KINDS = [['bug', 'Something is wrong'], ['feature', 'An idea'], ['general', 'Something else']], STATE = { new: 'Sent', seen: 'Read', planned: 'Planned', doing: 'Being worked on', done: 'Done', declined: 'Not planned', gone: 'Deleted' };
   const ASK = { bug: 'What happened, and what did you expect?', feature: 'What would you like Nexus to do?', general: 'What would you like to say?' };
   const AREAS = [['', 'Not sure'], ['home', 'Home'], ['assignments', 'Assignments'], ['calendar', 'Calendar'], ['courses', 'Courses'], ['grades', 'Grades'], ['schedule', 'School schedule'], ['search', 'Search'], ['notes', 'Notes and bookmarks'], ['studio', 'Themes and Studio'], ['settings', 'Settings'], ['schoology', 'Schoology’s own pages'], ['install', 'Installing or updating'], ['other', 'Something else']];
   const PART = { home: 'home', assignments: 'assignments', calendar: 'calendar', courses: 'courses', search: 'search', library: 'notes', grades: 'grades' };
@@ -140,7 +140,7 @@
   /** What was sent from here and what became of it. The service is asked only when the student presses the button. */
   function sentCard(ctx, k) {
     const { h, btn } = k, list = h('ul', { class: 'list' }), note = h('div', { class: 'stack', role: 'status', hidden: true }), look = btn('Check for answers', () => busy(look, async () => {
-      const r = await ask(ctx, 'nxFeedback', { action: 'check' }), n = r.ok ? await ask(ctx, 'nxFeedback', { action: 'notices' }) : {}; if (r.ok) draw(r.items); note.hidden = false;
+      const r = await ask(ctx, 'nxFeedback', { action: 'check' }), n = r.ok ? await ask(ctx, 'nxFeedback', { action: 'notices' }) : {}; if (r.ok) { draw(r.items); ctx.ui.replies = null; } note.hidden = false;
       U.setChildren(note, !r.ok ? [h('p', { class: 'notice small' }, r.error)] : n.items && n.items.length ? n.items.map((x) => h('p', { class: 'notice small' }, h('b', {}, x.title), x.text ? ' ' + x.text : '')) : [h('p', { class: 'small muted' }, r.items.some((x) => x.reply) ? 'Up to date.' : 'No answer yet.')]);
     })), card = h('div', { class: 'card stack' }, h('h2', {}, 'Feedback'), h('p', { class: 'small muted' }, 'You can send a bug or an idea here. You don’t need an account or email.'), h('div', { class: 'row' }, btn('Send feedback', () => feedback(ctx, k), { kind: 'primary' }), look), note, list); look.style.display = 'none';
     let every = false; const draw = (l) => { look.style.display = l.length ? '' : 'none'; U.setChildren(list, [...l.slice(0, every ? l.length : 8).map((x) => h('li', {}, h('div', { class: 'row between' }, h('span', { class: 'small' }, x.text), h('span', { class: 'row small muted' }, STATE[x.status] || 'Sent', x.status === 'gone' ? null : btn('Take back', async () => { if (!await ctx.act.confirm('Delete this from the service?')) return; const r = await ask(ctx, 'nxFeedback', { action: 'takeBack', id: x.id }); if (r.ok) draw(l.filter((y) => y !== x)); else ctx.act.toast(r.error); }, { kind: 'quiet' }))), x.reply ? h('p', { class: 'small notice info' }, x.reply) : null)), ...(every || l.length <= 8 ? [] : [h('li', {}, btn(`Show all ${l.length}`, () => { every = true; draw(l); }, { kind: 'quiet' }))])]); };

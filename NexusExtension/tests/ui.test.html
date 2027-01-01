@@ -409,7 +409,7 @@ await send({ type: 'nxSettings', patch: { seenVersion: '' } }); await wait(300);
 app.go('home'); await wait(200);
 check('after an update a small What’s new notice appears on the dashboard', !!find('[aria-label="What is new"]'), true);
 click(find('[aria-label="What is new"] button')); await wait(300);
-check('dismissing it is remembered and the welcome tour does not restart', [!!find('[aria-label="What is new"]'), (await store.getSettings()).seenVersion, (await store.getSettings()).onboarded], [false, '1.0.0-2026-12-31', true]);
+check('dismissing it is remembered and the welcome tour does not restart', [!!find('[aria-label="What is new"]'), (await store.getSettings()).seenVersion, (await store.getSettings()).onboarded], [false, '1.0.0-2027-01-01', true]);
 app.go('settings', { tab: 'about' }); await wait(200);
 check('About lists the version history and a diagnostic copy button', [/Version 1\.0\.3/.test(text()), !!buttonByText('Copy diagnostic information')], [true, true]);
 const diag = NexusViewsSettings.diagnostics(app.state.ctx);

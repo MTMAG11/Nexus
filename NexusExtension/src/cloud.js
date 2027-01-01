@@ -166,8 +166,8 @@ Object.assign(handlers, {
       }
       const one = (await mine()).find((x) => x.id === id);
       if (action === 'check') { const l = await look(await mine()); return { ok: true, items: l.map(({ receipt, scope, ...x }) => x) }; }
-      // For Home: whether there is an answer the student has not seen. Only somebody who sent something and waits for an answer asks, and at most every quarter of an hour.
-      if (action === 'replies') { const l = await look((await mine()).filter((x) => Date.now() - (x.asked || 0) > 900000 && Date.now() - x.at < 180 * 86400000)); return { ok: true, items: l.filter((x) => x.reply && x.read !== x.reply).map(({ id, text, reply }) => ({ id, text, reply })) }; }
+      // For Home: whether there is an answer the student has not seen. Only somebody who sent something and waits for an answer asks: every half minute at most while the report is less than three days old, later every quarter of an hour.
+      if (action === 'replies') { const l = await look((await mine()).filter((x) => Date.now() - (x.asked || 0) > (Date.now() - x.at < 3 * 86400000 ? 30000 : 900000) && Date.now() - x.at < 180 * 86400000)); return { ok: true, items: l.filter((x) => x.reply && x.read !== x.reply).map(({ id, text, reply }) => ({ id, text, reply })) }; }
       if (action === 'read' && one) { await edit((l) => l.map((x) => (own(x) && x.id === id ? { ...x, read: x.reply } : x))); return { ok: true }; }
       if (action === 'takeBack' && one) { await NexusService.call(base, '/v1/feedback/' + id, { method: 'DELETE', headers: { authorization: 'Receipt ' + one.receipt } }).catch((e) => { if (e.status !== 404) throw e; }); await edit((l) => l.filter((x) => !(own(x) && x.id === id))); return { ok: true }; }
     } catch (e) { return { ok: false, error: e.message, code: e.code }; }
