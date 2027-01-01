@@ -4,6 +4,12 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 
 ## 1.5.0, seventh release candidate, 2027-01-01 (not published)
 
+From commit `5d77976`, in `beta-builds/2027-01-01-5d77976/`. It replaces the sixth, which the owner took back from the store's review.
+- `Nexus-for-School-1.5.0-store.zip`, for the store: 14,611,439 bytes, SHA-256 `7772994945944bec6dc22cb13025f1f4bdb191f311cd274a669a4e27823794a0`
+- `Nexus-Extension-1.5.0-beta.zip`, for testers: 14,624,143 bytes, SHA-256 `8623a7584b8f486cd685b2f19b33e51b723d1b93b044eda48ad95cadc0c4b5d8`
+
+Checked: all eight suites (1,924), and on the packages in a real Chrome the upgrade from `2026-12-31-a2a2262` (39), beta to store (19), the first run (23), encryption (36), a hostile page and two students (62) and feedback to the dashboard (74).
+
 - **Private themes:** the folder `own/` may hold themes beside its covers (`docs/own-covers.md`). They stand first in Studio › Themes, and in the popup. No package has the folder, so nobody else sees a difference.
 - **Schoology's top bar has a color of its own** (Studio › Colors › Top bar, `topBar`). Without one it goes with the side bar.
 - **A white school bar** is recognized as the bar. It was taken for a card: it wore the Cards color and kept dark icons on dark.
