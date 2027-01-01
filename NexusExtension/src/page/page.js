@@ -175,15 +175,17 @@ html[data-nexus-theme] [data-nx-fg=text]{color:var(--nx-text)!important}
 html[data-nexus-theme] [data-nx-fg=muted]{color:var(--nx-text-muted)!important}
 html[data-nexus-theme] [data-nx-flat]{background-image:none!important}
 html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
-html[data-nexus-theme] [data-nx-ink~=fill]{fill:var(--nx-text-muted)!important}
-html[data-nexus-theme] [data-nx-ink~=line]{stroke:var(--nx-text-muted)!important}
+/* No ancestor in these four: a drawing shown through <use> has no page above it, so a rule that asks for one never reaches it. The marks are gone when the theme is. */
+[data-nx-ink~=fill]{fill:var(--nx-text-muted)!important}
+[data-nx-ink~=line]{stroke:var(--nx-text-muted)!important}
 html[data-nexus-theme] [data-nx-bar]{background-color:var(--nx-top)!important;background-image:none!important;border-color:color-mix(in srgb,var(--nx-top-text) 14%,var(--nx-top))!important}
 html[data-nexus-theme] [data-nx-bar] [data-nx-bar]{background-color:transparent!important;border-color:transparent!important}
+html[data-nexus-theme] [data-nx-bd=none]{border-color:transparent!important}
 html[data-nexus-theme] [data-nx-bd=bar]{border-color:transparent!important}
 html[data-nexus-theme] [data-nx-ink=flip]{filter:var(--nx-top-flip)}
 html[data-nexus-theme] [data-nx-barink]{color:var(--nx-top-text)!important}
-html[data-nexus-theme] [data-nx-ink~=barfill]{fill:var(--nx-top-text)!important}
-html[data-nexus-theme] [data-nx-ink~=barline]{stroke:var(--nx-top-text)!important}
+[data-nx-ink~=barfill]{fill:var(--nx-top-text)!important}
+[data-nx-ink~=barline]{stroke:var(--nx-top-text)!important}
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
 html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}
 html[data-nexus-zoom] body{zoom:var(--nx-zoom)}

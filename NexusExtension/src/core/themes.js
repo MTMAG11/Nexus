@@ -276,6 +276,7 @@
     v['--nx-selected'] = 'color-mix(in srgb, var(--nx-accent) 16%, transparent)';
     const alpha = Math.round(theme.surfaceAlpha * 100);
     v['--nx-card'] = alpha >= 100 ? 'var(--nx-surface)' : `color-mix(in srgb, ${c.surface} ${alpha}%, transparent)`;
+    v['--nx-sheet'] = alpha >= 100 ? 'var(--nx-bg)' : `color-mix(in srgb, ${c.bg} ${alpha}%, transparent)`;      // what a page is mostly made of: as see-through as the cards, in the page's own color
     v['--nx-input-bg'] = 'var(--nx-surface)';
     v['--nx-raised'] = 'var(--nx-surface)';
     v['--nx-focus'] = 'var(--nx-accent)';

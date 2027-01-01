@@ -8,6 +8,9 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - **Schoology's top bar has a color of its own** (Studio › Colors › Top bar, `topBar`). Without one it goes with the side bar.
 - **A white school bar** is recognized as the bar. It was taken for a card: it wore the Cards color and kept dark icons on dark.
 - **Schoology's own pages:** the sheet a whole page is written on, and the strip at its foot, wear the background. Only what is smaller is a card.
+- **Nexus's own pages** do the same: the calendar, the grade chart, GPA, Insights, What-if, a course's header and the bookmark form stand on the background. The Cards color is for single things: work, covers, events, fields and menus. Cards you made see-through make these see-through too.
+- **The foot of Schoology's pages** (language, Support, Privacy, Terms) is plain words again and not a row of cards, and the frame around a page is gone.
+- **Dark icons on Schoology's bar** (search, apps, calendar, mail, bell) are light on a dark bar. They point at a drawing kept once for the page, and the rule for them never reached it.
 - **Studio shows the top bar** over your page, and a press on it opens Colors. Its buttons have no boxes any more, and icons whose drawing comes late are light on a dark bar.
 
 ## 1.5.0, sixth release candidate of 2026-12-31: the independent review's findings (not submitted, not published)

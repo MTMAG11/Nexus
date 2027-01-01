@@ -60,6 +60,8 @@
 .nx{--r:var(--nx-radius);--rl:var(--nx-card-radius,8px);--shadow:var(--nx-shadow,none);--nx-raise:color-mix(in srgb,var(--nx-text) 5.5%,var(--nx-bg));--nx-line:color-mix(in srgb,var(--nx-text) 11%,var(--nx-bg))}
 .nx .card{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);padding:calc(16px*var(--s));box-shadow:var(--shadow)}
 .nx .card.flat{background:var(--nx-surface2)}
+/* What a page is mostly made of (a chart, the list of courses, the calendar, what-if) stands on the background. The Cards color is for single things. */
+.nx .card:is(.sheet,.gpahero,.gpalist,.insights-summary,.gradescovered){background:var(--nx-sheet,var(--nx-bg))}
 .nx .card h2,.nx .card h3{margin-bottom:calc(8px*var(--s))}
 .nx .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:calc(7px*var(--s)*var(--nx-control,1)) calc(13px*var(--s)*var(--nx-control,1));border:var(--nx-border-w,1px) solid transparent;border-radius:var(--r);background:var(--nx-raise);cursor:pointer;text-decoration:none;color:var(--nx-text);transition:background .14s,transform .14s}
 .nx .btn:hover:not(:disabled){background:var(--nx-line)}.nx .btn:active:not(:disabled){transform:scale(.98)}
@@ -236,7 +238,7 @@
 .nx .progressbar>span{display:block;height:100%;width:35%;background:var(--nx-accent);border-radius:4px}
 @media (prefers-reduced-motion:no-preference){.nx .progressbar>span{animation:nxslide 1.4s ease-in-out infinite}}
 @keyframes nxslide{0%{margin-left:-35%}100%{margin-left:100%}}
-.nx .cheader{background:var(--nx-surface);border:1px solid var(--nx-border);border-radius:calc(var(--rl) + 2px);box-shadow:var(--shadow);overflow:hidden}
+.nx .cheader{background:var(--nx-sheet,var(--nx-bg));border:1px solid var(--nx-border);border-radius:calc(var(--rl) + 2px);box-shadow:var(--shadow);overflow:hidden}
 .nx .cheader .banner{min-height:96px;padding:16px 20px;color:#fff;background-size:cover;background-position:center;display:flex;gap:14px;align-items:flex-end;position:relative;overflow:hidden}
 .nx .cheader h1{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35);position:relative}
 .nx .cheader .links{display:flex;gap:2px;padding:0 10px;flex-wrap:wrap;align-items:center}
@@ -469,7 +471,7 @@
 .nx .popmenu{position:relative}.nx .popmenu>summary{list-style:none}.nx .popmenu>.partpop{right:0;top:36px;width:240px;outline:0}
 .nx .coursegrade{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:calc(20px*var(--s)) 48px;align-items:start}.nx .coursegrade>.stack{min-width:0}.nx .coursegrade .pickcourse{font-size:1.1em;font-weight:500;field-sizing:content;max-width:min(100%,420px)}.nx .coursegrade>.stack>div>.big{display:flex;align-items:center;gap:8px;font-size:2.6em;line-height:1.15;font-weight:400}.nx .out .ico{transform:rotate(-45deg)}
 /* the what-if stands beside the scores it follows */
-.nx .whatif{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:hidden auto;scrollbar-width:thin;padding:18px 20px 6px;border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:max(var(--rl),6px);background:var(--nx-surface)}.nx .whatif h2{font-weight:max(600,var(--nx-head-weight,600))}.nx .whatnow{padding:8px 0 16px}.nx .whatnow .row{margin-top:12px;flex-wrap:nowrap}.nx .whatnow .row input{flex:1;min-width:0;width:0}.nx .whatnow .row .btn{flex:none}
+.nx .whatif{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:hidden auto;scrollbar-width:thin;padding:18px 20px 6px;border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:max(var(--rl),6px);background:var(--nx-sheet,var(--nx-bg))}.nx .whatif h2{font-weight:max(600,var(--nx-head-weight,600))}.nx .whatnow{padding:8px 0 16px}.nx .whatnow .row{margin-top:12px;flex-wrap:nowrap}.nx .whatnow .row input{flex:1;min-width:0;width:0}.nx .whatnow .row .btn{flex:none}
 .nx .whatbig{display:flex;align-items:baseline;gap:10px;font-size:2.3em;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}.nx .whatbig.sim{background:none;color:var(--nx-accent)}.nx .whatbig b{font-weight:inherit}.nx .whatdiff{font-size:.44em;padding:2px 9px;border-radius:99px;color:var(--nx-text-muted);background:var(--nx-line)}.nx .whatdiff[data-dir=up]{color:var(--nx-positive);background:color-mix(in srgb,var(--nx-positive) 16%,transparent)}.nx .whatdiff[data-dir=down]{color:var(--nx-danger);background:color-mix(in srgb,var(--nx-danger) 16%,transparent)}
 .nx .whatlist{margin-top:10px!important;border-top:1px solid var(--nx-line)}.nx .whatlist:empty{display:none}.nx .whatlist li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:7px 0}.nx .whatlist .n{flex:1 1 90px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx .whatlist .v{font-variant-numeric:tabular-nums}.nx .whatlist .btn{padding:0 2px}.nx .whatadd{display:flex;flex-direction:column;gap:8px}.nx .whatadd :is(input,select){width:100%;min-width:0}.nx .whatadd .row{flex-wrap:nowrap}
 .nx .whatedit{display:inline-flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums;white-space:nowrap}.nx li:has(>.whatedit){align-items:center}.nx .whatedit>input{width:64px;padding:4px 8px;text-align:right;border-radius:8px;-moz-appearance:textfield;appearance:textfield}.nx .whatedit>input::-webkit-inner-spin-button{display:none}.nx .whatedit .of{min-width:40px;color:var(--nx-text-muted)}.nx .whatedit.on>input{border-color:var(--nx-accent);background:color-mix(in srgb,var(--nx-accent) 12%,var(--nx-surface));font-weight:600}.nx .whatedit.gone>:not(.skip){opacity:.45;text-decoration:line-through}
@@ -615,7 +617,7 @@
 .nx .cal .due.done{opacity:.55;text-decoration:line-through}.nx .cal .due.done i{background:var(--c)}
 .nx .cal .closed{font-size:.72em;color:var(--nx-text-muted);background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--nx-text-muted) 14%,transparent) 5px 6px);border-radius:4px;padding:1px 6px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nx .cal .schoolnote{font-size:.72em;color:var(--nx-text-muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nx .calmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);overflow:hidden}
+.nx .calmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--nx-sheet,var(--nx-bg));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);overflow:hidden}
 .nx .calmonth .wd{font-size:.76em;color:var(--nx-text-muted);padding:8px 8px 6px;border-bottom:1px solid var(--nx-border);}
 .nx .calmonth .cell{min-height:max(104px,calc((100vh - 300px)/var(--rows,5)));padding:4px 5px 5px;border-right:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);border-bottom:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);min-width:0;cursor:pointer;display:flex;flex-direction:column}
 .nx .calmonth .cell:hover{background:color-mix(in srgb,var(--nx-text) 3.5%,transparent)}
@@ -628,7 +630,7 @@
 .nx .calmonth .rot:empty{display:none}
 .nx .calmonth .moreitems{align-self:flex-start;margin-top:2px;background:none;border:0;padding:1px 4px;font-size:.74em;color:var(--nx-text-muted);cursor:pointer;border-radius:4px}
 .nx .calmonth .moreitems:hover{color:var(--nx-text);background:var(--nx-surface2)}
-.nx .tg{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;height:max(460px,calc(100vh - 250px))}
+.nx .tg{background:var(--nx-sheet,var(--nx-bg));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;height:max(460px,calc(100vh - 250px))}
 .nx .tghead{display:grid;grid-template-columns:52px repeat(var(--days),minmax(0,1fr));border-bottom:1px solid var(--nx-border);padding-right:15px}
 .nx .tgday{padding:6px;border-left:1px solid color-mix(in srgb,var(--nx-border) 70%,transparent);min-width:0;max-height:150px;overflow:hidden auto}
 .nx .tgday .dayname{display:flex;gap:6px;align-items:baseline;background:none;border:0;padding:2px 4px;cursor:pointer;color:var(--nx-text-muted);font-size:.82em;border-radius:6px}
@@ -657,7 +659,7 @@
 .nx .cal .ghost{position:absolute;pointer-events:none;z-index:60;border:2px dashed var(--c);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:5px;font-size:.72em;padding:1px 5px;color:var(--nx-text)}
 .nx .calhint{text-align:center;padding:4px}
 .nx .agenda{display:flex;flex-direction:column;gap:calc(10px*var(--s))}
-.nx .agday{background:var(--nx-card,var(--nx-surface));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);padding:10px 14px 8px}
+.nx .agday{background:var(--nx-sheet,var(--nx-bg));border:var(--nx-border-w,1px) solid var(--nx-border);border-radius:var(--rl);box-shadow:var(--shadow);padding:10px 14px 8px}
 .nx .agday header{display:flex;gap:10px;align-items:baseline;margin-bottom:4px}.nx .agday header b{font-size:1.02em}
 .nx .agday.today header b{color:var(--nx-accent)}
 .nx .agday .tag{font-size:.74em;border:1px solid var(--nx-border);border-radius:99px;padding:0 8px;color:var(--nx-text-muted)}

@@ -57,7 +57,7 @@
       const title = h('input', { type: 'text', placeholder: 'Title', maxlength: 200, 'aria-label': 'Title' });
       const msg = h('p', { class: 'small', role: 'status' });
       body = h('div', { class: 'stack' },
-        h('div', { class: 'card row' }, field('Page address', url), field('Title', title), btn('Add bookmark', () => {
+        h('div', { class: 'card row sheet' }, field('Page address', url), field('Title', title), btn('Add bookmark', () => {
           const safe = U.safeUrl(url.value);
           if (!safe || !U.isSchoologyUrl(safe)) { msg.textContent = 'Put in a full https link from schoology.com.'; return; }
           ctx.act.op('addBookmark', { title: title.value.trim() || safe, url: safe });

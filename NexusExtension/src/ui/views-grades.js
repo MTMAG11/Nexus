@@ -133,7 +133,7 @@
     const list = (ctx.report && ctx.report.earlier) || [];
     if (!list.length) return null;
     const when = (t) => (t ? new Date(t).toLocaleDateString() : 'earlier');
-    return h('div', { class: 'card stack', 'data-nx-earlier': '1' }, h('h2', {}, 'Kept from earlier readings'),
+    return h('div', { class: 'card stack sheet', 'data-nx-earlier': '1' }, h('h2', {}, 'Kept from earlier readings'),
       h('ul', { class: 'list' }, list.map((e) => h('li', {}, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, e.title || 'Untitled course'), h('span', { class: 'small muted' }, ` · ${e.why === 'period' ? 'earlier grading period' : 'course no longer listed'} · last seen ${when(e.lastSeen)}`)), recordedRows(k, e.periods))))));
   }
 
@@ -154,7 +154,7 @@
       return h('li', { 'data-nx-unlinked': rc.why }, h('div', { class: 'grow stack' }, h('div', {}, h('b', {}, rc.title || 'Untitled course')), h('div', { class: 'small muted' }, UNLINKED[rc.why] || UNLINKED.none),
         pick ? h('div', { class: 'row' }, pick, btn('Link', link, { kind: 'quiet' })) : null, recordedRows(k, rc.periods || [])), h('b', {}, shown(ctx, rc.grade).text));
     };
-    return h('div', { class: 'card stack' }, h('h2', {}, 'In your grade report, not linked to a course here'),
+    return h('div', { class: 'card stack sheet' }, h('h2', {}, 'In your grade report, not linked to a course here'),
       h('ul', { class: 'list' }, list.map(row)));
   }
 
@@ -558,7 +558,7 @@
     const on = !!ctx.settings.features.gradeHistory;
     const toggle = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: (e) => ctx.act.settings({ features: { gradeHistory: e.target.checked } }) } }),
       h('span', {}, h('b', {}, 'Keep grade history on this device'), h('br'), h('span', { class: 'small muted' }, 'Kept in this browser, separate for each account.' + (U.STORE ? '' : ' It goes to Nexus Desk only if you share your grades with it.'))));
-    if (!on) return h('div', { class: 'card stack ghistoff' }, h('h2', {}, 'See where a grade has been'),
+    if (!on) return h('div', { class: 'card stack sheet ghistoff' }, h('h2', {}, 'See where a grade has been'),
       h('p', {}, 'Schoology only shows what your grade is right now. If you turn this on, Nexus saves it every time it changes. It can’t get grades from before you turned it on.'), toggle);
     // once it is on, the switch and clearing sit under the chart; the chart is what you came for
     const pref = ctx.settings.graph;
@@ -627,7 +627,7 @@
       h('span', {}, `Tracking began ${new Date(first).toLocaleDateString()}`, k.help('The dates are when Nexus saw the grade, not when your teacher changed it.')),
       h('span', {}, `${readings} reading${readings === 1 ? '' : 's'}`)) : null;
     const chart = !series.length ? empty(everyCourse ? 'No grades recorded in this range.' : range === 'all' ? 'No grade for this course yet. The graph starts when your teacher posts one.' : 'Nothing changed in this range. Choose All to see everything recorded.')
-      : h('div', { class: 'card stack' }, everyCourse ? null : lead(), drawable.length && (everyCourse || series[0].held || series[0].points.length > 1) ? drawChart(ctx, drawable, cfg, axis, value, readout) : drawable.length ? null : empty(hidden.size ? 'Every course is hidden. Tick one below.' : 'Nothing can be drawn in this form. The readings are listed below.'),
+      : h('div', { class: 'card stack sheet' }, everyCourse ? null : lead(), drawable.length && (everyCourse || series[0].held || series[0].points.length > 1) ? drawChart(ctx, drawable, cfg, axis, value, readout) : drawable.length ? null : empty(hidden.size ? 'Every course is hidden. Tick one below.' : 'Nothing can be drawn in this form. The readings are listed below.'),
         legend, readout, chartMeta, notes.map((t) => h('p', { class: 'small muted' }, t)));
 
     const rows = series.filter((x) => !hidden.has(x.course.id)).flatMap((x) => x.history.filter(inRange).map((e) => ({ ...e, name: x.course.name }))).sort((a, b) => b.at - a.at);
@@ -723,7 +723,7 @@
       const every = Math.max(1, Math.ceil(drawn.length / perSeries));
       drawn.forEach((p, i) => {
         if (i % every && i !== drawn.length - 1) return;
-        const c = marker(doc, line.shape, x(p.at), y(value(p)), line.color, 4, 'var(--nx-card, var(--nx-surface))');
+        const c = marker(doc, line.shape, x(p.at), y(value(p)), line.color, 4, 'var(--nx-sheet, var(--nx-bg))');
         const form = B.show({ letter: p.letter, percent: p.percent }, p.letter ? 'original' : 'both', cfg);
         const text = `${line.course.name}, ${new Date(p.at).toLocaleString()}: ${form.text}${form.converted ? ' (letter from your scale)' : ''}, ${p.src === 'schoology' ? 'read from Schoology' : 'entered by you'}`;
         const tt = svgEl(doc, 'title', {}); tt.textContent = text; c.append(tt);

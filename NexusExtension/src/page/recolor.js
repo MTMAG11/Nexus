@@ -79,7 +79,10 @@
 
   /** Lifted above the rest: a menu or a dialog. */
   const floats = (style) => /^(absolute|fixed)$/.test(style.position || '') && /^\d+$/.test(style.zIndex || '');
-  const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON']);
+  const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON']), SVG = /\.svg([?#"')]|$)|^(url\(["']?)?data:image\/svg/i;
+  const line = (style, side) => { const c = parseColor(style[`border${side}Color`]); return parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== 'none' && !!c && c.a > 0.1; };
+  /** Something one sees the edge of. White on the white page without one is only words on the page. */
+  const edged = (style) => ['Top', 'Right', 'Bottom', 'Left'].some((x) => line(style, x)) || !/^(none)?$/.test(style.boxShadow || '');
 
   /**
    * Schoology's own top bar wears the school's colour, which fits no world. The bar (and what is painted the same) takes the navigation's colours,
@@ -109,6 +112,7 @@
       return { lum: 1, recolored: true, page: true };   // the page itself, which wears the theme
     }
 
+    const small = (el) => el.offsetWidth <= ICON && el.offsetHeight <= ICON;
     function icon(svg, behind) {
       if (!behind.bar && (!state.dark || !behind.recolored)) return [];
       const box = svg.getBoundingClientRect(); if (box.width > ICON || box.height > ICON) return [];      // a drawing, not an icon
@@ -118,7 +122,7 @@
         const id = (u.getAttribute('href') || u.getAttribute('xlink:href') || ''), drawn = id.startsWith('#') && doc.getElementById(id.slice(1));
         if (drawn) shapes.push(...[drawn, ...drawn.querySelectorAll(SHAPES)].filter((s) => s.matches(SHAPES) && !s.closest('clipPath, mask, pattern')));
       }
-      const plain = (text) => { const c = parseColor(text); return !!c && c.a >= 0.3 && (lum(c) > 0.45 || (behind.pale && lum(c) < (saturation(c) < 0.25 ? 0.4 : 0.05))); };
+      const plain = (text) => { const c = parseColor(text); return !!c && c.a >= 0.3 && ((lum(c) > 0.45 && !(behind.pale && saturation(c) >= 0.25)) || (behind.pale && lum(c) < (saturation(c) < 0.25 ? 0.4 : 0.05))); };
       // A drawing that isn't there yet, or is kept in another file, can't be drawn in another color: the whole icon is turned over instead.
       if (behind.pale && shapes.length && (shapes.every((s) => s.tagName === 'use') || !shapes.some((s) => { const c = view.getComputedStyle(s); return parseColor(c.fill) || parseColor(c.stroke); }))) return [[svg, 'flip']];
       if (behind.bar) return shapes.map((s) => { const c = view.getComputedStyle(s); return [s, [plain(c.fill) && 'barfill', plain(c.stroke) && 'barline'].filter(Boolean).join(' ')]; });
@@ -132,15 +136,16 @@
     function walk(starts, budget) {
       let used = 0, level = starts;
       while (level.length && used < budget) {
-        const next = [], decided = [], icons = [];
+        const next = [], decided = [], icons = [], turned = [];
         for (const [el, behind] of level) {
           if (used >= budget) break;
+          if (behind.pale && el.tagName === 'IMG' && SVG.test(el.getAttribute('src') || '') && !ours(el) && small(el)) { turned.push(el); continue; }
           if (SKIP_TAGS.has(el.tagName) || ours(el)) continue;
           used++;
           if (el.tagName === 'svg') { icons.push([el, behind]); continue; }
           const style = view.getComputedStyle(el), { out, behind: here } = classify(style, behind, state.dark);
-          // The sheet a whole page is written on is the page, not a card on it, and so is the strip at its foot.
-          if (behind.page && out.bg === 'surface' && !behind.header && el.id !== 'header' && !FIELDS.has(el.tagName) && !floats(style) && el.offsetWidth >= view.innerWidth * 0.6) out.bg = 'ground';
+          // The sheet a whole page is written on is the page, not a card on it, and so is the strip at its foot. So is whatever has no edge: the words in the foot are painted white one by one.
+          if (behind.page && out.bg === 'surface' && !behind.header && el.id !== 'header' && !floats(style) && (el.tagName === 'BUTTON' || !FIELDS.has(el.tagName)) && (!edged(style) || (el.tagName !== 'BUTTON' && el.offsetWidth >= view.innerWidth * 0.6))) { out.bg = 'ground'; if (out.bd && (line(style, 'Left') || line(style, 'Right'))) out.bd = 'none'; }      // a frame around the page goes, a line under a row stays
           here.page = !!behind.page && (!out.bg || out.bg === 'ground') && here.lum === (out.bg ? here.lum : behind.lum);
           if (state.bar && (behind.header || el.id === 'header')) {
             here.header = true;
@@ -148,6 +153,7 @@
             here.bar = b.on; here.pale = b.pale; if (b.paint) out.bar = b.pale ? style.backgroundColor : true; if (b.ink) out.barink = true;
             if (b.pale) { here.lum = 0; here.recolored = false; for (const a of ['bg', 'fg', 'flat']) delete out[a]; if (out.bd) out.bd = 'bar'; }
           }
+          if (here.pale && SVG.test(style.backgroundImage || '') && !el.childElementCount && !el.textContent.trim() && small(el)) turned.push(el);
           if (out.bg || out.fg || out.bd || out.flat || out.bar || out.barink) decided.push([el, out]);
           for (const child of el.children) next.push([child, here]);
         }
@@ -160,6 +166,7 @@
           if (out.bar) el.setAttribute('data-nx-bar', out.bar === true ? '' : out.bar);
           if (out.barink) el.setAttribute('data-nx-barink', '');
         }
+        for (const el of turned) el.setAttribute('data-nx-ink', 'flip');
         for (const found of inks) { used += found.length; for (const [s, v] of found) if (v) s.setAttribute('data-nx-ink', v); }
         level = next;
       }
@@ -184,7 +191,7 @@
     function watch() {
       if (state.observer || !view.MutationObserver) return;
       state.observer = new view.MutationObserver((records) => {
-        for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1 && !ours(n)) state.pending.add(n);
+        for (const r of records) for (let n of r.addedNodes) if (n.nodeType === 1 && !ours(n)) { n = (!n.closest('symbol') && n.parentElement && n.parentElement.closest('svg')) || n; state.pending.add(n); }      // an icon that is filled later is looked at whole
         if (state.pending.size && !state.timer) state.timer = view.setTimeout(flush, 250);
       });
       state.observer.observe(doc.body, { childList: true, subtree: true });
