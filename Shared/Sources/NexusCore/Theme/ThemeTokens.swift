@@ -16,7 +16,7 @@ public enum ThemeTokens {
     public static let textures = ["none", "grain", "ruled", "grid", "dots", "stripes"]
     public static let fonts = ["system", "humanist", "rounded", "serif", "mono", "grotesk", "geneva", "editorial", "geometric", "pixel", "display", "tech", "soft", "story", "typewriter"]
     public static let backgroundKinds = ["picture", "gradient", "color", "library"]
-    public static let colors = ["accent", "bg", "surface", "surface2", "text", "textMuted", "border", "sidebar", "sidebarText", "positive", "warning", "danger", "link", "navActive"]
+    public static let colors = ["accent", "bg", "surface", "surface2", "text", "textMuted", "border", "sidebar", "sidebarText", "positive", "warning", "danger", "link", "navActive", "topBar"]
 
     /// Not a number, or past its range: the nearest value inside it. A value that is not a number is the default.
     public static func clamp(_ key: String, _ v: Double) -> Double {

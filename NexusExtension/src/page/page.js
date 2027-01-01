@@ -176,10 +176,10 @@ html[data-nexus-theme] [data-nx-flat]{background-image:none!important}
 html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
 html[data-nexus-theme] [data-nx-ink~=fill]{fill:var(--nx-text-muted)!important}
 html[data-nexus-theme] [data-nx-ink~=line]{stroke:var(--nx-text-muted)!important}
-html[data-nexus-theme] [data-nx-bar]{background-color:var(--nx-sidebar)!important;background-image:none!important;border-color:color-mix(in srgb,var(--nx-sidebar-text) 14%,var(--nx-sidebar))!important}
-html[data-nexus-theme] [data-nx-barink]{color:var(--nx-sidebar-text)!important}
-html[data-nexus-theme] [data-nx-ink~=barfill]{fill:var(--nx-sidebar-text)!important}
-html[data-nexus-theme] [data-nx-ink~=barline]{stroke:var(--nx-sidebar-text)!important}
+html[data-nexus-theme] [data-nx-bar]{background-color:var(--nx-top)!important;background-image:none!important;border-color:color-mix(in srgb,var(--nx-top-text) 14%,var(--nx-top))!important}
+html[data-nexus-theme] [data-nx-barink]{color:var(--nx-top-text)!important}
+html[data-nexus-theme] [data-nx-ink~=barfill]{fill:var(--nx-top-text)!important}
+html[data-nexus-theme] [data-nx-ink~=barline]{stroke:var(--nx-top-text)!important}
 html[data-nexus-dark] [data-nx-bg] a:not([data-nx-fg]):not([class*=btn]):not([class*=button]){color:var(--nx-accent)}
 html[data-nexus-rounded] [data-nx-bg=surface],html[data-nexus-rounded] [data-nx-bg=surface2]{border-radius:calc(var(--nx-radius) + 4px)!important}
 html[data-nexus-zoom] body{zoom:var(--nx-zoom)}
@@ -195,10 +195,10 @@ html[data-nexus-space]{overflow:hidden!important}
 [${HIDDEN}]{display:none!important}
 /* Schoology's bar is the top edge of the same frame as the side bar: one color, the theme's type, the same touch under the pointer, and a page with a rounded corner set into it. */
 html[data-nexus-bar] #header :is(a,button)[data-nx-barink]{font-family:var(--nx-font)!important;border-radius:min(var(--nx-radius),12px);transition:background-color .15s,opacity .15s}
-@media (hover:hover){html[data-nexus-bar] #header :is(a,button)[data-nx-barink]:hover{background-color:color-mix(in srgb,var(--nx-sidebar-text) 10%,transparent)!important}}
+@media (hover:hover){html[data-nexus-bar] #header :is(a,button)[data-nx-barink]:hover{background-color:color-mix(in srgb,var(--nx-top-text) 10%,transparent)!important}}
 html[data-nexus-bar] #header :is(a,button):focus-visible{outline:2px solid var(--nx-accent)!important;outline-offset:-2px}
 html[data-nexus-bar]:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="wide"]) #header+:is(#nexus-ext-workspace,#nexus-ext-chrome){position:relative!important}
-html[data-nexus-bar]:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="wide"]) #header+:is(#nexus-ext-workspace,#nexus-ext-chrome)::before{content:"";position:absolute;z-index:2;left:0;top:0;width:var(--in);height:var(--in);--in:min(calc(var(--nx-radius)*1.6),18px);pointer-events:none;background:radial-gradient(circle at 100% 100%,transparent calc(var(--in) - .5px),var(--nx-sidebar) var(--in))}
+html[data-nexus-bar]:is([data-nexus-rail="full"],[data-nexus-rail="compact"],[data-nexus-rail="wide"]) #header+:is(#nexus-ext-workspace,#nexus-ext-chrome)::before{content:"";position:absolute;z-index:2;left:0;top:0;width:var(--in);height:var(--in);--in:min(calc(var(--nx-radius)*1.6),18px);pointer-events:none;background:radial-gradient(circle at 100% 100%,transparent calc(var(--in) - .5px),var(--nx-top) var(--in))}
 html[data-nexus-bar] #header[data-nx-bar],html[data-nexus-bar] #header>[data-nx-bar]{border-bottom-color:transparent!important;box-shadow:none!important}
 html[data-nexus-nologo] #header [data-nx-logo]{display:none!important}`;
   function ensureSheet() {

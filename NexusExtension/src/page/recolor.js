@@ -79,12 +79,14 @@
 
   /**
    * Schoology's own top bar wears the school's colour, which fits no world. The bar (and what is painted the same) takes the navigation's colours,
-   * light words on it take the navigation's text colour; menus that open from it, badges and pictures are left to the rules above.
+   * light and dark words on it take the navigation's text colour; menus that open from it, badges and pictures are left to the rules above.
+   * Some schools have a white bar. It is one too, as long as it is no taller than a bar; a white menu over it is not.
    */
-  function bar(style, behind, wide) {
+  function bar(style, behind, wide, low = () => false) {
     const bg = parseColor(style.backgroundColor), fg = parseColor(style.color), solid = bg && bg.a >= 0.6;
-    const is = solid ? (behind.bar && behind.bar === style.backgroundColor) || (wide() && (lum(bg) < 0.6 || saturation(bg) >= 0.3)) : !!behind.bar;
-    return { paint: !!(solid && is), on: is ? (solid ? style.backgroundColor : behind.bar) : '', ink: is && !!fg && lum(fg) > 0.45 };
+    const light = solid && lum(bg) >= 0.6 && saturation(bg) < 0.3, over = /^(absolute|fixed)$/.test(style.position || '') && /^\d+$/.test(style.zIndex || '');
+    const is = light ? low() && !(over && behind.bar) && (behind.bar === style.backgroundColor || wide()) : solid ? behind.bar === style.backgroundColor || wide() : !!behind.bar && !(over && behind.pale);
+    return { paint: !!(solid && is), on: is ? (solid ? style.backgroundColor : behind.bar) : '', pale: !!is && (solid ? light : !!behind.pale), ink: !!is && !!fg && (lum(fg) > 0.45 || ((light || behind.pale) && lum(fg) < 0.2)) };
   }
 
   function create(doc, options = {}) {
@@ -97,7 +99,7 @@
       for (let p = el.parentElement; p; p = p.parentElement) {
         if (p.getAttribute && p.hasAttribute('data-nx-bg')) return { lum: 1, recolored: true };
         const text = view.getComputedStyle(p).backgroundColor, bg = parseColor(text);
-        if (p.hasAttribute('data-nx-bar')) return { lum: lum(bg || { r: 0, g: 0, b: 0 }), recolored: false, header: true, bar: text };
+        const was = p.getAttribute && p.getAttribute('data-nx-bar'); if (was !== null) return { lum: was ? 0 : lum(bg || { r: 0, g: 0, b: 0 }), recolored: false, header: true, bar: was || text, pale: !!was };      // a white bar keeps in the mark what it was
         if (bg && bg.a >= 0.6) return { lum: lum(bg), recolored: false };
       }
       return { lum: 1, recolored: true };   // the page itself, which wears the theme
@@ -112,8 +114,8 @@
         const id = (u.getAttribute('href') || u.getAttribute('xlink:href') || ''), drawn = id.startsWith('#') && doc.getElementById(id.slice(1));
         if (drawn) shapes.push(...[drawn, ...drawn.querySelectorAll(SHAPES)].filter((s) => s.matches(SHAPES) && !s.closest('clipPath, mask, pattern')));
       }
-      const light = (text) => { const c = parseColor(text); return !!c && c.a >= 0.3 && lum(c) > 0.45; };
-      if (behind.bar) return shapes.map((s) => { const c = view.getComputedStyle(s); return [s, [light(c.fill) && 'barfill', light(c.stroke) && 'barline'].filter(Boolean).join(' ')]; });
+      const plain = (text) => { const c = parseColor(text); return !!c && c.a >= 0.3 && (lum(c) > 0.45 || (behind.pale && lum(c) < (saturation(c) < 0.25 ? 0.4 : 0.05))); };
+      if (behind.bar) return shapes.map((s) => { const c = view.getComputedStyle(s); return [s, [plain(c.fill) && 'barfill', plain(c.stroke) && 'barline'].filter(Boolean).join(' ')]; });
       return shapes.map((s) => [s, ink(view.getComputedStyle(s), behind, true)]);
     }
 
@@ -133,8 +135,9 @@
           const style = view.getComputedStyle(el), { out, behind: here } = classify(style, behind, state.dark);
           if (state.bar && (behind.header || el.id === 'header')) {
             here.header = true;
-            const b = bar(style, behind, () => el.id === 'header' || el.offsetWidth >= view.innerWidth * 0.9);
-            here.bar = b.on; if (b.paint) out.bar = true; if (b.ink) out.barink = true;
+            const b = bar(style, behind, () => el.id === 'header' || el.offsetWidth >= Math.min(view.innerWidth, (doc.getElementById('header') || {}).offsetWidth || Infinity) * 0.9, () => el.offsetHeight <= 120);
+            here.bar = b.on; here.pale = b.pale; if (b.paint) out.bar = b.pale ? style.backgroundColor : true; if (b.ink) out.barink = true;
+            if (b.pale) { here.lum = 0; here.recolored = false; for (const a of ['bg', 'fg', 'bd', 'flat']) delete out[a]; }
           }
           if (out.bg || out.fg || out.bd || out.flat || out.bar || out.barink) decided.push([el, out]);
           for (const child of el.children) next.push([child, here]);
@@ -145,7 +148,7 @@
           if (out.fg) el.setAttribute('data-nx-fg', out.fg);
           if (out.bd) el.setAttribute('data-nx-bd', '');
           if (out.flat) el.setAttribute('data-nx-flat', '');
-          if (out.bar) el.setAttribute('data-nx-bar', '');
+          if (out.bar) el.setAttribute('data-nx-bar', out.bar === true ? '' : out.bar);
           if (out.barink) el.setAttribute('data-nx-barink', '');
         }
         for (const found of inks) { used += found.length; for (const [s, v] of found) if (v) s.setAttribute('data-nx-ink', v); }

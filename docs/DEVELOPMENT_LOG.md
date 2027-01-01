@@ -1248,3 +1248,4 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **The owner submitted the extension to the Chrome Web Store.** Waiting for review.
 - **Private themes:** `own/covers.json` may hold `themes`, checked like imported ones (`NexusThemes.addOwn`). Seen in a real Chrome, with invented courses.
 - **Test:** the travel checks of the interface pinned the clock to December but left the calendar on the real month, so they failed from January on. They press Today now. The calendar itself was right.
+- **Top bar:** a school with a white bar had it treated as a card (`recolor.js`, `bar`). Fixed, and `topBar` is a new optional color in the contract and both cores. Checked with an invented white bar, not on the real school. The version in review has the old behavior.

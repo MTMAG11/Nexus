@@ -7,7 +7,7 @@
   const copy = (v) => JSON.parse(JSON.stringify(v));
 
   const COLOR_NAMES = { accent: 'Accent', bg: 'App background', surface: 'Cards', surface2: 'Secondary surface', text: 'Text', textMuted: 'Secondary text', border: 'Borders',
-    sidebar: 'Sidebar', sidebarText: 'Sidebar text', navActive: 'Selected in sidebar', link: 'Links', positive: 'Success', warning: 'Warning', danger: 'Error' };
+    sidebar: 'Sidebar', sidebarText: 'Sidebar text', topBar: 'Top bar', navActive: 'Selected in sidebar', link: 'Links', positive: 'Success', warning: 'Warning', danger: 'Error' };
   const SECTIONS = {
     type: ['Type', ['font', 'headingFont', 'fontScale', 'headingWeight', 'bodyWeight', 'tracking']],
     layout: ['Layout and density', ['density', 'contentWidth', 'navWidth', 'cardMin', 'control']],

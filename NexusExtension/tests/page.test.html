@@ -216,6 +216,23 @@ const inked = (id, k = 'fill') => { const c = NexusRecolor.parseColor(getCompute
 check('the dark lines of a small icon are drawn in light', [inked('ink-dark'), inked('ink-line', 'stroke'), getComputedStyle(document.getElementById('ink-line')).fill], [true, true, 'none']);
 check('so is a drawing kept once and pointed at, which is how Schoology does it', [inked('ink-kept'), getComputedStyle(document.getElementById('ink-kept-blue')).fill], [true, 'rgb(6, 119, 186)']);
 check('an icon keeps its colors; masks and drawings are left alone', [getComputedStyle(document.getElementById('ink-blue')).fill, inked('ink-cut'), inked('ink-drawing')], ['rgb(6, 119, 186)', false, false]);
+// Seen on a real school, 2027-01-01: its bar is white, so it was taken for a card: it wore the color of the cards and kept its dark icons.
+{
+  const f = document.createElement('iframe'); f.style.cssText = 'width:900px;height:300px'; document.body.append(f); const d = f.contentDocument;
+  d.body.innerHTML = `<div id="header"><header id="w" style="background:#fff;height:60px;color:#333"><a id="t" style="color:#333">Courses</a><svg id="s" width="20" height="20"><path id="i" d="M0 0h9v9z" fill="#333"/><path id="c" d="M0 0h9v9z" fill="#0677ba"/></svg>
+    <b id="n" style="background:#d22;color:#fff">2</b><div id="m" style="position:absolute;z-index:9;top:60px;width:200px;background:#fff"><a id="ml" style="color:#333">One</a></div></header></div><div id="card" style="background:#fff">Card</div>`;
+  const r = NexusRecolor.create(d), a = (id) => [...d.getElementById(id).attributes].filter((x) => x.name.startsWith('data-nx')).map((x) => x.name.slice(8) + '=' + x.value).join(' ');
+  r.update(true, true);
+  check('a white bar is a bar and not a card: its words and icons go with it', ['w', 't', 'i', 'card'].map(a), ['bar=rgb(255, 255, 255) barink=', 'barink=', 'ink=barfill', 'bg=surface fg=text']);
+  check('its badge and its colored icon stay, and a white menu over it is a card', ['n', 'c', 'm', 'ml'].map(a), ['', '', 'bg=surface fg=text', 'fg=text']);
+  d.getElementById('header').style.background = '#2b5d9b'; r.stop(); r.update(true, true);
+  check('so is a white bar that stands in a strip of the school’s color', ['header', 'w', 't'].map(a), ['bar=', 'bar=rgb(255, 255, 255) barink=', 'barink=']);
+  const late = d.createElement('a'); late.id = 'late'; late.style.color = '#333'; late.textContent = 'Grades'; d.getElementById('w').append(late); await wait(500);
+  check('what the school adds to a white bar later goes with it too', a('late'), 'barink=');
+  r.stop(); check('and all of it goes away again', d.querySelectorAll('[data-nx-bar],[data-nx-barink],[data-nx-ink],[data-nx-bg]').length, 0); f.remove();
+  const v = (c) => NexusThemes.variables(NexusThemes.layer(NexusThemes.builtin('nexus-dark'), { colors: c }));
+  check('the top bar has a color of its own, goes with the side bar without one, and never follows the cards', [v({})['--nx-top'], v({ surface: '#0b2c41' })['--nx-top'], v({ topBar: '#0b2c41' })['--nx-top'], v({ topBar: '#ffffff' })['--nx-top-text']], ['var(--nx-sidebar)', 'var(--nx-sidebar)', '#0b2c41', '#111111']);
+}
 settings({ mode: 'enhanced', themeId: 'nexus-light' }); await apply();
 check('on a light theme an icon stays dark', getComputedStyle(document.getElementById('ink-dark')).fill, 'rgb(51, 51, 51)');
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();

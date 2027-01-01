@@ -17,7 +17,8 @@
  ],
  "extraColors": [
   "link",
-  "navActive"
+  "navActive",
+  "topBar"
  ],
  "numbers": {
   "radius": [

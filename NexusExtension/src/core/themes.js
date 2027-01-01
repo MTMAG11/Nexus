@@ -6,7 +6,7 @@
 
   const COLOR_KEYS = ['accent', 'bg', 'surface', 'surface2', 'text', 'textMuted', 'border', 'sidebar', 'sidebarText', 'positive', 'warning', 'danger'];
   /** Colours a theme may leave out: they then follow other colours. */
-  const EXTRA_COLORS = ['link', 'navActive'];
+  const EXTRA_COLORS = ['link', 'navActive', 'topBar'];
   // Fonts already on the computer. Nothing is downloaded.
   const FONTS = {
     system: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -268,6 +268,9 @@
     // Derived tokens, so every component states hover, selection, links and inputs the same way.
     v['--nx-link'] = c.link || 'var(--nx-accent)';
     v['--nx-nav-active'] = c.navActive || 'color-mix(in srgb, var(--nx-sidebar-text) 16%, transparent)';
+    // Schoology's own bar goes with the side bar until it is given a color. Its words stay readable on any.
+    v['--nx-top'] = c.topBar || 'var(--nx-sidebar)';
+    v['--nx-top-text'] = !c.topBar || contrast(c.sidebarText, c.topBar) >= 4.5 ? 'var(--nx-sidebar-text)' : contrast('#ffffff', c.topBar) >= contrast('#111111', c.topBar) ? '#ffffff' : '#111111';
     v['--nx-hover'] = 'color-mix(in srgb, var(--nx-text) 8%, transparent)';
     v['--nx-selected'] = 'color-mix(in srgb, var(--nx-accent) 16%, transparent)';
     const alpha = Math.round(theme.surfaceAlpha * 100);
