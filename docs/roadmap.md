@@ -15,6 +15,15 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 7. **Phone and home network:** try the new signed visits between a real Windows computer and a real phone; both need the new build.
 8. Performance scripts adapted to the frame; the measured cost of the frame on a real school page.
 
+## One Nexus on every device (foundation built 2027-01-01, offered nowhere)
+Without an account, through the student's own Google Drive, or through Nexus Cloud: [device-ring.md](device-ring.md). In order:
+1. **The owner's Google Cloud project** (free; the steps are in that document). Until then only a stand-in was tried.
+2. **A real Drive:** a personal account, a school account, one of a student under 18, two real devices for a week.
+3. In the extension: Recently deleted, and opening an earlier school's work. Both are in the apps.
+4. Somebody else looks at the keys and the digits.
+5. Privacy page, the store's data form, the store's manifest; then the owner decides on the version it is offered in.
+6. Nexus Cloud stays shut until its own list is done (`accounts.md`).
+
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
 1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-05).
 2. **Extension 1.5.0 in the Chrome Web Store.** Its look is being designed again (`HANDOFF.md`); 1.4.50 goes to no tester. What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
@@ -28,7 +37,7 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 4. Before the public: a certificate for Windows, a Play account, and the same open questions about terms and the name as the others.
 
 ## Online services (Cloudflare; built 2026-12-30, not deployed)
-Website, feedback and dashboard, community, updates, accounts and sync work on a developer's computer (`Cloud/`, `cloudflare.md`). Next: a development copy at Cloudflare behind its key (needs the owner's sign-in), then a security
+Website, feedback and dashboard are live; community, updates, accounts and sync work on a developer's computer (`Cloud/`, `cloudflare.md`). Next: a development copy at Cloudflare behind its key (needs the owner's sign-in), then a security
 review by somebody else, then the points at the end of `accounts.md`, and only then the public.
 
 ## After it

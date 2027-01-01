@@ -1,4 +1,5 @@
 import SwiftUI
+import NexusArt
 import NexusCore
 
 /// Sharing with the student's other devices: which folder, whether it is on, and how the last time went.
@@ -25,13 +26,15 @@ struct SyncState {
     static func setHint(_ n: String?, _ id: UUID) { UserDefaults.standard.set(n, forKey: hintKey(id)) }
     mutating func load(_ a: PhoneAccount) {
         last = UserDefaults.standard.object(forKey: "syncLast-\(a.id.uuidString)") as? Date
-        let own = Self.server(a.id); usesServer = own != nil; folderName = own?.name ?? Self.folder(a.id)?.lastPathComponent
+        let own = Self.server(a.id); usesServer = own != nil; folderName = Self.driveID(a.id) != nil ? SyncWay.drive.title : own?.name ?? Self.folder(a.id)?.lastPathComponent
     }
     /// A server of the student's own, in the folder's place.
     static func server(_ id: UUID) -> SyncServer? { Secrets.read(.server, id).flatMap(SyncServer.init(kept:)) }
     /// The optional Nexus account. It stands in the folder's place too: its server and key are kept as if they were the student's own.
     static func account(_ id: UUID) -> NexusAccount? { Secrets.read(.account, id).flatMap(NexusAccount.init(kept:)) }
-    static func hasPlace(_ id: UUID) -> Bool { server(id) != nil || folder(id) != nil }
+    /// Which of the student's groups of devices in Google Drive this account shares with.
+    static func driveID(_ id: UUID) -> UUID? { Secrets.read(.drive, id).flatMap(UUID.init(uuidString:)) }
+    static func hasPlace(_ id: UUID) -> Bool { driveID(id) != nil || server(id) != nil || folder(id) != nil }
     static func folder(_ id: UUID) -> URL? {
         guard let b = UserDefaults.standard.data(forKey: bookmarkKey(id)) else { return nil }
         if let p = Launch.value("folder") { return URL(fileURLWithPath: p, isDirectory: true) }
@@ -85,12 +88,46 @@ extension MobileModel {
         guard let id = book.currentID, let a = SyncState.account(id), let school = data.syncLink?.account else { return }; sync.isChanging = true; defer { sync.isChanging = false }; await exchange.stop()
         let t = try await a.newKeys(code) { try keep($0, school, id) }; try keep(t, school, id); try await t.schools(adding: school); sync.isChanging = false; await syncDevices()
     }
+    // MARK: Google Drive
+
+    /// The one this account shares with, or else the one a sign-in that was begun here would become.
+    var drive: DriveDevices? { book.currentID.map { driveDevices(SyncState.driveID($0) ?? $0) } }
+    var usesDrive: Bool { book.currentID.map { SyncState.driveID($0) != nil } ?? false }
+    private func driveDevices(_ ref: UUID) -> DriveDevices { if let d = drives[ref] { return d }; let d = DriveDevices(Secrets.read(.ring, ref)) { try Secrets.write($0, .ring, ref) }; drives[ref] = d; return d }
+    /// Shares through the student's Google Drive from now on. What was used before is left; nothing here is lost.
+    func enterDrive() async throws {
+        guard let id = book.currentID, let drive, drive.isIn else { return }; guard data.syncLink != nil else { throw StoreError("Open one of your Schoology accounts first.") }
+        if sync.isOn, !usesDrive { await stopSync() }; try Secrets.write((SyncState.driveID(id) ?? id).uuidString, .drive, id); sync.folderName = SyncWay.drive.title; sync.usesServer = false; sync.problem = nil; await syncDevices()
+    }
+    /// The work of a Schoology account that is kept with the student's devices, also of a school they have left. No sign-in is needed to open it.
+    func openKept(_ k: DeviceRing.Kept) async throws {
+        guard let from = book.currentID else { return }; let ref = SyncState.driveID(from) ?? from; await exchange.stop()
+        if data.syncLink == nil, let store { try store.mutate { try SharedSync.adopt(k.account, in: &$0, replica: store.replica, now: now) }; reload(); update { $0.school = k.account } }
+        else if let known = book.accounts.first(where: { $0.school == k.account && $0.kind != .sample }) { use(known.id) }
+        else {
+            guard add(PhoneAccount(kind: .local, name: k.name.isEmpty ? k.account.host.replacingOccurrences(of: ".schoology.com", with: "") : k.name, school: k.account)) else { throw StoreError("It could not be opened.") }
+            change { d in SharedSync.link(k.account, in: &d, replica: self.store!.replica, now: self.now); SchoolTime.guess(TimeZone.current.identifier, in: &d) }
+        }
+        guard let id = book.currentID, data.syncLink?.account == k.account else { throw StoreError("It could not be opened.") }
+        try Secrets.write(ref.uuidString, .drive, id); sync.folderName = SyncWay.drive.title; sync.problem = nil; await syncDevices()
+    }
+    /// This account shares with them no longer. The phone stays one of them while another account here still does.
+    func leaveDrive(_ id: UUID) async {
+        guard let ref = SyncState.driveID(id) else { return }; try? Secrets.write(nil, .drive, id)
+        guard !book.accounts.contains(where: { $0.id != id && SyncState.driveID($0.id) == ref }) else { return }; let d = driveDevices(ref); if d.trouble?.isOver == true { d.over() } else if d.isIn { await d.leave() }
+    }
+    /// Removed on another device, or all of it was deleted there: every account here that shared with them stops, and keeps what it has.
+    private func driveOver(_ why: DriveDevices.Trouble) async {
+        guard let id = book.currentID, let ref = SyncState.driveID(id) else { return }; for a in book.accounts where SyncState.driveID(a.id) == ref { try? Secrets.write(nil, .drive, a.id) }; driveDevices(ref).over(); sync = SyncState(); sync.problem = why.localizedDescription
+    }
+    func eraseDrive() async throws { guard let id = book.currentID, let drive, let ref = SyncState.driveID(id) else { return }; await exchange.stop(); try await drive.erase(); for a in book.accounts where SyncState.driveID(a.id) == ref { try? Secrets.write(nil, .drive, a.id) }; sync = SyncState() }
+
     /// Stops here only, at once, and returns when an exchange that was running has really ended. What this phone put in the folder stays sealed
     /// there, for the student to delete.
     func stopSync() async {
         guard let id = book.currentID else { return }
         SyncState.forget(id); sync.folderName = nil; introductions.clear(); watchFolder(nil)
-        await exchange.stop()
+        await exchange.stop(); await leaveDrive(id)
         do { try Secrets.write(nil, .pairing, id); try Secrets.write(nil, .join, id); try Secrets.write(nil, .account, id) } catch { notice = Notice(text: "The pairing code could not be removed. \(error.localizedDescription)") }
         if book.currentID == id, !sync.isOn { sync = SyncState() }
     }
@@ -134,6 +171,7 @@ extension MobileModel {
     }
     /// The folder outside this app, open for as long as `work` takes.
     private func inFolder<T>(_ id: UUID, _ work: @MainActor (SyncTransport) async throws -> T) async throws -> T {
+        if transport == nil, SyncState.driveID(id) != nil { guard let a = data.syncLink?.account, let p = drive?.place(for: a) else { throw StoreError("Google Drive couldn’t be reached.") }; return try await work(p) }
         if transport == nil, let s = SyncState.server(id) { return try await work(s.transport()) }
         guard let folder = SyncState.folder(id) else { throw StoreError("The folder was not found. Choose it again.") }
         let open = folder.startAccessingSecurityScopedResource(); defer { if open { folder.stopAccessingSecurityScopedResource() } }
@@ -170,8 +208,8 @@ extension MobileModel {
 
     /// While the app is open: something the Mac wrote appears by itself, without closing and opening the app.
     func lookForNews() {
-        guard let id = book.currentID, let store, sync.isOn, !exchange.isDue, pairingKey != nil, UIApplication.shared.applicationState == .active else { return }
-        watchFolder(SyncState.server(id) == nil ? SyncState.folder(id) : nil)
+        guard let id = book.currentID, let store, sync.isOn, !exchange.isDue, pairingKey != nil || usesDrive, UIApplication.shared.applicationState == .active else { return }
+        watchFolder(SyncState.server(id) == nil && !usesDrive ? SyncState.folder(id) : nil)
         Task { if (try? await inFolder(id) { await self.watch.hasNews($0, mine: DeviceExchange.name(store.replica), anywayAfter: 60) }) == true, book.currentID == id, !exchange.isDue { await syncDevices() } }
     }
     /// Watched only while the app is open; nil ends it.
@@ -189,20 +227,26 @@ extension MobileModel {
     }
     func syncDevices() async {
         guard let id = book.currentID, let store, let home, SyncState.hasPlace(id), data.syncLink != nil else { return }
-        guard pairingKey != nil else { if !isJoining { sync.problem = "This phone no longer has the key your devices share. Stop here, then set it up again." }; return }
+        guard pairingKey != nil || usesDrive else { if !isJoining { sync.problem = "This phone no longer has the key your devices share. Stop here, then set it up again." }; return }
         sync.isRunning = true
         let kinds = await reminders.kinds; if book.currentID == id { try? store.mutate(stamping: false) { DeviceSync.announce(kinds, in: &$0, replica: store.replica, now: Date()) } }
         await exchange.run({
             guard let account = self.data.syncLink?.account else { throw CancellationError() }; try await self.tend(account, id)
+            if let d = self.drive, self.usesDrive {
+                let p = try await d.ready(for: account, name: self.book.current?.name ?? account.host); guard self.book.currentID == id else { throw CancellationError() }; await self.watch.begins(p.place, mine: DeviceExchange.name(store.replica))
+                return try await DeviceExchange(account: account, key: p.key, name: self.asDevice.name).run(store, via: p.place, home: home)
+            }
             guard let key = self.pairingKey, SyncState.hasPlace(id), self.book.currentID == id else { throw CancellationError() }
             return try await self.inFolder(id) { await self.watch.begins($0, mine: DeviceExchange.name(store.replica)); return try await DeviceExchange(account: account, key: key, name: self.asDevice.name).run(store, via: $0, home: home) }
         }, done: { result in
             guard self.book.currentID == id else { return }
             switch result {
             case .success(let r):
-                self.sync.report = r; self.sync.last = self.now; self.sync.problem = nil; UserDefaults.standard.set(self.now, forKey: "syncLast-\(id.uuidString)")
+                self.sync.report = r; let at = Launch.now ?? Date(); self.sync.last = at; self.sync.problem = nil; UserDefaults.standard.set(at, forKey: "syncLast-\(id.uuidString)")
                 if r.changed { withAnimation { self.reload() } }
-            case .failure(let e): self.sync.problem = (e as? StoreError)?.localizedDescription ?? "The folder could not be reached. Changes are kept here and sent next time."
+            case .failure(let e):
+                if let t = e as? DriveDevices.Trouble, t.isOver { Task { await self.driveOver(t) }; return }
+                self.sync.problem = (e as? StoreError)?.localizedDescription ?? (e as? DriveDevices.Trouble)?.localizedDescription ?? (e as? DriveTrouble)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."
             }
         })
         if !exchange.isBusy { sync.isRunning = false }

@@ -8,6 +8,8 @@ Last updated: 2027-01-01, with extension 1.5.1 in progress (1.5.0 is in the stor
 
 ## State
 
+- **One Nexus on every device (2027-01-01, foundation built, offered nowhere):** sync through the student's own Google Drive beside "only this device" and Nexus Cloud, in the extension and all apps. **Read [device-ring.md](device-ring.md) first.** It shows itself nowhere because the client IDs are empty (`NexusUtil.GOOGLE`, `GoogleApp.apple`, `NEXUS_GOOGLE_*`) and the store's copy leaves it out. Waiting for the owner's Google Cloud project; **the real Google was never tried**. Never revoke the access at Google when a device leaves: that deletes the folder for all. New too: in the apps a note's text written on two devices while apart is kept twice, and they offer back what was deleted for 60 days.
+
 - **`main` is the only branch**, and holds everything (owner, 2026-12-28). `feature/mobile-alpha` was merged and deleted, its worktree removed. Work that must not reach the owner's daily extension half done gets a short-lived worktree.
 - **Nothing is published, tagged or distributed.** The extension will be public before Desk and Mobile and without waiting for them. 1.5.0 is its beta; the public version and its date are the owner's to say.
 - **The extension is 1.5.1 now** (`versioning.md`). Everything new goes into the version after the last published one (1.5.1 since 2027-01-01) and stays under that number until the owner publishes it. Then the next begins: 1.5.1.1 for small fixes, 1.5.2 for more (owner, 2027-01-01). The numbers were counted again after 1.7.0, so 1.5.x is newer than those. Builds: `beta-builds/<date>-<commit>/`, made by `NexusExtension/scripts/archive.sh`.

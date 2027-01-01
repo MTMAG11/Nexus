@@ -20,7 +20,7 @@ python3 -I - <<'PY' || fail "extension manifest"
 import json, os, re, sys
 m = json.load(open('manifest.json'))
 if (set(m.get('permissions', [])) != {'storage', 'offscreen', 'alarms', 'scripting'}      # scripting: the extension's own files, where a page first needs them
-        or sorted(m.get('optional_permissions', [])) != ['nativeMessaging', 'notifications']
+        or sorted(m.get('optional_permissions', [])) != ['identity', 'nativeMessaging', 'notifications']      # identity: Google's own sign-in page, asked for when the student picks Google Drive. Not in the store's copy.
         or m.get('host_permissions') != ['https://*.schoology.com/*'] or m.get('externally_connectable')):
     sys.exit("the extension asks for more than it needs")
 if m.get('optional_host_permissions'):
@@ -39,9 +39,9 @@ for a in arts:
 if len(arts) < 50: sys.exit('the list of artwork could not be read')
 if any(not f.endswith('.woff2') and f != 'OFL.txt' for f in os.listdir('src/media/type')):
     sys.exit("src/media/type is web-accessible and may hold typefaces and their licence only")
-# The one custom policy: the extension's own requests can only reach itself, Schoology and the Nexus service (its test address and one on this computer
-# while it is not public; docs/cloudflare.md), so a redirect cannot leave.
-if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://*.nexusdesk-dev.workers.dev http://localhost:8787"}:
+# The one custom policy: the extension's own requests can only reach itself, Schoology, the Nexus service and the student's own Google Drive (and test
+# addresses on this computer while they are not public; docs/cloudflare.md, docs/device-ring.md), so a redirect cannot leave.
+if m.get('content_security_policy') != {'extension_pages': "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://*.nexusdesk-dev.workers.dev http://localhost:8787 https://www.googleapis.com http://localhost:8899"}:
     sys.exit("the content security policy changed")
 if any(not x.startswith('https://*.schoology.com/') for c in m['content_scripts'] for x in c['matches']):
     sys.exit("content scripts must only run on Schoology")
@@ -88,7 +88,7 @@ grep -rnE '\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource' src/core s
 [ "$(grep -cE '\bfetch\(' src/core/service.js)" = 1 ] || fail "core/service.js has one place that asks"
 # Once the service has an address of its own, the agreement has to say so first (docs/accounts.md).
 if ! grep -q "const BASE = ''," src/core/service.js && grep -q 'const TERMS = 1;' src/core/util.js; then fail "a built-in service address needs new terms"; fi
-grep -rnE 'NexusService\.call|NexusAccount\.call|nxAccount.*PAGE|core/(account|sealed|devices)\.js' src/ui src/page src/app src/popup.js src/content.js manifest.json && fail "the account belongs to the background worker" 
+grep -rnE 'NexusService\.call|NexusAccount\.call|NexusDrive\.|NexusRing\.|nxAccount.*PAGE|core/(account|sealed|devices|ring|drive)\.js' src/ui src/page src/app src/popup.js src/content.js manifest.json && fail "the account belongs to the background worker" 
 
 # The line between Nexus and the page (docs/security.md): no script on a page opens the extension's storage, no root is open to the page, no frame listens to
 # messages any window can send, and what proves the account is never beside the settings.

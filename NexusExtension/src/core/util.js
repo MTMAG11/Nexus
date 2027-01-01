@@ -146,6 +146,8 @@
    * beta's ID and is not public, and there is no test address for the online service. Bringing Desk to it changes where data can go: raise TERMS then.
    */
   const STORE = false;
+  /** The extension's own number in the owner's Google Cloud project, for syncing through a student's Google Drive (docs/device-ring.md). Empty: not offered. */
+  const GOOGLE = '';
   const agreed = (settings) => agreement(settings).v >= TERMS;
 
   /**
@@ -169,5 +171,5 @@
   /** Signed out, locked or another account. */
   const accountMoved = (changes) => ['nx:locked', 'nx:scope', 'nx:idHosts'].some((k) => changes && k in changes);
 
-  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, STORE, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, STORE, GOOGLE, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

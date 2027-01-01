@@ -28,6 +28,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     @ObservationIgnored let watch = ExchangeWatch()
     @ObservationIgnored var folderWatch: FolderWatch?
     let introductions = Introductions()
+    /// The student's devices through their Google Drive, by the name this phone keeps them under. Accounts of one student share one.
+    @ObservationIgnored var drives: [UUID: DriveDevices] = [:]
     @ObservationIgnored private(set) lazy var pages = CoursePages(self)
     /// A reading left newer pages of the courses.
     var pagesVersion = 0
@@ -293,7 +295,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         if book.currentID == id { pages.close(); school.reading = nil; await exchange.stop() }      // a page that is still open holds the web session
         guard let a = book.accounts.first(where: { $0.id == id }) else { return }
         if book.currentID == id { store = nil; home = nil; AppPaths.home = nil; data = AppData(); grades = [:]; focus = nil; FocusAlert.set(nil); derive(); reminders.clear(); leaveGlance(); await Live.show(nil as FocusTimer?); await showClasses() }
-        for n in Secrets.Name.allCases { try? Secrets.write(nil, n, id) }
+        await leaveDrive(id); let shared = book.accounts.contains { $0.id != id && SyncState.driveID($0.id) == id }      // another account here still shares with those devices
+        for n in Secrets.Name.allCases where n != .ring || !shared { try? Secrets.write(nil, n, id) }
         SyncState.forget(id); AppleCalendar.forget(id.uuidString); leaveSafari(a.school)
         // Said before it is done, so nothing opens it again meanwhile.
         if let w = a.webSession { if let i = book.accounts.firstIndex(where: { $0.id == id }) { book.accounts[i].webSession = nil; try? book.save() }; await SchoolSession.forget(w) }

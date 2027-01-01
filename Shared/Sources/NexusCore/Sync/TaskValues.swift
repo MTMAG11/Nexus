@@ -20,8 +20,10 @@ public enum TaskSync {
     public static func isShared(_ t: TaskItem) -> Bool { t.source != .reminders }
 
     /// The next one of a repeating task has the same name on every device, so finishing it on two of them makes one next task, not two.
-    public static func nextID(_ id: UUID) -> UUID {
-        let b = Array(SHA256.hash(data: Data("next|\(id.uuidString.lowercased())".utf8)).prefix(16))
+    public static func nextID(_ id: UUID) -> UUID { nextID(id, "next") }
+    /// An id that follows from another one, the same on every device.
+    static func nextID(_ id: UUID, _ what: String) -> UUID {
+        let b = Array(SHA256.hash(data: Data("\(what)|\(id.uuidString.lowercased())".utf8)).prefix(16))
         return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], (b[6] & 0x0f) | 0x50, b[7], (b[8] & 0x3f) | 0x80, b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
     }
 

@@ -9,8 +9,8 @@ Exit: 0 every test ran and passed, 1 a test failed or the run was not complete, 
 import atexit, os, re, shutil, signal, socket, subprocess, sys, tempfile, time
 
 # Need a second machine, or the service: another script runs them, and says so when they fail.
-ELSEWHERE = {'testAnotherMachineOnAnotherSystem': 'scripts/meet.sh, with an Android device', **dict.fromkeys(('testThroughTheService', 'testWhatALostDeviceCannotDo', 'testTheWholeWay', 'testAnAccountOnTwoDevices',
-             'testFeedbackAndWhatOthersMade', 'testWithABrowserOnTheOtherSide'), 'Cloud/test/apps.mjs, with the service on this computer')}
+ELSEWHERE = {'testAnotherMachineOnAnotherSystem': 'scripts/meet.sh, with an Android device', **dict.fromkeys(('testThroughTheService', 'testWhatALostDeviceCannotDo', 'testTheWholeWay', 'testAnAccountOnTwoDevices', 'testTheFolderInGoogleDrive', 'testWithABrowserInGoogleDrive', 'testTwoComputersThroughGoogleDrive',
+             'testFeedbackAndWhatOthersMade', 'testWithABrowserOnTheOtherSide'), 'Cloud/test/apps.mjs and drive.mjs, with the service and a stand-in for Google on this computer')}
 CASE = re.compile(r"Test Case '-\[(\S+) (\w+)\]' (started|passed|failed|skipped)")
 
 def judge(listed, output, code):

@@ -32,6 +32,13 @@ public extension EnvironmentValues {
     /// What is written on the accent, when the app's theme says.
     var onAccent: Color? { get { self[OnAccent.self] } set { self[OnAccent.self] = newValue } }
 }
+/// The same in a row, as wide as its words.
+struct SmallMainButton: View {
+    @Environment(\.onAccent) private var ink
+    var title: String, act: () -> Void
+    init(_ t: String, _ act: @escaping () -> Void) { title = t; self.act = act }
+    var body: some View { Button(action: act) { if let ink { Text(title).foregroundStyle(ink) } else { Text(title) } }.buttonStyle(.borderedProminent) }
+}
 /// The one button that matters on a sheet.
 struct MainButton: View {
     @Environment(\.onAccent) private var ink
@@ -189,9 +196,9 @@ private struct RecoveryCode: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Your recovery code").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("It opens your account if you lose every device. Nobody can send it to you again, so keep it somewhere safe.").fixedSize(horizontal: false, vertical: true)
+            Text("You need it if you lose all your devices. We don’t have it and can’t send it to you again, so keep it somewhere safe.").fixedSize(horizontal: false, vertical: true)
             Text(code).font(.system(.title3, design: .monospaced)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10)).privacySensitive().accessibilityIdentifier("recovery-code")
-            HStack { Button(copied ? "Copied" : "Copy") { ServicePlace.copy(code); copied = true }; ShareLink("Save or print", item: "Nexus recovery code\n\n\(code)\n\nIt opens your Nexus account. Keep it to yourself.") }.buttonStyle(.bordered)
+            HStack { Button(copied ? "Copied" : "Copy") { ServicePlace.copy(code); copied = true }; ShareLink("Save or print", item: "Nexus recovery code\n\n\(code)\n\nIt gets your Nexus things back if you lose all your devices. Keep it to yourself.") }.buttonStyle(.bordered)
             Toggle("I have kept this code", isOn: $kept).accessibilityIdentifier("recovery-kept")
             MainButton("Done") { dismiss() }.disabled(!kept).accessibilityIdentifier("recovery-done")
         }

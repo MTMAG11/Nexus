@@ -57,6 +57,9 @@ NexusCore  <-  NexusHost  <-  C interface  <-  Kotlin (Android), C# (Windows)
 - **Sharing needs nothing of Apple's:** the same sealed files in a folder, or on a WebDAV server of the student's own (`WebFolder`). No service of ours stands between.
 - The Apple products do not use `NexusHost`; they call the core directly, as before.
 
+## How devices meet
+One exchange (`DeviceExchange`, `core/devices.js`), one merge, and a place that only keeps files behind `SyncTransport`: a folder, a WebDAV server, Nexus Cloud or the student's Google Drive. A new place is a new transport and nothing else. Who belongs to the group of devices is decided by the service for Nexus Cloud and by the devices themselves for Drive (`DeviceRing`), because a Drive decides nothing. Nexus is whole without any of them.
+
 ## Contracts shared by JavaScript and Swift
 
 | Contract | Swift | JavaScript | Shared fixture |

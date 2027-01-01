@@ -9,6 +9,7 @@ extension Engine {
 
     func transport(_ a: HostAccount) throws -> SyncTransport {
         guard let f = a.folder else { throw StoreError("Choose the folder your devices share.") }
+        if f == "drive:" { guard let s = a.school ?? data.syncLink?.account, let p = drive?.place(for: s) else { throw StoreError(DriveTrouble.away.message) }; return p }
         if let n = nexusAccount, let s = a.school ?? data.syncLink?.account, let p = try? n.place(for: s), p.server.address == f { return try p.server.transport() }
         if f.hasPrefix("host:") { return HostTransport(host: host, folder: String(f.dropFirst(5))) }
         if f.hasPrefix("https://") || f.hasPrefix("http://") {
@@ -34,16 +35,21 @@ extension Engine {
     }
     func stopSharing() async throws {
         guard let id = book.currentID else { return }
-        introductions.clear(); try edit(id) { $0.folder = nil; $0.folderName = nil; $0.last = nil }; await exchange.stop()
+        introductions.clear(); try edit(id) { $0.folder = nil; $0.folderName = nil; $0.last = nil }; await exchange.stop(); await leaveDrive(id)
         for s in [Secret.pairing, .join, .folder, .account] { try keep(nil, s, id) }; report = nil; sharingProblem = nil; partner = nil
     }
     func shareNow() async throws {
         guard let a = book.current, let store, let home, a.folder != nil else { return }
         guard data.syncLink != nil else { throw StoreError("There is no Schoology account here yet, so there is nothing the other devices would know this by.") }
-        guard key != nil else { if isJoining { return }; throw StoreError("This device no longer has the key your devices share. Stop here, then set it up again.") }
+        guard key != nil || usesDrive else { if isJoining { return }; throw StoreError("This device no longer has the key your devices share. Stop here, then set it up again.") }
         var failure: Error?
         await exchange.run({
-            guard let account = self.data.syncLink?.account else { throw CancellationError() }; try await self.tend(account, a.id)
+            guard let account = self.data.syncLink?.account else { throw CancellationError() }
+            if self.usesDrive, let d = self.drive {
+                let p = try await d.ready(for: account, name: a.name); guard self.book.currentID == a.id else { throw CancellationError() }; await self.watch.begins(p.place, mine: DeviceExchange.name(store.replica))
+                return try await DeviceExchange(account: account, key: p.key, name: self.device).run(store, via: p.place, home: home)
+            }
+            try await self.tend(account, a.id)
             guard self.book.currentID == a.id, let b = self.book.current, let key = self.key else { throw CancellationError() }
             let t = try self.transport(b); await self.watch.begins(t, mine: DeviceExchange.name(store.replica))
             return try await DeviceExchange(account: account, key: key, name: self.device).run(store, via: t, home: home)          // by the real clock, as the stamps are, also when a test stops the engine's
@@ -51,14 +57,16 @@ extension Engine {
             guard self.book.currentID == a.id else { return }
             switch r {
             case .success(let r): self.report = r; self.sharingProblem = nil; let at = self.now; try? self.edit(a.id) { $0.last = at }; if r.changed { self.reload() }
-            case .failure(let e): failure = e; self.sharingProblem = (e as? StoreError)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."
+            case .failure(let e):
+                failure = e; if let t = e as? DriveDevices.Trouble, t.isOver { self.driveOver(t); return }
+                self.sharingProblem = self.usesDrive ? Self.say(e) : (e as? StoreError)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."
             }
         })
         if failure != nil { throw StoreError(sharingProblem ?? "") }
     }
     /// A look at names and times is cheap; an exchange follows only when something is different, or after a minute anyway.
     func lookForNews() async -> Bool {
-        guard let a = book.current, a.folder != nil, key != nil, !exchange.isDue, let store, let t = try? transport(a) else { return false }
+        guard let a = book.current, a.folder != nil, key != nil || usesDrive, !exchange.isDue, let store, let t = try? transport(a) else { return false }
         return await watch.hasNews(t, mine: DeviceExchange.name(store.replica), anywayAfter: 60, now: now, between: 5)
     }
 

@@ -1,0 +1,75 @@
+{
+ "_": "Made by Contracts/make/ring.mjs. Keys here are made up and used nowhere.",
+ "keys": [
+  {
+   "secret": "BwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSY",
+   "public": "BKKOONyrFom5wvQTFBk5QW_qncyOatdqihNCK7TBHm4yaVsaDRQAM-fg6qVjT7Xm02vu3LxnrT7rWot_R3pZv9o"
+  },
+  {
+   "secret": "Dg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0",
+   "public": "BAYqZNSoirR85h0jSED7npIwZ7pcGPZ0_it04HBPZQZ0ZbyVMZz1RhDYg2bMOHA72OFWEiFC3O3z5Yxzx5WVKxg"
+  }
+ ],
+ "recovery": {
+  "code": "DSQT-6H3A-EETC-GKBF-E2VU-SLKL-FNYC-4MTR-GA2V-EN3W-GW5D-QQB3-HJ7U-A",
+  "secret": "H0gRBuph1klqrGyk6Hoh80Rg8Fv4ZwEtVF4QuyuCgl4",
+  "lock": "BHLuwwt_8kRfYaukAwEoJA_fQ9Ofw-vYGayoc8783Clw-_e-sdv0sqgAhUsL415neJETta6rK2-H8hQlf8NI6f8"
+ },
+ "boxes": [
+  {
+   "to": 1,
+   "from": null,
+   "what": "recovery|x|1",
+   "plain": "for b",
+   "box": "BA60vxLQay93E4ttwliB1_h1T_t55_2-s41gxCilJ_1mjK5AAgx2FU2CY2EbT-0FrhwzUqqqYuK0c7QNTNIbgrS0zgrhvue2OyDJxpQFsMSO7Kz-ArccwPVs6al7MHww5YE"
+  },
+  {
+   "to": 1,
+   "from": 0,
+   "what": "keys|x|2|b|a",
+   "plain": "from a for b",
+   "box": "BA60vxLQay93E4ttwliB1_h1T_t55_2-s41gxCilJ_1mjK5AAgx2FU2CY2EbT-0FrhwzUqqqYuK0c7QNTNIbgrTGPAcCIYeEpERWUfUMpFpPRb9k4P0A5EuYKRIiF3K5ImsAX2NR2GFw"
+  }
+ ],
+ "meeting": {
+  "n": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+  "ask": {
+   "v": 1,
+   "name": "Zoë’s phone",
+   "kind": "iphone",
+   "promise": "6kbxyV5M5hB1Hk4DTTY6JAEcBiR0J9j-MJt3A8yHFOQ"
+  },
+  "offer": {
+   "ring": "abababababababababababababababab",
+   "device": "001122334455",
+   "name": "Mac",
+   "kind": "mac",
+   "key": "BAYqZNSoirR85h0jSED7npIwZ7pcGPZ0_it04HBPZQZ0ZbyVMZz1RhDYg2bMOHA72OFWEiFC3O3z5Yxzx5WVKxg",
+   "nonce": "2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e"
+  },
+  "open": {
+   "to": "52TnHKoPc5o4-Q-5bR_P2vJzsno1rZwR6Y70z4NAUnQ",
+   "device": "aabbccddeeff",
+   "still": "BKKOONyrFom5wvQTFBk5QW_qncyOatdqihNCK7TBHm4yaVsaDRQAM-fg6qVjT7Xm02vu3LxnrT7rWot_R3pZv9o",
+   "key": "BA60vxLQay93E4ttwliB1_h1T_t55_2-s41gxCilJ_1mjK5AAgx2FU2CY2EbT-0FrhwzUqqqYuK0c7QNTNIbgrQ",
+   "nonce": "1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f"
+  },
+  "talk": "4379070e8732af143f3b96ec9b9d6337d39ec8972e8091ae0d19ef4274e481c7",
+  "digits": "402 438",
+  "once": "FRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ",
+  "give": "lohrH3jf5skIsPZa1fVSjYxXYRc8mjKy7k7rwKWxJ18kK5Nl"
+ },
+ "ring": {
+  "master": "IyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUI",
+  "tag": "11fc415f50433cc5",
+  "file": {
+   "v": 1,
+   "id": "abababababababababababababababab",
+   "made": 1800000000123,
+   "epoch": 3,
+   "lock": "BHLuwwt_8kRfYaukAwEoJA_fQ9Ofw-vYGayoc8783Clw-_e-sdv0sqgAhUsL415neJETta6rK2-H8hQlf8NI6f8",
+   "wrap": "BMKu-DEq4Avl1-W5-3GBax-Y28edQOMIp7Z9Gwl3Ayqp43aG0STYztFu2C1KUw_G90_bi6KooVrn9ZENBlCwI7ZXu1oWCqSGKLOa_IrsT1QVsb75yLqbuGHqAozf4U6XjxX4mViVkbzzkJ8qfUXk9XgVijcV1_JE4CpvpwY",
+   "check": "TlhEMUbSrvFDW-ZAl7IGCl8vD8WSolr94gbt6RsA4o0BLNd3jFU2hab4NtViNMQIn96dLH0RjocZYpOnHF1COm0R6NiQ54lU2PjI37uqhJkqX148p65xz2X-fHdgKrgqwY63iOQjW3EjMFXy0jGcZr1D3VYBaCnVWnGGHRKSVw7wu9-h8xhKieoCxsFENe_JrULcmWCRoNw1NClgC8UfIeqr4ypu7-P_fMyjiaHNJ17hGH9MGGgwDXoh0uD9sOJMvZJn1DiWEjROOTqOjwJfy2g"
+  }
+ }
+}

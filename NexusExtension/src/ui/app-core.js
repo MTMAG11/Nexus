@@ -134,7 +134,8 @@
       let ctx; try { ctx = await root.NexusModel.load(area, Date.now(), options.identity ? options.identity() : undefined, options.proven ? options.proven() : undefined); } catch (e) { if (!e.atrest) throw e; if (token === state.token && !state.destroyed) await damaged(); return; }
       if (held()) { state.pending = true; return; } if (token !== state.token || state.destroyed) return;     // a newer load, or this view is gone: never draw stale data
       if (state.service === undefined || env !== 'page') state.service = root.NexusService ? !!(await root.NexusService.base(area)) : false;
-      Object.assign(ctx, { doc, act, ui: state.ui, env, service: state.service });
+      if (state.drive === undefined) state.drive = env !== 'page' && !root.NexusUtil.STORE && (!!root.NexusUtil.GOOGLE || !!(await area.get('nx:google'))['nx:google']);
+      Object.assign(ctx, { doc, act, ui: state.ui, env, service: state.service, drive: state.drive });
       state.ctx = ctx;
       rememberArt(ctx);
       shareCoverArt(ctx);

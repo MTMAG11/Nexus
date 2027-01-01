@@ -24,8 +24,8 @@ beta)      # the same, signed with the one key every beta has: only so an update
   [ -n "$is" ] || { echo "not signed"; exit 1; }; if [ -z "$want" ]; then echo "signer=$is" >> NexusAndroid/version.properties; elif [ "$want" != "$is" ]; then echo "signed by $is and not by $want"; exit 1; fi
   echo "$apk signed by $is";;
 install) core; g assembleDebug; adb install -r -g NexusAndroid/app/build/outputs/apk/debug/app-debug.apk | tail -1;;
-test) core   # with the invented school beside it, which only this run starts and stops
-  python3 -I -B NexusMobile/lab/server.py 8765 > "${TMPDIR:-/tmp}/nexus-lab.log" 2>&1 & lab=$!; trap 'kill $lab 2>/dev/null || true' EXIT; adb reverse tcp:8765 tcp:8765 > /dev/null
-  g connectedDebugAndroidTest ${2:+-Pandroid.testInstrumentationRunnerArguments.class=app.nexus.student.$2};;
+test) core   # with the invented school and the stand-in for Google beside it, which only this run starts and stops
+  python3 -I -B NexusMobile/lab/server.py 8765 > "${TMPDIR:-/tmp}/nexus-lab.log" 2>&1 & lab=$!; node Cloud/test/google.mjs 8899 > /dev/null & stand=$!; trap 'kill $lab $stand 2>/dev/null || true' EXIT; adb reverse tcp:8765 tcp:8765 > /dev/null; adb reverse tcp:8899 tcp:8899 > /dev/null
+  g connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.google=1 ${2:+-Pandroid.testInstrumentationRunnerArguments.class=app.nexus.student.$2};;
 *) echo "core, debug, release, beta, install or test"; exit 1;;
 esac

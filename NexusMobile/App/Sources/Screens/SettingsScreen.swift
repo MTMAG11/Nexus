@@ -166,11 +166,16 @@ struct SyncScreen: View {
     @State private var sharesGrades = false
     @State private var takesGrades = true
     @State private var cards = AccountCards()
+    @State private var way = SyncWay.first
     var body: some View {
         Form {
-            if model.data.syncLink != nil, model.nexusAccount == nil, ServicePlace.service != nil { AccountSections(door, cards: cards) }
-            if model.data.syncLink == nil {
-                Section { Text("Connect a Schoology account first. Devices recognise each other by it.") }
+            if SyncWay.hasChoice, !model.sync.isOn, !model.isJoining, model.folderToChoose == nil { SyncWays($way) }
+            if model.usesDrive || !model.sync.isOn && way == .drive { if let d = drive { DriveSections(d, cards: cards) }; if model.usesDrive { grades } }
+            else if model.data.syncLink == nil {
+                if way != .here { Section { Text("Connect a Schoology account first. Devices recognise each other by it.") } }
+            } else if !model.sync.isOn, way == .here, !model.isJoining, model.folderToChoose == nil {
+                if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
+            } else if !model.sync.isOn, way == .cloud, ServicePlace.service != nil { AccountSections(door, cards: cards)
             } else if model.nexusAccount != nil { AccountSections(door, cards: cards); grades
             } else if model.sync.isOn {
                 Section {
@@ -202,8 +207,9 @@ struct SyncScreen: View {
                 Section { Button("Start with this phone") { choose() }.accessibilityIdentifier("choose-folder"); Button("Use my server") { asking = true }.accessibilityIdentifier("use-server") } footer: { Text("Pick a folder your devices can all see, such as one in iCloud Drive. Only they can read what is in it.") }
                 if let p = model.sync.problem { Section { Text(p).foregroundStyle(look.warning) } }
             }
+            DeletedSection(model.data) { id in model.change("Put back") { Deleted.restore(id, in: &$0) } }
         }
-        .formScreen(look).navigationTitle("Other devices").accountCards(cards)
+        .formScreen(look).navigationTitle("Other devices").accountCards(cards).onAppear { if SyncWay.hasChoice, model.drive?.isSignedIn == true { way = .drive } }
         .sheet(isPresented: $asking) { ServerSheet { Task { await model.syncDevices() } } }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { if case .success(let u) = $0 { let ok = u.startAccessingSecurityScopedResource(); start(u); if ok { u.stopAccessingSecurityScopedResource() } } }
         .onAppear { sharesGrades = model.home.map { DeviceExchange.sharesGrades(home: $0) } ?? false; takesGrades = model.home.map { DeviceExchange.takesGrades(home: $0) } ?? true }
@@ -211,6 +217,11 @@ struct SyncScreen: View {
         .onChange(of: takesGrades) { _, on in if let h = model.home, DeviceExchange.takesGrades(home: h) != on { model.acceptGrades(on) } }
     }
     @ViewBuilder private var grades: some View { Section { Toggle("Share grades with my devices", isOn: $sharesGrades).accessibilityIdentifier("share-grades"); Toggle("Show grades from my devices", isOn: $takesGrades).accessibilityIdentifier("take-grades") } footer: { Text("Turning sharing off erases them from your other devices.") } }
+    private var drive: DriveDoor? {
+        guard let d = model.drive else { return nil }
+        return DriveDoor(drive: d, name: UIDevice.current.model, kind: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", status: model.sync.problem ?? (model.sync.isRunning ? "Syncing…" : model.sync.last.map { "Up to date, \($0.formatted(.relative(presentation: .named)))." } ?? "Getting ready…"), isTrouble: model.sync.problem != nil, other: model.sync.isOn && !model.usesDrive ? model.sync.folderName : nil, school: model.data.syncLink?.account,
+                         enter: { try await model.enterDrive() }, leave: { all in if all, model.usesDrive { try await model.eraseDrive() } else if all { try await d.erase() } else if model.usesDrive { await model.stopSync() } else { await d.leave() } }, now: { if model.usesDrive { await model.syncDevices() } else if d.isIn, model.data.syncLink != nil { try? await model.enterDrive() } }, open: { try await model.openKept($0) })
+    }
     private var door: AccountDoor {
         var d = AccountDoor(account: model.nexusAccount, name: UIDevice.current.model, kind: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone", status: model.sync.problem ?? (model.sync.isRunning ? "Syncing…" : model.sync.last.map { "Up to date, \($0.formatted(.relative(presentation: .named)))." } ?? "Getting ready…"), isTrouble: model.sync.problem != nil, other: model.sync.isOn ? model.sync.folderName : nil, first: nil,
                             enter: { try await model.enter($0) }, leave: { await model.stopSync() }, now: { await model.syncDevices() }, newKeys: { try await model.newKeys($0) })

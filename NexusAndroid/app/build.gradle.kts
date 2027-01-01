@@ -15,6 +15,7 @@ android {
         targetSdk = 36
         versionCode = version.getProperty("code").toInt()
         versionName = version.getProperty("name")
+        buildConfigField("String", "GOOGLE", "\"${System.getenv("NEXUS_GOOGLE_ANDROID") ?: ""}\"")      // the app's number in the owner's Google Cloud project (docs/device-ring.md). Empty: Google Drive is on no screen
         testInstrumentationRunner = "app.nexus.student.StoppedClockRunner"
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -47,6 +48,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.browser:browser:1.10.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")     // Google's own question for a place in the student's Drive (system/Google.kt). Nothing else of Google's is used
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")      // reads a setup code with the camera, on the phone and without Google's services
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

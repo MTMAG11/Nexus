@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
+importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/ring.js', 'core/drive.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
 
@@ -1561,7 +1561,7 @@ async function tabFetch(url) {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || message.target === 'offscreen') return;
   if (!mayAsk(message, sender)) return;
-  if (typeof cloudGlance === 'function' && message.type !== 'nxAccount' && message.target !== 'worker') cloudGlance().catch(() => {});
+  if (typeof cloudGlance === 'function' && !['nxAccount', 'nxRing'].includes(message.type) && message.target !== 'worker') cloudGlance().catch(() => {});
   if (message.target === 'worker') {
     if (message.type === 'tabFetch') { tabFetch(message.url).then(reply); return true; }
     if (!Object.hasOwn(fromSync, message.type)) return;

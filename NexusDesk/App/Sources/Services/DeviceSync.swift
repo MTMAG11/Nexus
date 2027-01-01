@@ -23,16 +23,16 @@ import NexusArt
 
     // Test data keeps its own things beside itself, away from the real ones and from the keychain.
     private static var testHome: URL? { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] == nil ? nil : AppPaths.root }
-    private enum Name: String { case key = "device-pairing", join = "device-join", server = "device-server", account = "nexus-account" }
-    private static let secrets: [Name: CachedSecret] = [.key: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.key.rawValue, label: "Nexus Desk pairing code")), .join: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.join.rawValue, label: "Nexus Desk joining")), .server: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.server.rawValue, label: "Nexus Desk server")), .account: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.account.rawValue, label: "Nexus account on this Mac"))]
-    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : n == .join ? "test-join" : n == .server ? "test-server" : "test-account") }
+    private enum Name: String { case key = "device-pairing", join = "device-join", server = "device-server", account = "nexus-account", ring = "nexus-drive" }
+    private static let secrets: [Name: CachedSecret] = [.key: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.key.rawValue, label: "Nexus Desk pairing code")), .join: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.join.rawValue, label: "Nexus Desk joining")), .server: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.server.rawValue, label: "Nexus Desk server")), .account: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.account.rawValue, label: "Nexus account on this Mac")), .ring: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.ring.rawValue, label: "Nexus devices in Google Drive"))]
+    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : n == .join ? "test-join" : n == .server ? "test-server" : n == .ring ? "test-drive" : "test-account") }
     private static func read(_ n: Name) throws -> String? { if let h = testHome { return try? String(contentsOf: file(n, h), encoding: .utf8) }; return try secrets[n]!.read() }
     private static func write(_ v: String?, _ n: Name) throws {
         guard let h = testHome else { return try secrets[n]!.write(v) }
         let f = file(n, h); if let v { try Data(v.utf8).write(to: f, options: .atomic); FilePermissions.restrict(f) } else if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }
     }
     /// Which folder, and for which account: another person's account never inherits them.
-    private struct Place: Codable { var bookmark: Data; var account: String; var server: String? }
+    private struct Place: Codable { var bookmark: Data; var account: String; var server: String?; var drive: Bool? }
     private static var placeFile: URL { AppPaths.root.appendingPathComponent("devices.json") }
     private static func place() -> Place? { (try? Data(contentsOf: placeFile)).flatMap { try? JSONDecoder().decode(Place.self, from: $0) } }
     private func folder() -> URL? {
@@ -44,10 +44,26 @@ import NexusArt
     }
     /// Where the devices meet: the folder, or a server of the student's own. Throws in words when it cannot be reached at all.
     private func meeting() throws -> SyncTransport {
+        if usesDrive { guard let a = school, let p = drive.place(for: a) else { throw StoreError(DriveTrouble.away.message) }; return p }
         if Self.place()?.server != nil { guard let s = try Self.read(.server).flatMap(SyncServer.init(kept:)) else { throw StoreError("The server’s password is no longer in the keychain. Stop here, then set it up again.") }; return try s.transport() }
         guard let f = folder() else { throw StoreError("The folder was not found. Is iCloud Drive on? Changes are kept here and sent when it is back.") }; return FolderTransport(folder: f)
     }
     var usesServer: Bool { Self.place()?.server != nil }
+    /// The student's devices through their own Google Drive (NexusCore `DriveDevices`).
+    private(set) var usesDrive = place()?.drive == true
+    @ObservationIgnored let drive = DriveDevices((try? read(.ring)) ?? nil) { try write($0, .ring) }
+    @ObservationIgnored private var school: SyncAccount?
+    /// Shares through the Drive from now on. What was used before is left; nothing here is lost.
+    func enterDrive(_ model: AppModel) async throws {
+        guard drive.isIn else { return }; guard let a = model.data.syncLink?.account else { throw StoreError("Connect Nexus Extension first, or open one of your Schoology accounts here.") }; if usesDrive { return await exchange(model) }
+        if isOn { try await stop() }; try begin(SyncWay.drive.title, nil, model) { Place(bookmark: Data(), account: $0, drive: true) }; try? Self.write(nil, .server); usesDrive = true; school = a; await exchange(model)
+    }
+    /// The work of a Schoology account that is kept with the student's devices. On a Mac there is one at a time.
+    func openKept(_ k: DeviceRing.Kept, model: AppModel) async throws {
+        if model.data.syncLink == nil { try Backup.safetyCopy(model.store, directory: AppPaths.backups, label: "before-devices") }
+        try model.store.mutate { try SharedSync.adopt(k.account, in: &$0, replica: model.store.replica, now: Date()) }; model.adopted(); try await enterDrive(model)
+    }
+    func eraseDrive() async throws { await runner.stop(); try await drive.erase(); try await stop() }
     private static func keep(_ p: Place) throws { try JSONEncoder().encode(p).write(to: placeFile, options: .atomic); FilePermissions.restrict(placeFile) }
 
     /// What the shared folder is called. The development installation has one of its own, so it never meets the released app's.
@@ -105,9 +121,9 @@ import NexusArt
     }
     /// Stops on this Mac only, and returns when an exchange that was running has really ended.
     func stop() async throws {
-        folderName = nil; introductions.clear()
+        folderName = nil; introductions.clear(); let drove = usesDrive; usesDrive = false
         if FileManager.default.fileExists(atPath: Self.placeFile.path) { try FileManager.default.removeItem(at: Self.placeFile) }
-        await runner.stop()
+        await runner.stop(); if drove { if drive.trouble?.isOver == true { drive.over() } else if drive.isIn { await drive.leave() } }
         try Self.write(nil, .key); try Self.write(nil, .join); try Self.write(nil, .server); try Self.write(nil, .account); account = nil
         report = nil; problem = nil; last = nil; UserDefaults.standard.removeObject(forKey: "devicesLast")
     }
@@ -172,9 +188,13 @@ import NexusArt
             return
         }
         if introductions.request != nil, (try? Self.key()) == nil { return }          // not one of them yet
-        lastTry = Date(); isRunning = true
+        lastTry = Date(); isRunning = true; school = account
         let home = AppPaths.root, store = model.store
         await runner.run({
+            if self.usesDrive {
+                let p = try await self.drive.ready(for: account, name: account.host.replacingOccurrences(of: ".schoology.com", with: "")); await self.watch.begins(p.place, mine: DeviceExchange.name(store.replica))
+                return try await DeviceExchange(account: account, key: p.key, name: self.me(model).name).run(store, via: p.place, home: home)
+            }
             try await self.tend(account); guard let key = try Self.key() else { throw StoreError("The key your devices share is no longer in the keychain. Stop here, then set this Mac up again.") }
             let place = try self.meeting()
             await self.watch.begins(place, mine: DeviceExchange.name(store.replica))
@@ -184,7 +204,9 @@ import NexusArt
             case .success(let r):
                 self.report = r; self.problem = nil; self.last = Date(); UserDefaults.standard.set(Date(), forKey: "devicesLast")
                 model.deviceNews(r)
-            case .failure(let e): self.problem = (e as? StoreError)?.localizedDescription ?? "The folder could not be reached. Changes are kept here and sent next time."
+            case .failure(let e):
+                if let t = e as? DriveDevices.Trouble, t.isOver { Task { try? await self.stop(); self.problem = t.localizedDescription }; return }
+                self.problem = (e as? StoreError)?.localizedDescription ?? (e as? DriveDevices.Trouble)?.localizedDescription ?? (e as? DriveTrouble)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."
             }
         })
         if !runner.isBusy { isRunning = false }
@@ -199,24 +221,29 @@ extension SettingsView {
         @State private var problem: String?
         @State private var removing = false
         @State private var stopping = false
+        @State private var way = SyncWay.first
         @State private var shares = DeviceExchange.sharesGrades(home: AppPaths.root)
         @State private var takes = DeviceExchange.takesGrades(home: AppPaths.root)
         var cards: AccountCards
         private var sync: DeviceSync { model.devices }
 
         var body: some View {
-            if model.data.syncLink == nil {
+            if !sync.isOn, SyncWay.hasChoice { SyncWays($way) }
+            if sync.usesDrive || !sync.isOn && way == .drive { DriveSections(driveDoor, cards: cards); if sync.usesDrive { grades } }
+            else if !sync.isOn, way == .here { if let p = sync.problem { SwiftUI.Section { Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warm) } } }
+            else if model.data.syncLink == nil {
                 SwiftUI.Section("Other devices") { Hint("To set up an iPhone from this Mac, connect Nexus Extension first, under Schoology. If Nexus on your iPhone is signed in already, join it here instead.") }
                 setup
             } else {
-                if sync.account != nil || ServicePlace.service != nil { AccountSections(door, cards: cards) }
-                if sync.account == nil { SwiftUI.Section("iPhone") {
+                if sync.account != nil || way == .cloud && ServicePlace.service != nil { AccountSections(door, cards: cards) }
+                if sync.account == nil, sync.isOn || way == .other { SwiftUI.Section("iPhone") {
                     LabeledContent("Nexus on your iPhone") { Button("Set Up an iPhone…") { settingUp = true } }
                     if !sync.isOn { Hint("Schoolwork, done marks, tasks, events, how your courses look and themes are shared. Grades only if you say so.") }
                 }
                 .sheet(isPresented: $settingUp) { IPhoneSetup() } }
-                if sync.account != nil { grades } else if sync.isOn { running } else { setup }
+                if sync.account != nil { grades } else if sync.isOn { running } else if way == .other { setup }
             }
+            DeletedSection(model.data) { id in try? model.store.mutate { Deleted.restore(id, in: &$0) }; model.adopted(); sync.soon(model) }.onAppear { if SyncWay.hasChoice, sync.drive.isSignedIn { way = .drive } }
         }
         #if DEBUG
         @State private var settingUp = ProcessInfo.processInfo.environment["NEXUSDESK_SETUPSHEET"] == "1"
@@ -262,6 +289,10 @@ extension SettingsView {
                     .onChange(of: takes) { _, on in answer { if DeviceExchange.takesGrades(home: AppPaths.root) != on { try DeviceExchange.acceptGrades(on, home: AppPaths.root) } } }
                 Hint("Turning sharing off asks your other devices to erase the grades this Mac gave them.")
             }
+        }
+        private var driveDoor: DriveDoor {
+            DriveDoor(drive: sync.drive, name: Host.current().localizedName ?? "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn && !sync.usesDrive ? sync.folderName : nil, school: model.data.syncLink?.account,
+                      enter: { try await sync.enterDrive(model) }, leave: { all in if all { try await sync.eraseDrive() } else if sync.usesDrive { try await sync.stop() } else { await sync.drive.leave() } }, now: { if sync.usesDrive { await sync.exchange(model) } else if model.data.syncLink != nil { try? await sync.enterDrive(model) } }, open: { try await sync.openKept($0, model: model) })
         }
         private var door: AccountDoor {
             AccountDoor(account: sync.account, name: "Mac", kind: "mac", status: sync.problem ?? (sync.isRunning ? "Syncing…" : sync.last.map { "Up to date, \(Format.stamp($0))." } ?? "Getting ready…"), isTrouble: sync.problem != nil, other: sync.isOn ? sync.folderName : nil, first: nil,

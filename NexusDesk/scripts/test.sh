@@ -36,6 +36,9 @@ if command -v swift >/dev/null; then
   # The same core against the real service, started for this and thrown away (Cloud/README.md: npm ci once).
   if command -v node >/dev/null && [ -d ../Cloud/node_modules ]; then out="$(node ../Cloud/test/apps.mjs 2>&1)" && record "Swift + service" PASSED "$(printf '%s' "$out" | tail -1)" || { printf '%s\n' "$out" | tail -40; record "Swift + service" FAILED ""; }
   else record "Swift + service" "NOT RUN" "needs Node and: cd Cloud && npm ci"; fi
+  # And with a browser through one Google Drive, with a stand-in for Google on this computer.
+  if command -v node >/dev/null; then out="$(node ../Cloud/test/drive.mjs 2>&1)" && record "Swift + Drive" PASSED "$(printf '%s' "$out" | tail -1)" || { printf '%s\n' "$out" | tail -40; record "Swift + Drive" FAILED ""; }
+  else record "Swift + Drive" "NOT RUN" "needs Node"; fi
 else
   record "Swift tests" "NOT RUN" "swift not found"
 fi

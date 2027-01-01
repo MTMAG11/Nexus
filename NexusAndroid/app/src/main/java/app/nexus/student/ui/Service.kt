@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
     LaunchedEffect(what, a.toList(), again) { r = try { ask(what, *a) to null } catch (e: Refused) { r.first to (e.message ?: "") } }; return r
 }
 @Composable private fun Trouble(words: String, again: () -> Unit) = Panel { Line(words, icon = Ic.Devices) { TextButton(again) { Text("Try again") } } }
-private fun copy(c: android.content.Context, t: String) = c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Nexus", t).apply { description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })
+internal fun copy(c: android.content.Context, t: String) = c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Nexus", t).apply { description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })
 @Composable private fun Quiet(t: String) = Text(t, Modifier.padding(20.dp, 10.dp), color = LocalLook.current.quiet, style = MaterialTheme.typography.bodyMedium)
 
 /** What everybody should know now, such as sync being slow for an hour. Nothing nearly always. */

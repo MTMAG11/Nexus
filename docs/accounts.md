@@ -2,6 +2,8 @@
 
 Status 2026-12-30: works in the extension and in the Mac, iPhone, iPad, Windows and Android apps, tested on this computer. **The service is not public.** Until it has an address (`NexusService.BASE` in the extension, `NexusService.home` in the shared core) nothing of it is on any screen.
 
+It is one of three equal ways: only this device, the student's own Google Drive ([device-ring.md](device-ring.md)), or this. The screens call it Nexus Cloud.
+
 ## What it is for
 The same tasks, done marks, stars, events, school schedule, course looks and themes on every device, without a Mac at home that is on. Also: publishing a theme or a school's bell schedule, and withdrawing it later. Nexus is whole without one. There is no profile, no name, no email address and no password.
 

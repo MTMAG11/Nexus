@@ -44,7 +44,11 @@ Every page of a school's site and every script on it; words, files and pictures 
 - **A server of the student's own over plain `http`** still gets its password readably; only private addresses are accepted, and the screen says what it means. Use `https`.
 - Web views open the school's addresses; what else a page wants to open goes to the browser. Updates are accepted only with our signature (`updates.md`); the key for that is not made yet, so nothing updates itself.
 
+## Google Drive (built, not offered yet)
+How it works and why: [device-ring.md](device-ring.md). In short: the Drive is not trusted. It may be read, changed, emptied or filled by somebody else, and everything that counts is sealed with keys only the devices have. Nexus asks Google for its own hidden folder and nothing else. A device is let in by comparing six digits on both screens, and taken off by new keys for all others. The pass for Google lies with the other secrets and is in no backup.
+
 ## Limits we know
+- Whoever has the student's Google account can delete what is in the hidden folder, or put an old copy of a file back. They cannot read it, and the devices keep everything.
 - The store's copy of the extension encrypts what it keeps (`core/atrest.js`), with a key in the same browser profile: a copied file says nothing by itself, an open profile does.
 - Whoever can use the unlocked computer or browser profile can read what Nexus keeps there. FileVault, BitLocker and a screen lock are the answer to that.
 - A page can cover our frame, draw something that looks like it, or remove it. It cannot read it.
@@ -62,6 +66,7 @@ Every page of a school's site and every script on it; words, files and pictures 
 | Shares, networks, retention, Turnstile, Access | `Cloud/test/limits.test.mjs` |
 | Tokens, limits, other people's accounts, races, storage, what an upload may hold | `Cloud/test/security.test.mjs`, `account`, `admin`, `public`, `devices` |
 | The Mac's and phone's side against the real service | `Cloud/test/apps.mjs` |
+| Google Drive: lost devices, keys changed at once, a place that lies or is emptied, two browsers through the whole | `Cloud/test/ring.test.mjs`, `DeviceRingTests`, `Cloud/test/drive.mjs`, `NexusExtension/tests/e2e/drive.py` |
 | Signed visits on the home network | `Shared` (`SchoolAndSetupTests`), `NexusWindows` own check |
 | Secrets, private data, workflow rights, pinned actions | `scripts/check-repo.sh` |
 

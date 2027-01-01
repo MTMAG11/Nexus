@@ -270,7 +270,8 @@ The same values travel in each device's sealed file ([mobile.md](mobile.md), "De
 | `pj:<uuid>` | a project: `name`, `details`, `color`, `icon`, `deadline`, `archived`, `notes`, one field per milestone (`m<uuid>`), `deleted` |
 | `nt:<uuid>` | a note: `title`, `body` (at most 100,000 bytes; a longer one stays where it is and is not cut), `project`, `deleted` |
 
-- **A note written on two devices while apart** keeps the later text only, like every other field. A copy of both is not kept yet.
+- **A note's text, or a project's notes, written on two devices while apart:** the later text stands, and the other one is kept as a note of its own, named "(other version)". Every device makes the same copy, so there is one and not three.
+- **What was deleted** is offered back for 60 days on every device (`Deleted`). Nothing extra is stored for it: `deleted` is a value like any other.
 - **Deadlines** travel as the school wrote them (day and clock time), never as a worked-out moment, with the school's time zone, whether it is known or guessed, and when it was chosen. A guess never beats knowledge.
   Moments made by a phone that took its own place for the school's moved 230 of 241 deadlines on 2026-12-25; that is why.
 - **Course looks from before two devices met** are offered with the time they were made, so the other side's later choice stands.
@@ -291,6 +292,7 @@ The sealed files need a place all devices reach. Nobody has to have an account w
 | A folder a cloud program keeps (iCloud Drive, OneDrive, Dropbox, Syncthing) | Mac, iPhone, Windows | `FolderTransport` |
 | The Windows program itself (`windows.md`, "The shared folder at home") | an Android phone or iPhone at home | `HomeTransport` |
 | A server of one's own by WebDAV (Nextcloud, a NAS, Apache) | everything, everywhere | `WebDAVTransport` |
+| The student's own Google Drive ([device-ring.md](device-ring.md); not offered yet) | everything, everywhere, with an account they have already | `GoogleDrive` |
 
 - `SyncTransport` is the only thing the exchange knows; another place is another transport.
 - The student's own computer (Windows, over the home network) is asked without a password: each visit is signed and holds once. Both sides need a Nexus from 2026-12-31 or later; an older one says that the other cannot be reached.

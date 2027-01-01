@@ -314,12 +314,13 @@ public enum SharedSync {
         guard data.syncLink?.account == batch.account else { return false }
         let good = batch.values.filter { isValid($0, host: batch.account.host, now: now) }
         LookSync.keepChoices(&data, from: good, account: batch.account, replica: replica)
-        merge(&data.sharedValues, good, account: batch.account.scope)
+        let saved = ProjectSync.kept(data, from: good, account: batch.account.scope)
+        merge(&data.sharedValues, good + saved, account: batch.account.scope)
         project(&data)
         let calendarKeys = Set(good.filter { CalendarSync.kind(of: $0.key) != nil }.map(\.key))
         if !calendarKeys.isEmpty { CalendarSync.project(&data, keys: calendarKeys, now: now) }
         LookSync.project(&data, now: now)
-        let projectKeys = Set(good.map(\.key).filter(ProjectSync.isOurs))
+        let projectKeys = Set((good + saved).map(\.key).filter(ProjectSync.isOurs))
         if !projectKeys.isEmpty { ProjectSync.project(&data, keys: projectKeys, now: now) }
         let taskKeys = Set(good.map(\.key).filter(TaskSync.isTask))
         if !taskKeys.isEmpty {

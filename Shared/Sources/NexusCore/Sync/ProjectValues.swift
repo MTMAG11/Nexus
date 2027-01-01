@@ -6,6 +6,9 @@ import Foundation
 ///   pj:  name details icon color deadline notes archived deleted, and one `m<id>` for each milestone ({title, due, done}, or null once it is gone)
 ///   nt:  title body project deleted
 ///
+/// `from` goes with a long text (`body`, a project's `notes`): the last stamp by another device that the text was written on top of. It shows when two devices wrote
+/// without knowing of each other. The newer text is kept like any value, and the other becomes a note of its own (`kept`), the same one on every device.
+///
 /// A milestone is a value of its own, so ticking one here and adding another there loses neither. A project that is deleted leaves its tasks and
 /// notes, as it does on one device.
 public enum ProjectSync {
@@ -25,9 +28,11 @@ public enum ProjectSync {
             case ("body", .string(let s)): return s.utf8.count <= mostNote
             case ("project", .string(let s)): return UUID(uuidString: s) != nil
             case ("project", .null), ("deleted", .bool): return true
+            case (from, _): return stamp(v.value) != nil
             default: return false
             }
         }
+        if v.field == from { return stamp(v.value) != nil }
         if milestone(v.field) != nil {
             if v.value == .null { return true }
             guard case .object(let o) = v.value, case .string(let t)? = o["title"], t.utf8.count <= 4_000, o.count <= 3 else { return false }
@@ -45,6 +50,29 @@ public enum ProjectSync {
         case ("deadline", .null), ("archived", .bool), ("deleted", .bool): return true
         default: return false
         }
+    }
+
+    private static let from = "from"
+    private static func long(_ key: String) -> String { key.hasPrefix("nt:") ? "body" : "notes" }
+    private static func stamp(_ v: JSONValue?) -> Stamp? {
+        guard case .array(let a)? = v, a.count == 3, case .number(let ms) = a[0], case .number(let n) = a[1], case .string(let by) = a[2], ms >= 0, ms < 1e15, n >= 0, n < 1e9, SharedSync.isReplica(by) else { return nil }; return Stamp(ms: Int64(ms), n: Int(n), by: by)
+    }
+    /// Texts that what arrives would write over, or that arrive too late, although whoever wrote the other one had never seen them: as notes of their own. Asked before the merge.
+    /// Each device that meets the two texts makes the very same note, with the stamps of the text it saves, so it is one note and deleting it once is enough.
+    static func kept(_ data: AppData, from arriving: [WireValue], account: String) -> [WireValue] {
+        let texts = arriving.filter { isOurs($0.key) && $0.field == long($0.key) }; guard !texts.isEmpty else { return [] }
+        let held = Dictionary(registers(data, account).map { ($0.wire.slot, $0.wire) }, uniquingKeysWith: { a, _ in a }), came = Dictionary(arriving.map { ($0.slot, $0) }, uniquingKeysWith: { $0.at > $1.at ? $0 : $1 }); var out: [WireValue] = []
+        for new in texts {
+            guard let old = held[new.slot], old.at.by != new.at.by, old.value != new.value else { continue }
+            let (won, lost, its) = new.at > old.at ? (new, old, came["\(new.key)|\(from)"]) : (old, new, held["\(new.key)|\(from)"])
+            guard let base = stamp(its?.value), lost.at > base, case .string(let text) = lost.value, case .string(let other) = won.value, !other.contains(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
+            let isNote = new.key.hasPrefix("nt:"), field = isNote ? "title" : "name"; guard let source = id(of: new.key) else { continue }
+            let copy = "nt:" + TaskSync.nextID(source, "text|\(lost.at.ms)|\(lost.at.n)|\(lost.at.by)").uuidString.lowercased(); guard held["\(copy)|body"] == nil else { continue }
+            var title = "Note"; if case .string(let t)? = (held["\(new.key)|\(field)"] ?? came["\(new.key)|\(field)"])?.value, !t.isEmpty { title = t }
+            let project: JSONValue = isNote ? held["\(new.key)|project"]?.value ?? .null : .string(source.uuidString.lowercased())
+            out += ([("title", .string(title + " (other version)")), ("body", .string(text)), ("project", project), ("deleted", .bool(false))] as [(String, JSONValue)]).map { WireValue(key: copy, field: $0.0, value: $0.1, at: lost.at) }.filter(isValid)
+        }
+        return out
     }
 
     private static func day(_ d: Date) -> JSONValue { .string(LocalDate(d, zone: SchoolTime.isDayAnchor(d) ? TimeZone(identifier: "UTC")! : Calendar.current.timeZone).description) }
@@ -107,6 +135,7 @@ public enum ProjectSync {
         guard before.projects != data.projects || before.notes != data.notes else { return }
         func all(_ d: AppData) -> [String: [String: JSONValue]] { Dictionary(d.projects.map { (key($0), fields($0)) } + d.notes.map { (key($0), fields($0)) }, uniquingKeysWith: { a, _ in a }) }
         let held = Dictionary(registers(data, account).map { ($0.wire.slot, $0.value) }, uniquingKeysWith: { a, _ in a }), was = all(before), new = all(data)
+        let stamps = Dictionary(registers(data, account).map { ($0.wire.slot, $0.at) }, uniquingKeysWith: { a, _ in a })
         var changed: [WireValue] = []
         for k in Set(was.keys).union(new.keys).sorted() where was[k] != new[k] {
             var b = new[k] ?? ["deleted": .bool(true)]
@@ -117,6 +146,10 @@ public enum ProjectSync {
                 if held["\(k)|\(f)"] == value { continue }
                 let v = WireValue(key: k, field: f, value: value, at: SharedSync.nextStamp(after: newest, by: replica, now: now)); guard isValid(v) else { continue }       // too long to travel stays here
                 newest = max(newest ?? v.at, v.at); changed.append(v)
+                if f == long(k) {
+                    let over = stamps["\(k)|\(f)"], base = over.flatMap { $0.by == replica ? nil : $0 } ?? stamp(held["\(k)|\(from)"]) ?? Stamp(ms: 0, by: replica)
+                    let w = WireValue(key: k, field: from, value: .array([.number(Double(base.ms)), .number(Double(base.n)), .string(base.by)]), at: SharedSync.nextStamp(after: newest, by: replica, now: now)); newest = max(newest!, w.at); changed.append(w)
+                }
             }
         }
         SharedSync.merge(&data.sharedValues, changed, account: account)

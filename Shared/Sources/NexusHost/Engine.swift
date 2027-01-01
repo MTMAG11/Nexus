@@ -31,6 +31,8 @@ import NexusCore
     let exchange = ExchangeRunner(), introductions = Introductions(), watch = ExchangeWatch()
     /// What the service last showed, so that taking one asks nothing again, and feedback that is not sent yet.
     var shown: [Community.Theme] = [], schools: [Community.School] = [], draft: Feedback?
+    /// The student's devices through their Google Drive, by the name they are kept under here; the program's own numbers at Google; a sign-in that is open in the browser.
+    var driveBook: [UUID: DriveDevices] = [:], googleApp: GoogleApp?, googleBySystem = false, signingIn: GoogleSignIn?
     var report: DeviceExchange.Report?, sharingProblem: String?, partner: Device?
 
     var data: AppData { store?.data ?? AppData() }
@@ -80,14 +82,15 @@ import NexusCore
         await exchange.stop()
         if book.currentID == id { close(); book.currentID = nil }
         if let s = book.accounts.first(where: { $0.id == id })?.session { let h = host; DispatchQueue.global(qos: .utility).async { _ = try? h.call("school.forget", s, Data()) } }
-        for n in Secret.allCases { try keep(nil, n, id) }
+        await leaveDrive(id); let shared = book.accounts.contains { $0.id != id && secret(.drive, $0.id) == id.uuidString }      // another account here still shares with those devices
+        for n in Secret.allCases where n != .ring || !shared { try keep(nil, n, id) }
         if FileManager.default.fileExists(atPath: folder(of: id).path) { try FileManager.default.removeItem(at: folder(of: id)) }
         book.accounts.removeAll { $0.id == id }; try saveBook()
         if book.currentID == nil, let next = book.accounts.first { try await use(next.id) }
     }
     private func close() { store = nil; home = nil; AppPaths.home = nil; undoes = nil; grades = [:]; introductions.clear(); derive() }
 
-    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account }
+    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account, drive, ring }
     /// Kept by the program around the engine, on every system: never in a keychain the engine finds by itself.
     private func place(_ n: Secret, _ id: UUID) -> String { "nexus.\(n.rawValue)-\(id.uuidString)" }
     func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? host.secrets.read(place(n, $0))) ?? nil } }

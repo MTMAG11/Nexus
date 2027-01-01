@@ -10,6 +10,8 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled><BuiltInComInteropSupport>false</BuiltInComInteropSupport><OptimizationPreference>Size</OptimizationPreference><StackTraceSupport>true</StackTraceSupport>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == ''"><TargetFramework>net11.0</TargetFramework></PropertyGroup>
+  <!-- Google's numbers for this program come from the one who builds it (docs/device-ring.md, "Google"). Without them Google Drive is on no screen. -->
+  <ItemGroup Condition="'$(NEXUS_GOOGLE_CLIENT)' != ''"><AssemblyMetadata Include="GoogleClient" Value="$(NEXUS_GOOGLE_CLIENT)" /><AssemblyMetadata Include="GoogleSecret" Value="$(NEXUS_GOOGLE_SECRET)" /></ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /><PackageReference Include="QRCoder" Version="1.6.0" />
     <AvaloniaResource Include="../../Artwork/type/font/*.ttf" Link="Assets/Type/%(Filename)%(Extension)" />

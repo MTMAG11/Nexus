@@ -16,7 +16,7 @@
     "https://*.schoology.com/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://*.nexusdesk-dev.workers.dev http://localhost:8787"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://*.schoology.com:* https://*.nexusdesk-dev.workers.dev http://localhost:8787 https://www.googleapis.com http://localhost:8899"
   },
   "background": {
     "service_worker": "src/background.js"
@@ -110,6 +110,7 @@
   },
   "optional_permissions": [
     "notifications",
-    "nativeMessaging"
+    "nativeMessaging",
+    "identity"
   ]
 }

@@ -16,7 +16,7 @@ sealed class App : Application
     }
     static async Task Begin()
     {
-        try { await Engine.Begin(); if (Args.Contains("--sample") && !(await Engine.Ask("state")).Has("account")) await Engine.Ask("account.sample"); if (Args.Contains("--start") && !(await Engine.Ask("state")).Has("account")) await Engine.Ask("account.local"); }
+        try { await Engine.Begin(); await GoogleHere.Offer(); if (Args.Contains("--sample") && !(await Engine.Ask("state")).Has("account")) await Engine.Ask("account.sample"); if (Args.Contains("--start") && !(await Engine.Ask("state")).Has("account")) await Engine.Ask("account.local"); }
         catch (Exception e) when (e is Refused or DllNotFoundException) { Shell.Here!.Content = Ui.Nothing("Nexus could not open", e.Message); return; }
         await Shell.Refresh(); Tray.Show(); _ = Task.Run(System_.Settle); if (!Args.Contains("--pictures")) _ = Pages.LookForUpdate(); _ = Reminders.Plan(); foreach (var a in Args) if (a.StartsWith("nexus:")) await Follow(a); if (Args.Contains("--pictures")) await Pictures.Take(Args[Array.IndexOf(Args, "--pictures") + 1]);
     }

@@ -8,7 +8,7 @@ import XCTest
         var during: ((String) async throws -> Void)?
         struct Offline: Error {}
         func names() async throws -> [String] { if offline { throw Offline() }; return Array(files.keys) }
-        func read(_ n: String) async throws -> Data { try await during?("read " + n); if offline { throw Offline() }; return files[n]! }
+        func read(_ n: String) async throws -> Data { try await during?("read " + n); if offline { throw Offline() }; guard let d = files[n] else { throw Offline() }; return d }
         func write(_ n: String, _ d: Data) async throws { try await during?("write " + n); if offline { throw Offline() }; files[n] = cut ? Data(d.prefix(d.count / 2)) : d }
         func remove(_ n: String) async throws { try await during?("remove " + n); if offline { throw Offline() }; files[n] = nil }
     }
