@@ -1255,3 +1255,4 @@ Owner feedback and approval: asked for the fixes; the result not yet seen by the
 - **Beta Program:** a page on the website, Beta releases in the dashboard, `GET /v1/beta` between them (`Cloud/src/betas.js`, migration `0004_betas.sql`). Service, dashboard and website deployed. Nothing is published: the owner has the Drive link. No extension code changed for it.
 - **Beta or store in the inbox:** by the extension's ID in the browser's Origin header (`copyOf` in `feedback.js`), since the number is the same. The store's ID is not known here yet (`STORE_ID`).
 - **Seventh candidate (`5d77976`):** the owner took the sixth back from review. Everything of this day is in it; three store pictures were made anew. The beta's instructions name the website's Beta page and the Feedback button.
+- **Beta releases:** the version is filled in, an empty one is named as such, and publishing the number of an earlier beta asks once more. Dashboard deployed.

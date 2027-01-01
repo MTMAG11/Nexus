@@ -9,7 +9,7 @@ export function drive(v) {
   const key = p[0] === 'file' && p[1] === 'd' ? p[2] : p[0] === 'folders' ? p[1] : p.length === 1 && ['open', 'uc'].includes(p[0]) ? u.searchParams.get('id') : ''; if (!FILE.test(key || '')) throw no; u.hash = ''; return u.href;
 }
 const SET = {
-  version: (v) => { const t = words(v, 20); if (!/^\d+(\.\d+){1,3}$/.test(t)) throw bad('A version looks like 1.5.0.'); return t; },
+  version: (v) => { const t = words(v, 20); if (!/^\d+(\.\d+){1,3}$/.test(t)) throw bad(t ? 'A version looks like 1.5.0.' : 'Fill in the version first, like 1.5.0.'); return t; },
   build: (v) => { const t = words(v, 24); if (t && !/^\d{4}-\d\d-\d\d [a-f0-9]{7,12}$/.test(t)) throw bad('A build looks like 2026-12-31 a2a2262. Nexus shows it in Settings › About.'); return t; },
   day: (v) => { const t = words(v, 10), d = Date.parse(t + 'T12:00:00Z'); if (t && (!/^\d{4}-\d\d-\d\d$/.test(t) || Number.isNaN(d) || new Date(d).toISOString().slice(0, 10) !== t)) throw bad('That is not a date.'); return t; },
   url: drive, notes: (v) => words(v, 6000, true), issues: (v) => words(v, 4000, true),
