@@ -32,7 +32,9 @@ import FoundationNetworking
         for _ in 0..<50 { said = try await b.joining(); if case .compare = said { break } }; try await b.join(name: "iPhone", kind: "iphone"); let again = try await b.joining(); XCTAssertEqual(said, again)
         let asks = try await DriveTransport(app, GoogleKeeper(signIn(app))).names().filter { $0.hasSuffix("-ask") }; XCTAssertEqual(asks.count, 1)
         b.agreeHere(); _ = try await a.answering(); a.agreeHere(); for _ in 0..<5 where !a.callers.isEmpty { _ = try await a.answering() }      // nobody asks b any more: its screen is closed
-        for _ in 0..<200 where !b.isIn { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(b.isIn); let names = try await a.members().map(\.name).sorted(); XCTAssertEqual(names, ["Mac", "iPhone"]); try await a.erase()
+        for _ in 0..<200 where !b.isIn { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(b.isIn); let names = try await a.members().map(\.name).sorted(); XCTAssertEqual(names, ["Mac", "iPhone"])
+        // Who came in is said once and stays on the list to look at, until it is removed.
+        XCTAssertEqual(a.arrivals(), "iPhone can now sync with your devices."); XCTAssertNil(a.arrivals()); XCTAssertEqual(a.joined.count, 1); try await a.remove(a.joined[0].id); XCTAssertEqual(a.joined.count, 0); XCTAssertTrue(a.others.isEmpty); try await a.erase()
     }
     /// A browser made the ring. This device asks to be let in, and the script lets it in there; then work goes both ways.
     func testWithABrowserInGoogleDrive() async throws {

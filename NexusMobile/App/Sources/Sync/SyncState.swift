@@ -245,6 +245,7 @@ extension MobileModel {
             case .success(let r):
                 self.sync.report = r; let at = Launch.now ?? Date(); self.sync.last = at; self.sync.problem = nil; UserDefaults.standard.set(at, forKey: "syncLast-\(id.uuidString)")
                 if r.changed { withAnimation { self.reload() } }
+                if self.usesDrive, let news = self.drive?.arrivals() { self.notice = Notice(text: news) }
             case .failure(let e):
                 if let t = e as? DriveDevices.Trouble, t.isOver { Task { await self.driveOver(t) }; return }
                 self.sync.problem = (e as? StoreError)?.localizedDescription ?? (e as? DriveDevices.Trouble)?.localizedDescription ?? (e as? DriveTrouble)?.message ?? "The folder could not be reached. Changes are kept here and sent next time."

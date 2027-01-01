@@ -33,7 +33,12 @@ import Foundation
     public var email: String? { kept?.login.email }
     public var name: String? { kept?.ring?.name }
     /// Devices that came in since the student last looked. One they do not know is a reason to remove it.
-    public var joined: [DeviceRing.Peer] { kept?.joined ?? [] }
+    public var joined: [DeviceRing.Peer] { (kept?.joined ?? []).filter { j in others.contains(j.id) } }
+    /// The other devices this one knows of.
+    public var others: Set<String> { Set((kept?.ring?.peers ?? []).map(\.id)) }
+    /// Who came in since this was last asked, in words, or nothing. A device that got in with the recovery code is seen nowhere else, so it is said on every screen.
+    public func arrivals() -> String? { defer { fresh = [] }; let names = Set(fresh.filter { others.contains($0.id) }.map(\.name)).sorted(); return names.isEmpty ? nil : "\(names.formatted()) can now sync with your devices." }
+    private var fresh: [DeviceRing.Peer] = []
     public var callers: [RingHost.Caller] { host.callers }
     private func store(_ k: Kept?) throws { try keep(k.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }); kept = k }
     private func hold(_ r: DeviceRing) throws { guard var k = kept else { throw CancellationError() }; k.ring = r; try store(k) }
@@ -102,7 +107,7 @@ import Foundation
         let l = try await ring().look(folder()) { try self.hold($0) }
         switch l.standing { case .fine: break; case .emptied: trouble = .emptied; case .removed: trouble = .removed; case .erased: trouble = .erased; case .newer: trouble = .newer }
         if let t = trouble, l.standing != .fine { throw t }; trouble = nil
-        if var k = kept { k.ring = l.ring; if !l.new.isEmpty { k.joined = Array(((k.joined ?? []) + l.new).suffix(10)) }; try store(k) }
+        if var k = kept { k.ring = l.ring; if !l.new.isEmpty { fresh += l.new; k.joined = Array(((k.joined ?? []) + l.new).suffix(10)) }; try store(k) }
         if !host.isBusy { var h = host; try await h.look(folder(), l.names); host = h }; return l
     }
     public func members() async throws -> [DeviceRing.Member] { try await alone { try await self.look().ring.list(self.folder()) } }

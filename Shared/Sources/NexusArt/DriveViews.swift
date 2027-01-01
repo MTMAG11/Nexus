@@ -111,6 +111,8 @@ public struct DriveSections: View {
     @State private var naming = false
     /// The one that was let in writes its name a moment later: looked for a few more times.
     @State private var looks = 0
+    /// The other devices the list was last made for. An exchange may have met a new one.
+    @State private var known: Set<String> = []
     @State private var named = ""
     @State private var asks: Ask?
     @State private var page = GooglePage()
@@ -204,7 +206,7 @@ public struct DriveSections: View {
             Text(door.school == nil && !door.isTrouble ? (schools.isEmpty ? "Connect Schoology to start syncing." : "Open your Schoology account below, or connect Schoology.") : door.status).foregroundStyle(door.isTrouble ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)).accessibilityIdentifier("drive-status")
             if drive.trouble == .signIn || drive.trouble == .school { Button("Sign in with Google") { run { try await google() } }.accessibilityIdentifier("drive-google") }
             if drive.trouble == .emptied { Button("Put it back") { run { try await drive.restore(); await door.now(); try await look() } }.accessibilityIdentifier("drive-restore") }
-            if !joined.isEmpty { HStack { Text("\(joined.map(\.name).formatted()) can now sync with your devices.").font(.footnote); Spacer(); Button("OK") { drive.seen(); joined = [] }.buttonStyle(.borderless) } }
+            if !joined.isEmpty { HStack { Text("\(Set(joined.map(\.name)).sorted().formatted()) can now sync with your devices.").font(.footnote); Spacer(); Button("OK") { drive.seen(); joined = [] }.buttonStyle(.borderless) } }
             if members.isEmpty, !door.isTrouble { Text("Looking for your devices…").font(.footnote).foregroundStyle(.secondary) }
             ForEach(members) { m in
                 HStack { Image(systemName: Self.symbol(m.kind)).accessibilityHidden(true); VStack(alignment: .leading, spacing: 1) { Text(m.name.isEmpty ? "A device" : m.name); Text(m.isMe ? "This device" : m.seen.isEmpty ? "" : "Last here \(Self.day(m.seen))").font(.footnote).foregroundStyle(.secondary) }; Spacer()
@@ -236,7 +238,7 @@ public struct DriveSections: View {
     private func look() async throws { guard drive.isIn else { return }; let m = try await drive.members(), s = try await drive.schools(); members = m; schools = s; callers = drive.callers; joined = drive.joined }
     private func watch() async {
         guard drive.isIn else { stage = drive.isSignedIn ? .asking : .out; return }
-        guard answering != nil else { if looks > 0 { looks -= 1; try? await look() } else { try? await drive.lookForCallers() }; callers = drive.callers; return }; guard !busy else { return }
+        guard answering != nil else { if looks > 0 || drive.others != known { known = drive.others; looks = max(0, looks - 1); try? await look() } else { try? await drive.lookForCallers() }; callers = drive.callers; return }; guard !busy else { return }
         do { let s = try await drive.answering(); switch s { case .refused: answering = nil; problem = "That device was not let in. Nothing was shared."; case .elsewhere, .over: answering = nil
             case .agreed: if !drive.callers.contains(where: { $0.id == answered }) { answering = nil; drive.seen(); looks = 5; await door.now(); try await look() }
             default: if case .agreed = answering {} else if answering != nil { answering = s } }; callers = drive.callers } catch { problem = ServicePlace.say(error) }
