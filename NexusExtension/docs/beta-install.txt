@@ -3,8 +3,8 @@ NEXUS EXTENSION 1.5.0 BETA
 
 Nexus gives Schoology a clearer home page, a to-do list, search, grade tools and
 themes. It works by itself in Chrome on a Mac, Windows, Linux or a Chromebook
-that allows it. No account is needed. This is a private beta: please do not pass
-the file on.
+that allows it. No account is needed. This is a beta, so it can have bugs. Get it
+only from https://nexus-for-school.pages.dev/beta, and send friends there too.
 
 
 UPDATING FROM AN EARLIER BETA? READ THIS FIRST
@@ -66,8 +66,8 @@ Your courses appear first. Older work is read slowly in the background.
 KNOWN LIMITS
 ------------
 
-- Updates do not arrive by themselves. You get a new ZIP and follow the steps
-  above.
+- Updates do not arrive by themselves. New ones are on the page above. Follow the
+  update steps.
 - Nexus only knows what Schoology has shown it. Something you never opened may be
   missing until it has been read.
 - Marking work done is your own note. It never hands anything in.
@@ -90,14 +90,14 @@ KNOWN LIMITS
 SENDING FEEDBACK
 ----------------
 
-Reply to the person who sent you this file. Good and bad both help. Most useful:
+Press Feedback in Nexus's side bar. If Nexus doesn't open, write at
+https://nexus-for-school.pages.dev/feedback. Good and bad both help. Most useful:
 
 1. What you did, what you expected, and what happened.
 2. Which page it was, and which theme you were wearing.
 3. Settings, About, "Copy diagnostic information", pasted into your message. It
    has versions, settings and counts. No names, grades or addresses, and nothing
    is sent until you send it.
-4. A screenshot, if you like. Cover names, grades and anything private first.
 
 Never send your password, your backup file, or other students' names.
 

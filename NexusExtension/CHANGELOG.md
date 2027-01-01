@@ -2,7 +2,7 @@
 
 Beta packages are built locally, kept in `beta-builds/` (not in Git) and not published.
 
-## 1.5.0, after the version sent to the store (no package yet)
+## 1.5.0, seventh release candidate, 2027-01-01 (not published)
 
 - **Private themes:** the folder `own/` may hold themes beside its covers (`docs/own-covers.md`). They stand first in Studio › Themes, and in the popup. No package has the folder, so nobody else sees a difference.
 - **Schoology's top bar has a color of its own** (Studio › Colors › Top bar, `topBar`). Without one it goes with the side bar.

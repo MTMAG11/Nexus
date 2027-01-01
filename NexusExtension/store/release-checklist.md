@@ -1,6 +1,6 @@
 # Before the first store submission
 
-Nothing has been submitted or uploaded. Name: **Nexus for School**, version 1.5.0, free, category Education, public. The store's rules were read on 2026-12-31; read the live pages again in the week of submission.
+Submitted once by the owner (from `a2a2262`) and taken back on 2027-01-01 to change the listing; a newer package goes up instead. Not published. Name: **Nexus for School**, version 1.5.0, free, category Education, public. The store's rules were read on 2026-12-31; read the live pages again in the week of submission.
 
 ## Ready
 | | Where, and how it is checked |
