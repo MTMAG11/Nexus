@@ -169,6 +169,7 @@ html[data-nexus-mode] :focus-visible{outline-color:var(--nx-accent)}
 html[data-nexus-dark]{color-scheme:dark}
 html[data-nexus-mode] body{background-color:var(--nx-bg)!important}
 html[data-nexus-theme] [data-nx-bg=surface]{background-color:var(--nx-surface)!important}
+html[data-nexus-theme] [data-nx-bg=ground]{background-color:var(--nx-bg)!important}
 html[data-nexus-theme] [data-nx-bg=surface2]{background-color:var(--nx-surface2)!important}
 html[data-nexus-theme] [data-nx-fg=text]{color:var(--nx-text)!important}
 html[data-nexus-theme] [data-nx-fg=muted]{color:var(--nx-text-muted)!important}
@@ -177,6 +178,9 @@ html[data-nexus-theme] [data-nx-bd]{border-color:var(--nx-border)!important}
 html[data-nexus-theme] [data-nx-ink~=fill]{fill:var(--nx-text-muted)!important}
 html[data-nexus-theme] [data-nx-ink~=line]{stroke:var(--nx-text-muted)!important}
 html[data-nexus-theme] [data-nx-bar]{background-color:var(--nx-top)!important;background-image:none!important;border-color:color-mix(in srgb,var(--nx-top-text) 14%,var(--nx-top))!important}
+html[data-nexus-theme] [data-nx-bar] [data-nx-bar]{background-color:transparent!important;border-color:transparent!important}
+html[data-nexus-theme] [data-nx-bd=bar]{border-color:transparent!important}
+html[data-nexus-theme] [data-nx-ink=flip]{filter:var(--nx-top-flip)}
 html[data-nexus-theme] [data-nx-barink]{color:var(--nx-top-text)!important}
 html[data-nexus-theme] [data-nx-ink~=barfill]{fill:var(--nx-top-text)!important}
 html[data-nexus-theme] [data-nx-ink~=barline]{stroke:var(--nx-top-text)!important}

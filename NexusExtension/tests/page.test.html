@@ -201,7 +201,7 @@ check('no theme uses a page-wide filter', Object.values(seen).map((v) => v.filte
 check('Light is light and Rose is not Light', [seen['nexus-light'].dark, seen.rose.dark, seen.rose.bg !== seen['nexus-light'].bg], [false, false, true]);
 check('Dark and Midnight are dark and are different from each other', [seen['nexus-dark'].dark, seen.midnight.dark, seen['nexus-dark'].bg !== seen.midnight.bg], [true, true, true]);
 check('the page body takes the theme background', [seen.midnight.body, seen['nexus-light'].body], ['rgb(0, 0, 0)', 'rgb(242, 242, 239)']);
-check('native white cards take the theme surface in a dark theme, and stay readable', [seen.midnight.card, seen['nexus-light'].card], ['rgb(10, 10, 14)', 'rgb(255, 255, 255)']);
+check('a native white sheet as wide as the page takes the theme background', [seen.midnight.card, seen['nexus-light'].card], ['rgb(0, 0, 0)', 'rgb(242, 242, 239)']);
 settings({ mode: 'enhanced', themeId: 'midnight' }); await apply();
 check('images are never recolored or filtered', [getComputedStyle(document.getElementById('pic')).filter, document.getElementById('pic').hasAttribute('data-nx-bg')], ['none', false]);
 check('Schoology’s own markup was not edited (only reversible attributes were added)', document.getElementById('schoology-content').outerHTML.replace(/ data-nx-(bg|fg|bd|flat|ink)="[^"]*"/g, '') === nativeBefore, true);
@@ -223,9 +223,13 @@ check('an icon keeps its colors; masks and drawings are left alone', [getCompute
     <b id="n" style="background:#d22;color:#fff">2</b><div id="m" style="position:absolute;z-index:9;top:60px;width:200px;background:#fff"><a id="ml" style="color:#333">One</a></div></header></div><div id="card" style="background:#fff">Card</div>`;
   const r = NexusRecolor.create(d), a = (id) => [...d.getElementById(id).attributes].filter((x) => x.name.startsWith('data-nx')).map((x) => x.name.slice(8) + '=' + x.value).join(' ');
   r.update(true, true);
-  check('a white bar is a bar and not a card: its words and icons go with it', ['w', 't', 'i', 'card'].map(a), ['bar=rgb(255, 255, 255) barink=', 'barink=', 'ink=barfill', 'bg=surface fg=text']);
+  check('a white bar is a bar and not a card: its words and icons go with it', ['w', 't', 'i', 'card'].map(a), ['bar=rgb(255, 255, 255) barink=', 'barink=', 'ink=barfill', 'bg=ground fg=text']);
   check('its badge and its colored icon stay, and a white menu over it is a card', ['n', 'c', 'm', 'ml'].map(a), ['', '', 'bg=surface fg=text', 'fg=text']);
   d.getElementById('header').style.background = '#2b5d9b'; r.stop(); r.update(true, true);
+  check('a white sheet as wide as the page is the page, a smaller one on it is a card, and so is a wide one that floats', (() => { const x = d.createElement('div'); x.innerHTML = '<div id="sheet" style="background:#fff"><div><div id="on" style="background:#fff;width:200px">On</div></div></div><div id="float" style="background:#fff;position:absolute;z-index:5;width:95%">Dialog</div>'; d.body.append(x); r.stop(); r.update(true, true); const got = ['sheet', 'on', 'float'].map((i) => d.getElementById(i).getAttribute('data-nx-bg')); x.remove(); return got; })(), ['ground', 'surface', 'surface']);
+  const early = d.createElement('a'); early.innerHTML = '<svg id="e" width="20" height="20"><use href="#drawn"></use></svg>'; d.getElementById('w').append(early); await wait(500); const first = a('e');
+  const kept = d.createElement('div'); kept.innerHTML = '<svg width="0" height="0"><symbol id="drawn" viewBox="0 0 9 9"><path id="dp" fill="#333" d="M0 0h9v9z"/></symbol></svg>'; d.body.append(kept); await wait(500);
+  check('an icon whose drawing is missing is turned over, and drawn in light once the drawing is there', [first, a('e'), a('dp')], ['ink=flip', '', 'ink=barfill']);
   check('so is a white bar that stands in a strip of the school’s color', ['header', 'w', 't'].map(a), ['bar=', 'bar=rgb(255, 255, 255) barink=', 'barink=']);
   const late = d.createElement('a'); late.id = 'late'; late.style.color = '#333'; late.textContent = 'Grades'; d.getElementById('w').append(late); await wait(500);
   check('what the school adds to a white bar later goes with it too', a('late'), 'barink=');

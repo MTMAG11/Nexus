@@ -5,7 +5,7 @@
   const U = root.NexusUtil, T = () => root.NexusThemes, S = () => root.NexusViewsStudio, W = () => root.NexusWorlds, M = () => root.NexusMedia, L = () => root.NexusLive, copy = (v) => JSON.parse(JSON.stringify(v));
   const TABS = [['themes', 'Themes', 'brush'], ['colors', 'Colors', 'palette'], ['fonts', 'Fonts', 'type'], ['covers', 'Covers', 'image'], ['backgrounds', 'Backgrounds', 'layers'], ['motion', 'Motion', 'play'], ['layout', 'Home', 'home'], ['cards', 'Cards', 'courses'], ['nav', 'Side bar', 'sidebar']], P = () => root.NexusViewsParts, CFG = () => root.NexusSettings;
   /** What a part of the page is about. The first match from the part outward wins. */
-  const PARTS = [['.ccard .cover', 'covers', 'Cover'], ['.side,.rail', 'nav', 'Side bar'], ['[data-panel]', 'layout', ''], [':is(h1,h2,h3):not([data-panel] *)', 'fonts', 'Fonts'], ['.ccard,.btn:not([data-panel] *)', 'cards', 'Cards'], ['.page,.main', 'backgrounds', 'Background']];
+  const PARTS = [['.stgbar', 'colors', 'Top bar'], ['.ccard .cover', 'covers', 'Cover'], ['.side,.rail', 'nav', 'Side bar'], ['[data-panel]', 'layout', ''], [':is(h1,h2,h3):not([data-panel] *)', 'fonts', 'Fonts'], ['.ccard,.btn:not([data-panel] *)', 'cards', 'Cards'], ['.page,.main', 'backgrounds', 'Background']];
   const partName = (id) => (id === 'head' ? 'Top of Home' : (P().PARTS[id] || [''])[0]);
 
   // ---------- the draft
@@ -288,8 +288,14 @@
   const neutral = (ctx, theme) => { const want = ctx.settings.studioLook, dark = want === 'auto' ? isDark(theme) : want === 'dark'; return T().resolve({ ...ctx.settings, themeId: dark ? 'nexus-dark' : 'nexus-light', themeTweaks: {}, overrides: {} }, dark); };
   const LOOKS = [['auto', 'Match theme'], ['light', 'Light'], ['dark', 'Dark']];
   function stage({ page }, kids) { const y = page.scrollTop, x = page.scrollLeft; U.setChildren(page, kids); page.scrollTop = y; page.scrollLeft = x; }
+  /** Schoology's own bar over the page, in the colors it will have. A drawing of it: the real one belongs to the school's page and is covered here. */
+  function schoolBar(k, settings, page) {
+    if (settings.mode !== 'redesigned' || settings.page.schoolBar) return page; const { h } = k;
+    return h('div', { class: 'stgmain' }, h('div', { class: 'stgbar' }, ['Courses', 'Groups', 'Resources', 'Grades'].map((x) => h('span', {}, x)), h('i', {}), ['search', 'courses', 'calendar', 'mail', 'bell'].map((x) => k.ico(x, 20)), h('b', {})), page);
+  }
   /** On Schoology's page the bar is not part of this screen, so the stage draws it, from the same drawing. */
-  function beside(ctx, k, theme, settings, main, view) {
+  function beside(ctx, k, theme, settings, page, view) {
+    const main = schoolBar(k, settings, page);
     const l = settings.nav.layout, n = T().choices(theme).nav, layout = l !== 'full' ? l : n === 'slim' ? 'compact' : n === 'side' ? 'full' : n; if (layout === 'hidden') return main;
     const { h } = k, sign = (icon, name) => h('button', { type: 'button', class: 'ritem' }, k.ico(icon, 22), h('span', {}, name));
     return h('div', { class: 'stgcols ' + layout }, root.NexusKit.rail(k, { ...ctx, settings }, { layout, cur: view, more: false, onMore: () => {}, go: () => {}, href: () => '#', course: () => '#', art: T().choices(theme).tone === 'art' ? root.NexusPicture.behind(ctx, theme) : null, foot: [sign('brush', 'Customize'), sign('settings', 'Settings'), sign('chat', 'Feedback')] }), main);
@@ -437,7 +443,7 @@
 .nx .full .mkcards{padding:8px 16px 24px}.nx .full[data-tab=themes] .mkset{max-height:min(48vh,400px)}.nx .full .mkset{max-height:min(40vh,340px);margin:0;padding:12px 16px 16px;border:0;border-top:1px solid var(--nx-line)}.nx .mk.full .mkgrid{--c:148px;gap:18px 14px}
 .nx .mk.full:is([data-tab=layout],[data-tab=nav],[data-tab=cards],[data-tab=motion]) .mkmain{display:flex;flex-direction:column;overflow:hidden auto}.nx .mk.full:is([data-tab=layout],[data-tab=nav],[data-tab=cards],[data-tab=motion]) :is(.mkcards,.mkset){flex:none;overflow:visible;max-height:none}.nx .mk.full:is([data-tab=layout],[data-tab=nav]) .mkset{order:-1;border:0;padding-top:16px}.nx .mk.full:is([data-tab=cards],[data-tab=nav],[data-tab=layout]) .mkgrid{grid-template-columns:repeat(3,1fr)}
 .nx .stg{position:fixed;z-index:2147482501;overflow:hidden;border-radius:10px;box-shadow:0 0 0 1px var(--nx-line),0 26px 60px -30px rgba(0,0,0,.55)}.nx .stg.actual{overflow:auto}.nx .stgpage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden auto;scrollbar-width:thin;border-radius:0}.nx .actual .stgpage{overflow:visible auto}
-.nx .stgcols{display:grid;grid-template-columns:84px minmax(0,1fr);min-height:100%}.nx .stgcols.compact{grid-template-columns:52px minmax(0,1fr)}.nx .stgcols.wide{grid-template-columns:var(--nx-nav-w,192px) minmax(0,1fr)}.nx .stgcols.top{display:block}.nx .stgcols>.rail{position:sticky;top:0;height:var(--stgh);z-index:3}.nx .stgcols.top>.rail{height:56px}.nx .stgcols.float>.rail{height:auto;max-height:calc(var(--stgh) - 24px);align-self:start;top:12px}.nx .stgcols>.page{width:100%}
+.nx .stgcols{display:grid;grid-template-columns:84px minmax(0,1fr);min-height:100%}.nx .stgcols.compact{grid-template-columns:52px minmax(0,1fr)}.nx .stgcols.wide{grid-template-columns:var(--nx-nav-w,192px) minmax(0,1fr)}.nx .stgcols.top{display:block}.nx .stgcols>.rail{position:sticky;top:0;height:var(--stgh);z-index:3}.nx .stgcols.top>.rail{height:56px}.nx .stgcols.float>.rail{height:auto;max-height:calc(var(--stgh) - 24px);align-self:start;top:12px}.nx .stgcols .page{width:100%}.nx .stgmain{min-width:0}.nx .stgbar{display:flex;align-items:center;gap:30px;height:56px;padding:0 24px;background:var(--nx-top);color:var(--nx-top-text);cursor:pointer}.nx .stgbar i{flex:1}.nx .stgbar b{width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--nx-top-text) 28%,transparent)}
 .nx .stg .shell{min-height:var(--stgh)}.nx .stg .side{height:var(--stgh)}.nx .stg .nav-top .side{height:auto}.nx .stg .nav-float .side{height:min(calc(var(--stgh) - 32px),680px)}.nx.making .stg :is(.page,.main){padding-bottom:48px}
 .nx .mktools .mknote{flex:1 0 100%;order:9;display:grid;gap:9px;padding:11px 12px;border-radius:10px;background:color-mix(in srgb,var(--nx-accent) 10%,var(--nx-bg));line-height:1.4}.nx .mknote p{margin:0}.nx .mknote b{font-weight:500}.nx .mknote .btn{justify-self:start}.nx .mknote .btn.quiet{padding-left:0}
 .nx.making .stg .ccard.ownc{position:relative}.nx.making .stg .ccard.ownc::after{content:"Own cover";position:absolute;left:8px;top:8px;z-index:3;padding:3px 9px;border-radius:8px;background:var(--nx-bg);color:var(--nx-text);font:500 13px/18px var(--nx-font);box-shadow:0 1px 5px rgba(0,0,0,.35);pointer-events:none}

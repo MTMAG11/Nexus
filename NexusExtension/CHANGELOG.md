@@ -7,6 +7,8 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - **Private themes:** the folder `own/` may hold themes beside its covers (`docs/own-covers.md`). They stand first in Studio › Themes, and in the popup. No package has the folder, so nobody else sees a difference.
 - **Schoology's top bar has a color of its own** (Studio › Colors › Top bar, `topBar`). Without one it goes with the side bar.
 - **A white school bar** is recognized as the bar. It was taken for a card: it wore the Cards color and kept dark icons on dark.
+- **Schoology's own pages:** the sheet a whole page is written on, and the strip at its foot, wear the background. Only what is smaller is a card.
+- **Studio shows the top bar** over your page, and a press on it opens Colors. Its buttons have no boxes any more, and icons whose drawing comes late are light on a dark bar.
 
 ## 1.5.0, sixth release candidate of 2026-12-31: the independent review's findings (not submitted, not published)
 

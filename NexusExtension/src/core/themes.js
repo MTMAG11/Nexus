@@ -271,6 +271,7 @@
     // Schoology's own bar goes with the side bar until it is given a color. Its words stay readable on any.
     v['--nx-top'] = c.topBar || 'var(--nx-sidebar)';
     v['--nx-top-text'] = !c.topBar || contrast(c.sidebarText, c.topBar) >= 4.5 ? 'var(--nx-sidebar-text)' : contrast('#ffffff', c.topBar) >= contrast('#111111', c.topBar) ? '#ffffff' : '#111111';
+    v['--nx-top-flip'] = lum(c.topBar || c.sidebar) < 0.4 ? 'invert(1) hue-rotate(180deg)' : 'none';
     v['--nx-hover'] = 'color-mix(in srgb, var(--nx-text) 8%, transparent)';
     v['--nx-selected'] = 'color-mix(in srgb, var(--nx-accent) 16%, transparent)';
     const alpha = Math.round(theme.surfaceAlpha * 100);

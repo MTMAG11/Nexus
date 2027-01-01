@@ -77,6 +77,10 @@
     return [dim(style.fill) && 'fill', dim(style.stroke) && 'line'].filter(Boolean).join(' ');
   }
 
+  /** Lifted above the rest: a menu or a dialog. */
+  const floats = (style) => /^(absolute|fixed)$/.test(style.position || '') && /^\d+$/.test(style.zIndex || '');
+  const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON']);
+
   /**
    * Schoology's own top bar wears the school's colour, which fits no world. The bar (and what is painted the same) takes the navigation's colours,
    * light and dark words on it take the navigation's text colour; menus that open from it, badges and pictures are left to the rules above.
@@ -84,7 +88,7 @@
    */
   function bar(style, behind, wide, low = () => false) {
     const bg = parseColor(style.backgroundColor), fg = parseColor(style.color), solid = bg && bg.a >= 0.6;
-    const light = solid && lum(bg) >= 0.6 && saturation(bg) < 0.3, over = /^(absolute|fixed)$/.test(style.position || '') && /^\d+$/.test(style.zIndex || '');
+    const light = solid && lum(bg) >= 0.6 && saturation(bg) < 0.3, over = floats(style);
     const is = light ? low() && !(over && behind.bar) && (behind.bar === style.backgroundColor || wide()) : solid ? behind.bar === style.backgroundColor || wide() : !!behind.bar && !(over && behind.pale);
     return { paint: !!(solid && is), on: is ? (solid ? style.backgroundColor : behind.bar) : '', pale: !!is && (solid ? light : !!behind.pale), ink: !!is && !!fg && (lum(fg) > 0.45 || ((light || behind.pale) && lum(fg) < 0.2)) };
   }
@@ -97,12 +101,12 @@
     /** What is behind an element, from the nearest ancestor that has an opaque background. */
     function behindOf(el) {
       for (let p = el.parentElement; p; p = p.parentElement) {
-        if (p.getAttribute && p.hasAttribute('data-nx-bg')) return { lum: 1, recolored: true };
+        if (p.getAttribute && p.hasAttribute('data-nx-bg')) return { lum: 1, recolored: true, page: p.getAttribute('data-nx-bg') === 'ground' };
         const text = view.getComputedStyle(p).backgroundColor, bg = parseColor(text);
         const was = p.getAttribute && p.getAttribute('data-nx-bar'); if (was !== null) return { lum: was ? 0 : lum(bg || { r: 0, g: 0, b: 0 }), recolored: false, header: true, bar: was || text, pale: !!was };      // a white bar keeps in the mark what it was
         if (bg && bg.a >= 0.6) return { lum: lum(bg), recolored: false };
       }
-      return { lum: 1, recolored: true };   // the page itself, which wears the theme
+      return { lum: 1, recolored: true, page: true };   // the page itself, which wears the theme
     }
 
     function icon(svg, behind) {
@@ -115,6 +119,8 @@
         if (drawn) shapes.push(...[drawn, ...drawn.querySelectorAll(SHAPES)].filter((s) => s.matches(SHAPES) && !s.closest('clipPath, mask, pattern')));
       }
       const plain = (text) => { const c = parseColor(text); return !!c && c.a >= 0.3 && (lum(c) > 0.45 || (behind.pale && lum(c) < (saturation(c) < 0.25 ? 0.4 : 0.05))); };
+      // A drawing that isn't there yet, or is kept in another file, can't be drawn in another color: the whole icon is turned over instead.
+      if (behind.pale && shapes.length && (shapes.every((s) => s.tagName === 'use') || !shapes.some((s) => { const c = view.getComputedStyle(s); return parseColor(c.fill) || parseColor(c.stroke); }))) return [[svg, 'flip']];
       if (behind.bar) return shapes.map((s) => { const c = view.getComputedStyle(s); return [s, [plain(c.fill) && 'barfill', plain(c.stroke) && 'barline'].filter(Boolean).join(' ')]; });
       return shapes.map((s) => [s, ink(view.getComputedStyle(s), behind, true)]);
     }
@@ -133,11 +139,14 @@
           used++;
           if (el.tagName === 'svg') { icons.push([el, behind]); continue; }
           const style = view.getComputedStyle(el), { out, behind: here } = classify(style, behind, state.dark);
+          // The sheet a whole page is written on is the page, not a card on it, and so is the strip at its foot.
+          if (behind.page && out.bg === 'surface' && !behind.header && el.id !== 'header' && !FIELDS.has(el.tagName) && !floats(style) && el.offsetWidth >= view.innerWidth * 0.6) out.bg = 'ground';
+          here.page = !!behind.page && (!out.bg || out.bg === 'ground') && here.lum === (out.bg ? here.lum : behind.lum);
           if (state.bar && (behind.header || el.id === 'header')) {
             here.header = true;
             const b = bar(style, behind, () => el.id === 'header' || el.offsetWidth >= Math.min(view.innerWidth, (doc.getElementById('header') || {}).offsetWidth || Infinity) * 0.9, () => el.offsetHeight <= 120);
             here.bar = b.on; here.pale = b.pale; if (b.paint) out.bar = b.pale ? style.backgroundColor : true; if (b.ink) out.barink = true;
-            if (b.pale) { here.lum = 0; here.recolored = false; for (const a of ['bg', 'fg', 'bd', 'flat']) delete out[a]; }
+            if (b.pale) { here.lum = 0; here.recolored = false; for (const a of ['bg', 'fg', 'flat']) delete out[a]; if (out.bd) out.bd = 'bar'; }
           }
           if (out.bg || out.fg || out.bd || out.flat || out.bar || out.barink) decided.push([el, out]);
           for (const child of el.children) next.push([child, here]);
@@ -146,7 +155,7 @@
         for (const [el, out] of decided) {
           if (out.bg) el.setAttribute('data-nx-bg', out.bg);
           if (out.fg) el.setAttribute('data-nx-fg', out.fg);
-          if (out.bd) el.setAttribute('data-nx-bd', '');
+          if (out.bd) el.setAttribute('data-nx-bd', out.bd === true ? '' : out.bd);
           if (out.flat) el.setAttribute('data-nx-flat', '');
           if (out.bar) el.setAttribute('data-nx-bar', out.bar === true ? '' : out.bar);
           if (out.barink) el.setAttribute('data-nx-barink', '');
@@ -158,7 +167,7 @@
     }
     // The page background itself belongs to the theme (it is set directly), so the walk starts below <body>.
     // What stands straight on it stands on a ground that changed.
-    const whole = () => [...doc.body.children].map((child) => [child, { lum: 1, recolored: true }]);
+    const whole = () => [...doc.body.children].map((child) => [child, { lum: 1, recolored: true, page: true }]);
 
     function clear() { for (const a of ATTRS) for (const el of doc.querySelectorAll(`[${a}]`)) el.removeAttribute(a); }
 
@@ -167,6 +176,8 @@
       // What arrived inside something else that arrived is reached from there.
       const inside = (el) => { for (let p = el.parentElement; p; p = p.parentElement) if (state.pending.has(p)) return true; return false; };
       const batch = [...state.pending].filter((el) => el.isConnected && !inside(el)); state.pending.clear();
+      // The drawings of Schoology's icons may come after the icons that point at them.
+      if (batch.some((el) => el.matches('symbol') || el.querySelector('symbol'))) for (const use of doc.querySelectorAll('svg use')) { const svg = use.closest('svg'); if (!use.closest('symbol, defs') && !batch.includes(svg) && !ours(svg)) { svg.removeAttribute('data-nx-ink'); batch.push(svg); } }
       walk(batch.map((el) => [el, behindOf(el)]), LIMIT);
     }
 
