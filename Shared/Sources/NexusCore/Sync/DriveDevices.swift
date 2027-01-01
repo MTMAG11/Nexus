@@ -39,7 +39,11 @@ import Foundation
     /// Who came in since this was last asked, in words, or nothing. A device that got in with the recovery code is seen nowhere else, so it is said on every screen.
     public func arrivals() -> String? { defer { fresh = [] }; let names = Set(fresh.filter { others.contains($0.id) }.map(\.name)).sorted(); return names.isEmpty ? nil : "\(names.formatted()) can now sync with your devices." }
     private var fresh: [DeviceRing.Peer] = []
-    public var callers: [RingHost.Caller] { host.callers }
+    /// Who asks to be let in. One that was let in, stopped or refused is gone from here at once, not when Google has been told.
+    public var callers: [RingHost.Caller] { host.callers.filter { !settled.contains($0.id) } }
+    private var settled: Set<String> = [], answered = ""
+    /// Whether one of them is being answered right now.
+    public var isAnswering: Bool { host.isBusy }
     private func store(_ k: Kept?) throws { try keep(k.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }); kept = k }
     private func hold(_ r: DeviceRing) throws { guard var k = kept else { throw CancellationError() }; k.ring = r; try store(k) }
     private func folder() throws -> DriveTransport {
@@ -75,7 +79,7 @@ import Foundation
     /// For a student who has neither another device nor the code: what is there is deleted, and this device begins anew.
     public func startOver(name: String, kind: String) async throws -> String { guard !isIn else { throw StoreError("This device is one of them.") }; try await alone { try await DeviceRing.clear(self.folder()) }; return try await make(name: name, kind: kind) }
     /// Asks to be let in. While a question is open already it goes on with that one, so that leaving the screen and coming back never asks the other devices twice.
-    public func join(name: String, kind: String) async throws { if guest != nil { _ = try await joining(); if guest != nil || isIn { return } }; guest = RingGuest(name: name, kind: kind); _ = try await joining() }
+    public func join(name: String, kind: String) async throws { if isIn { return }; if guest != nil { _ = try await joining(); if guest != nil || isIn { return } }; guest = RingGuest(name: name, kind: kind); _ = try await joining() }
     /// One look, every second or two while the screen is open. Afterwards `isIn` says whether it went all the way.
     public func joining() async throws -> RingMeeting.Step {
         if let looking { return try await looking.value }; let t = Task { @CoreActor in try await self.lookOnce() }; looking = t; defer { looking = nil }; return try await t.value
@@ -100,10 +104,10 @@ import Foundation
     // MARK: Letting one in
 
     public func lookForCallers() async throws { guard isIn, !host.isBusy else { return }; let t = try folder(), names = try await t.names(); var h = host; await h.look(t, names); if !host.isBusy { host = h } }
-    public func answer(_ id: String) async throws { try await alone { let r = try await self.look().ring; var h = self.host; try await h.answer(id, as: r, self.folder()); self.hostAgreed = false; self.host = h } }
+    public func answer(_ id: String) async throws { try await alone { let r = try await self.look().ring; var h = self.host; try await h.answer(id, as: r, self.folder()); self.hostAgreed = false; self.host = h; self.answered = id } }
     public func answering() async throws -> RingMeeting.Step { let r = try ring(); var h = host; let s = try await h.step(as: r, folder()); host = h; if hostAgreed { host.agree() }; if !host.isBusy { hostAgreed = false }; return s }
-    public func stopAnswering() async { guard let t = try? folder() else { return }; var h = host; await h.stop(t); host = h; hostAgreed = false }
-    public func refuse(_ id: String) async { guard let t = try? folder() else { return }; var h = host; await h.refuse(id, t); host = h }
+    public func stopAnswering() async { settled.insert(answered); guard let t = try? folder() else { return }; var h = host; await h.stop(t); host = h; hostAgreed = false }
+    public func refuse(_ id: String) async { settled.insert(id); guard let t = try? folder() else { return }; var h = host; await h.refuse(id, t); host = h }
 
     // MARK: Those who are in
 

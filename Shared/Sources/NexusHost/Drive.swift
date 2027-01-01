@@ -92,7 +92,7 @@ extension Engine {
             case "drive.over": let c = try await need().startOver(name: device, kind: kindHere); try await enterDrive(); return ["code": c]
             case "drive.look": try await drive?.lookForCallers(); return try await view(false)
             case "drive.answer": if let id = q.text("id") { try await need().answer(id) }
-            case "drive.answering": let d = try need(), s = try await d.answering(); var o = said(s); if case .agreed = s, d.callers.isEmpty { o["done"] = true; d.seen(); try? await shareNow() }; return o
+            case "drive.answering": let d = try need(), s = try await d.answering(); var o = said(s); if case .agreed = s, !d.isAnswering { o["done"] = true; d.seen(); try? await shareNow() }; return o
             case "drive.refuse": if let id = q.text("id") { await drive?.refuse(id) }
             case "drive.unanswer": await drive?.stopAnswering()
             case "drive.seen": drive?.seen()

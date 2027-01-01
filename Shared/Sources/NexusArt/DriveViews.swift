@@ -192,7 +192,7 @@ public struct DriveSections: View {
     }
 
     @ViewBuilder private var inside: some View {
-        ForEach(callers) { c in
+        ForEach(callers.filter { c in drive.callers.contains { $0.id == c.id } }) { c in      // never one that is settled already, while the first exchange with it goes on
             Section {
                 switch c.id == answered ? answering : nil {
                 case .compare(let d, let w): Digits(digits: d, other: w, agreed: false, yes: { drive.agreeHere(); answering = .agreed(d, with: w) }, no: stopAnswering)
@@ -200,7 +200,7 @@ public struct DriveSections: View {
                 case .some: HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Waiting for \(c.name)…"); Spacer(); Button("Cancel", action: stopAnswering).buttonStyle(.borderless) }
                 case nil:
                     Text("\(c.name) wants to sync with your devices.")
-                    HStack { SmallMainButton("Let it in") { answered = c.id; answering = .waiting; run { do { try await drive.answer(c.id) } catch { answering = nil; throw error } } }.disabled(answering != nil).accessibilityIdentifier("drive-letin"); Spacer(); Button("That’s not mine", role: .destructive) { Task { await drive.refuse(c.id); callers = drive.callers; problem = "Nothing was shared. Somebody else may be signed in to your Google account, so check it." } }.buttonStyle(.borderless) }
+                    HStack { SmallMainButton("Let it in") { answered = c.id; answering = .waiting; run { do { try await drive.answer(c.id) } catch { answering = nil; throw error } } }.disabled(answering != nil).accessibilityIdentifier("drive-letin"); Spacer(); Button("That’s not mine", role: .destructive) { callers.removeAll { $0.id == c.id }; Task { await drive.refuse(c.id); callers = drive.callers; problem = "Nothing was shared. Somebody else may be signed in to your Google account, so check it." } }.buttonStyle(.borderless) }
                 }
             }
         }
@@ -242,7 +242,7 @@ public struct DriveSections: View {
         guard drive.isIn else { stage = drive.isSignedIn ? .asking : .out; return }
         guard answering != nil else { if looks > 0 || drive.others != known { known = drive.others; looks = max(0, looks - 1); try? await look() } else { try? await drive.lookForCallers() }; callers = drive.callers; return }; guard !busy else { return }
         do { let s = try await drive.answering(); switch s { case .refused: answering = nil; problem = "That device was not let in. Nothing was shared."; case .elsewhere, .over: answering = nil
-            case .agreed: if !drive.callers.contains(where: { $0.id == answered }) { answering = nil; drive.seen(); looks = 5; await door.now(); try await look() }
+            case .agreed: if !drive.isAnswering { answering = nil; callers = drive.callers; drive.seen(); looks = 5; await door.now(); try await look() }
             default: if case .agreed = answering {} else if answering != nil { answering = s } }; callers = drive.callers } catch { problem = ServicePlace.say(error) }
     }
     static func symbol(_ k: String) -> String { AccountSections.symbol(k) }
