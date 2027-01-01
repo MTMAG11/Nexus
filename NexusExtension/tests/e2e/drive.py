@@ -69,6 +69,14 @@ try:
     b.press('Use this code'); check('the old recovery code opens nothing any more', b.has('does not belong to the devices', 20)); b.js("(()=>{const t=document.querySelector('textarea.linkcode');t.value=%s;t.dispatchEvent(new Event('input'))})()" % json.dumps(fresh))
     b.press('Use this code'); check('the new recovery code lets it in again', b.has('Last here', 20)); check('with everything since', b.got('After the loss'))
     check('nobody is signed in to Google through Nexus’s settings', a.js("chrome.storage.local.get(null).then((r)=>JSON.stringify(r).includes('access_token'))"), False)
+    # Google Calendar: another sign-in, beside the school's calendar, and its own page on a click.
+    import urllib.request, datetime as dt
+    def say(what, *args): urllib.request.urlopen(urllib.request.Request('http://localhost:%d/~do' % PORT, json.dumps({'what': what, 'args': args}).encode(), method='POST')).read()
+    noon = dt.datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0); at = lambda h: {'dateTime': (noon + dt.timedelta(hours=h)).isoformat()}
+    say('calendar', 'team', {'summary': 'Team', 'selected': True, 'backgroundColor': '#0b8043'}); say('event', 'team', {'id': 'p', 'summary': 'Practice', 'start': at(4), 'end': at(5), 'htmlLink': 'https://calendar.google.com/x'}); say('event', '', {'id': 'd', 'summary': 'Dentist', 'start': at(1), 'end': at(2)})
+    a.js("location.hash='#settings?{\"tab\":\"schedule\"}';0"); check('Google Calendar has a place of its own', a.press('Show my Google Calendar')); check('its calendars can be chosen', a.until("[...document.querySelectorAll('[data-nx-google-days] label')].some((x)=>x.textContent.includes('Team'))")); a.js("document.querySelector('[data-nx-google-days]').scrollIntoView()"); a.shot('calendars')
+    a.js("location.hash='#calendar?{\"view\":\"week\"}';0"); check('its events are beside the school day', a.has('Practice') and a.has('Dentist')); a.shot('week')
+    a.js("window.open=(u)=>{window.__opened=u};[...document.querySelectorAll('.nx [data-event]')].find((x)=>x.textContent.includes('Practice')).click()"); check('a click opens it at Google, never the editor', [a.js('window.__opened'), a.js("!!document.querySelector('.nx [role=dialog]')")], ['https://calendar.google.com/x', False])
 except Exception as e:
     failures += 1; print('FAIL stopped: %r' % e, flush=True)
 finally:

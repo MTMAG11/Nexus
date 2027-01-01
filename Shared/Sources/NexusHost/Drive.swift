@@ -10,14 +10,14 @@ extension Engine {
     var drive: DriveDevices? { ref.map(drives(_:)) }
     private func drives(_ r: UUID) -> DriveDevices {
         if let d = driveBook[r] { return d }; let host = self.host; var pass: DriveDevices.Pass?
-        if googleBySystem { pass = { [weak self] () async throws -> (pass: String, ends: Date) in try await Engine.pass(host, await self?.emailOf(r) ?? "") } }
+        if googleBySystem { pass = { [weak self] () async throws -> (pass: String, ends: Date) in try await Engine.pass(host, "google.pass", await self?.emailOf(r) ?? "") } }
         let keeping: @CoreActor (String?) throws -> Void = { [weak self] (v: String?) in guard let self else { return }; try self.keep(v, .ring, r) }
         let d = DriveDevices(secret(.ring, r), pass: pass, keep: keeping); driveBook[r] = d; return d
     }
     private func emailOf(_ r: UUID) -> String { driveBook[r]?.email ?? "" }
-    private nonisolated static func pass(_ host: HostCalls, _ email: String) async throws -> (pass: String, ends: Date) {
+    nonisolated static func pass(_ host: HostCalls, _ call: String, _ email: String) async throws -> (pass: String, ends: Date) {
         struct P: Decodable { var pass: String, ends: Double }
-        return try await withCheckedThrowingContinuation { done in DispatchQueue.global(qos: .utility).async { do { let p = try JSONDecoder().decode(P.self, from: host.call("google.pass", email, Data())); done.resume(returning: (p.pass, Date(timeIntervalSince1970: p.ends))) } catch HostCalls.Failure.failed { done.resume(throwing: DriveTrouble.away) } catch { done.resume(throwing: DriveTrouble.signedOut) } } }
+        return try await withCheckedThrowingContinuation { done in DispatchQueue.global(qos: .utility).async { do { let p = try JSONDecoder().decode(P.self, from: host.call(call, email, Data())); done.resume(returning: (p.pass, Date(timeIntervalSince1970: p.ends))) } catch HostCalls.Failure.failed { done.resume(throwing: DriveTrouble.away) } catch { done.resume(throwing: DriveTrouble.signedOut) } } }
     }
     private var offered: GoogleApp? { GoogleApp.here ?? googleApp }
     private var kindHere: String { AppPaths.replicaPrefix == "win" ? "windows" : "android" }
@@ -76,7 +76,7 @@ extension Engine {
             switch what {
             case "drive": return try await view(q.flag("full") ?? false)
             /// The program's own numbers at Google, from its build. Without them nothing of this is shown.
-            case "drive.offer": googleApp = q.text("client").flatMap { $0.isEmpty ? nil : GoogleApp(client: $0, secret: q.text("secret")) }; googleBySystem = q.flag("system") ?? false
+            case "drive.offer": googleApp = q.text("client").flatMap { $0.isEmpty ? nil : GoogleApp(client: $0, secret: q.text("secret")) }; googleApp?.calendars = q.flag("calendars"); googleBySystem = q.flag("system") ?? false
             case "drive.begin":
                 guard let a = offered else { throw StoreError("Google Drive isn’t offered yet.") }; guard let back = q.text("redirect"), let u = URL(string: back), u.host == "127.0.0.1", u.scheme == "http" else { throw StoreError("The sign-in could not be started.") }
                 let s = GoogleSignIn(a, redirect: back, hint: q.flag("other") == true ? nil : try need().hint); signingIn = s; return ["page": s.page.absoluteString]

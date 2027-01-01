@@ -2,6 +2,7 @@ import EventKit
 import EventKitUI
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// The phone's own calendars beside the school's. Only shown: nothing of them is stored, shared with other devices or put in a backup,
 /// and which ones are shown is kept on this phone, for each account by itself.
@@ -104,9 +105,10 @@ struct AppleCalendarScreen: View {
             } else if apple.isRefused {
                 Section { Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } } footer: { Text("Nexus may not see your calendars. In Settings, Calendars, choose Full Access.") }
             } else {
-                Section { Button("Show my calendars") { Task { await apple.ask() } }.accessibilityIdentifier("allow-calendar") } footer: { Text("Your iPhone’s events beside your classes and deadlines. They stay on this phone.") }
+                Section { Button("Show my calendars") { Task { await apple.ask() } }.accessibilityIdentifier("allow-calendar") } header: { if GoogleApp.calendar != nil { Text("Apple Calendar") } } footer: { Text("Your iPhone’s events beside your classes and deadlines. They stay on this phone.") }
             }
+            GoogleCalendarParts(model.google)
         }
-        .formScreen(look).navigationTitle("Apple Calendar").navigationBarTitleDisplayMode(.inline).onAppear { apple.look() }
+        .formScreen(look).navigationTitle(GoogleApp.calendar == nil ? "Apple Calendar" : "Other calendars").navigationBarTitleDisplayMode(.inline).onAppear { apple.look() }
     }
 }

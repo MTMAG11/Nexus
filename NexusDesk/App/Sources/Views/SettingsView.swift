@@ -261,6 +261,7 @@ struct SettingsView: View {
                 Button("Allow Calendar Access…") { Task { await model.enableCalendars() } }
             }
         }
+        GoogleCalendarParts(model.google)
         SwiftUI.Section("Apple Reminders") {
             if service.reminderAccess {
                 let lists = service.reminderLists()

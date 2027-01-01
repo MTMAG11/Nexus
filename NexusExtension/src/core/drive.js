@@ -13,12 +13,12 @@
   /** What this browser uses, or null while Google Drive is not offered. */
   async function app(area) { if (root.NexusUtil && root.NexusUtil.STORE) return null; const t = (await area.get(KEY))[KEY]; return here(t) ? { client: 'test.apps.googleusercontent.com', signIn: t + '/auth', drive: t } : CLIENT ? { client: CLIENT, signIn: 'https://accounts.google.com/o/oauth2/v2/auth', drive: 'https://www.googleapis.com' } : null; }
   /** Opens Google's own page for it, or asks without one (`quiet`). { token, ends }. */
-  async function signIn(a, { hint, quiet } = {}) {
-    const id = root.chrome.identity; if (!id) throw say('google'); const state = X.b64(X.bytes(32)), q = new URLSearchParams({ client_id: a.client, redirect_uri: id.getRedirectURL('google'), response_type: 'token', scope: SCOPE, state, include_granted_scopes: 'false', prompt: quiet ? 'none' : hint ? 'consent' : 'consent select_account' }); if (hint) q.set('login_hint', hint);
+  async function signIn(a, { hint, quiet, scopes = [SCOPE], less } = {}) {
+    const id = root.chrome.identity; if (!id) throw say('google'); const state = X.b64(X.bytes(32)), q = new URLSearchParams({ client_id: a.client, redirect_uri: id.getRedirectURL('google'), response_type: 'token', scope: scopes.join(' '), state, include_granted_scopes: 'false', prompt: quiet ? 'none' : hint ? 'consent' : 'consent select_account' }); if (hint) q.set('login_hint', hint);
     let back; try { back = await id.launchWebAuthFlow({ url: `${a.signIn}?${q}`, interactive: !quiet, ...(quiet ? { abortOnLoadForNonInteractive: true, timeoutMsForNonInteractive: 20000 } : {}) }); } catch (_) { throw quiet ? say(root.navigator && root.navigator.onLine === false ? 'offline' : 'google') : say('closed', CLOSED); }
     const v = new URLSearchParams(String(back || '').split('#')[1] || String(back || '').split('?')[1] || ''); if (v.get('state') !== state) throw say('closed', 'That answer did not belong to this sign-in. Try again.');
     const e = v.get('error'); if (e) throw /admin_policy|org_internal/.test(e) ? say('school') : quiet ? say('google') : say('closed', CLOSED); const token = v.get('access_token'); if (!token) throw say('closed', CLOSED);
-    if (!(v.get('scope') || SCOPE).split(' ').includes(SCOPE)) throw say('closed', 'Nexus needs its own folder in your Google Drive to sync. Leave that box checked, and try again.'); return { token, ends: Date.now() + (Number(v.get('expires_in')) || 3600) * 1000 };
+    if (v.get('scope') && !scopes.every((x) => v.get('scope').split(' ').includes(x))) throw say('closed', less || 'Nexus needs its own folder in your Google Drive to sync. Leave that box checked, and try again.'); return { token, ends: Date.now() + (Number(v.get('expires_in')) || 3600) * 1000 };
   }
   /** Sealed bytes read before, by what Drive says is in them. Gone with the worker. */
   const held = new Map(); const hold = (k, d) => { if (d.length > 6000000) return; held.set(k, d); let n = 0; for (const x of held.values()) n += x.length; for (const k2 of held.keys()) { if (n <= 24000000) break; n -= held.get(k2).length; held.delete(k2); } };
@@ -40,6 +40,7 @@
     }
     const entries = async (name) => (known || await load()).get(name) || [], sent = async (r) => { if (r.status === 404) return null; const v = r.ok ? await r.json().catch(() => null) : null; if (!v || !v.id) throw say('busy'); return v; }, tag = (f) => f.md5Checksum || f.modifiedTime || '';
     const at = {
+      go,
       async names() { return [...(await load()).keys()]; },
       async read(name) {
         const f = (await entries(name))[0] || (await load()).get(name)?.[0]; if (!f) return null; if (Number(f.size) > MAX) throw say('large'); const k = f.md5Checksum && `${a.drive} ${f.id} ${f.md5Checksum}`; if (k && held.has(k)) return held.get(k);

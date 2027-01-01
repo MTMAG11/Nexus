@@ -117,7 +117,7 @@ static class Pictures
             await On("account-none", Pages.Account); await On("feedback", Pages.Report); await On("schools", Pages.Schools); await Engine.Ask("nexus.make", ("name", "Test computer")); await On("account", Pages.Account); await Engine.Ask("nexus.erase"); await Shell.Refresh();
             await Pages.LookForUpdate(); await On("updates", Pages.Settings); try { await Engine.Ask("updates.load", ("build", 5)); Console.WriteLine("an update was loaded"); } catch (Refused e) { Console.WriteLine("update: " + e.Message); }
         }
-        if (Environment.GetEnvironmentVariable("NEXUS_GOOGLE") != null) { await On("sharing", Pages.Devices); await On("drive", Pages.Drive); }      // with the stand-in for Google (Cloud/test/google.mjs)
+        if (Environment.GetEnvironmentVariable("NEXUS_GOOGLE") != null) { await On("sharing", Pages.Devices); await On("drive", Pages.Drive); await On("google-calendar", Pages.GoogleDays); }      // with the stand-in for Google (Cloud/test/google.mjs)
         await On("deleted", Pages.Deleted);
         h.Width = 800; await On("narrow", Pages.Today); h.Width = 1010; await On("resized", Pages.Today); var w = h.Bounds.Width; Console.WriteLine($"laid out for {w}"); App.Quit();
     }

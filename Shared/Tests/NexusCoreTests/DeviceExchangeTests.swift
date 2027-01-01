@@ -110,6 +110,23 @@ import XCTest
         for d in [desk, phone] { XCTAssertEqual(d.store.data.events[0].wall?.skipped, [at]); XCTAssertTrue(d.store.data.tasks.allSatisfy { $0.deletedAt != nil }) }
     }
 
+    /// Losing the place, in whatever way, never costs a device what it has: emptied, garbage, cut in half, swapped, old copies, files of nobody, unreachable. Afterwards they share again.
+    func testNothingThatHappensToTheSharedPlaceCostsADeviceItsWork() async throws {
+        final class Away: SyncTransport { func names() async throws -> [String] { throw DriveTrouble.away }; func read(_ n: String) async throws -> Data { throw DriveTrouble.away }; func write(_ n: String, _ d: Data) async throws { throw DriveTrouble.away }; func remove(_ n: String) async throws { throw DriveTrouble.away } }
+        let desk = try device(), phone = try device(), t = Memory()
+        try desk.store.mutate { d in ExtensionImport.apply(self.work(), to: &d); d.tasks = [TaskItem(title: "From the desk")]; var n = Note(title: "Kept"); n.body = "Every word"; d.notes = [n]; d.events = [EventItem(title: "Concert", start: Date(timeIntervalSince1970: 1_798_000_000), end: Date(timeIntervalSince1970: 1_798_003_600))] }
+        try await sync(desk, t); try await sync(phone, t); let old = t.files; try phone.store.mutate { $0.tasks.append(TaskItem(title: "From the phone")) }; try await sync(phone, t); try await sync(desk, t); try await sync(phone, t)
+        func kept(_ d: Device) -> [[String]] { let x = d.store.data; return [x.tasks.filter { $0.deletedAt == nil }.map(\.title).sorted(), x.notes.map { $0.title + $0.body }.sorted(), x.events.filter { $0.deletedAt == nil }.map(\.title).sorted(), x.assignments.map(\.title).sorted(), x.courses.map(\.name).sorted()] }
+        let whole = kept(desk), good = t.files; XCTAssertEqual(whole[0], ["From the desk", "From the phone"]); XCTAssertEqual(kept(phone), whole); let names = good.keys.sorted()
+        let harm: [(String, [String: Data])] = [("emptied", [:]), ("garbage", good.mapValues { _ in Data("not this".utf8) }), ("nothing in the files", good.mapValues { _ in Data() }), ("cut in half", good.mapValues { $0.prefix($0.count / 2) }), ("one bit", good.mapValues { var d = $0; d[d.index(d.startIndex, offsetBy: d.count / 2)] ^= 1; return d }),
+            ("swapped", Dictionary(uniqueKeysWithValues: zip(names, names.reversed().map { good[$0]! }))), ("an old copy", old), ("half the files", good.filter { $0.key == names.first }), ("somebody else's", ["zz" + DeviceExchange.suffix: Data("?".utf8), "holiday.jpg": Data([1, 2, 3])])]
+        for (what, files) in harm { for d in [desk, phone] { t.files = files; _ = try? await sync(d, t); XCTAssertEqual(kept(d), whole, what) } }
+        for d in [desk, phone] { AppPaths.home = d.home; do { _ = try await DeviceExchange(account: account, key: key).run(d.store, via: Away(), home: d.home); XCTFail("unreachable is said") } catch {}; AppPaths.home = nil; XCTAssertEqual(kept(d), whole) }
+        // What was done meanwhile goes across once there is a place again.
+        try phone.store.mutate { $0.tasks.append(TaskItem(title: "Meanwhile")) }; t.files = [:]; try await sync(phone, t); try await sync(desk, t); try await sync(phone, t)
+        XCTAssertEqual(kept(desk), kept(phone)); XCTAssertEqual(kept(desk)[0], ["From the desk", "From the phone", "Meanwhile"]); XCTAssertEqual(Array(kept(desk)[1...]), Array(whole[1...]))
+    }
+
     func testInterruptedOtherAccountAndWrongKeyChangeNothing() async throws {
         let desk = try device(), phone = try device(), t = Memory()
         try desk.store.mutate { $0.tasks = [TaskItem(title: "Private")] }

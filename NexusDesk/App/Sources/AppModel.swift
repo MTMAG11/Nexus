@@ -3,6 +3,7 @@ import EventKit
 import ServiceManagement
 import UniformTypeIdentifiers
 import NexusCore
+import NexusArt
 import NexusNativeMessaging
 
 enum Section: String, CaseIterable, Identifiable {
@@ -95,6 +96,7 @@ final class AppModel {
     }
     @ObservationIgnored let store: Store
     @ObservationIgnored let calendar = CalendarService()
+    let google = DeviceSync.googleDays()
     @ObservationIgnored let notifications = NotificationService()
     let devices = DeviceSync()
     @ObservationIgnored private let capturePanel = QuickCaptureController()
@@ -233,7 +235,7 @@ final class AppModel {
 
     func start() {
         guard !started else { return }
-        started = true
+        started = true; google.watch(true)
         notifications.start(self)
         hotKey = HotKey { [weak self] in
             MainActor.assumeIsolated { self?.showQuickCapture() }
@@ -243,7 +245,7 @@ final class AppModel {
             MainActor.assumeIsolated { self?.externalChanged() }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if let self { self.devices.returned(self); self.tick() } }
+            MainActor.assumeIsolated { if let self { self.devices.returned(self); self.tick(); self.google.watch(true) } }
         }
         // After sleep or a change of zone, "now" and the pending alerts must be recomputed from the clock.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -392,9 +394,10 @@ final class AppModel {
     func externalEvents(from: Date, to: Date) -> [ExternalEvent] {
         _ = calendarRevision
         let ids = data.preferences.selectedCalendarIDs
-        let key = "\(from.timeIntervalSince1970)-\(to.timeIntervalSince1970)-\(ids.joined())"
+        let key = "\(from.timeIntervalSince1970)-\(to.timeIntervalSince1970)-\(ids.joined())-\(google.version)"
         if let cached = eventCache[key] { return cached }
-        let events = calendar.events(from: from, to: to, calendarIDs: ids)
+        // Apple's come first: there an event can be changed.
+        let events = ExternalEvent.once(calendar.events(from: from, to: to, calendarIDs: ids), google.events(from: from, to: to))
         eventCache[key] = events
         return events
     }
@@ -497,6 +500,7 @@ final class AppModel {
         case .event(let id):
             if let e = data.events.first(where: { $0.id == id }) { editor = .localEvent(e, isNew: false, at: e.recurrence == nil ? nil : item.occurrence) }
         case .appleEvent(let id):
+            if let u = google.page(id, near: item.start) { NSWorkspace.shared.open(u); return }
             // An all-day one is matched by its date: it may be shown on another clock than this Mac's.
             let day = LocalDate(item.start, zone: calendarZone), other = LocalDate(item.start, zone: schoolZone)
             if let e = externalEvents(from: item.start.addingTimeInterval(-86400), to: item.end.addingTimeInterval(86400)).first(where: {

@@ -142,14 +142,14 @@ struct DayLineView: View {
         let blocks = model.day.day.blocks.filter { $0.block.kind != .passing }.map { b in
             Stop(id: b.id, start: b.start, end: b.end, title: model.course(b.schoolClass?.courseID)?.nickname ?? b.title, place: [b.room, b.schoolClass?.courseID.flatMap { due[$0] }.map { "\($0) due today" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), color: b.colorHex, course: b.schoolClass?.courseID, quiet: !b.isClass, block: b.block.id) }
         let from = model.today.instant(minute: 0, in: model.schoolZone), to = model.today.adding(days: 1).instant(minute: 0, in: model.schoolZone)
-        let own = Agenda.items(model.data, external: model.apple.events(from: from, to: to, zone: model.schoolZone), from: from, to: to, calendar: model.calendar).filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }
+        let own = Agenda.items(model.data, external: model.otherEvents(from: from, to: to, zone: model.schoolZone), from: from, to: to, calendar: model.calendar).filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }
             .map { Stop(id: $0.id, start: $0.start, end: $0.end, title: $0.title, place: $0.subtitle, color: $0.colorHex, course: nil, quiet: false, isEvent: true) }
         return (blocks + own).sorted { ($0.start, $0.title) < ($1.start, $1.title) }
     }
     private var allDay: [AgendaItem] {
         let from = model.today.instant(minute: 0, in: model.schoolZone)
         let to = model.today.adding(days: 1).instant(minute: 0, in: model.schoolZone)
-        return Agenda.items(model.data, external: model.apple.events(from: from, to: to, zone: model.schoolZone), from: from, to: from.addingTimeInterval(3600), calendar: model.calendar).filter { $0.allDay && !$0.isDeadline }
+        return Agenda.items(model.data, external: model.otherEvents(from: from, to: to, zone: model.schoolZone), from: from, to: from.addingTimeInterval(3600), calendar: model.calendar).filter { $0.allDay && !$0.isDeadline }
     }
     var body: some View {
         let all = stops, earlier = all.filter { $0.end <= model.now }, ahead = all.filter { $0.end > model.now }, firstNext = ahead.first { $0.start > model.now }

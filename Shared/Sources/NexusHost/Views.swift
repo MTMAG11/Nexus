@@ -76,7 +76,7 @@ extension Engine {
             let c = course(b.schoolClass?.courseID), n = c.flatMap { due[$0.id] }
             return (b.start, b.end, answer(["title": c.map(name) ?? b.title, "place": [b.room, n.map { "\($0) due today" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), "color": ink(b.colorHex), "course": c?.id.uuidString, "quiet": !b.isClass, "cover": c.map(cover)]))
         }
-        let from = today.instant(minute: 0, in: zone), to = today.adding(days: 1).instant(minute: 0, in: zone), all = Agenda.items(data, from: from, to: to, calendar: calendar)
+        let from = today.instant(minute: 0, in: zone), to = today.adding(days: 1).instant(minute: 0, in: zone), all = Agenda.items(data, external: otherEvents(from: from, to: to), from: from, to: to, calendar: calendar)
         let own: [(Date, Date, Answer)] = all.filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }.map { i in (i.start, i.end, answer(["title": i.title, "place": i.subtitle, "color": ink(i.colorHex), "event": true, "quiet": false])) }
         var nextMarked = false
         let stops: [Answer] = (blocks + own).sorted { ($0.0, $0.2["title"] as? String ?? "") < ($1.0, $1.2["title"] as? String ?? "") }.map { s in
@@ -127,7 +127,7 @@ extension Engine {
     /// Days in a row, each with what is on it and where a view of hours puts it. A week is seven, a month forty-two.
     func daysView(_ q: Ask) throws -> Answer {
         let from = q.day("from") ?? today, n = min(62, max(1, q.int("days") ?? 7)), days = (0..<n).map { from.adding(days: $0) }, z = zone
-        let all = Agenda.items(data, from: from.instant(minute: 0, in: z), to: from.adding(days: n).instant(minute: 0, in: z), calendar: calendar)
+        let all = Agenda.items(data, external: otherEvents(from: from.instant(minute: 0, in: z), to: from.adding(days: n).instant(minute: 0, in: z)), from: from.instant(minute: 0, in: z), to: from.adding(days: n).instant(minute: 0, in: z), calendar: calendar)
         func range(_ i: AgendaItem) -> ClosedRange<LocalDate> { let a = LocalDate(i.start, zone: z); return a...max(a, LocalDate(i.end > i.start ? i.end.addingTimeInterval(-1) : i.end, zone: z)) }
         var on: [LocalDate: [AgendaItem]] = [:]
         for i in all { let r = range(i); var d = max(days[0], r.lowerBound); while d <= min(days[n - 1], r.upperBound) { on[d, default: []].append(i); d = d.adding(days: 1) } }
@@ -164,6 +164,7 @@ extension Engine {
         case .workSession(let id):
             guard let s = data.workSessions.first(where: { $0.id == id }) else { break }
             o["plan"] = answer(["id": id.uuidString, "ref": s.assignmentID.map { WorkEntry.Ref.assignment($0).word } ?? s.taskID.map { WorkEntry.Ref.task($0).word }])
+        case .appleEvent(let id): o["link"] = googleDays?.events(from: i.start, to: i.end, device: zone).first { $0.id == id }?.link
         case .projectDeadline(let id), .milestone(let id, _): o["project"] = id.uuidString
         default: break
         }

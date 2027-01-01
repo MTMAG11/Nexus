@@ -148,6 +148,8 @@
   const STORE = false;
   /** The extension's own number in the owner's Google Cloud project, for syncing through a student's Google Drive (docs/device-ring.md). Empty: not offered. */
   const GOOGLE = '';
+  /** Whether that project may ask for calendars too, which is a permission of its own (docs/calendar.md). */
+  const GOOGLE_CALENDAR = false;
   const agreed = (settings) => agreement(settings).v >= TERMS;
 
   /**
@@ -171,5 +173,5 @@
   /** Signed out, locked or another account. */
   const accountMoved = (changes) => ['nx:locked', 'nx:scope', 'nx:idHosts'].some((k) => changes && k in changes);
 
-  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, STORE, GOOGLE, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
+  root.NexusUtil = { gather, accountMoved, agreement, agreed, TERMS, STORE, GOOGLE, GOOGLE_CALENDAR, idFor, identityMoves, bareId, space, kids, setChildren, life, isObject, clamp, num, uid, parseJSON, safeUrl, isSchoologyUrl, h, highlight, debounce };
 })(globalThis);

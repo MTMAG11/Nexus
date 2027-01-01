@@ -167,7 +167,7 @@ static partial class Pages
         var on = d.Flag("today"); var things = d.List("items").Where(x => !x.Flag("class")).ToArray(); var s = Down(2, Across(4, new Border { Background = on ? L.Accent : Brushes.Transparent, CornerRadius = new CornerRadius(11), Padding = new Thickness(6, 1), Child = Text($"{d.Int("number")}", 12, on ? L.OnAccent : inside ? L.Ink : L.Quiet, on ? FontWeight.Bold : null) }, d.Maybe("closed") is { } c ? Small(c) : null)); foreach (var x in things.Take(4)) s.Children.Add(Chip(x, d)); if (things.Length > 4) s.Children.Add(Small($"{things.Length - 4} more").At(6));
         var b = new Border { BorderBrush = L.Line, BorderThickness = new Thickness(0, 0, 1, 1), Background = inside ? Brushes.Transparent : Look.Fade(L.Ink, .03), Padding = new Thickness(3), ClipToBounds = true, Child = s }; b.DoubleTapped += (_, _) => { day = DateOnly.Parse(d.Text("day")); month = false; _ = Shell.Here!.Render(); }; return b;
     }
-    public static void Open(J x, J? d) { if (x.Maybe("ref") is { } r) Shell.Show(r); else if (x.Obj("event") is { } e) _ = Editors.Event(e, x.Text("title"), d?.Text("day") ?? Shell.Today, 0); else if (x.Maybe("course") is { } c) Shell.Into(Course(c)); }
+    public static void Open(J x, J? d) { if (x.Maybe("link") is { } u && u.StartsWith("https://")) { GoogleHere.Process(u); return; } if (x.Maybe("ref") is { } r) Shell.Show(r); else if (x.Obj("event") is { } e) _ = Editors.Event(e, x.Text("title"), d?.Text("day") ?? Shell.Today, 0); else if (x.Maybe("course") is { } c) Shell.Into(Course(c)); }
 
     // MARK: The first screen
 

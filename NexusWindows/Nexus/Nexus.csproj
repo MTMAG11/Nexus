@@ -11,6 +11,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == ''"><TargetFramework>net11.0</TargetFramework></PropertyGroup>
   <!-- Google's numbers for this program come from the one who builds it (docs/device-ring.md, "Google"). Without them Google Drive is on no screen. -->
+  <ItemGroup Condition="'$(NEXUS_GOOGLE_CALENDAR)' == 'YES'"><AssemblyMetadata Include="GoogleCalendar" Value="YES" /></ItemGroup>
   <ItemGroup Condition="'$(NEXUS_GOOGLE_CLIENT)' != ''"><AssemblyMetadata Include="GoogleClient" Value="$(NEXUS_GOOGLE_CLIENT)" /><AssemblyMetadata Include="GoogleSecret" Value="$(NEXUS_GOOGLE_SECRET)" /></ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /><PackageReference Include="QRCoder" Version="1.6.0" />

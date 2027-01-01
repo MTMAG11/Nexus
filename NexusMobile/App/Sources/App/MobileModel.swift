@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import NexusCore
+import NexusArt
 
 enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school }
 
@@ -16,7 +17,9 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     private(set) var gradesAt: Date?
     /// Covered on this phone's screen only (the eye).
     var gradesHidden = UserDefaults.standard.bool(forKey: "gradesHidden") { didSet { UserDefaults.standard.set(gradesHidden, forKey: "gradesHidden") } }
-    let apple = AppleCalendar()
+    let apple = AppleCalendar(), google = GoogleDays()
+    /// Every other calendar on this phone, each event once.
+    func otherEvents(from: Date, to: Date, zone: TimeZone) -> [ExternalEvent] { ExternalEvent.once(apple.events(from: from, to: to, zone: zone), google.events(from: from.addingTimeInterval(-86_400), to: to.addingTimeInterval(86_400)).map { $0.onClock(zone, device: .current) }) }
     private(set) var now = Launch.now ?? Date()
     private(set) var book = AccountBook()
     /// Set when saved data is there and cannot be opened. Nothing is written over it.
@@ -243,7 +246,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         // The first alpha took the place where the phone was for the school's and did not say so. A zone that was chosen says when.
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
         if !a.readsGrades { PageShelf(home).forgetGrades() }        // feedback was kept without permission until 0.8.1
-        apple.use(a.id.uuidString)
+        apple.use(a.id.uuidString); let id = a.id; google.use(Secrets.read(.days, id), file: home.appendingPathComponent("google-calendar.json")) { try Secrets.write($0, .days, id) }
         store = s; self.home = home; let timer = focus; focus = FocusTimer.load(home); if another, timer != nil || focus != nil { FocusAlert.set(focus); let t = focus; Task { await Live.show(t) } }; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); school.isUnfinished = SchoolState.wasBrokenOff(home); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload(); if another { Task { await showClasses() } }         // the other one's day does not stay on the lock screen

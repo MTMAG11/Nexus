@@ -51,8 +51,8 @@ public struct SyncWays: View {
         #endif
     }
     /// `clean`: in a window that knows nothing of the accounts already signed in here. Google's own pages can get stuck on going from one account to another.
-    func signIn(hint: String?, clean: Bool = false) async throws -> GoogleLogin {
-        guard let app = GoogleApp.here else { throw StoreError("Google Drive isn’t offered yet.") }; let g = GoogleSignIn(app, hint: hint)
+    func signIn(hint: String?, clean: Bool = false, for use: GoogleApp.Use = .drive) async throws -> GoogleLogin {
+        guard let app = GoogleApp.here else { throw StoreError("Google Drive isn’t offered yet.") }; let g = GoogleSignIn(app, hint: hint, for: use)
         let back: URL = try await withCheckedThrowingContinuation { done in
             let s = ASWebAuthenticationSession(url: g.page, callbackURLScheme: app.scheme) { u, _ in if let u { done.resume(returning: u) } else { done.resume(throwing: StoreError(GoogleSignIn.closedText)) } }
             s.presentationContextProvider = self; s.prefersEphemeralWebBrowserSession = clean; session = s; if !s.start() { done.resume(throwing: StoreError("The sign-in window could not be opened.")) }

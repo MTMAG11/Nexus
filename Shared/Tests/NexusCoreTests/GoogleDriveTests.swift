@@ -7,8 +7,8 @@ import FoundationNetworking
 /// With the stand-in for Google on this computer (Cloud/test/google.mjs): started by Cloud/test/drive.mjs, which also has a browser on the other side.
 @CoreActor final class GoogleDriveTests: XCTestCase {
     private final class Stay: NSObject, URLSessionTaskDelegate { func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) } }
-    private func signIn(_ app: GoogleApp, as who: String? = nil) async throws -> GoogleLogin {
-        let g = GoogleSignIn(app, hint: who), (_, r) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(from: g.page); return try await g.finish(XCTUnwrap(URL(string: XCTUnwrap((r as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location")))))
+    private func signIn(_ app: GoogleApp, as who: String? = nil, for use: GoogleApp.Use = .drive) async throws -> GoogleLogin {
+        let g = GoogleSignIn(app, hint: who, for: use), (_, r) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(from: g.page); return try await g.finish(XCTUnwrap(URL(string: XCTUnwrap((r as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location")))))
     }
     private func app() throws -> GoogleApp { guard let at = ProcessInfo.processInfo.environment["NEXUS_GOOGLE"] else { throw XCTSkip("no stand-in here") }; return try XCTUnwrap(GoogleApp.onThisComputer(at)) }
     func testOnlyThisComputerIsTakenForATest() { XCTAssertNil(GoogleApp.onThisComputer("https://evil.example")); XCTAssertNil(GoogleApp.onThisComputer("http://evil.example")); XCTAssertNotNil(GoogleApp.onThisComputer("http://127.0.0.1:8899")) }
@@ -48,6 +48,35 @@ import FoundationNetworking
         do { _ = try await b.members(); XCTFail() } catch { XCTAssertEqual(error as? DriveDevices.Trouble, .moved) }; XCTAssertEqual(b.hint, "new@example.org"); XCTAssertTrue(b.words?.contains("new@example.org") == true); XCTAssertFalse(b.trouble!.isOver)
         _ = try await b.signedIn(signIn(app, as: "new@example.org")); XCTAssertNil(b.canMoveTo); let q = try await b.ready(for: school, name: "S"), d = try await q.place.read("x"); XCTAssertEqual(d, Data("1".utf8)); let m = try await a.members(); XCTAssertEqual(m.count, 2)
         let c = DriveDevices(nil) { _ in }; _ = try await c.signedIn(signIn(app, as: "third@example.org")); _ = try await c.make(name: "Other", kind: "mac"); do { _ = try await a.signedIn(signIn(app, as: "third@example.org")); XCTFail() } catch { XCTAssertTrue((error as? StoreError)?.message.contains("already has other") == true) }; XCTAssertEqual(a.email, "new@example.org"); try await c.erase(); try await a.erase()
+    }
+    /// Google Calendar: what was chosen, only what is new, a copy for when there is no connection, and nothing but reading.
+    func testGoogleCalendar() async throws {
+        let app = try app(), who = "days@example.org", dir = FileManager.default.temporaryDirectory.appendingPathComponent("days-\(UUID().uuidString)"), file = dir.appendingPathComponent("calendar.json"); defer { try? FileManager.default.removeItem(at: dir) }
+        func say(_ what: String, _ args: [Any]) async throws { var r = URLRequest(url: URL(string: app.drive + "/~do")!); r.httpMethod = "POST"; r.httpBody = try JSONSerialization.data(withJSONObject: ["what": what, "args": args]); _ = try await URLSession.shared.data(for: r) }
+        let now = Date(), iso = ISO8601DateFormatter(); func at(_ h: Double) -> [String: String] { ["dateTime": iso.string(from: now.addingTimeInterval(h * 3600))] }; let today = LocalDate(now, zone: .current)
+        func event(_ id: String, _ t: String, _ a: [String: String], _ z: [String: String], _ more: [String: Any] = [:]) -> [String: Any] { ["id": id, "summary": t, "start": a, "end": z].merging(more) { $1 } }
+        try await say("calendar", ["team", ["summary": "Team", "selected": true, "backgroundColor": "#0b8043"], who]); try await say("calendar", ["quiet", ["summary": "Other"], who])
+        try await say("event", ["", event("e1", "Dentist", at(2), at(3)), who]); try await say("event", ["team", event("e2", "Practice", at(4), at(5), ["location": "Gym"]), who]); try await say("event", ["quiet", event("e3", "Not chosen", at(4), at(5)), who])
+        try await say("event", ["", event("e4", "Camp", ["date": today.description], ["date": today.adding(days: 2).description]), who]); try await say("event", ["", event("e5", "Said no", at(1), at(2), ["attendees": [["self": true, "responseStatus": "declined"]]]), who])
+        var text: String?; let c = GoogleCalendars(nil, file: file) { text = $0 }, from = now.addingTimeInterval(-86_400), to = now.addingTimeInterval(3 * 86_400); func titles(_ c: GoogleCalendars) -> [String] { c.events(from: from, to: to).map(\.title) }
+        do { _ = try await c.signedIn(signIn(app, as: who)); XCTFail("the folder's permission is not the calendar's") } catch {}; XCTAssertFalse(c.isOn); XCTAssertNil(text)
+        try await c.signedIn(signIn(app, as: who, for: .calendar)); XCTAssertEqual(c.email, who); XCTAssertEqual(titles(c), ["Camp", "Dentist", "Practice"]); XCTAssertEqual(c.chosen, [who, "team"]); XCTAssertEqual(c.sources.count, 3)
+        let camp = try XCTUnwrap(c.events(from: from, to: to).first?.onClock(TimeZone(identifier: "Asia/Tokyo")!, device: .current)); XCTAssertTrue(camp.allDay); XCTAssertEqual(LocalDate(camp.start, zone: TimeZone(identifier: "Asia/Tokyo")!), today); XCTAssertEqual(LocalDate(camp.end.addingTimeInterval(-1), zone: TimeZone(identifier: "Asia/Tokyo")!), today.adding(days: 1))
+        // Changed, moved away, new: only that is asked for, and a second look finds nothing to draw.
+        try await say("event", ["", event("e1", "Dentist", at(6), at(7)), who]); try await say("event", ["team", ["id": "e2", "status": "cancelled"], who]); try await say("event", ["team", event("e6", "Match", at(8), at(9)), who]); await c.refresh(force: true)
+        XCTAssertEqual(titles(c), ["Camp", "Dentist", "Match"]); let v = c.version; await c.refresh(force: true); XCTAssertEqual(c.version, v); try await say("forget", []); await c.refresh(force: true); XCTAssertEqual(titles(c), ["Camp", "Dentist", "Match"]); XCTAssertNil(c.trouble)
+        c.choose(["quiet"]); await c.refresh(force: true); XCTAssertEqual(titles(c), ["Not chosen"]); await c.refresh(); XCTAssertEqual(titles(c), ["Not chosen"])
+        // Started again without a connection: what was there last. Then the calendar is taken away at Google.
+        let d = GoogleCalendars(text, file: file) { text = $0 }; XCTAssertEqual(titles(d), ["Not chosen"]); XCTAssertEqual(d.chosen, ["quiet"]); try await say("uncalendar", ["quiet", who]); await d.refresh(force: true); XCTAssertEqual(titles(d), []); XCTAssertEqual(d.sources.count, 2)
+        try d.leave(); XCTAssertNil(text); XCTAssertFalse(FileManager.default.fileExists(atPath: file.path)); XCTAssertFalse(d.isOn)
+    }
+    /// The same event in two calendars, in Nexus itself and as a deadline is shown once; two that only look alike are two.
+    func testAnEventIsShownOnce() {
+        let t = Date(timeIntervalSince1970: 1_798_000_000); func e(_ id: String, _ title: String, _ h: Double = 0, uid: String? = nil, cal: String = "a") -> ExternalEvent { var x = ExternalEvent(id: id, title: title, start: t.addingTimeInterval(h * 3600), end: t.addingTimeInterval(h * 3600 + 3600), allDay: false, calendarID: cal); x.uid = uid; return x }
+        let apple = [e("1", "Practice", uid: "u1"), e("2", "Dentist")], google = [e("google:1", "Practice (moved room)", uid: "u1", cal: "b"), e("google:2", "dentist", cal: "b"), e("google:3", "Dentist", 2, cal: "b"), e("google:4", "Practice", 168, uid: "u1", cal: "b")]
+        XCTAssertEqual(ExternalEvent.once(apple, google).map(\.id), ["1", "2", "google:3", "google:4"])
+        var d = AppData(); d.events = [EventItem(title: "Dentist", start: t, end: t.addingTimeInterval(3600))]; var cal = Calendar(identifier: .gregorian); cal.timeZone = .gmt
+        XCTAssertEqual(Agenda.items(d, external: ExternalEvent.once(apple, google), from: t.addingTimeInterval(-60), to: t.addingTimeInterval(7200), calendar: cal).map(\.title).sorted(), ["Dentist", "Practice"])
     }
     /// A browser made the ring. This device asks to be let in, and the script lets it in there; then work goes both ways.
     func testWithABrowserInGoogleDrive() async throws {

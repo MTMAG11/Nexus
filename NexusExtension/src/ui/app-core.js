@@ -415,6 +415,8 @@
       life.timeout(() => { const i = host.querySelector('input[type=search], .main input'); if (i) i.focus(); }, 80);
     });
     life.add(() => { c.storage.onChanged.removeListener(onChange); catchUp.stop(); });
+    // Google Calendar, while somebody is looking. The worker knows when it is time again.
+    if (env !== 'page') life.interval(() => { if (state.ctx && state.ctx.googleOn && !doc.hidden) c.runtime.sendMessage({ type: 'nxDays', action: 'look' }).catch(() => {}); }, 60000);
     // The countdown is arithmetic on the saved calendar: only its own words change, and nothing is requested.
     life.interval(() => {
       // The Day Line moves in place; a new period draws the screen again, unless someone is typing.

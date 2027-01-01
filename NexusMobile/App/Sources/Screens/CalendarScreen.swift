@@ -2,6 +2,7 @@ import SwiftUI
 import NexusCore
 
 struct CalendarScreen: View {
+    @Environment(\.openURL) private var openURL
     enum Mode: String, CaseIterable { case day = "Day", month = "Month", list = "List" }
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
@@ -25,7 +26,7 @@ struct CalendarScreen: View {
         let z = model.clock.zone; var cal = Calendar.current; cal.timeZone = z
         // A color means a course. A task that belongs to none is gray, not the shared code's blue, which would read as someone's class.
         let from = days[0].instant(minute: 0, in: z), to = days[days.count - 1].adding(days: 1).instant(minute: 0, in: z)
-        return Agenda.items(model.data, external: model.apple.events(from: from, to: to, zone: z), from: from, to: to, calendar: cal).map { i in
+        return Agenda.items(model.data, external: model.otherEvents(from: from, to: to, zone: z), from: from, to: to, calendar: cal).map { i in
             var i = i; if i.colorHex == "#0090FF" || i.colorHex == "#5B5BD6" { i.colorHex = "#8B8D98" }; return i
         }
     }
@@ -139,7 +140,7 @@ struct CalendarScreen: View {
             // The editor shows the clock on screen; an all-day event has only dates.
             let shown = e.allDay || model.clock.zone == model.schoolZone ? w : walls(i)
             draft = EventDraft(event: id, occurrence: i.occurrence, title: e.title, place: e.location, notes: e.notes, category: e.category, allDay: e.allDay, start: shown.start, end: shown.end, rule: e.recurrence, until: e.wall?.until, readOnly: !EventSeries.isMovable(e))
-        case .appleEvent(let id): if let e = model.apple.event(id, start: i.start) { apple = .init(event: e) }
+        case .appleEvent(let id): if let u = model.google.page(id, near: i.start) { openURL(u) } else if let e = model.apple.event(id, start: i.start) { apple = .init(event: e) }
         default: break
         }
     }

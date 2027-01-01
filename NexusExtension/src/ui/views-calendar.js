@@ -43,6 +43,7 @@
     }
     if (S.show.personal) out.events = E.on(S.live.events, date).map((o) => ({ ...o, color: CATEGORY_COLORS[o.event.category] || CATEGORY_COLORS.other }));
     if (S.show.assignments) out.due = ctx.rows.filter((r) => r.due && r.due.date === date && !r.courseHidden && !S.hiddenCourses.has(String(r.courseId)));
+    if (S.show.personal && (ctx.googleDays || []).length) out.events = [...out.events, ...root.NexusGoogleDays.apart(E.on(ctx.googleDays, date).map((o) => ({ ...o, color: o.event.color })), out.events, ctx.rows.filter((r) => r.due && r.due.date === date))].sort((a, b) => b.event.allDay - a.event.allDay || (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
     return out;
   }
   /** The part of an occurrence that falls on one day, in minutes (all-day: the whole day). */
@@ -156,7 +157,7 @@
     const { k, ui } = api; const e = o.event, sl = slice(o, date);
     const time = e.allDay || opts.noTime ? '' : clockText(minutesOf(o.start), true);
     return k.h('button', { type: 'button', class: 'ev' + (isBanner(o, date) ? ' banner' : '') + (sl.first ? '' : ' cont') + (sl.last ? '' : ' more'), style: { '--c': o.color }, 'data-event': e.id, 'data-occ': o.occurrence, 'data-date': date,
-      title: `${e.title}${e.location ? ' · ' + e.location : ''}`, on: { click: (ev) => { ev.stopPropagation(); openEditor(api, fromOccurrence(api, o)); }, pointerdown: (ev) => beginDrag(api, ev, o, date, 'month') } },
+      title: `${e.title}${e.location ? ' · ' + e.location : ''}`, on: { click: (ev) => { ev.stopPropagation(); openOne(api, o); }, pointerdown: (ev) => beginDrag(api, ev, o, date, 'month') } },
       time ? k.h('small', {}, time) : null, k.h('span', {}, e.title));
   };
 
@@ -236,7 +237,7 @@
       const placed = layout(timed).map((p) => (p.many ? dueMany(api, p, startH, d) : p.r ? dueAt(k, p, startH) : h('button', { type: 'button', class: 'ev blockev' + (p.sl.first ? '' : ' cont') + (p.sl.last ? '' : ' more') + (ui.drag && ui.drag.id === p.o.event.id && ui.drag.occ === p.o.occurrence ? ' dragging' : ''),
         style: { '--c': p.o.color, top: ((p.from - startH * 60) * HOUR / 60) + 'px', height: Math.max(18, (p.to - p.from) * HOUR / 60 - 1) + 'px', left: `calc(${(p.col / p.cols) * 100}% + 1px)`, width: `calc(${100 / p.cols}% - 3px)` },
         'data-event': p.o.event.id, 'data-occ': p.o.occurrence, 'data-date': d, title: `${p.o.event.title} · ${clockText(minutesOf(p.o.start))}–${clockText(minutesOf(p.o.end))}`,
-        on: { click: (ev) => { ev.stopPropagation(); openEditor(api, fromOccurrence(api, p.o)); }, pointerdown: (ev) => beginDrag(api, ev, p.o, d, 'grid') } },
+        on: { click: (ev) => { ev.stopPropagation(); openOne(api, p.o); }, pointerdown: (ev) => beginDrag(api, ev, p.o, d, 'grid') } },
         h('b', {}, p.o.event.title), h('small', {}, `${clockText(minutesOf(p.o.start), true)}–${clockText(minutesOf(p.o.end), true)}${p.o.event.location ? ' · ' + p.o.event.location : ''}`), p.sl.last ? h('i', { class: 'grip', 'aria-hidden': 'true' }) : null)));
       const now = d === today ? h('div', { class: 'now', style: { top: ((nowMinutes(ctx) - startH * 60) * HOUR / 60) + 'px' }, 'aria-hidden': 'true' }) : null;
       return h('div', { class: 'tgcol' + (d === today ? ' today' : ''), 'data-date': d, style: { height: span + 'px' },
@@ -286,6 +287,8 @@
     return { ...d, opened: clone(d) };                  // what Save compares with: only what was changed here is written, so what arrives meanwhile stays
   }
   const redraw = (api) => { api.ctx.act.redraw && api.ctx.act.redraw(); };
+  /** An event from Google is only shown here. Its own page is where it can be changed. */
+  function openOne(api, o) { if (!o.event.google) openEditor(api, fromOccurrence(api, o)); else if (o.event.link) root.open(o.event.link, '_blank', 'noopener'); }
   function openEditor(api, d) { api.ui.editor = d; api.ui.quick = null; redraw(api); }
   function openQuick(api, { start, end }) { const allDay = start.length === 10; api.ui.quick = { ...draftAt(api, start.slice(0, 10), null, allDay), start, end }; redraw(api); }
 
@@ -402,7 +405,7 @@
    * draws a new event. Escape puts everything back. A click with no movement opens the editor. What a drag means is E.drag.
    */
   function beginDrag(api, ev, o, date, where) {
-    if (ev.button !== 0 || (ev.pointerType === 'touch')) return;
+    if (ev.button !== 0 || (ev.pointerType === 'touch') || (o && o.event.google)) return;
     const el = ev.currentTarget, from = { x: ev.clientX, y: ev.clientY };
     const mode = where === 'create' ? 'create' : where === 'grid' && ev.target.classList.contains('grip') ? 'end' : 'move';
     const timed = where !== 'month' && !(o && o.event.allDay);

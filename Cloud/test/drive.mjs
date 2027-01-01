@@ -5,8 +5,8 @@ const swift = (names, env) => new Promise((done) => { const p = spawn('swift', [
 const g = google({ page: 3 }), s = await g.listen(), dir = mkdtempSync(join(tmpdir(), 'nexus-drive-')), f = join(dir, 'digits'); let over = false;
 try {
   g.picks = 'swift@example.org'; assert.ok(await swift(['testTheFolderInGoogleDrive', 'testAskingAgainIsTheSameQuestion'], { NEXUS_GOOGLE: s.base })); g.picks = '';
-  g.picks = 'host@example.org'; assert.ok(await swift(['testTwoComputersThroughGoogleDrive'], { NEXUS_GOOGLE: s.base })); g.picks = '';
-  assert.ok(await swift(['testMovingToAnotherGoogleAccount'], { NEXUS_GOOGLE: s.base }));
+  g.picks = 'host@example.org'; assert.ok(await swift(['testTwoComputersThroughGoogleDrive', 'testGoogleCalendarHere'], { NEXUS_GOOGLE: s.base })); g.picks = '';
+  assert.ok(await swift(['testMovingToAnotherGoogleAccount', 'testGoogleCalendar'], { NEXUS_GOOGLE: s.base }));
   const b = await browser({ google: s.base, base: '' }), ring = async (action, m) => { const r = await b.tell('nxRing', { action, ...m }); assert.ok(r.ok, r.error); return r; }, now = async () => { const r = await b.tell('nxAccount', { action: 'now' }); assert.ok(r.ok, r.error); return r; };
   await ring('google'); await ring('make'); await b.op('setTask', { id: 'tlongago', patch: { title: 'From the browser', date: '2027-01-12' } }); await now();
   const other = swift(['testWithABrowserInGoogleDrive'], { NEXUS_GOOGLE: s.base, NEXUS_CROSS: f }).finally(() => { over = true; }); let id = '', said = '';

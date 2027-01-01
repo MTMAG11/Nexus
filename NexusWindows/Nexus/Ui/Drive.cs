@@ -12,7 +12,7 @@ static class GoogleHere
 {
     /// <summary>The program's numbers at Google, put into the build and never into the repository. For a program on a computer Google does not count this "secret" as one.</summary>
     static string Built(string name) => typeof(App).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == name)?.Value ?? "";
-    public static Task Offer() { var (client, secret) = Built("GoogleClient") is { Length: > 0 } c ? (c, Built("GoogleSecret")) : Brought(); return Engine.Ask("drive.offer", ("client", client), ("secret", secret)); }
+    public static Task Offer() { var (client, secret) = Built("GoogleClient") is { Length: > 0 } c ? (c, Built("GoogleSecret")) : Brought(); return Engine.Ask("drive.offer", ("client", client), ("secret", secret), ("calendars", Built("GoogleCalendar") == "YES")); }
     /// <summary>A test copy has no numbers in its build, because anybody can load those from GitHub. It takes the file Google gives the owner (client_secret….json) from Nexus's own folder on this computer.</summary>
     static (string Client, string Secret) Brought()
     {
@@ -23,12 +23,12 @@ static class GoogleHere
     static CancellationTokenSource? waiting;
     public static void Stop() { waiting?.Cancel(); waiting = null; }
     /// <summary>Google's own page in the student's own browser. The answer comes back to this computer alone, to a door that is open only meanwhile.</summary>
-    public static async Task<J?> SignIn(bool other = false)
+    public static async Task<J?> SignIn(bool other = false, string what = "drive")
     {
         Stop(); var stop = waiting = new CancellationTokenSource(TimeSpan.FromMinutes(5)); var door = new TcpListener(IPAddress.Loopback, 0);
         try
         {
-            door.Start(1); var at = $"http://127.0.0.1:{((IPEndPoint)door.LocalEndpoint).Port}/"; var page = (await Shell.Ask("drive.begin", ("redirect", at), ("other", other))).Text("page");
+            door.Start(1); var at = $"http://127.0.0.1:{((IPEndPoint)door.LocalEndpoint).Port}/"; var page = (await Shell.Ask(what + ".begin", ("redirect", at), ("other", other))).Text("page");
             if (!page.StartsWith("https://") && !page.StartsWith("http://127.0.0.1:") && !page.StartsWith("http://localhost:")) return null; Process(page);
             while (true)
             {
@@ -37,19 +37,30 @@ static class GoogleHere
                 var first = Encoding.ASCII.GetString(b, 0, n).Split("\r\n")[0].Split(' '); var mine = first.Length > 1 && first[0] == "GET" && (first[1].StartsWith("/?code=") || first[1].StartsWith("/?") && (first[1].Contains("state=") || first[1].Contains("error=")));
                 var words = mine ? "You can close this page and go back to Nexus." : ""; var body = Encoding.UTF8.GetBytes($"<!doctype html><meta charset=utf-8><title>Nexus</title><p style='font:18px system-ui;margin:3em'>{words}");
                 try { await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {(mine ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {body.Length}\r\n\r\n"), stop.Token); await s.WriteAsync(body, stop.Token); } catch (IOException) { }
-                if (mine) return await Shell.Act("drive.finish", ("back", at.TrimEnd('/') + first[1]));
+                if (mine) return await Shell.Act(what + ".finish", ("back", at.TrimEnd('/') + first[1]));
             }
         }
         catch (Refused e) { Shell.Say(e.Message, bad: true); return null; } catch (SocketException) { Shell.Say("The sign-in could not be started.", bad: true); return null; }
         catch (OperationCanceledException) { if (waiting == stop) Shell.Say("You didn’t finish signing in to Google. If Google said that your school blocks Nexus, use a personal account.", bad: true); return null; }
         finally { door.Stop(); if (waiting == stop) waiting = null; }
     }
-    static void Process(string page) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { Shell.Say("Your browser could not be opened.", bad: true); } }
+    public static void Process(string page) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { Shell.Say("Your browser could not be opened.", bad: true); } }
 }
 
 static partial class Pages
 {
-    public static readonly Page Drive = new("drive", DrivePage);
+    public static readonly Page Drive = new("drive", DrivePage), GoogleDays = new("google-calendar", GoogleDaysPage);
+    /// <summary>The student's Google Calendar beside the school's. Another sign-in than syncing, and only for reading.</summary>
+    static async Task<Control> GoogleDaysPage()
+    {
+        var a = await Shell.Ask("calendar.google"); async Task In() { driveSaid = ""; await GoogleHere.SignIn(what: "calendar.google"); await Shell.Refresh(); }
+        if (!a.Flag("offered")) return Short(Down(0, Title("Google Calendar"), Text("Google Calendar isn’t offered yet.", 15, L.Quiet, wrap: true)), 720);
+        if (!a.Flag("on")) return Short(Down(0, Title("Google Calendar"), Panel(Down(12, Text("Your Google events beside your classes and deadlines. Nexus can only read them, and it can be a different Google account than the one you sync with.", 15, wrap: true), Button("Show my Google Calendar", () => _ = In(), true)).At(16, 14))), 720);
+        return Short(Down(0, Title("Google Calendar", a.Text("email")), a.Maybe("words") is { } w ? Text(w, 13, L.Danger, wrap: true).At(4, 0, 4, 12) : null, a.Flag("again") ? Button("Sign in again", () => _ = In(), true).At(0, 0, 0, 14) : null,
+            Panel(Down(0, [.. a.List("calendars").Select(c => Switch(c.Text("title"), c.Flag("on"), v => _ = Shell.Act("calendar.google.show", ("id", c.Text("id")), ("on", v))))])),
+            Panel(Row("Stop showing Google Calendar", null, Ic.Close, () => _ = Shell.Sure("Stop showing Google Calendar?", "Nothing in your Google Calendar changes.", "Stop showing it", () => Shell.Act("calendar.google.leave")), ink: L.Danger)).At(0, 14, 0, 0),
+            Text("Nexus can only read these. They stay on this computer, so your other devices have their own switch.", 13, L.Quiet, wrap: true).At(4, 14)), 720);
+    }
     static int driveTurn; static string driveSaid = ""; static bool typing;
 
     static Control Digits(J r, Action yes, Action no) => Down(10, Text(r.Text("step") == "agreed" ? $"Now press “It matches” on {r.Text("with")}." : $"Does {r.Text("with")} show the same number?", 15, wrap: true), Text(r.Text("digits"), 40, null, FontWeight.SemiBold).Named(string.Join(" ", r.Text("digits").Where(char.IsDigit))),

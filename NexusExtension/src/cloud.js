@@ -203,6 +203,42 @@ Object.assign(handlers, {
     return { ok: false, error: 'Unknown request.' };
   },
 });
+// ---------- the student's Google Calendar, read only (core/googledays.js). Another sign-in than syncing, for the Schoology account that is open.
+const DAYS = NexusGoogleDays; let daysTurn = 0, daysGoing = null, daysTried = 0; const daysRenewing = new Map();
+function daysPlace(app, name) {
+  return NexusDrive.place(app, async (old) => {
+    const d = await NexusVault.get(name); if (!d) throw new NexusDrive.Trouble('google'); if (d.token && d.token !== old && d.ends > Date.now() + 60000) return d.token;
+    if (!daysRenewing.has(name)) daysRenewing.set(name, NexusDrive.signIn(app, { hint: d.email, quiet: true, scopes: DAYS.SCOPES }).then(async (v) => { const at = await NexusVault.get(name); if (at) await NexusVault.set(name, { ...at, ...v }); return v.token; }).finally(() => daysRenewing.delete(name))); return daysRenewing.get(name);
+  });
+}
+/** Asks Google when it is time again. `force`: now. */
+async function daysRound(app, name, force) {
+  if (!await NexusVault.get(name)) return; if (daysGoing && !force) return daysGoing; if (!force && Date.now() - daysTried < DAYS.PACE - 5000) return; daysTried = Date.now(); const mine = ++daysTurn;
+  daysGoing = (async () => {
+    const was = (await area.get(name))[name] || {};
+    try { const now = await DAYS.read(daysPlace(app, name), was); if (mine !== daysTurn || !await NexusVault.get(name)) return; const same = JSON.stringify([was.sources, was.chosen, was.trouble, Object.values(was.books || {}).map((b) => b.events)]) === JSON.stringify([now.sources, now.chosen, undefined, Object.values(now.books).map((b) => b.events)]); if (!same || JSON.stringify(Object.values(was.books || {}).map((b) => b.token)) !== JSON.stringify(Object.values(now.books).map((b) => b.token))) await area.set({ [name]: now }); }
+    catch (e) { if (mine !== daysTurn || !await NexusVault.get(name)) return; const trouble = ['google', 'school'].includes(e.code) ? e.code : 'busy'; if (was.trouble !== trouble) await area.set({ [name]: { ...was, trouble } }); }
+  })().finally(() => { if (mine === daysTurn) daysGoing = null; }); return daysGoing;
+}
+Object.assign(handlers, {
+  async nxDays({ action, id, on }) {
+    await ready; const app = await NexusDrive.app(area), scope = await currentScope(), name = DAYS.KEY(scope); if (!DAYS.offered(app)) return { ok: true, offered: false };
+    if (!scope && Object.keys(await idHosts()).length) return { ok: false, offered: true, error: 'Nexus can’t tell which Schoology account this is right now. Open Schoology and then come back.' };
+    try {
+      if (action === 'google') {
+        const was = await NexusVault.get(name), kept = (await area.get(name))[name], v = await NexusDrive.signIn(app, { hint: (was && was.email) || '', scopes: DAYS.SCOPES, less: 'Nexus needs both boxes checked to show your calendars. It can’t change anything in them. Try again.' });
+        const mine = ++daysTurn, place = NexusDrive.place(app, async (old) => { if (old) throw new NexusDrive.Trouble('google'); return v.token; }), fresh = await DAYS.read(place, null); if (mine !== daysTurn) return { ok: false, error: 'Try again.' };
+        // The same Google account again keeps what was chosen; another one starts anew.
+        const again = kept && kept.email === fresh.email && kept.chosen ? { ...fresh, chosen: kept.chosen.filter((x) => fresh.sources.some((s) => s.id === x)) } : fresh;
+        await NexusVault.set(name, { ...v, email: fresh.email }); await area.set({ [name]: again }); if (again !== fresh) await daysRound(app, name, true);
+      } else if (action === 'show') { const k = (await area.get(name))[name]; if (k && k.sources.some((s) => s.id === id)) { const chosen = k.chosen.filter((x) => x !== id); if (on) chosen.push(id); daysTurn++; daysGoing = null; await area.set({ [name]: { ...k, chosen, books: Object.fromEntries(Object.entries(k.books).filter(([x]) => chosen.includes(x))) } }); await daysRound(app, name, true); } }
+      // Nexus's access is not ended at Google: with it would go the folder that Google Drive sync uses, for every device.
+      else if (action === 'leave') { daysTurn++; daysGoing = null; await NexusVault.remove(name); await area.remove(name); }
+      else if (action === 'look') await daysRound(app, name, false);
+    } catch (e) { return { ok: false, offered: true, error: e.code === 'school' ? DAYS.SAY.school : e.code === 'closed' ? e.message : 'Google Calendar couldn’t be reached. Try again.' }; }
+    const k = (await area.get(name))[name], d = await NexusVault.get(name); return { ok: true, offered: true, on: !!d && !!k, email: (d && d.email) || '', trouble: (k && k.trouble) || '', words: k && k.trouble ? DAYS.SAY[k.trouble] : '', calendars: d && k ? k.sources.map((s) => ({ ...s, on: k.chosen.includes(s.id) })) : [] };
+  },
+});
 ready.then(async () => { if (await heldAccount()) { await cloudAlarm(true); cloudSoon(8000); } }).catch(() => {});
 
 // ---------- feedback, and what others published. Neither needs an account; only publishing does.

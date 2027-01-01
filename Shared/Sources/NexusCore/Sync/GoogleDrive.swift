@@ -19,17 +19,23 @@ public struct GoogleApp: Codable, Equatable, Sendable {
     public var signIn = "https://accounts.google.com/o/oauth2/v2/auth", tokens = "https://oauth2.googleapis.com/token", drive = "https://www.googleapis.com"
     public init(client: String, secret: String? = nil) { self.client = client; self.secret = secret }
     public static let scope = "https://www.googleapis.com/auth/drive.appdata"
+    /// Whether the project may ask for calendars too. That is a permission of its own, which the owner has to add at Google (docs/calendar.md).
+    public var calendars: Bool?
+    /// What a sign-in is for. Each asks for its own permission and nothing else.
+    public enum Use: String, Sendable { case drive, calendar; var scopes: [String] { self == .drive ? [GoogleApp.scope] : GoogleCalendars.scopes } }
     /// The number of the owner's project for the Mac and the iPhone, given by whoever builds the app (`NEXUS_GOOGLE_APPLE`, in its Info.plist). Without one Google Drive is on
     /// no screen. Windows and Android bring their own (NexusHost, `drive.offer`).
     static func built(_ t: String?) -> String { t.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.hasSuffix(".apps.googleusercontent.com") ? $0 : nil } ?? "" }
     /// What this program uses, or nil while Google Drive is not offered. `NEXUS_GOOGLE=http://127.0.0.1:…` is for tests: only an address on this machine is taken.
     public static var here: GoogleApp? {
         if let t = ProcessInfo.processInfo.environment["NEXUS_GOOGLE"], let a = onThisComputer(t) { return a }
-        let apple = built(Bundle.main.object(forInfoDictionaryKey: "NexusGoogle") as? String); return apple.isEmpty ? nil : GoogleApp(client: apple)
+        let apple = built(Bundle.main.object(forInfoDictionaryKey: "NexusGoogle") as? String); guard !apple.isEmpty else { return nil }; var a = GoogleApp(client: apple); a.calendars = (Bundle.main.object(forInfoDictionaryKey: "NexusGoogleCalendar") as? String) == "YES"; return a
     }
+    /// The same, where Google Calendar may be offered.
+    public static var calendar: GoogleApp? { here.flatMap { $0.calendars == true ? $0 : nil } }
     static func onThisComputer(_ t: String) -> GoogleApp? {
         guard let u = URL(string: t), u.scheme == "http", u.host == "127.0.0.1" || u.host == "localhost" else { return nil }
-        var a = GoogleApp(client: "test.apps.googleusercontent.com"); a.signIn = t + "/auth"; a.tokens = t + "/token"; a.drive = t; return a
+        var a = GoogleApp(client: "test.apps.googleusercontent.com"); a.signIn = t + "/auth"; a.tokens = t + "/token"; a.drive = t; a.calendars = true; return a
     }
     /// The address scheme Google sends an iPhone's or Mac's answer to.
     public var scheme: String { client.split(separator: ".").reversed().joined(separator: ".") }
@@ -37,15 +43,15 @@ public struct GoogleApp: Codable, Equatable, Sendable {
 
 /// One sign-in, from the page that is opened to the answer. PKCE (RFC 7636): what comes back over the address is worth nothing without the number that stays here.
 public struct GoogleSignIn: Sendable {
-    public let app: GoogleApp, redirect: String
+    public let app: GoogleApp, redirect: String, use: GoogleApp.Use
     private let verifier = NexusAccount.b64(PairingKey().bytes + PairingKey().bytes), state = NexusAccount.b64(PairingKey().bytes)
     /// `hint`: the address of the account that was used before, so that Google offers that one.
     private let hint: String?
-    public init(_ app: GoogleApp, redirect: String, hint: String? = nil) { self.app = app; self.redirect = redirect; self.hint = hint }
-    public init(_ app: GoogleApp, hint: String? = nil) { self.init(app, redirect: app.scheme + ":/oauth2redirect", hint: hint) }
+    public init(_ app: GoogleApp, redirect: String, hint: String? = nil, for use: GoogleApp.Use = .drive) { self.app = app; self.redirect = redirect; self.hint = hint; self.use = use }
+    public init(_ app: GoogleApp, hint: String? = nil, for use: GoogleApp.Use = .drive) { self.init(app, redirect: app.scheme + ":/oauth2redirect", hint: hint, for: use) }
     public var page: URL {
         var c = URLComponents(string: app.signIn)!; let proof = NexusAccount.b64(Data(SHA256.hash(data: Data(verifier.utf8))))
-        c.queryItems = [("client_id", app.client), ("redirect_uri", redirect), ("response_type", "code"), ("scope", GoogleApp.scope), ("code_challenge", proof), ("code_challenge_method", "S256"), ("state", state), ("access_type", "offline"), ("prompt", hint == nil ? "consent select_account" : "consent")].map { URLQueryItem(name: $0.0, value: $0.1) }
+        c.queryItems = [("client_id", app.client), ("redirect_uri", redirect), ("response_type", "code"), ("scope", use.scopes.joined(separator: " ")), ("code_challenge", proof), ("code_challenge_method", "S256"), ("state", state), ("access_type", "offline"), ("prompt", hint == nil ? "consent select_account" : "consent")].map { URLQueryItem(name: $0.0, value: $0.1) }
         if let hint { c.queryItems?.append(URLQueryItem(name: "login_hint", value: hint)) }; return c.url!
     }
     public static let schoolText = "Your school doesn’t let you use Nexus with this Google account. You can use a personal Google account, Nexus Cloud, or just this device."
@@ -59,7 +65,8 @@ public struct GoogleSignIn: Sendable {
         var f = ["client_id": app.client, "code": code, "code_verifier": verifier, "redirect_uri": redirect, "grant_type": "authorization_code"]; if let s = app.secret { f["client_secret"] = s }
         let (status, o) = try await GoogleLogin.ask(app.tokens, f)
         guard status == 200, let t = o["access_token"]?.text, let r = o["refresh_token"]?.text else { throw StoreError(status == 200 ? "Google did not give lasting access. Try again." : GoogleLogin.why(o)) }
-        guard (o["scope"]?.text ?? GoogleApp.scope).split(separator: " ").contains(Substring(GoogleApp.scope)) else { throw StoreError("Nexus needs its own folder in your Google Drive to sync. Leave that box checked, and try again.") }
+        let given = o["scope"].flatMap(\.text).map { Set($0.split(separator: " ").map(String.init)) }
+        guard given.map({ g in use.scopes.allSatisfy(g.contains) }) ?? true else { throw StoreError(use == .calendar ? "Nexus needs both boxes checked to show your calendars. It can’t change anything in them. Try again." : "Nexus needs its own folder in your Google Drive to sync. Leave that box checked, and try again.") }
         return GoogleLogin(app: app, refresh: r, access: t, ends: Date().addingTimeInterval(o["expires_in"]?.amount ?? 3600))
     }
 }
@@ -155,7 +162,9 @@ public final class DriveTransport: SyncTransport, @unchecked Sendable {
             let wait = max(Double(r.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 0, pow(2, Double(tries - 1)) + Double.random(in: 0...1)); guard wait <= 30 else { throw DriveTrouble.busy }; try await Task.sleep(for: .seconds(wait * Self.second))
         }
     }
-    private static func escaped(_ t: String) -> String { var ok = CharacterSet.alphanumerics; ok.insert(charactersIn: "-._~"); return t.addingPercentEncoding(withAllowedCharacters: ok) ?? "" }
+    /// A plain look at something else of Google's, with the same pass and patience.
+    func look(_ path: String, _ q: [String: String]) async throws -> (Int, Data) { let r = try await ask("GET", path + "?" + q.sorted { $0.key < $1.key }.map { "\($0.key)=\(Self.escaped($0.value))" }.joined(separator: "&")); return (r.0, r.1) }
+    static func escaped(_ t: String) -> String { var ok = CharacterSet.alphanumerics; ok.insert(charactersIn: "-._~"); return t.addingPercentEncoding(withAllowedCharacters: ok) ?? "" }
     @discardableResult private func list() async throws -> [String: [Entry]] {
         struct Page: Decodable { var files: [Entry]?, nextPageToken: String? }; var out: [String: [Entry]] = [:], page: String?, count = 0
         repeat {

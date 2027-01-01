@@ -48,6 +48,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSSupportsLiveActivities: true
         NexusGoogle: $(NEXUS_GOOGLE_APPLE)
+        NexusGoogleCalendar: $(NEXUS_GOOGLE_CALENDAR)
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
@@ -124,6 +125,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSSupportsLiveActivities: true
         NexusGoogle: $(NEXUS_GOOGLE_APPLE)
+        NexusGoogleCalendar: $(NEXUS_GOOGLE_CALENDAR)
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.

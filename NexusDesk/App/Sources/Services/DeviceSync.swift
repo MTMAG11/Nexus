@@ -23,10 +23,12 @@ import NexusArt
 
     // Test data keeps its own things beside itself, away from the real ones and from the keychain.
     private static var testHome: URL? { ProcessInfo.processInfo.environment["NEXUSDESK_HOME"] == nil ? nil : AppPaths.root }
-    private enum Name: String { case key = "device-pairing", join = "device-join", server = "device-server", account = "nexus-account", ring = "nexus-drive" }
+    private enum Name: String { case key = "device-pairing", join = "device-join", server = "device-server", account = "nexus-account", ring = "nexus-drive", days = "nexus-google-calendar" }
     private static let secrets: [Name: CachedSecret] = [.key: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.key.rawValue, label: "Nexus Desk pairing code")), .join: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.join.rawValue, label: "Nexus Desk joining")), .server: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.server.rawValue, label: "Nexus Desk server")), .account: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.account.rawValue, label: "Nexus account on this Mac")), .ring: CachedSecret(SecretStore(service: "com.nexusdesk.app", account: Name.ring.rawValue, label: "Nexus devices in Google Drive"))]
-    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : n == .join ? "test-join" : n == .server ? "test-server" : n == .ring ? "test-drive" : "test-account") }
+    private static func file(_ n: Name, _ h: URL) -> URL { h.appendingPathComponent(n == .key ? "test-pairing" : n == .join ? "test-join" : n == .server ? "test-server" : n == .ring ? "test-drive" : n == .days ? "test-google-calendar" : "test-account") }
     private static func read(_ n: Name) throws -> String? { if let h = testHome { return try? String(contentsOf: file(n, h), encoding: .utf8) }; return try secrets[n]!.read() }
+    /// The sign-in for Google Calendar, which has nothing to do with sharing and is only kept in the same place.
+    static func googleDays() -> GoogleDays { GoogleDays((try? read(.days)) ?? nil, file: AppPaths.root.appendingPathComponent("google-calendar.json")) { try write($0, .days) } }
     private static func write(_ v: String?, _ n: Name) throws {
         guard let h = testHome else { return try secrets[n]!.write(v) }
         let f = file(n, h); if let v { try Data(v.utf8).write(to: f, options: .atomic); FilePermissions.restrict(f) } else if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }

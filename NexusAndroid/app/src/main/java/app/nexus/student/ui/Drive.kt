@@ -44,9 +44,9 @@ import org.json.JSONObject
     fun act(what: String, vararg q: Pair<String, Any?>, then: (J) -> Unit = {}) { busy = true; scope.launch { try { val r = n.ask(what, *q); then(r); n.refresh() } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false; again++ } } }
     fun signed(p: String?) { if (p == null) { busy = false; n.say("You didn’t finish signing in to Google. If Google said that your school blocks Nexus, use a personal account.", bad = true); return }; val o = JSONObject(p); act("drive.google", "pass" to o.getString("pass"), "ends" to o.getDouble("ends")) { r -> key = r.maybe("code"); r.maybe("moveTo")?.let { sure = "move" to r } } }
     val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data)) } }
-    fun google() { val c = here ?: return; busy = true; Google.signIn(c, if (a?.flag("in") == true) a?.text("email").orEmpty() else "", { asked.launch(IntentSenderRequest.Builder(it).build()) }, ::signed) }
+    fun google() { val c = here ?: return; busy = true; Google.signIn(c, if (a?.flag("in") == true) a?.text("email").orEmpty() else "", ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) }
     // Android's own list of the accounts on this device. Without it Google would quietly go on with the one from before.
-    val chosen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME); val c = here; if (email != null && c != null) { busy = true; Google.signIn(c, email, { asked.launch(IntentSenderRequest.Builder(it).build()) }, ::signed) } }
+    val chosen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME); val c = here; if (email != null && c != null) { busy = true; Google.signIn(c, email, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) } }
     fun other() { try { chosen.launch(android.accounts.AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) } catch (_: android.content.ActivityNotFoundException) { google() } }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
         item { Title("Google Drive") { IcoButton(Ic.Close, "Close") { n.back() } } }; val v = a
@@ -119,4 +119,25 @@ import org.json.JSONObject
         if (a != null) item { if (l.isEmpty()) Words("Nothing was deleted lately. What you delete stays here for 60 days.") else Panel { for (x in l) Line(x.text("title"), "Deleted ${x.text("when")}", Ic.Trash) { TextButton({ n.act("deleted.restore", "id" to x.text("id")) }) { Text("Put back") } } } }
         item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
+}
+
+/** The student's Google Calendar beside the school's. Another sign-in than syncing, and only for reading. */
+@Composable fun GoogleDaysScreen(n: Nexus) {
+    val a = n.answer("calendar.google"); val l = LocalLook.current; val scope = rememberCoroutineScope(); val here = LocalActivity.current; var busy by remember { mutableStateOf(false) }; var stop by remember { mutableStateOf(false) }
+    fun signed(p: String?) { if (p == null) { busy = false; n.say("You didn’t finish signing in to Google. Nexus needs both boxes checked to show your calendars.", bad = true); return }; val o = JSONObject(p)
+        scope.launch { try { n.ask("calendar.google.pass", "pass" to o.getString("pass"), "ends" to o.getDouble("ends")); n.refresh() } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }
+    val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data, days = true)) } }
+    fun google() { val c = here ?: return; busy = true; Google.signIn(c, a?.text("email").orEmpty(), days = true, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) }
+    LazyColumn(Modifier.statusBarsPadding()) {
+        item { Title("Google Calendar") { IcoButton(Ic.Close, "Close") { n.back() } } }; if (a == null) return@LazyColumn
+        if (!a.flag("offered")) item { Words("Google Calendar isn’t offered yet.") }
+        else if (!a.flag("on")) item { Card { Text("Your Google events beside your classes and deadlines. Nexus can only read them, and it can be a different Google account than the one you sync with."); Button(::google, enabled = !busy) { Text(if (busy) "Waiting for Google…" else "Show my Google Calendar") } } }
+        else {
+            item { Words(a.text("email")) }; a.maybe("words")?.let { item { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) } }; if (a.flag("again")) item { Button(::google, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Sign in again") } }
+            item { Panel(Modifier.padding(bottom = 12.dp)) { for (c in a.list("calendars")) SwitchLine(c.text("title"), c.flag("on")) { n.act("calendar.google.show", "id" to c.text("id"), "on" to it) } } }
+            item { Panel { Line("Stop showing Google Calendar", icon = Ic.Close, onClick = { stop = true }, color = l.danger) }; Words("Nexus can only read these. They stay on this device, so your other devices have their own switch.") }
+        }
+        item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
+    }
+    if (stop) Sure("Stop showing Google Calendar?", "Nothing in your Google Calendar changes.", "Stop showing it", { stop = false }) { n.act("calendar.google.leave") }
 }

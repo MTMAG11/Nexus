@@ -70,7 +70,7 @@ Nothing here costs money, and no billing account is needed.
    - **Android**, `app.nexus.student`, with the SHA-1 of the key its packages are signed with.
 6. The client IDs go into the code; they are not secrets. The one "secret" of the desktop client goes into the build of Windows only, never into the repository.
 
-Where they go: `GOOGLE` in `NexusExtension/src/core/util.js`; `NEXUS_GOOGLE_APPLE` when a Mac or iPhone app is built (`GOOGLE` in `NexusMobile/device.local` for the test copy on a phone); `NEXUS_GOOGLE_CLIENT` and `NEXUS_GOOGLE_SECRET` when Windows is built (a build from GitHub has none, because anybody can load it: for a test, Google's own `client_secret….json` goes into `%LOCALAPPDATA%\Nexus`, and Nexus is started again); `NEXUS_GOOGLE_ANDROID` when Android is built.
+Where they go: `GOOGLE` in `NexusExtension/src/core/util.js`; `NEXUS_GOOGLE_APPLE` when a Mac or iPhone app is built (`GOOGLE` in `NexusMobile/device.local` for the test copy on a phone); `NEXUS_GOOGLE_CLIENT` and `NEXUS_GOOGLE_SECRET` when Windows is built (a build from GitHub has none, because anybody can load it: for a test, Google's own `client_secret….json` goes into `%LOCALAPPDATA%\Nexus`, and Nexus is started again); `NEXUS_GOOGLE_ANDROID` when Android is built. Google Calendar has a switch of its own (`calendar.md`, "Other calendars").
 
 ### Before it is opened
 The privacy page and the store's data form have to say it. The store's manifest gets `identity` (optional) and `https://www.googleapis.com` in its policy, and `NexusDrive.app` no longer leaves the store's copy out. Somebody else should review the keys and the digits. A real school account and a real personal one have to be tried: until then only the stand-in has been.

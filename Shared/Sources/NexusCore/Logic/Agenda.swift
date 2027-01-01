@@ -1,6 +1,6 @@
 import Foundation
 
-/// An event read live from Apple Calendar.
+/// An event read from another calendar on this device: Apple's, or Google's.
 public struct ExternalEvent: Identifiable, Equatable, Sendable {
     public var id: String
     public var title: String
@@ -21,6 +21,8 @@ public struct ExternalEvent: Identifiable, Equatable, Sendable {
     }
     /// One of a repeating series in its own calendar.
     public var repeats = false
+    /// The number calendars give an event so that it is known in all of them (iCalendar's UID), and its page, where it is only shown here.
+    public var uid: String?, link: String?
     public init(id: String, title: String, start: Date, end: Date, allDay: Bool, calendarID: String = "", calendarName: String = "",
                 colorHex: String = "#8B8D98", location: String = "", notes: String = "", editable: Bool = true) {
         self.id = id; self.title = title; self.start = start; self.end = end; self.allDay = allDay

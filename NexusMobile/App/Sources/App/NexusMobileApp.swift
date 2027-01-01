@@ -100,9 +100,9 @@ struct RootView: View {
         #endif
         .task(id: phase == .background) { while phase != .background, !Task.isCancelled { try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1)); if !Task.isCancelled { model.tick() } } }      // the refresh in the background has its own look
         .onChange(of: phase, initial: true) { _, p in
-            if p == .background { model.watchFolder(nil); model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
+            if p == .background { model.google.watch(false); model.watchFolder(nil); model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
-            model.tick(); model.settleFocus()
+            model.tick(); model.settleFocus(); model.google.watch(true)
             Task { await Live.show(model.focus); await model.showClasses() }
             Task {
                 if Launch.now == nil || Launch.value("school") != nil, model.isConnected, model.wantsReading || Launch.value("school") != nil { await model.readSchoology() }

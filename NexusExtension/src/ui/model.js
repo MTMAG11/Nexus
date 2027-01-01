@@ -60,6 +60,8 @@
       report = { saved: !!saved, fetchedAt: saved ? saved.fetchedAt : 0, earlier: saved ? saved.earlier : [], state: last, ...root.NexusReport.match(saved, { courses, items: Object.values(items || {}), links: data.reportLinks }) };
       legacy = root.NexusScope.isVerified(scope) && !!got[root.NexusStore.KEYS.data(oldScope)];
     }
+    // Google Calendar, only for the extension's own pages: to a Schoology page the worker never gives it.
+    const mine = restricted || !root.NexusGoogleDays ? null : root.NexusScope.isVerified(scope) ? scope : Object.keys(raw['nx:idHosts'] || {}).length ? null : '', gk = mine === null ? '' : root.NexusGoogleDays.KEY(mine), held = gk ? (await area.get(gk))[gk] : null, googleDays = held ? root.NexusGoogleDays.events(held, clock) : [], googleOn = !!held;
     const rows = A.rows(items, courses, restricted ? root.NexusStore.emptyData() : data, now, settings.sync.timeZone, report);
     // Events belong to the confirmed account. The calendar from before that (nx:cal) is shown only in a browser that has never
     // confirmed a Schoology account; to an account it is only offered, never assumed to be its own.
@@ -73,7 +75,7 @@
       if (offer.open) calLegacy = offer;
     } else if (!Object.keys(raw['nx:idHosts'] || {}).length && !restricted) cal = unclaimed;
     else calBlocked = true;
-    return { cheered: +((raw['nx:cheered'] || {})[scope || stored]) || 0, cal, calLegacy, calBlocked, report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
+    return { cheered: +((raw['nx:cheered'] || {})[scope || stored]) || 0, cal, calLegacy, calBlocked, googleDays, googleOn, report, legacy, settings, scope: scope || stored, data: restricted ? root.NexusStore.emptyData() : data, items, courses, courseViews, rows, now, restricted, restrictedWhy: why, origin: raw.origin || '',
       lastSync: raw.lastSync || null, lastScan: raw.lastScan || null, sync: raw.sync || null, index: raw['nx:index'] && (raw['nx:index'].scope === scope) ? raw['nx:index'] : null, indexRun: raw.indexRun || null, needsLogin: !!raw.needsLogin, background: raw[K().bg] || '',
       identity: identity || null, offset, prefersDark: !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches) };
   }

@@ -16,6 +16,7 @@ android {
         versionCode = version.getProperty("code").toInt()
         versionName = version.getProperty("name")
         buildConfigField("String", "GOOGLE", "\"${System.getenv("NEXUS_GOOGLE_ANDROID") ?: ""}\"")      // the app's number in the owner's Google Cloud project (docs/device-ring.md). Empty: Google Drive is on no screen
+        buildConfigField("boolean", "GOOGLE_CALENDAR", "${System.getenv("NEXUS_GOOGLE_CALENDAR") == "YES"}")
         testInstrumentationRunner = "app.nexus.student.StoppedClockRunner"
         ndk { abiFilters += "arm64-v8a" }
     }

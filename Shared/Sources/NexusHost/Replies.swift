@@ -8,7 +8,7 @@ extension Engine {
         if isSchedule(what) { return try await replySchedule(what, q) }
         switch what {
         // Looking
-        case "state": return state()
+        case "state": refreshDays(); return state()
         case "today": return todayView()
         case "tasks": return tasksView(q)
         case "work": return try workView(q)
@@ -73,7 +73,7 @@ extension Engine {
         case "sharing.grades": guard let home else { break }; if let g = q.flag("give") { try DeviceExchange.shareGrades(g, home: home) }; if let t = q.flag("take") { try DeviceExchange.acceptGrades(t, home: home) }; reload()
         case "sharing.alone": try await shutOut()
         case "inbox": return try takeInbox()
-        default: if let a = try await serviceAnswer(what, q) { return a }; if let a = try await driveAnswer(what, q) { return a }; throw StoreError("Nexus does not know “\(what.prefix(40))”.")
+        default: if let a = try await serviceAnswer(what, q) { return a }; if let a = try await driveAnswer(what, q) { return a }; if let a = try await calendarAnswer(what, q) { return a }; throw StoreError("Nexus does not know “\(what.prefix(40))”.")
         }
         return [:]
     }

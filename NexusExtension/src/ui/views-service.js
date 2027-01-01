@@ -270,5 +270,19 @@
 .nx .fbmore{display:block}.nx .fbdone h3{margin:0}
 .nx .grid2.end{align-items:end}.nx .modal.svc input[type=search]{width:100%}
 `;
-  root.NexusViewsService = { address, devices, feedback, sent, gallery, theme, publish, schools, published };
+  /** Google Calendar beside the school's (core/googledays.js). Nothing is drawn until the worker says that it is offered. */
+  const googleDays = (ctx, k) => once(ctx, 'googleDays', () => {
+    const { h, btn } = k, at = h('div', {}), say = h('p', { class: 'small', role: 'status' }), ask2 = (action, m) => ask(ctx, 'nxDays', { action, ...m });
+    const run = (label, work, kind) => { const b = btn(label, () => busy(b, async () => { say.textContent = ''; draw(await work()); }), { kind }); return b; };
+    const google = (label) => run(label, async () => (await ctx.act.requestPermission('identity') ? ask2('google') : { ok: false, error: 'Chrome has to let Nexus open Google’s sign-in page. Press it again and choose Allow.' }), 'primary');
+    const draw = (r) => {
+      if (!r || !r.ok) { say.textContent = (r && r.error) || ''; if (r && r.offered && !at.firstChild) U.setChildren(at, h('div', { class: 'card stack' }, h('h2', {}, 'Google Calendar'), say)); return; } if (!r.offered) { U.setChildren(at); return; }
+      U.setChildren(at, h('div', { class: 'card stack', 'data-nx-google-days': '1' }, h('h2', {}, 'Google Calendar'), ...(r.on ? [h('p', { class: 'small muted' }, r.email), r.words ? h('p', { class: 'notice small' }, r.words) : null,
+        ...r.calendars.map((c) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: c.on, on: { change: async (e) => { say.textContent = ''; draw(await ask2('show', { id: c.id, on: e.target.checked })); } } }), k.dot(c.color), h('span', {}, c.title))), say,
+        h('div', { class: 'row' }, r.trouble === 'google' || r.trouble === 'school' ? google('Sign in again') : null, run('Stop showing it', async () => (await ctx.act.confirm('Stop showing Google Calendar? Nothing in your Google Calendar changes.') ? ask2('leave') : ask2('state')), 'quiet')), h('p', { class: 'small muted' }, 'Nexus can only read these. They stay in this browser, so your other devices have their own switch.')]
+        : [h('p', { class: 'small' }, 'Your Google events beside your classes and deadlines. Nexus can only read them, and it can be a different Google account than the one you sync with.'), say, h('div', { class: 'row' }, google('Show my Google Calendar'))])));
+    };
+    if (ctx.drive) ask2('state').then(draw); return at;
+  });
+  root.NexusViewsService = { address, googleDays, devices, feedback, sent, gallery, theme, publish, schools, published };
 })(globalThis);
