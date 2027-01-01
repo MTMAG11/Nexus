@@ -42,7 +42,7 @@ They are compared, never typed, as with Bluetooth. Whoever can write in the Driv
 - **Two devices change the keys at once:** one of the two counts for everybody, by a fixed rule, and a removal the other one made is done again.
 - **Everything deleted in Google's settings, or the folder emptied:** the devices stop, keep everything, and say so. "Put it back" writes it again from what a device has.
 - **Deleted on purpose by the student** ("Delete it from Google Drive"): a note stays behind, so the others stop instead of putting it back.
-- **Offline:** changes are kept and merged field by field later. A note's text or a project's notes changed on two devices at once: the later one counts, and the other text is kept as a note of its own, "(other version)". Those are in the apps only. Short fields, such as a title or the details of a task, have no second copy: the later one counts.
+- **Offline:** changes are kept and merged field by field later. The text of a note, or the notes of a task or a project, changed on two devices at once: the later one counts, and the other text is kept as a note of its own, "(other version)". Those are in the apps only. Short fields, such as a title, have no second copy: the later one counts.
 - **Deleted by mistake, on any device:** "Recently deleted" in the apps, for 60 days (`Deleted`). The extension does not have that list yet.
 - **Drive full, slow, refusing:** the change stays here and is tried again. Two files of one name, which Drive allows, are settled by the newest.
 - **A newer Nexus wrote it:** the device says it has to be updated and changes nothing.
@@ -79,7 +79,7 @@ The privacy page and the store's data form have to say it. The store's manifest 
 - To try an app: `node Cloud/test/google.mjs 8899`, then `NEXUS_GOOGLE=http://127.0.0.1:8899` for the app, or `nx:google` in the extension's storage.
 
 ## Seen on real devices (2027-01-01)
-A Mac and an iPhone (iOS 27.3) with the real Google Drive, test copies and invented work: signing in, the six digits, tasks, schedule and projects arriving, a tick going each way in under 30 seconds, and both going on after a restart. **Not yet seen there:** offline and conflicts, recovery, removing a device, leaving, deleting it all, and the extension, Windows and Android.
+A Mac and an iPhone (iOS 27.3) with the real Google Drive, test copies and invented work: signing in, the six digits, tasks, schedule and projects arriving, a tick going each way in under 30 seconds, and both going on after a restart. Without a connection on the phone: a tick, a new task and a new title were kept and arrived once it was back; a title changed on both became the later one on both. **Not yet seen there:** two texts in one task's notes (added afterwards, tested in code only), recovery, removing a device, leaving, deleting it all, and the extension, Windows and Android.
 
 - **School accounts are often blocked.** Google shows `access_not_configured` on its own page and the app never hears of it, so the words have to be there before the button is pressed.
 - **Supervised accounts (Family Link)** ask a parent first. Whether Google then lets them use Nexus is not known.

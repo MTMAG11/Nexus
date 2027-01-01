@@ -1,9 +1,9 @@
 // Your own tasks as the small stamped values the apps use for them: `tk:<uuid>`, one value per field (Shared/Sources/NexusCore/Sync/
-// TaskValues.swift). The extension knows five of the fields. The others (notes, repeat, project …) stay as they came and travel on.
+// TaskValues.swift). The extension knows five of the fields. The others (notes, what a note was written over, repeat, project …) stay as they came and travel on.
 (function (root) {
   'use strict';
   const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', KEY = new RegExp('^tk:(' + UUID + ')$'), OWN = new RegExp('^t(' + UUID + ')$');
-  const FIELDS = ['title', 'notes', 'due', 'end', 'priority', 'category', 'rule', 'minutes', 'star', 'course', 'project', 'done', 'deleted'], MINE = ['title', 'due', 'course', 'done'];
+  const FIELDS = ['title', 'notes', 'due', 'end', 'priority', 'category', 'rule', 'minutes', 'star', 'course', 'project', 'done', 'deleted', 'from'], MINE = ['title', 'due', 'course', 'done'];
   /** A task made before tasks travelled keeps its short name here; to the others it is always the same uuid, worked out from that name. */
   function uuid(id) {
     const m = OWN.exec(id); if (m) return m[1]; let out = '';
@@ -18,6 +18,7 @@
     if (!w || !KEY.test(w.key) || !FIELDS.includes(w.field)) return false; const v = w.value, s = typeof v === 'string';
     switch (w.field) {
       case 'title': return s && v.length > 0 && v.length <= 4000; case 'notes': return s && v.length <= 20000; case 'category': return s && v.length <= 400; case 'deleted': return typeof v === 'boolean';
+      case 'from': return Array.isArray(v) && v.length === 3 && num(v[0], 1e15) && v[0] >= 0 && num(v[1], 1e9) && v[1] >= 0 && typeof v[2] === 'string' && /^[a-z0-9-]{1,40}$/.test(v[2]);
       case 'priority': return num(v, 100); case 'minutes': return v === null || (num(v, 10001) && v >= 0); case 'course': return v === null || (s && /^\d{1,20}$/.test(v)); case 'project': return v === null || (s && new RegExp('^' + UUID + '$', 'i').test(v));
       case 'due': return v === null || num(v) || (s && /^\d{4}-\d{2}-\d{2}$/.test(v)); case 'star': return v === null || (s && /^\d{4}-\d{2}-\d{2}$/.test(v)); case 'rule': return v === null || (typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 2000);
       default: return v === null || num(v);

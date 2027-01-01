@@ -203,8 +203,9 @@ public struct DriveSections: View {
             if drive.trouble == .signIn || drive.trouble == .school { Button("Sign in with Google") { run { try await google() } }.accessibilityIdentifier("drive-google") }
             if drive.trouble == .emptied { Button("Put it back") { run { try await drive.restore(); await door.now(); try await look() } }.accessibilityIdentifier("drive-restore") }
             if !joined.isEmpty { HStack { Text("\(joined.map(\.name).formatted()) can now sync with your devices.").font(.footnote); Spacer(); Button("OK") { drive.seen(); joined = [] }.buttonStyle(.borderless) } }
+            if members.isEmpty, !door.isTrouble { Text("Looking for your devices…").font(.footnote).foregroundStyle(.secondary) }
             ForEach(members) { m in
-                HStack { Image(systemName: Self.symbol(m.kind)).accessibilityHidden(true); VStack(alignment: .leading, spacing: 1) { Text(m.name.isEmpty ? "A device" : m.name); Text(m.isMe ? "This device" : m.seen.isEmpty ? "" : "Last here \(m.seen)").font(.footnote).foregroundStyle(.secondary) }; Spacer()
+                HStack { Image(systemName: Self.symbol(m.kind)).accessibilityHidden(true); VStack(alignment: .leading, spacing: 1) { Text(m.name.isEmpty ? "A device" : m.name); Text(m.isMe ? "This device" : m.seen.isEmpty ? "" : "Last here \(Self.day(m.seen))").font(.footnote).foregroundStyle(.secondary) }; Spacer()
                     if m.isMe { Button("Rename") { named = m.name; naming = true }.buttonStyle(.borderless).alert("Name this device", isPresented: $naming) { TextField("Name", text: $named); Button("Cancel", role: .cancel) {}; Button("Save") { let n = named.trimmingCharacters(in: .whitespaces); if !n.isEmpty { run { try await drive.rename(n); try await look() } } } } }
                     else { Button("Remove", role: .destructive) { asks = .remove(m) }.buttonStyle(.borderless).accessibilityLabel("Remove \(m.name)") } }
             }
@@ -222,6 +223,11 @@ public struct DriveSections: View {
             Button("Stop on this device", role: .destructive) { asks = .leave }.accessibilityIdentifier("drive-leave")
             Button("Delete it from Google Drive", role: .destructive) { asks = .erase }.accessibilityIdentifier("drive-erase")
         }
+    }
+    /// The day a device was last here, in words.
+    private static func day(_ s: String) -> String {
+        guard let d = LocalDate(s)?.instant(minute: 12 * 60, in: Calendar.current.timeZone) else { return s }
+        return Calendar.current.isDateInToday(d) ? "today" : Calendar.current.isDateInYesterday(d) ? "yesterday" : d.formatted(date: .abbreviated, time: .omitted)
     }
     private func stopAnswering() { answering = nil; Task { await drive.stopAnswering(); callers = drive.callers } }
     private func look() async throws { guard drive.isIn else { return }; let m = try await drive.members(), s = try await drive.schools(); members = m; schools = s; callers = drive.callers; joined = drive.joined }

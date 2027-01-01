@@ -14,6 +14,15 @@ import XCTest
         for d in [a, b, a, b, a] { try await kit.sync(d, t) }; let want = ["Fair (other version): B's plan", "History (other version): Start, and what A wrote on the bus", "History: Start, and what B wrote at home"]; XCTAssertEqual(bodies(a), want); XCTAssertEqual(bodies(b), want); XCTAssertEqual(Set(a.store.data.notes.map(\.id)), Set(b.store.data.notes.map(\.id)))
         try a.store.mutate { $0.notes.removeAll { $0.title.contains("other version") } }; for d in [a, b, a, b] { try await kit.sync(d, t) }; XCTAssertEqual(bodies(a), ["History: Start, and what B wrote at home"]); XCTAssertEqual(bodies(b), bodies(a), "deleted once is enough")
     }
+    /// A task renamed and written in on two devices, one of them without a connection: one title, and both texts.
+    func testTaskNotesWrittenApartAreBothKept() async throws {
+        let (a, b, t) = try await pair(); try a.store.mutate { $0.notes.removeAll(); $0.tasks.append(TaskItem(title: "Outline")) }; for d in [a, b, a] { try await kit.sync(d, t) }
+        try b.store.mutate { $0.tasks[0].title = "Phone title"; $0.tasks[0].notes = "from phone" }; try await Task.sleep(for: .milliseconds(5)); try a.store.mutate { $0.tasks[0].title = "Mac title"; $0.tasks[0].notes = "from mac" }
+        for d in [a, b, a, b] { try await kit.sync(d, t) }
+        for d in [a, b] { XCTAssertEqual(d.store.data.tasks.map { "\($0.title): \($0.notes)" }, ["Mac title: from mac"]); XCTAssertEqual(bodies(d), ["Mac title (other version): from phone"]) }
+        for i in 0..<3 { for d in [a, b] { try d.store.mutate { $0.tasks[0].notes = "turn \(i) \(d.home.lastPathComponent)" }; for x in [a, b, a] { try await kit.sync(x, t) } } }
+        XCTAssertEqual(bodies(a).count, 1, "written in turn makes no copies"); XCTAssertEqual(bodies(a), bodies(b))
+    }
     func testWritingInTurnMakesNoCopies() async throws {
         let (a, b, t) = try await pair(); for i in 0..<4 { for d in [a, b] { try d.store.mutate { $0.notes[0].body += " \(i)" }; try d.store.mutate { $0.notes[0].body += "." }; try await kit.sync(d, t); try await kit.sync(d.home == a.home ? b : a, t) } }; XCTAssertEqual(bodies(a), ["History: Start 0. 0. 1. 1. 2. 2. 3. 3."]); XCTAssertEqual(bodies(a), bodies(b))
     }

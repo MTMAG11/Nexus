@@ -13,7 +13,7 @@ import Crypto
 /// A day is written as a day ("2026-12-17") and a time as a moment, so a date never shifts with the zone. Tasks mirrored from Apple Reminders
 /// are left out: Reminders already carries them. A link to an assignment stays on the device that made it.
 public enum TaskSync {
-    static let fieldNames: Set<String> = ["title", "notes", "due", "end", "priority", "category", "rule", "minutes", "star", "course", "project", "done", "deleted"]
+    static let fieldNames: Set<String> = ["title", "notes", "due", "end", "priority", "category", "rule", "minutes", "star", "course", "project", "done", "deleted", ProjectSync.from]
     public static func isTask(_ key: String) -> Bool { key.hasPrefix("tk:") }
     public static func key(_ id: UUID) -> String { "tk:" + id.uuidString.lowercased() }
     static func id(of key: String) -> UUID? { UUID(uuidString: String(key.dropFirst(3))) }
@@ -33,6 +33,7 @@ public enum TaskSync {
         case ("title", .string(let s)): return !s.isEmpty && s.utf8.count <= 4_000
         case ("notes", .string(let s)): return s.utf8.count <= 20_000
         case ("category", .string(let s)): return s.utf8.count <= 400
+        case (ProjectSync.from, _): return ProjectSync.stamp(v.value) != nil
         case ("course", .string(let s)): return s.count <= 20 && s.allSatisfy { $0.isASCII && $0.isNumber }
         case ("project", .string(let s)): return UUID(uuidString: s) != nil
         case ("due", .string(let s)), ("star", .string(let s)): return LocalDate(s) != nil
@@ -136,6 +137,12 @@ public enum TaskSync {
                 let at = SharedSync.nextStamp(after: newest, by: replica, now: now)
                 newest = max(newest ?? at, at)
                 changed.append(WireValue(key: key(id), field: f, value: value, at: at))
+                // Which text this one was written over, so that one written on another device meanwhile is not lost (ProjectSync.kept).
+                if f == "notes", a != nil || value != .string("") {
+                    let base = values["\(key(id))|notes"].flatMap { $0.at.by == replica ? nil : $0.at } ?? ProjectSync.stamp(values["\(key(id))|\(ProjectSync.from)"]?.value) ?? Stamp(ms: 0, by: replica)
+                    let over = WireValue(key: key(id), field: ProjectSync.from, value: .array([.number(Double(base.ms)), .number(Double(base.n)), .string(base.by)]), at: SharedSync.nextStamp(after: newest, by: replica, now: now))
+                    newest = max(newest!, over.at); changed.append(over)
+                }
             }
         }
         SharedSync.merge(&data.sharedValues, changed, account: account)

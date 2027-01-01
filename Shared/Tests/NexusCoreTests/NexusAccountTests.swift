@@ -69,7 +69,7 @@ final class ExtensionTaskTests: XCTestCase {
         XCTAssertTrue(SharedSync.receive(SyncBatch(account: me, replica: "ext-0000abcd", link: false, values: wire(id, ["title": .string("Buy paper"), "due": .string("2027-01-20"), "deleted": .bool(false)])), in: &d, replica: "desk-1234abcd", now: now))
         let t = try XCTUnwrap(d.tasks.first); XCTAssertEqual([t.title, t.id.uuidString.lowercased()], ["Buy paper", id.uuidString.lowercased()]); XCTAssertFalse(t.hasTime)
         let was = d; d.tasks[0].notes = "A4"; d.tasks[0].completedAt = now; SharedSync.capture(before: was, after: &d, replica: "desk-1234abcd", now: now.addingTimeInterval(1))
-        XCTAssertEqual(Set(d.sharedValues.filter { $0.at.by == "desk-1234abcd" }.map(\.wire.field)), ["notes", "done"])
+        XCTAssertEqual(Set(d.sharedValues.filter { $0.at.by == "desk-1234abcd" }.map(\.wire.field)), ["notes", "done", "from"])
     }
     func testARepeatingTaskTickedInTheExtensionGoesOn() throws {
         var d = linked(), t = TaskItem(title: "Water plants", dueDate: DueDate.dateOnly(LocalDate("2027-01-15")!)); t.recurrence = RecurrenceRule(frequency: .daily); let was = d; d.tasks = [t]; SharedSync.capture(before: was, after: &d, replica: "desk-1234abcd", now: now.addingTimeInterval(-9))

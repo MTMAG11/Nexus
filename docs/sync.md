@@ -266,11 +266,11 @@ The same values travel in each device's sealed file ([mobile.md](mobile.md), "De
 
 | Key | Fields |
 |---|---|
-| `tk:<uuid>` | a task: its fields, `steps`, `project`, `deleted` |
+| `tk:<uuid>` | a task: its fields, `steps`, `project`, `deleted`, and `from`: the stamp of the text its notes were written over |
 | `pj:<uuid>` | a project: `name`, `details`, `color`, `icon`, `deadline`, `archived`, `notes`, one field per milestone (`m<uuid>`), `deleted` |
 | `nt:<uuid>` | a note: `title`, `body` (at most 100,000 bytes; a longer one stays where it is and is not cut), `project`, `deleted` |
 
-- **A note's text, or a project's notes, written on two devices while apart:** the later text stands, and the other one is kept as a note of its own, named "(other version)". Every device makes the same copy, so there is one and not three.
+- **A note's text, or the notes of a task or a project, written on two devices while apart:** the later text stands, and the other one is kept as a note of its own, named "(other version)". Every device makes the same copy, so there is one and not three.
 - **What was deleted** is offered back for 60 days on every device (`Deleted`). Nothing extra is stored for it: `deleted` is a value like any other.
 - **Deadlines** travel as the school wrote them (day and clock time), never as a worked-out moment, with the school's time zone, whether it is known or guessed, and when it was chosen. A guess never beats knowledge.
   Moments made by a phone that took its own place for the school's moved 230 of 241 deadlines on 2026-12-25; that is why.

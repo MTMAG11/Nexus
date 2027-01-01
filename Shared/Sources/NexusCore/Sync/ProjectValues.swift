@@ -52,24 +52,26 @@ public enum ProjectSync {
         }
     }
 
-    private static let from = "from"
+    static let from = "from"
     private static func long(_ key: String) -> String { key.hasPrefix("nt:") ? "body" : "notes" }
-    private static func stamp(_ v: JSONValue?) -> Stamp? {
+    static func stamp(_ v: JSONValue?) -> Stamp? {
         guard case .array(let a)? = v, a.count == 3, case .number(let ms) = a[0], case .number(let n) = a[1], case .string(let by) = a[2], ms >= 0, ms < 1e15, n >= 0, n < 1e9, SharedSync.isReplica(by) else { return nil }; return Stamp(ms: Int64(ms), n: Int(n), by: by)
     }
     /// Texts that what arrives would write over, or that arrive too late, although whoever wrote the other one had never seen them: as notes of their own. Asked before the merge.
     /// Each device that meets the two texts makes the very same note, with the stamps of the text it saves, so it is one note and deleting it once is enough.
     static func kept(_ data: AppData, from arriving: [WireValue], account: String) -> [WireValue] {
-        let texts = arriving.filter { isOurs($0.key) && $0.field == long($0.key) }; guard !texts.isEmpty else { return [] }
-        let held = Dictionary(registers(data, account).map { ($0.wire.slot, $0.wire) }, uniquingKeysWith: { a, _ in a }), came = Dictionary(arriving.map { ($0.slot, $0) }, uniquingKeysWith: { $0.at > $1.at ? $0 : $1 }); var out: [WireValue] = []
+        let texts = arriving.filter { (isOurs($0.key) || TaskSync.isTask($0.key)) && $0.field == long($0.key) }; guard !texts.isEmpty else { return [] }
+        let held = Dictionary(data.sharedValues.filter { $0.account == account && (isOurs($0.key) || TaskSync.isTask($0.key)) }.map { ($0.wire.slot, $0.wire) }, uniquingKeysWith: { a, _ in a }), came = Dictionary(arriving.map { ($0.slot, $0) }, uniquingKeysWith: { $0.at > $1.at ? $0 : $1 }); var out: [WireValue] = []
+        /// The newer of what is here and what came, so that two devices give the note the same name.
+        func newest(_ slot: String) -> JSONValue? { [held[slot], came[slot]].compactMap { $0 }.max { $0.at < $1.at }?.value }
         for new in texts {
             guard let old = held[new.slot], old.at.by != new.at.by, old.value != new.value else { continue }
             let (won, lost, its) = new.at > old.at ? (new, old, came["\(new.key)|\(from)"]) : (old, new, held["\(new.key)|\(from)"])
-            guard let base = stamp(its?.value), lost.at > base, case .string(let text) = lost.value, case .string(let other) = won.value, !other.contains(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
-            let isNote = new.key.hasPrefix("nt:"), field = isNote ? "title" : "name"; guard let source = id(of: new.key) else { continue }
+            guard let base = stamp(its?.value), lost.at > base, case .string(let text) = lost.value, case .string(let other) = won.value, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !other.contains(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
+            let isProject = new.key.hasPrefix("pj:"), field = isProject ? "name" : "title"; guard let source = id(of: new.key) else { continue }
             let copy = "nt:" + TaskSync.nextID(source, "text|\(lost.at.ms)|\(lost.at.n)|\(lost.at.by)").uuidString.lowercased(); guard held["\(copy)|body"] == nil else { continue }
-            var title = "Note"; if case .string(let t)? = (held["\(new.key)|\(field)"] ?? came["\(new.key)|\(field)"])?.value, !t.isEmpty { title = t }
-            let project: JSONValue = isNote ? held["\(new.key)|project"]?.value ?? .null : .string(source.uuidString.lowercased())
+            var title = "Note"; if case .string(let t)? = newest("\(new.key)|\(field)"), !t.isEmpty { title = t }
+            let project: JSONValue = isProject ? .string(source.uuidString.lowercased()) : newest("\(new.key)|project") ?? .null
             out += ([("title", .string(title + " (other version)")), ("body", .string(text)), ("project", project), ("deleted", .bool(false))] as [(String, JSONValue)]).map { WireValue(key: copy, field: $0.0, value: $0.1, at: lost.at) }.filter(isValid)
         }
         return out
