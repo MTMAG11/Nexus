@@ -68,6 +68,7 @@ One exchange (`DeviceExchange`, `core/devices.js`), one merge, and a place that 
 | Events to values and back | `Sync/CalendarValues.swift` | `core/calsync.js` | `Contracts/calendar-sync-vectors.json` |
 | Event recurrence | `Logic/Agenda.swift` | `core/events.js` | `Contracts/event-vectors.json` |
 | Changing one, some or all repeats | `Logic/EventSeries.swift` | `core/events.js` | `Contracts/event-edit-vectors.json` |
+| Schoolwork into the student's own calendar | `Logic/CalendarExport.swift` | `core/calexport.js` | `Contracts/calendar-export-vectors.json` |
 | What a drag means | `Timetable/CalendarDrag.swift` | `core/events.js` | `Contracts/calendar-drag-vectors.json` |
 | School schedule engine | `Timetable/` | `core/timetable.js` | `Contracts/schedule-vectors.json` |
 | Import payload | `Sync/ExtensionImport.swift` | `core/shared.js` | `NexusExtension/tests/fixtures/sync-payload.js` |

@@ -1,5 +1,5 @@
 // The only writer of the collected list, and the only code that talks to the Mac app.
-importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/keepsync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/ring.js', 'core/drive.js', 'core/googledays.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
+importScripts('shared.js', 'core/util.js', 'core/atrest.js', 'core/grades.js', 'core/art-themes.js', 'core/live.js', 'core/worlds.js', 'core/themes.js', 'core/settings.js', 'core/images.js', 'core/art-list.js', 'core/media.js', 'core/gradebook.js', 'core/report.js', 'core/whatif.js', 'core/insights.js', 'core/schedule.js', 'core/sync.js', 'core/timetable.js', 'core/events.js', 'core/calsync.js', 'core/looksync.js', 'core/tasksync.js', 'core/keepsync.js', 'core/sealed.js', 'core/service.js', 'core/scrub.js', 'core/devices.js', 'core/account.js', 'core/ring.js', 'core/drive.js', 'core/googledays.js', 'core/calexport.js', 'core/gradeshare.js', 'core/calstore.js', 'core/store.js', 'core/scope.js', 'core/assignments.js', 'core/ops.js', 'core/backup.js', 'core/vault.js', 'guard.js');
 const SHARED_OPS = new Set(['toggleComplete', 'clearCompleted', 'star', 'clearStarred', 'setCourse', 'reorderCourses', 'setTask', 'clearTasks', 'takeBack', 'setNote', 'clearNotes', 'addBookmark', 'removeBookmark', 'setBookmarkLabel', 'clearBookmarks', 'setGpaCourses']);
 const HOST = 'com.nexusdesk.bridge';
 let queue = Promise.resolve();
@@ -1627,6 +1627,7 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   else if (alarm.name === 'nexus-desk') locked(shareRound).catch(() => {});
   else if (alarm.name === 'nexus-grades') withdrawSoon();
   else if (alarm.name === 'nexus-cloud') cloudRound();
+  else if (alarm.name === 'nexus-put') putRound();
 });
 // A reload or update ends any run (its hidden page goes with it), so a run left marked as running is recorded as interrupted at once.
 chrome.runtime.onInstalled?.addListener(() => { ready.catch(() => {}); locked(async () => { await recover(); await schedule(); const { 'nx:index': idx } = await state(); if (idx && ['pending', 'running'].includes(idx.status)) scheduleIndex(1); }); });

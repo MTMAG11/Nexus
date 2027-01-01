@@ -24,7 +24,8 @@ class Host(private val c: Context) {
             "secret.get" -> secret(n)
             "secret.set" -> { keep(n, data); empty }
             "google.pass" -> app.nexus.student.system.Google.again(c, n)?.toByteArray()
-            "google.days" -> app.nexus.student.system.Google.again(c, n, days = true)?.toByteArray()
+            "google.days" -> app.nexus.student.system.Google.again(c, n, app.nexus.student.system.Want.DAYS)?.toByteArray()
+            "google.export" -> app.nexus.student.system.Google.again(c, n, app.nexus.student.system.Want.EXPORT)?.toByteArray()
             "secret.drop" -> { prefs.edit().remove(n).commit(); empty }
             "school.run" -> SchoolWeb.run(c, n.substringBefore('\n'), n.substringAfter('\n'), JSONObject(String(data))).toString().toByteArray()
             "school.page" -> SchoolWeb.page(c, n.substringBefore('\n'), n.substringAfter('\n'), JSONObject(String(data))).toString().toByteArray()

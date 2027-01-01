@@ -33,7 +33,7 @@ struct SettingsScreen: View {
                     NavigationLink { RemindersScreen() } label: { LabeledContent("Reminders", value: model.data.preferences.notificationsEnabled ? "On" : "Off") }.accessibilityIdentifier("reminders")
                     NavigationLink("Class times") { ClassTimesScreen() }.accessibilityIdentifier("class-times")
                     NavigationLink("Breaks and days off") { SchoolDaysScreen() }.accessibilityIdentifier("breaks")
-                    NavigationLink { AppleCalendarScreen() } label: { LabeledContent(GoogleApp.calendar == nil ? "Apple Calendar" : "Other calendars", value: model.apple.isAllowed && !model.apple.chosen.isEmpty || model.google.isOn ? "On" : "Off") }.accessibilityIdentifier("apple-calendar")
+                    NavigationLink { AppleCalendarScreen() } label: { LabeledContent("Other calendars", value: model.apple.isAllowed && !model.apple.chosen.isEmpty || model.google.isOn ? "On" : "Off") }.accessibilityIdentifier("apple-calendar")
                     NavigationLink { SyncScreen() } label: { LabeledContent("Other devices", value: model.sync.isOn ? "On" : "Off") }.accessibilityIdentifier("devices")
                     NavigationLink { ZoneScreen() } label: { LabeledContent("School time zone", value: ZoneBook.find(model.schoolZone.identifier)?.short(model.now) ?? model.schoolZone.identifier) }
                 }

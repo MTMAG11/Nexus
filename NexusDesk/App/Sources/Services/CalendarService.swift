@@ -52,7 +52,7 @@ final class CalendarService {
         guard calendarAccess, !calendarIDs.isEmpty else { return [] }
         let selected = store.calendars(for: .event).filter { calendarIDs.contains($0.calendarIdentifier) }
         guard !selected.isEmpty else { return [] }
-        return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: selected)).map { e in
+        return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: selected)).filter { !ExportMark.isOurs(uid: $0.calendarItemExternalIdentifier, notes: $0.notes) }.map { e in
             var out = ExternalEvent(id: e.eventIdentifier ?? e.calendarItemIdentifier, title: e.title ?? "Untitled", start: e.startDate,
                           end: e.endDate, allDay: e.isAllDay, calendarID: e.calendar.calendarIdentifier,
                           calendarName: e.calendar.title, colorHex: e.calendar.color.map(\.hexString) ?? "#8B8D98",

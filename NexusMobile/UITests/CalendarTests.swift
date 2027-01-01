@@ -10,6 +10,14 @@ final class CalendarTests: PhoneCase {
         app.segmentedControls.buttons["List"].tap(); let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Orthodontist,' OR label == 'Orthodontist'")).firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 8)); shot("apple-calendar-list"); row.tap()
         XCTAssertTrue(app.navigationBars["Event Details"].waitForExistence(timeout: 8) || app.buttons["Edit"].exists); let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Orthodontist'")); sleep(3); shot("apple-calendar-event"); print("EVENT PAGE", said.count)
     }
+    /// The other way: a task of one's own goes into a calendar Nexus makes, is not shown twice in Nexus, and comes out again.
+    func testSchoolworkGoesToAppleCalendar() {
+        app.resetAuthorizationStatus(for: .calendar); let today = ISO8601DateFormatter().string(from: Date())      // Apple's calendar is on the real day
+        launch(nil, zone: TimeZone.current.identifier, now: today); press("start-local"); press("add-task"); addTask("Bring the atlas tomorrow"); addNow(); app.buttons["settings"].tap(); press("apple-calendar"); press("export-apple-start")
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard"), yes = system.buttons["Allow Full Access"].firstMatch; XCTAssertTrue(yes.waitForExistence(timeout: 15)); yes.tap()
+        see("export-stop", 15); text("Updated", 15); shot("export-apple"); app.buttons["What goes in"].firstMatch.tap(); see("export-tasks"); shot("export-kinds")
+        press("export-stop"); let out = app.buttons["Take my schoolwork out"].firstMatch; XCTAssertTrue(out.waitForExistence(timeout: 6)); shot("export-stop"); out.tap(); see("export-apple-start", 15)
+    }
     /// A finger from right to left at this height.
     private func drag(on y: CGFloat) { let o = app.coordinate(withNormalizedOffset: .zero), w = app.frame.width; o.withOffset(CGVector(dx: w * 0.8, dy: y)).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: w * 0.2, dy: y))) }
     /// Made in California, read in Auckland: the hour written does not move.

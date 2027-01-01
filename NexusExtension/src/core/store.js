@@ -367,7 +367,7 @@
       await area.set({ [K.data(scope)]: next });
       return next;
     });
-    const clearData = (scope) => locked(async () => { const prefix = K.assetPrefix(scope); const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix)); await area.remove([K.data(scope), K.grades(scope), 'nx:days:' + scope, ...keys]); });
+    const clearData = (scope) => locked(async () => { const prefix = K.assetPrefix(scope); const keys = Object.keys(await area.get(null)).filter((k) => k.startsWith(prefix)); await area.remove([K.data(scope), K.grades(scope), 'nx:days:' + scope, 'nx:put:' + scope, ...keys]); });
 
     /** The school-only data of versions before 1.3.0: moved into the confirmed account on request, or deleted. */
     const legacy = (scope, action) => locked(async () => {

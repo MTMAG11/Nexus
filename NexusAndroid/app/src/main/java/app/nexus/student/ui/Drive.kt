@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import app.nexus.student.core.J
 import app.nexus.student.core.Refused
 import app.nexus.student.system.Google
+import app.nexus.student.system.Want
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -121,13 +122,37 @@ import org.json.JSONObject
     }
 }
 
+/** Schoolwork in the student's own Google Calendar: a third sign-in, for a calendar Nexus makes itself. */
+@Composable private fun ExportPart(n: Nexus) {
+    val a = n.answer("calendar.export"); val l = LocalLook.current; val scope = rememberCoroutineScope(); val here = LocalActivity.current; var busy by remember { mutableStateOf(false) }; var stop by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
+    fun signed(p: String?) { if (p == null) { busy = false; n.say("You didn’t finish signing in to Google. Nexus needs both boxes checked to add your schoolwork.", bad = true); return }; val o = JSONObject(p)
+        scope.launch { try { n.ask("calendar.export.pass", "pass" to o.getString("pass"), "ends" to o.getDouble("ends")); n.refresh() } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }
+    val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data, Want.EXPORT)) } }
+    fun google() { val c = here ?: return; busy = true; Google.signIn(c, a?.text("email").orEmpty(), Want.EXPORT, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) }
+    if (a == null || !a.flag("offered")) return
+    Column {
+        Head("Nexus to Google Calendar")
+        if (!a.flag("on")) Card { Text("Your deadlines show up in your own calendar and move when your teacher moves them. Nexus makes its own calendar for them, and Google only lets it change that one."); Button(::google, enabled = !busy) { Text(if (busy) "Waiting for Google…" else "Add my schoolwork to Google Calendar") } }
+        else {
+            Words(a.text("email")); a.maybe("words")?.let { Text(it, Modifier.padding(20.dp, 6.dp), color = l.quiet) }
+            if (a.flag("again")) Button(::google, Modifier.padding(16.dp, 8.dp), enabled = !busy) { Text("Sign in again") }
+            val put = when { a.text("standing") == "other" -> "Add from this device instead"; a.text("standing") == "emptied" -> "Put it back"; a.int("out") > 0 -> "Put back ${a.int("out")} I deleted there"; else -> null }
+            if (put != null) Button({ n.act("calendar.export.take") }, Modifier.padding(16.dp, 8.dp)) { Text(put) }
+            Panel { for (k in a.list("kinds")) SwitchLine(k.text("label"), k.flag("on")) { n.act("calendar.export.kind", "id" to k.text("id"), "on" to it) }; SwitchLine("Deadlines at the top of the day", a.flag("allDay")) { n.act("calendar.export.allDay", "on" to it) }
+                if (a.list("courses").isNotEmpty()) Line("Classes", a.list("courses").let { c -> val on = c.count { it.flag("on") }; if (on == c.size) "All of them" else "$on of ${c.size}" }, Ic.School, { more = !more }); if (more) for (c in a.list("courses")) SwitchLine(c.text("title"), c.flag("on")) { n.act("calendar.export.course", "id" to c.text("id"), "on" to it) }
+                Line("Stop adding to Google Calendar", icon = Ic.Close, onClick = { stop = true }, color = l.danger) }
+        }
+    }
+    if (stop) AlertDialog({ stop = false }, { TextButton({ stop = false; n.act("calendar.export.leave", "out" to true) }) { Text("Take it out", color = l.danger) } }, dismissButton = { TextButton({ stop = false; n.act("calendar.export.leave", "out" to false) }) { Text("Leave it there") } }, title = { Text("Stop adding to Google Calendar?") }, text = { Text("Nexus can take your schoolwork out again or leave it there. Your own events stay either way.") })
+}
+
 /** The student's Google Calendar beside the school's. Another sign-in than syncing, and only for reading. */
 @Composable fun GoogleDaysScreen(n: Nexus) {
     val a = n.answer("calendar.google"); val l = LocalLook.current; val scope = rememberCoroutineScope(); val here = LocalActivity.current; var busy by remember { mutableStateOf(false) }; var stop by remember { mutableStateOf(false) }
     fun signed(p: String?) { if (p == null) { busy = false; n.say("You didn’t finish signing in to Google. Nexus needs both boxes checked to show your calendars.", bad = true); return }; val o = JSONObject(p)
         scope.launch { try { n.ask("calendar.google.pass", "pass" to o.getString("pass"), "ends" to o.getDouble("ends")); n.refresh() } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }
-    val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data, days = true)) } }
-    fun google() { val c = here ?: return; busy = true; Google.signIn(c, a?.text("email").orEmpty(), days = true, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) }
+    val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data, Want.DAYS)) } }
+    fun google() { val c = here ?: return; busy = true; Google.signIn(c, a?.text("email").orEmpty(), Want.DAYS, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) }
     LazyColumn(Modifier.statusBarsPadding()) {
         item { Title("Google Calendar") { IcoButton(Ic.Close, "Close") { n.back() } } }; if (a == null) return@LazyColumn
         if (!a.flag("offered")) item { Words("Google Calendar isn’t offered yet.") }
@@ -137,6 +162,7 @@ import org.json.JSONObject
             item { Panel(Modifier.padding(bottom = 12.dp)) { for (c in a.list("calendars")) SwitchLine(c.text("title"), c.flag("on")) { n.act("calendar.google.show", "id" to c.text("id"), "on" to it) } } }
             item { Panel { Line("Stop showing Google Calendar", icon = Ic.Close, onClick = { stop = true }, color = l.danger) }; Words("Nexus can only read these. They stay on this device, so your other devices have their own switch.") }
         }
+        item { ExportPart(n) }
         item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
     if (stop) Sure("Stop showing Google Calendar?", "Nothing in your Google Calendar changes.", "Stop showing it", { stop = false }) { n.act("calendar.google.leave") }

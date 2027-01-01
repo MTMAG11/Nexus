@@ -59,13 +59,27 @@ and the imported file only when no schedule covers the day.
 
 Apple Calendar (Mac, iPhone, iPad) and Google Calendar (everywhere) can stand beside the school's. Each has its own switch, its own permission and its own list of calendars, and neither has anything to do with syncing.
 
-- **Google Calendar is read only.** Nexus asks for `calendar.calendarlist.readonly` and `calendar.events.readonly` and nothing else. An event is changed on Google's page, which a press on it opens. Writing back was left out on purpose: it needs a far wider permission, and a mistake would reach a calendar other people share.
+- **Reading is only reading.** To show Google's events Nexus asks for `calendar.calendarlist.readonly` and `calendar.events.readonly` and nothing else. An event is changed on Google's page, which a press on it opens.
 - **A sign-in of its own.** It may be another Google account than the one for sync. Stopping forgets the sign-in on that device only. Access is never ended at Google, because Google would then delete the Drive folder of every device.
 - **What is shown:** at first the calendars Google's own page shows; after that only what the student ticked. 35 days back and 200 ahead, asked every five minutes while Nexus is in front, and after the first time only for what changed. Without a connection the last state stays.
 - **Nothing twice:** the same event in two calendars, in Apple's and Google's, or already in Nexus as an own event or a deadline, is drawn once (same identity and start, or same title and times).
 - **Where it is kept:** on that device, in no Nexus backup and not sent to other devices. In the extension `nx:days:<account>`, the sign-in in `vault.js`; no Schoology page can ask for it.
 - **Offered nowhere yet.** It shows only when a build says so: `GOOGLE_CALENDAR` in `util.js`, `NEXUS_GOOGLE_CALENDAR=YES` for the apps (test copies for a phone have it, and so has Windows with a Google file brought along), or with the stand-in. The Calendar API and the two permissions are on in the owner's Google project since 2027-01-02, for its listed test users. Google calls `calendar.events.readonly` sensitive and reviews it before the public may use it.
 - Code: `GoogleCalendars.swift`, `GoogleCalendarViews.swift`, `OtherCalendars.swift` (Windows, Android), `googledays.js`. Tests: `drive.mjs`, `days.test.mjs`, `tests/e2e/drive.py`.
+
+## From Nexus to your calendar
+
+Schoolwork can go the other way too, into the student's own calendar. It is off until somebody turns it on, and Apple's, Google's, showing them and syncing are four switches that know nothing of one another.
+
+- **What goes in:** assignments, tests and the student's tasks at first; events, project dates and classes if they want. Classes can be left out one by one, and deadlines can stand at the top of the day. Finished work gets a "✓". A deadline takes no time away (it is "free") and brings no alert. From 14 days back to 200 ahead; repeats and classes for the next six weeks.
+- **Google:** a third sign-in with `calendar.app.created`. Google lets that permission reach only calendars Nexus made, so it makes one called "Nexus", and the student's own events are out of its reach whatever happens. The second one, `calendar.calendarlist.readonly`, is there to find that calendar again from another device. An event's number is made from the work itself, so it can't be there twice.
+- **Apple:** any calendar that can be written to, at first one called "Nexus". Every event Nexus makes ends with a line `Added by Nexus [..]` in its notes. Without that line Nexus never changes or deletes an event. What the student writes below it stays.
+- **One device writes** for each Schoology account, so two don't argue. A second one says so and offers to take over; it never does by itself.
+- **The student's hand counts.** An event they delete stays out (it can be put back). If all of it is gone, Nexus asks. If more than five things and at least half of them vanish at once, it waits six hours, because that is more likely a reading that failed. What is over stays where it is.
+- **Stopping** takes out what is still to come or leaves it there, as they like. Access is not ended at Google, for the same reason as above.
+- Events Nexus put into a calendar are not shown in Nexus a second time.
+- Kept on that device, in no backup: `export-apple.json`, `export-google.json` beside the account's data; `nx:put:<account>` in the extension.
+- Code: `CalendarExport.swift` (the rules), `CalendarExporter.swift` (the work, and Google), `AppleShelf.swift`, `CalendarExportViews.swift`, `OtherCalendars.swift` (Windows, Android), `calexport.js`. Tests: `Contracts/calendar-export-vectors.json` for both sides, `CalendarExportTests`, `drive.mjs`, `put.test.mjs`, `AppleShelfTests` in the simulator's real calendar.
 
 ## Where each thing lives
 

@@ -18,6 +18,8 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     /// Covered on this phone's screen only (the eye).
     var gradesHidden = UserDefaults.standard.bool(forKey: "gradesHidden") { didSet { UserDefaults.standard.set(gradesHidden, forKey: "gradesHidden") } }
     let apple = AppleCalendar(), google = GoogleDays()
+    /// Schoolwork that goes the other way, into the student's own calendars.
+    @ObservationIgnored private(set) lazy var exports = CalendarExports(apple.store)
     /// Every other calendar on this phone, each event once.
     func otherEvents(from: Date, to: Date, zone: TimeZone) -> [ExternalEvent] { ExternalEvent.once(apple.events(from: from, to: to, zone: zone), google.events(from: from.addingTimeInterval(-86_400), to: to.addingTimeInterval(86_400)).map { $0.onClock(zone, device: .current) }) }
     private(set) var now = Launch.now ?? Date()
@@ -140,7 +142,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         let g = DeviceExchange.grades(home: home, account: data.syncLink?.account)
         grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }
         picturesVersion += 1; safariIsBehind = true
-        derive(); reminders.plan(self); leaveGlance()
+        derive(); reminders.plan(self); leaveGlance(); exports.touch()
     }
 
     // MARK: Changes
@@ -152,7 +154,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         do { try store.mutate { body(&$0) } } catch { notice = Notice(text: "That could not be saved. \(error.localizedDescription)"); return false }
         data = store.data; derive(); safariIsBehind = true
         if let name { let u = UndoChange(before: before, after: store.data); if !u.isEmpty { notice = Notice(text: name, undo: u) } }
-        syncSoon(); reminders.plan(self); glanceSoon()
+        syncSoon(); reminders.plan(self); glanceSoon(); exports.touch()
         return true
     }
     /// A row of ticks leaves widgets one new picture, not ten.
@@ -247,6 +249,7 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
         if a.kind != .sample, s.data.preferences.schoolTimeZone != nil, s.data.preferences.schoolTimeZoneGuessed == nil, s.data.preferences.schoolTimeZoneAt == nil { try? s.mutate(stamping: false) { $0.preferences.schoolTimeZoneGuessed = true } }
         if !a.readsGrades { PageShelf(home).forgetGrades() }        // feedback was kept without permission until 0.8.1
         apple.use(a.id.uuidString); let id = a.id; google.use(Secrets.read(.days, id), file: home.appendingPathComponent("google-calendar.json")) { try Secrets.write($0, .days, id) }
+        exports.use(folder: a.kind == .sample ? nil : home, google: a.kind == .sample ? nil : Secrets.read(.export, id), here: { [weak self] in (self?.store?.data ?? AppData(), self?.now ?? Date(), self?.calendar ?? .current) }) { try Secrets.write($0, .export, id) }
         store = s; self.home = home; let timer = focus; focus = FocusTimer.load(home); if another, timer != nil || focus != nil { FocusAlert.set(focus); let t = focus; Task { await Live.show(t) } }; showsLocalTime = false; notice = nil
         school = SchoolState(); school.lastRead = s.data.syncRuns.filter { $0.status != .failed }.map(\.date).max(); school.isUnfinished = SchoolState.wasBrokenOff(home); sync = SyncState(); sync.load(a); resumeJoining(a.id)
         reload(); if another { Task { await showClasses() } }         // the other one's day does not stay on the lock screen

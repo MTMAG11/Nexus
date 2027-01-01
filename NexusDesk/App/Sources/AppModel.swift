@@ -97,6 +97,8 @@ final class AppModel {
     @ObservationIgnored let store: Store
     @ObservationIgnored let calendar = CalendarService()
     let google = DeviceSync.googleDays()
+    /// Schoolwork that goes the other way, into the student's own calendars.
+    @ObservationIgnored private(set) lazy var exports = CalendarExports(calendar.store)
     @ObservationIgnored let notifications = NotificationService()
     let devices = DeviceSync()
     @ObservationIgnored private let capturePanel = QuickCaptureController()
@@ -235,7 +237,7 @@ final class AppModel {
 
     func start() {
         guard !started else { return }
-        started = true; google.watch(true)
+        started = true; google.watch(true); DeviceSync.wire(exports, self); exports.watch(true)
         notifications.start(self)
         hotKey = HotKey { [weak self] in
             MainActor.assumeIsolated { self?.showQuickCapture() }
@@ -379,7 +381,7 @@ final class AppModel {
         reschedule()
         devices.soon(self)
         leaveGlanceSoon()
-        DockIcon.wear(self)
+        DockIcon.wear(self); exports.touch()
     }
 
     /// What the student's iPhone reminds them of already.

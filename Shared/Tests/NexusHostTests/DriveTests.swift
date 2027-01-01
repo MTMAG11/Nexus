@@ -1,5 +1,5 @@
 import XCTest
-import NexusCore
+@testable import NexusCore
 @testable import NexusHost
 
 /// Windows and Android through the student's Google Drive, against a stand-in for Google that Cloud/test/drive.mjs runs.
@@ -34,6 +34,10 @@ import NexusCore
         var l = try await shown(); XCTAssertEqual(l.map { $0["title"] as? String }, ["Camp", "Practice"]); XCTAssertEqual(l.last?["link"] as? String, "https://calendar.google.com/x")
         try await ask(e, "calendar.google.show", ["id": "team", "on": false]); l = try await shown(); XCTAssertEqual(l.map { $0["title"] as? String }, ["Camp"])
         try await ask(e, "calendar.google.leave"); l = try await shown(); XCTAssertTrue(l.isEmpty); XCTAssertNil(e.secret(.days))
+        // The other way, by a sign-in of its own.
+        try await ask(e, "capture", ["text": "Bring the atlas tomorrow"]); var x = try await ask(e, "calendar.export"); XCTAssertEqual(x["on"] as? Bool, false); x = try await google(e, "calendar.export"); XCTAssertEqual(x["on"] as? Bool, true); XCTAssertNil(x["words"] as? String); XCTAssertNotNil(e.secret(.export)); XCTAssertEqual((x["kinds"] as? [[String: Any]])?.count, 6)
+        XCTAssertEqual(e.googleExport?.exporter.kept?.book.written.count, 1); x = try await ask(e, "calendar.export.kind", ["id": "tasks", "on": false]); await e.googleExport?.exporter.run(); XCTAssertEqual(e.googleExport?.exporter.kept?.book.written.count, 0)
+        x = try await ask(e, "calendar.export.leave", ["out": true]); XCTAssertEqual(x["on"] as? Bool, false); XCTAssertNil(e.secret(.export))
     }
     /// Two computers of one student and two Schoology accounts: the browser's answer, the digits, the work, a lost device, and the school that was left.
     func testTwoComputersThroughGoogleDrive() async throws {

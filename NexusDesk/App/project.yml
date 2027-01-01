@@ -37,7 +37,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
-        NSCalendarsFullAccessUsageDescription: Nexus Desk shows and edits events in the calendars you select.
+        NSCalendarsFullAccessUsageDescription: Nexus Desk shows and edits events in the calendars you select, and adds your schoolwork to one if you turn that on.
         NSRemindersFullAccessUsageDescription: Nexus Desk keeps the reminder lists you select in step with your tasks.
     settings:
       base:

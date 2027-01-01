@@ -18,13 +18,13 @@
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   /** Null for what is not shown: cancelled, turned down, or where somebody works. */
   function event(i) {
-    if (!i || i.status === 'cancelled' || ['workingLocation', 'birthday'].includes(i.eventType) || (i.attendees || []).some((x) => x.self && x.responseStatus === 'declined') || !i.start) return null;
+    if (!i || i.status === 'cancelled' || ['workingLocation', 'birthday'].includes(i.eventType) || root.NexusCalExport.isOurs(i.id, i.description) || (i.attendees || []).some((x) => x.self && x.responseStatus === 'declined') || !i.start) return null;
     const e = { title: text(i.summary ?? 'Busy', 300), ...(i.iCalUID ? { uid: text(i.iCalUID, 300) } : {}), ...(i.location ? { place: text(i.location, 300) } : {}), ...(/^https:\/\//.test(i.htmlLink || '') ? { link: text(i.htmlLink, 1000) } : {}) };
     if (DATE.test(i.start.date || '')) { const last = i.end && DATE.test(i.end.date || '') ? root.NexusEvents.dayIso(root.NexusEvents.dayOf(i.end.date) - 1) : ''; return { ...e, day: i.start.date, last: last > i.start.date ? last : i.start.date }; }
     const a = Date.parse(i.start.dateTime || ''); if (!Number.isFinite(a)) return null; const z = Date.parse((i.end && i.end.dateTime) || ''); return { ...e, from: a, to: Number.isFinite(z) ? Math.max(a, z) : a };
   }
   async function book(place, id, had, now) {
-    const path = `/calendar/v3/calendars/${E(id)}/events`, base = { singleEvents: 'true', maxResults: 2500, fields: 'nextPageToken,nextSyncToken,items(id,status,summary,location,htmlLink,iCalUID,eventType,start,end,attendees(self,responseStatus))' };
+    const path = `/calendar/v3/calendars/${E(id)}/events`, base = { singleEvents: 'true', maxResults: 2500, fields: 'nextPageToken,nextSyncToken,items(id,status,summary,description,location,htmlLink,iCalUID,eventType,start,end,attendees(self,responseStatus))' };
     if (had && had.token && had.until > now + LEAST * DAY) { const r = await pages(place, path, { ...base, syncToken: had.token }); if (r.gone === 404) return null; if (!r.gone) { const events = { ...had.events }; for (const i of r.items) { const e = event(i); if (e) events[i.id] = e; else delete events[i.id]; } return { ...had, token: r.token, events }; } }      // 410: Google forgot what was new, so all of it once more
     const until = now + AHEAD * DAY, r = await pages(place, path, { ...base, timeMin: new Date(now - BACK * DAY).toISOString(), timeMax: new Date(until).toISOString() }); if (r.gone) return null;
     return { token: r.token, until, events: Object.fromEntries(r.items.map((i) => [i.id, event(i)]).filter(([, e]) => e)) };

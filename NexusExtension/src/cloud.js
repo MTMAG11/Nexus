@@ -250,6 +250,56 @@ Object.assign(handlers, {
 });
 ready.then(async () => { if (await heldAccount()) { await cloudAlarm(true); cloudSoon(8000); } }).catch(() => {});
 
+// ---------- the other way: schoolwork into a calendar Nexus makes in the student's Google account (core/calexport.js). A third sign-in, which reaches that calendar only.
+const PUT = NexusCalExport; let putTurn = 0, putGoing = null, putTimer = null; const putRenewing = new Map();
+function putPlace(app, name) {
+  return NexusDrive.place(app, async (old) => {
+    const d = await NexusVault.get(name); if (!d) throw new NexusDrive.Trouble('google'); if (d.token && d.token !== old && d.ends > Date.now() + 60000) return d.token;
+    if (!putRenewing.has(name)) putRenewing.set(name, NexusDrive.signIn(app, { hint: d.email, quiet: true, scopes: PUT.SCOPES }).then(async (v) => { const at = await NexusVault.get(name); if (at) await NexusVault.set(name, { ...at, ...v }); return v.token; }).finally(() => putRenewing.delete(name))); return putRenewing.get(name);
+  });
+}
+const putZone = async () => (await nx.getSettings()).sync.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** What Nexus knows of the open account, as the calendar needs it. */
+async function putFacts(scope) {
+  const { courses, items } = await state(), data = await nx.getData(scope), zone = (await nx.getSettings()).sync.timeZone, now = Date.now(), gk = NexusStore.KEYS.grades(scope), saved = NexusReport.restore((await area.get(gk))[gk]), report = saved ? { saved: true, fetchedAt: saved.fetchedAt, earlier: saved.earlier, ...NexusReport.match(saved, { courses, items: Object.values(items || {}), links: data.reportLinks }) } : null;
+  let clock = NexusAssignments.schoolClock(items || {}, zone); if (!clock.known) clock = NexusAssignments.schoolClock({}, await putZone());
+  return { rows: NexusAssignments.rows(items || {}, courses || [], data, now, zone, report), tasks: data.tasks, cal: await calOf(scope).read(), courses: NexusAssignments.courseList(courses || [], data.courses), clock, now };
+}
+async function putRound() {
+  await ready; const scope = await currentScope(), app = await NexusDrive.app(area); if (!scope || !DAYS.offered(app)) return; const name = PUT.KEY(scope), held = (await area.get(name))[name]; if (!held || !held.calendar) { await chrome.alarms?.clear('nexus-put'); return; }
+  if (!(await chrome.alarms?.get('nexus-put'))) chrome.alarms?.create('nexus-put', { periodInMinutes: 15 });
+  if (putGoing) { putSoon(3000); return putGoing; } const mine = ++putTurn, gen = await generation();
+  putGoing = (async () => {
+    for (let n = 0; n < 20; n++) {
+      if (mine !== putTurn || gen !== (await generation()) || scope !== (await currentScope())) return; const k = (await area.get(name))[name]; if (!k || !k.calendar) return; let r;
+      try { r = await PUT.visit(k, putPlace(app, name), await putFacts(scope), scope, () => mine === putTurn); } catch (e) { r = { failed: e, kept: k }; }
+      if (!r || mine !== putTurn) return; const now = (await area.get(name))[name]; if (!now || !now.calendar) return; const code = r.failed ? (['google', 'school', 'gone'].includes(r.failed.code) ? r.failed.code : 'busy') : '';
+      // What was chosen meanwhile counts, and is done in another visit.
+      const other = JSON.stringify(now.settings) !== JSON.stringify(k.settings); await area.set({ [name]: { ...r.kept, settings: now.settings, ...(other ? { sure: true } : {}), trouble: code } }); if (code || !(r.more || other)) return;
+    }
+  })().finally(() => { if (mine === putTurn) putGoing = null; }); return putGoing;
+}
+function putSoon(delay = 8000) { clearTimeout(putTimer); putTimer = setTimeout(() => putRound().catch(() => {}), delay); }
+chrome.storage.onChanged.addListener((c, where) => { if (where === 'local' && Object.keys(c).some((k) => k === 'items' || k === 'courses' || k.startsWith('nx:data:') || k.startsWith('nx:cal'))) putSoon(); });
+Object.assign(handlers, {
+  async nxPut({ action, id, on }) {
+    await ready; const app = await NexusDrive.app(area), scope = await currentScope(); if (!DAYS.offered(app)) return { ok: true, offered: false }; if (!scope) return { ok: true, offered: true, off: true }; const name = PUT.KEY(scope), had = async () => (await area.get(name))[name] || PUT.fresh(), stop = async () => { putTurn++; await putGoing?.catch(() => {}); putGoing = null; };
+    try {
+      if (action === 'google') {
+        const was = await NexusVault.get(name), v = await NexusDrive.signIn(app, { hint: (was && was.email) || '', scopes: PUT.SCOPES, less: 'Google didn’t let Nexus make a calendar. Leave both boxes checked, and try again.' }), at = await PUT.calendar(NexusDrive.place(app, async (old) => { if (old) throw new NexusDrive.Trouble('google'); return v.token; }), await putZone());
+        if (scope !== (await currentScope())) return { ok: false, offered: true, error: 'Try again.' }; await stop(); const k = await had(); await NexusVault.set(name, { ...v, email: at.email }); await area.set({ [name]: { ...(k.calendar && k.calendar !== at.id ? { ...PUT.fresh(), settings: k.settings } : k), calendar: at.id, sure: true, standing: 'fine', trouble: '' } }); await putRound();
+      } else if (['kind', 'course', 'allDay'].includes(action)) {
+        const k = await had(), s = { ...k.settings }, turn = (l, x, yes) => [...new Set(l.filter((y) => y !== x).concat(yes ? [x] : []))]; if (action === 'kind' && PUT.KINDS[id]) s.kinds = turn(s.kinds, id, on); if (action === 'course') s.without = turn(s.without, String(id), !on).slice(0, 500); if (action === 'allDay') s.allDay = !!on; await area.set({ [name]: { ...k, settings: s, sure: true } }); putSoon(600);
+      } else if (action === 'take') { await stop(); const k = await had(); await area.set({ [name]: { ...k, taking: true, sure: true, book: { ...k.book, written: {}, out: [], turn: k.book.turn + 1 } } }); await putRound(); }
+      // Access is not ended at Google: with it would go the folder that Google Drive sync uses, for every device.
+      else if (action === 'leave') { await stop(); const k = await had(); if (on && k.calendar) { try { await PUT.clear(k, putPlace(app, name), scope, Date.now()); } catch (e) { if (e.code !== 'gone') return { ok: false, offered: true, error: 'Nexus couldn’t take everything out. Check your connection and try again.' }; } } await NexusVault.remove(name); await area.set({ [name]: { ...PUT.fresh(), settings: k.settings } }); await chrome.alarms?.clear('nexus-put'); }
+    } catch (e) { return { ok: false, offered: true, error: e.code === 'school' ? PUT.SAY.school : e.code === 'closed' ? e.message : 'Google Calendar couldn’t be reached. Try again.' }; }
+    const k = await had(), d = await NexusVault.get(name), { courses } = await state(), list = NexusAssignments.courseList(courses || [], (await nx.getData(scope)).courses).filter((c) => !c.hidden);
+    return { ok: true, offered: true, on: !!(d && k.calendar), email: (d && d.email) || '', words: PUT.SAY[k.trouble] || PUT.SAY[k.standing] || '', again: k.trouble === 'google', standing: k.standing, out: k.standing === 'fine' ? k.book.out.length : 0, allDay: k.settings.allDay, kinds: Object.entries(PUT.KINDS).map(([x, label]) => ({ id: x, label, on: k.settings.kinds.includes(x) })), courses: list.map((c) => ({ id: String(c.id), title: c.name, on: !k.settings.without.includes(String(c.id)) })) };
+  },
+});
+ready.then(() => putSoon(12000)).catch(() => {});
+
 // ---------- feedback, and what others published. Neither needs an account; only publishing does.
 const FEEDBACK = 'nx:feedback';
 /** A message that was not sent yet, one for each account, for a month. Nothing of it leaves before Send. It is in no backup: once sent or emptied it is gone. */

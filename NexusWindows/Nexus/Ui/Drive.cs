@@ -54,12 +54,27 @@ static partial class Pages
     static async Task<Control> GoogleDaysPage()
     {
         var a = await Shell.Ask("calendar.google"); async Task In() { driveSaid = ""; await GoogleHere.SignIn(what: "calendar.google"); await Shell.Refresh(); }
+        var into = a.Flag("offered") ? await ExportPart() : null;
         if (!a.Flag("offered")) return Short(Down(0, Title("Google Calendar"), Text("Google Calendar isn’t offered yet.", 15, L.Quiet, wrap: true)), 720);
-        if (!a.Flag("on")) return Short(Down(0, Title("Google Calendar"), Panel(Down(12, Text("Your Google events beside your classes and deadlines. Nexus can only read them, and it can be a different Google account than the one you sync with.", 15, wrap: true), Button("Show my Google Calendar", () => _ = In(), true)).At(16, 14))), 720);
+        if (!a.Flag("on")) return Short(Down(0, Title("Google Calendar"), Panel(Down(12, Text("Your Google events beside your classes and deadlines. Nexus can only read them, and it can be a different Google account than the one you sync with.", 15, wrap: true), Button("Show my Google Calendar", () => _ = In(), true)).At(16, 14)), into), 720);
         return Short(Down(0, Title("Google Calendar", a.Text("email")), a.Maybe("words") is { } w ? Text(w, 13, L.Danger, wrap: true).At(4, 0, 4, 12) : null, a.Flag("again") ? Button("Sign in again", () => _ = In(), true).At(0, 0, 0, 14) : null,
             Panel(Down(0, [.. a.List("calendars").Select(c => Switch(c.Text("title"), c.Flag("on"), v => _ = Shell.Act("calendar.google.show", ("id", c.Text("id")), ("on", v))))])),
             Panel(Row("Stop showing Google Calendar", null, Ic.Close, () => _ = Shell.Sure("Stop showing Google Calendar?", "Nothing in your Google Calendar changes.", "Stop showing it", () => Shell.Act("calendar.google.leave")), ink: L.Danger)).At(0, 14, 0, 0),
-            Text("Nexus can only read these. They stay on this computer, so your other devices have their own switch.", 13, L.Quiet, wrap: true).At(4, 14)), 720);
+            Text("Nexus can only read these. They stay on this computer, so your other devices have their own switch.", 13, L.Quiet, wrap: true).At(4, 14), into), 720);
+    }
+    static bool exportCourses;
+    /// <summary>Schoolwork in the student's own Google Calendar: a third sign-in, for a calendar Nexus makes itself.</summary>
+    static async Task<Control> ExportPart()
+    {
+        var a = await Shell.Ask("calendar.export"); async Task In() { await GoogleHere.SignIn(what: "calendar.export"); await Shell.Refresh(); } var head = Head("Nexus to Google Calendar");
+        if (!a.Flag("offered")) return new Panel();
+        if (!a.Flag("on")) return Down(0, head, Panel(Down(12, Text("Your deadlines show up in your own calendar and move when your teacher moves them. Nexus makes its own calendar for them, and Google only lets it change that one.", 15, wrap: true), Button("Add my schoolwork to Google Calendar", () => _ = In(), true)).At(16, 14)));
+        var put = a.Text("standing") == "other" ? "Add from this device instead" : a.Text("standing") == "emptied" ? "Put it back" : a.Int("out") > 0 ? $"Put back {a.Int("out")} I deleted there" : null; var courses = a.List("courses"); var n = courses.Count(c => c.Flag("on"));
+        var rows = a.List("kinds").Select(k => Switch(k.Text("label"), k.Flag("on"), v => _ = Shell.Act("calendar.export.kind", ("id", k.Text("id")), ("on", v)))).ToList(); rows.Add(Switch("Deadlines at the top of the day", a.Flag("allDay"), v => _ = Shell.Act("calendar.export.allDay", ("on", v))));
+        if (courses.Length > 0) rows.Add(Row("Classes", n == courses.Length ? "All of them" : $"{n} of {courses.Length}", Ic.Calendar, () => { exportCourses = !exportCourses; _ = Shell.Here!.Render(); }));
+        if (exportCourses) rows.AddRange(courses.Select(c => Switch(c.Text("title"), c.Flag("on"), v => _ = Shell.Act("calendar.export.course", ("id", c.Text("id")), ("on", v)))));
+        rows.Add(Row("Stop and take my schoolwork out", null, Ic.Close, () => _ = Shell.Sure("Take your schoolwork out of Google Calendar?", "Your own events stay.", "Take it out", () => Shell.Act("calendar.export.leave", ("out", true))), ink: L.Danger)); rows.Add(Row("Stop and leave it there", null, Ic.Close, () => _ = Shell.Act("calendar.export.leave", ("out", false))));
+        return Down(0, head, Text(a.Text("email"), 13, L.Quiet).At(4, 0, 4, 10), a.Maybe("words") is { } w ? Text(w, 13, L.Quiet, wrap: true).At(4, 0, 4, 12) : null, a.Flag("again") ? Button("Sign in again", () => _ = In(), true).At(0, 0, 0, 14) : null, put is { } p ? Button(p, () => _ = Shell.Act("calendar.export.take")).At(0, 0, 0, 14) : null, Panel(Down(0, [.. rows])));
     }
     static int driveTurn; static string driveSaid = ""; static bool typing;
 

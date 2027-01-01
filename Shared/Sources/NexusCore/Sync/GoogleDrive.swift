@@ -22,7 +22,7 @@ public struct GoogleApp: Codable, Equatable, Sendable {
     /// Whether the project may ask for calendars too. That is a permission of its own, which the owner has to add at Google (docs/calendar.md).
     public var calendars: Bool?
     /// What a sign-in is for. Each asks for its own permission and nothing else.
-    public enum Use: String, Sendable { case drive, calendar; var scopes: [String] { self == .drive ? [GoogleApp.scope] : GoogleCalendars.scopes } }
+    public enum Use: String, Sendable { case drive, calendar, export; var scopes: [String] { switch self { case .drive: [GoogleApp.scope]; case .calendar: GoogleCalendars.scopes; case .export: GoogleShelf.scopes } } }
     /// The number of the owner's project for the Mac and the iPhone, given by whoever builds the app (`NEXUS_GOOGLE_APPLE`, in its Info.plist). Without one Google Drive is on
     /// no screen. Windows and Android bring their own (NexusHost, `drive.offer`).
     static func built(_ t: String?) -> String { t.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.hasSuffix(".apps.googleusercontent.com") ? $0 : nil } ?? "" }
@@ -66,7 +66,7 @@ public struct GoogleSignIn: Sendable {
         let (status, o) = try await GoogleLogin.ask(app.tokens, f)
         guard status == 200, let t = o["access_token"]?.text, let r = o["refresh_token"]?.text else { throw StoreError(status == 200 ? "Google did not give lasting access. Try again." : GoogleLogin.why(o)) }
         let given = o["scope"].flatMap(\.text).map { Set($0.split(separator: " ").map(String.init)) }
-        guard given.map({ g in use.scopes.allSatisfy(g.contains) }) ?? true else { throw StoreError(use == .calendar ? "Nexus needs both boxes checked to show your calendars. It can’t change anything in them. Try again." : "Nexus needs its own folder in your Google Drive to sync. Leave that box checked, and try again.") }
+        guard given.map({ g in use.scopes.allSatisfy(g.contains) }) ?? true else { throw StoreError(use == .export ? "Nexus needs both boxes checked to make its calendar. It can’t see or change your other events. Try again." : use == .calendar ? "Nexus needs both boxes checked to show your calendars. It can’t change anything in them. Try again." : "Nexus needs its own folder in your Google Drive to sync. Leave that box checked, and try again.") }
         return GoogleLogin(app: app, refresh: r, access: t, ends: Date().addingTimeInterval(o["expires_in"]?.amount ?? 3600))
     }
 }
@@ -164,6 +164,8 @@ public final class DriveTransport: SyncTransport, @unchecked Sendable {
     }
     /// A plain look at something else of Google's, with the same pass and patience.
     func look(_ path: String, _ q: [String: String]) async throws -> (Int, Data) { let r = try await ask("GET", path + "?" + q.sorted { $0.key < $1.key }.map { "\($0.key)=\(Self.escaped($0.value))" }.joined(separator: "&")); return (r.0, r.1) }
+    /// Something else of Google's told or changed, with the same pass and patience.
+    func tell(_ method: String, _ path: String, _ body: [String: Any]?) async throws -> (Int, Data) { let r = try await ask(method, path, body == nil ? [:] : ["Content-Type": "application/json; charset=UTF-8"], body.map { try JSONSerialization.data(withJSONObject: $0) }); return (r.0, r.1) }
     static func escaped(_ t: String) -> String { var ok = CharacterSet.alphanumerics; ok.insert(charactersIn: "-._~"); return t.addingPercentEncoding(withAllowedCharacters: ok) ?? "" }
     @discardableResult private func list() async throws -> [String: [Entry]] {
         struct Page: Decodable { var files: [Entry]?, nextPageToken: String? }; var out: [String: [Entry]] = [:], page: String?, count = 0

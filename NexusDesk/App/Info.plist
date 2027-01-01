@@ -45,7 +45,7 @@
 		<true/>
 	</dict>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Nexus Desk shows and edits events in the calendars you select.</string>
+	<string>Nexus Desk shows and edits events in the calendars you select, and adds your schoolwork to one if you turn that on.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Only to share with a server of your own at home, if you set one up.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>

@@ -75,7 +75,7 @@ import Foundation
 
     private struct Entry: Decodable { var id: String, summary: String?, summaryOverride: String?, backgroundColor: String?, primary: Bool?, selected: Bool?, deleted: Bool? }
     private struct Point: Decodable { var date: String?, dateTime: String? }
-    private struct Item: Decodable { var id: String, status: String?, summary: String?, location: String?, htmlLink: String?, iCalUID: String?, recurringEventId: String?, eventType: String?, start: Point?, end: Point?; struct Guest: Decodable { var me: Bool?, responseStatus: String?; enum CodingKeys: String, CodingKey { case me = "self", responseStatus } }; var attendees: [Guest]? }
+    private struct Item: Decodable { var id: String, status: String?, summary: String?, description: String?, location: String?, htmlLink: String?, iCalUID: String?, recurringEventId: String?, eventType: String?, start: Point?, end: Point?; struct Guest: Decodable { var me: Bool?, responseStatus: String?; enum CodingKeys: String, CodingKey { case me = "self", responseStatus } }; var attendees: [Guest]? }
     private struct Page<T: Decodable>: Decodable { var items: [T]?, nextPageToken: String?, nextSyncToken: String? }
     private struct TooOld: Error {}
     private struct Gone: Error {}
@@ -107,7 +107,7 @@ import Foundation
         kept = next; save(); if isNew { tell() }
     }
     private func book(_ id: String, _ had: Book?, _ mine: Int) async throws -> Book {
-        let path = "/calendar/v3/calendars/\(DriveTransport.escaped(id))/events", what = "nextPageToken,nextSyncToken,items(id,status,summary,location,htmlLink,iCalUID,recurringEventId,eventType,start,end,attendees(self,responseStatus))", now = Date(), base = ["singleEvents": "true", "maxResults": "2500", "fields": what]
+        let path = "/calendar/v3/calendars/\(DriveTransport.escaped(id))/events", what = "nextPageToken,nextSyncToken,items(id,status,summary,description,location,htmlLink,iCalUID,recurringEventId,eventType,start,end,attendees(self,responseStatus))", now = Date(), base = ["singleEvents": "true", "maxResults": "2500", "fields": what]
         if var b = had, let t = b.token, b.until > now.addingTimeInterval(Self.least * 86_400).timeIntervalSince1970 {
             do { let r: (items: [Item], token: String?) = try await pages(path, base.merging(["syncToken": t]) { a, _ in a }, mine); for i in r.items { b.events[i.id] = Self.event(i) }; b.token = r.token; return b } catch is TooOld {}      // Google forgot what was new: all of it once more
         }
@@ -115,14 +115,14 @@ import Foundation
         let r: (items: [Item], token: String?) = try await pages(path, base.merging(["timeMin": stamp(now.addingTimeInterval(-Self.back * 86_400)), "timeMax": stamp(until)]) { a, _ in a }, mine)
         return Book(until: until.timeIntervalSince1970, token: r.token, events: Dictionary(r.items.compactMap { i in Self.event(i).map { (i.id, $0) } }, uniquingKeysWith: { _, b in b }))
     }
-    /// Nil for what is not shown: cancelled, turned down, or where somebody works.
+    /// Nil for what is not shown: cancelled, turned down, where somebody works, or put there by Nexus.
     private static func event(_ i: Item) -> Event? {
-        guard i.status != "cancelled", !["workingLocation", "birthday"].contains(i.eventType ?? ""), !(i.attendees ?? []).contains(where: { $0.me == true && $0.responseStatus == "declined" }), let s = i.start else { return nil }
+        guard i.status != "cancelled", !ExportMark.isOurs(uid: i.iCalUID ?? i.id, notes: i.description), !["workingLocation", "birthday"].contains(i.eventType ?? ""), !(i.attendees ?? []).contains(where: { $0.me == true && $0.responseStatus == "declined" }), let s = i.start else { return nil }
         var e = Event(id: i.id, uid: i.iCalUID, title: String((i.summary ?? "Busy").prefix(300)), place: i.location.map { String($0.prefix(300)) }, link: i.htmlLink.flatMap { $0.hasPrefix("https://") ? $0 : nil }, series: i.recurringEventId)
         if let d = s.date, let a = LocalDate(d) { e.day = d; e.lastDay = (i.end?.date.flatMap { LocalDate($0) }.map { max(a, $0.adding(days: -1)) } ?? a).description; return e }
         guard let a = s.dateTime.flatMap(moment) else { return nil }; e.start = a.timeIntervalSince1970; e.end = max(a, i.end?.dateTime.flatMap(moment) ?? a).timeIntervalSince1970; return e
     }
-    private static func moment(_ t: String) -> Date? { let f = ISO8601DateFormatter(); if let d = f.date(from: t) { return d }; f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: t) }
+    static func moment(_ t: String) -> Date? { let f = ISO8601DateFormatter(); if let d = f.date(from: t) { return d }; f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: t) }
 
     /// What is on between two moments, as the other calendars give it: a whole day is the device's midnights, for `onClock` to put right.
     public func events(from: Date, to: Date, device: TimeZone = .current) -> [ExternalEvent] {

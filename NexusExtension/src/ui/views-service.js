@@ -284,5 +284,20 @@
     };
     if (ctx.drive) ask2('state').then(draw); return at;
   });
-  root.NexusViewsService = { address, googleDays, devices, feedback, sent, gallery, theme, publish, schools, published };
+  /** Schoolwork into Google Calendar (core/calexport.js): a switch of its own, beside the one above. */
+  const googlePut = (ctx, k) => once(ctx, 'googlePut', () => {
+    const { h, btn } = k, at = h('div', {}), say = h('p', { class: 'small', role: 'status' }), ask2 = (action, m) => ask(ctx, 'nxPut', { action, ...m }); let open = false;
+    const run = (label, work, kind) => { const b = btn(label, () => busy(b, async () => { say.textContent = ''; draw(await work()); }), { kind }); return b; }, tick = (title, on, set) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, on: { change: async (e) => { say.textContent = ''; draw(await set(e.target.checked)); } } }), h('span', {}, title));
+    const google = (label) => run(label, async () => (await ctx.act.requestPermission('identity') ? ask2('google') : { ok: false, error: 'Chrome has to let Nexus open Google’s sign-in page. Press it again and choose Allow.' }), 'primary');
+    const draw = (r) => {
+      if (!r || !r.ok) { say.textContent = (r && r.error) || ''; return; } if (!r.offered || r.off) { U.setChildren(at); return; } const put = r.standing === 'other' ? 'Add from this browser instead' : r.standing === 'emptied' ? 'Put it back' : r.out ? `Put back ${r.out} I deleted there` : '';
+      U.setChildren(at, h('div', { class: 'card stack', 'data-nx-google-put': '1' }, h('h2', {}, 'Nexus to Google Calendar'), ...(r.on ? [h('p', { class: 'small muted' }, r.email), r.words ? h('p', { class: 'notice small' }, r.words) : null, r.again || put ? h('div', { class: 'row' }, r.again ? google('Sign in again') : null, put ? run(put, () => ask2('take')) : null) : null,
+        ...r.kinds.map((x) => tick(x.label, x.on, (on) => ask2('kind', { id: x.id, on }))), tick('Deadlines at the top of the day', r.allDay, (on) => ask2('allDay', { on })),
+        r.courses.length ? h('details', { class: 'fillbox', open, on: { toggle: (e) => { open = e.target.open; } } }, h('summary', {}, 'Classes'), h('div', { class: 'stack' }, r.courses.map((c) => tick(c.title, c.on, (on) => ask2('course', { id: c.id, on }))))) : null, say,
+        h('div', { class: 'row' }, run('Stop and take it out', async () => (await ctx.act.confirm('Take your schoolwork out of Google Calendar? Your own events stay.') ? ask2('leave', { on: true }) : ask2('state')), 'quiet'), run('Stop and leave it there', () => ask2('leave', { on: false }), 'quiet'))]
+        : [h('p', { class: 'small' }, 'Your deadlines show up in your own calendar and move when your teacher moves them. Nexus makes its own calendar for them, and Google only lets it change that one.'), say, h('div', { class: 'row' }, google('Add my schoolwork to Google Calendar'))])));
+    };
+    if (ctx.drive) ask2('state').then(draw); return at;
+  });
+  root.NexusViewsService = { address, googleDays, googlePut, devices, feedback, sent, gallery, theme, publish, schools, published };
 })(globalThis);

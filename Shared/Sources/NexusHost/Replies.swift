@@ -8,7 +8,7 @@ extension Engine {
         if isSchedule(what) { return try await replySchedule(what, q) }
         switch what {
         // Looking
-        case "state": refreshDays(); return state()
+        case "state": refreshDays(); refreshExport(); return state()
         case "today": return todayView()
         case "tasks": return tasksView(q)
         case "work": return try workView(q)

@@ -1,0 +1,21 @@
+{
+ "about": "Schoolwork in the student's own calendar: what has to change. CalendarExport.plan in Swift, plan in src/core/calexport.js. want: [key, print]. found: [id, key, writer, turn, print, past]. 'then' names only what matters.",
+ "cases": [
+  {"name": "the first time: everything is added", "want": [["a","1"],["b","1"]], "found": [], "book": {}, "then": {"standing": "fine", "add": ["a","b"], "change": {}, "remove": []}},
+  {"name": "nothing new: nothing is done", "want": [["a","1"]], "found": [["x","a","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"add": [], "change": {}, "remove": []}},
+  {"name": "a deadline moved: the same event is changed", "want": [["a","2"]], "found": [["x","a","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"add": [], "change": {"x":"a"}, "remove": []}},
+  {"name": "taken out by the student: it stays out, and stays out when it changes", "want": [["a","2"],["b","1"]], "found": [["y","b","m",1,"1",false]], "book": {"written": {"a":"1","b":"1"}}, "then": {"add": [], "change": {}, "remove": [], "out": ["a"]}},
+  {"name": "the work is gone: so is its event", "want": [["b","1"]], "found": [["x","a","m",1,"1",false],["y","b","m",1,"1",false]], "book": {"written": {"a":"1","b":"1"}}, "then": {"add": [], "change": {}, "remove": ["x"], "written": ["b"]}},
+  {"name": "what is over stays", "want": [], "found": [["x","a","m",1,"1",true]], "book": {}, "then": {"remove": []}},
+  {"name": "another device took over: hands off", "want": [["a","2"]], "found": [["x","a","c",2,"1",false]], "book": {"written": {"a":"1"}}, "then": {"standing": "other", "add": [], "change": {}, "remove": []}},
+  {"name": "two began at once: the higher one goes on and clears the double", "want": [["a","1"]], "found": [["x","a","c",1,"1",false],["y","a","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"standing": "fine", "add": [], "change": {}, "remove": ["x"]}},
+  {"name": "two began at once: the lower one stops", "want": [["a","1"]], "found": [["x","a","z",1,"1",false],["y","a","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"standing": "other", "remove": []}},
+  {"name": "taking over: the other's events become this one's, and nothing is doubled", "want": [["a","1"],["b","1"]], "found": [["x","a","z",1,"1",false]], "book": {"turn": 2}, "then": {"add": ["b"], "change": {"x":"a"}, "remove": []}},
+  {"name": "a copy the student made is theirs", "want": [["a","1"]], "found": [["x","a","m",1,"1",false],["y","a","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"add": [], "change": {}, "remove": []}},
+  {"name": "all of it is gone from the calendar: ask, do not fill it again", "want": [["a","1"],["b","1"],["c","1"]], "found": [], "book": {"written": {"a":"1","b":"1","c":"1"}}, "then": {"standing": "emptied", "add": [], "remove": []}},
+  {"name": "most of the work is suddenly not there: wait", "want": [["a","1"]], "found": [["1","a","m",1,"1",false],["2","b","m",1,"1",false],["3","c","m",1,"1",false],["4","d","m",1,"1",false],["5","e","m",1,"1",false],["6","f","m",1,"1",false],["7","g","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"standing": "held", "remove": [], "heldAt": 1000000}},
+  {"name": "still not there six hours later: it goes", "want": [["a","1"]], "found": [["1","a","m",1,"1",false],["2","b","m",1,"1",false],["3","c","m",1,"1",false],["4","d","m",1,"1",false],["5","e","m",1,"1",false],["6","f","m",1,"1",false],["7","g","m",1,"1",false]], "book": {"written": {"a":"1"}, "heldAt": 970000}, "then": {"standing": "fine", "remove": ["2","3","4","5","6","7"]}},
+  {"name": "the student chose less: it goes at once", "sure": true, "want": [["a","1"]], "found": [["1","a","m",1,"1",false],["2","b","m",1,"1",false],["3","c","m",1,"1",false],["4","d","m",1,"1",false],["5","e","m",1,"1",false],["6","f","m",1,"1",false],["7","g","m",1,"1",false]], "book": {"written": {"a":"1"}}, "then": {"standing": "fine", "remove": ["2","3","4","5","6","7"]}},
+  {"name": "new on this device, and another one adds already: ask first", "want": [["a", "1"], ["b", "1"]], "found": [["x", "a", "c", 1, "1", false]], "book": {}, "then": {"standing": "other", "add": [], "change": {}, "remove": []}}
+  ]
+}

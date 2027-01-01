@@ -28,7 +28,7 @@ extension MobileModel {
     /// of it and ends an app that takes longer, so this stops itself before, and at once when iOS says so.
     func refreshInBackground(within limit: Duration = .seconds(24)) async {
         NexusMobileApp.askForRefresh(); tick()
-        let work = Task { await syncDevices(); meetSafari(); if !Task.isCancelled, wantsReading { await readSchoology(inBackground: true) } }
+        let work = Task { await syncDevices(); meetSafari(); if !Task.isCancelled, wantsReading { await readSchoology(inBackground: true) }; if !Task.isCancelled { await exports.run() } }
         let clock = Task { try await Task.sleep(for: limit); work.cancel(); await exchange.stop() }
         await withTaskCancellationHandler { await work.value } onCancel: { work.cancel(); Task { @MainActor in await self.exchange.stop() } }
         clock.cancel()
@@ -101,9 +101,9 @@ struct RootView: View {
         #endif
         .task(id: phase == .background) { while phase != .background, !Task.isCancelled { try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1)); if !Task.isCancelled { model.tick() } } }      // the refresh in the background has its own look
         .onChange(of: phase, initial: true) { _, p in
-            if p == .background { model.google.watch(false); model.watchFolder(nil); model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
+            if p == .background { model.google.watch(false); model.exports.watch(false); model.watchFolder(nil); model.finishSharing(); model.meetSafari(); model.leaveGlance(); NexusMobileApp.askForRefresh() }
             guard p == .active else { return }
-            model.tick(); model.settleFocus(); model.google.watch(true)
+            model.tick(); model.settleFocus(); model.google.watch(true); model.exports.watch(true)
             Task { await Live.show(model.focus); await model.showClasses() }
             Task {
                 if Launch.now == nil || Launch.value("school") != nil, model.isConnected, model.wantsReading || Launch.value("school") != nil { await model.readSchoology() }

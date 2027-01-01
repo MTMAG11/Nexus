@@ -56,7 +56,7 @@ import NexusArt
         let k = "\(from.timeIntervalSince1970)|\(to.timeIntervalSince1970)|\(zone.identifier)"; if kept.key == k { return kept.events }
         let from = LocalDate(from, zone: zone).adding(days: -1).instant(minute: 0, in: zone), to = LocalDate(to, zone: zone).adding(days: 2).instant(minute: 0, in: zone)
         let of = store.calendars(for: .event).filter { chosen.contains($0.calendarIdentifier) }; guard !of.isEmpty else { return [] }
-        let found = store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: of)).map { e in
+        let found = store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: of)).filter { !ExportMark.isOurs(uid: $0.calendarItemExternalIdentifier, notes: $0.notes) }.map { e in
             ExternalEvent(id: e.eventIdentifier ?? e.calendarItemIdentifier, title: e.title ?? "Untitled", start: e.startDate, end: e.endDate, allDay: e.isAllDay, calendarID: e.calendar.calendarIdentifier, calendarName: e.calendar.title,
                           colorHex: Self.hex(e.calendar.cgColor), location: e.location ?? "").onClock(zone, device: .current)
         }
@@ -108,7 +108,8 @@ struct AppleCalendarScreen: View {
                 Section { Button("Show my calendars") { Task { await apple.ask() } }.accessibilityIdentifier("allow-calendar") } header: { if GoogleApp.calendar != nil { Text("Apple Calendar") } } footer: { Text("Your iPhone’s events beside your classes and deadlines. They stay on this phone.") }
             }
             GoogleCalendarParts(model.google)
+            if model.book.current?.kind != .sample { CalendarExportParts(model.exports, ask: { _ = try? await apple.store.requestFullAccessToEvents(); apple.look() }, settings: { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }) }
         }
-        .formScreen(look).navigationTitle(GoogleApp.calendar == nil ? "Apple Calendar" : "Other calendars").navigationBarTitleDisplayMode(.inline).onAppear { apple.look() }
+        .formScreen(look).navigationTitle("Other calendars").navigationBarTitleDisplayMode(.inline).onAppear { apple.look() }
     }
 }

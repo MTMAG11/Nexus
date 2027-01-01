@@ -52,7 +52,7 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
-        NSCalendarsFullAccessUsageDescription: Shows the calendars you choose beside your classes and deadlines, on this phone only. An event changes only when you edit it.
+        NSCalendarsFullAccessUsageDescription: Shows the calendars you choose beside your classes, and adds your schoolwork to one if you turn that on. Your own events change only when you edit them.
         NSCameraUsageDescription: Scan a setup or sign-in code, or take a picture to hand in with your work.
         NSMicrophoneUsageDescription: Only for the sound of a video you record to hand in with your work.
         UIBackgroundModes: [fetch]
@@ -129,7 +129,7 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: app.nexus.places, CFBundleURLSchemes: [nexus] }]
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: Only to share with a server of your own at home, if you set one up.
-        NSCalendarsFullAccessUsageDescription: Shows the calendars you choose beside your classes and deadlines, on this phone only. An event changes only when you edit it.
+        NSCalendarsFullAccessUsageDescription: Shows the calendars you choose beside your classes, and adds your schoolwork to one if you turn that on. Your own events change only when you edit them.
         NSCameraUsageDescription: Scan a setup or sign-in code, or take a picture to hand in with your work.
         NSMicrophoneUsageDescription: Only for the sound of a video you record to hand in with your work.
         UIBackgroundModes: [fetch]

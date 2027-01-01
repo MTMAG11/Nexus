@@ -35,6 +35,7 @@ import NexusCore
     var driveBook: [UUID: DriveDevices] = [:], googleApp: GoogleApp?, googleBySystem = false, signingIn: GoogleSignIn?
     /// Google Calendar of the account that is open.
     var daysBook: (id: UUID, days: GoogleCalendars)?, signingInDays: GoogleSignIn?
+    var exportBook: (id: UUID, out: GoogleExport)?, signingInExport: GoogleSignIn?, exportLooked = Date.distantPast
     var report: DeviceExchange.Report?, sharingProblem: String?, partner: Device?
 
     var data: AppData { store?.data ?? AppData() }
@@ -82,7 +83,7 @@ import NexusCore
     func remove(_ id: UUID) async throws {
         guard book.accounts.contains(where: { $0.id == id }) else { return }
         await exchange.stop()
-        if daysBook?.id == id { daysBook?.days.close(); daysBook = nil }; if book.currentID == id { close(); book.currentID = nil }
+        if daysBook?.id == id { daysBook?.days.close(); daysBook = nil }; if exportBook?.id == id { exportBook?.out.exporter.close(); exportBook = nil }; if book.currentID == id { close(); book.currentID = nil }
         if let s = book.accounts.first(where: { $0.id == id })?.session { let h = host; DispatchQueue.global(qos: .utility).async { _ = try? h.call("school.forget", s, Data()) } }
         await leaveDrive(id); let shared = book.accounts.contains { $0.id != id && secret(.drive, $0.id) == id.uuidString }      // another account here still shares with those devices
         for n in Secret.allCases where n != .ring || !shared { try keep(nil, n, id) }
@@ -92,7 +93,7 @@ import NexusCore
     }
     private func close() { store = nil; home = nil; AppPaths.home = nil; undoes = nil; grades = [:]; introductions.clear(); derive() }
 
-    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account, drive, ring, days }
+    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account, drive, ring, days, export }
     /// Kept by the program around the engine, on every system: never in a keychain the engine finds by itself.
     private func place(_ n: Secret, _ id: UUID) -> String { "nexus.\(n.rawValue)-\(id.uuidString)" }
     func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? host.secrets.read(place(n, $0))) ?? nil } }
@@ -111,7 +112,7 @@ import NexusCore
     }
     func reload() {
         let g = home.flatMap { DeviceExchange.grades(home: $0, account: data.syncLink?.account) }
-        grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }; derive()
+        grades = g?.courses ?? [:]; gradesAt = g.map { Date(timeIntervalSince1970: $0.at / 1000) }; derive(); exportBook?.out.exporter.soon()
     }
     /// The minute has turned: what is overdue, or on now, may be something else.
     func tick() { if Int(now.timeIntervalSince1970 / 60) != minute { store?.readClock(); derive() } }
@@ -123,7 +124,7 @@ import NexusCore
         guard let store else { throw StoreError("No account is open.") }
         let before = store.data
         try store.mutate { try body(&$0) }
-        derive()
+        derive(); exportBook?.out.exporter.soon()
         if let name { let u = UndoChange(before: before, after: store.data); if !u.isEmpty { undoes = u; notice = name } }
     }
     func undo() throws { guard let u = undoes else { return }; undoes = nil; notice = nil; try change { u.revert(&$0) } }

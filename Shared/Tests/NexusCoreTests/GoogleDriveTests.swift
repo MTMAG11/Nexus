@@ -76,6 +76,31 @@ import FoundationNetworking
         let d = GoogleCalendars(text, file: file) { text = $0 }; XCTAssertEqual(titles(d), ["Not chosen"]); XCTAssertEqual(d.chosen, ["quiet"]); try await say("uncalendar", ["quiet", who]); await d.refresh(force: true); XCTAssertEqual(titles(d), []); XCTAssertEqual(d.sources.count, 2)
         try d.leave(); XCTAssertNil(text); XCTAssertFalse(FileManager.default.fileExists(atPath: file.path)); XCTAssertFalse(d.isOn)
     }
+    /// Schoolwork into Google Calendar: a calendar of its own, the student's own events out of reach, the same one from another device, and out again.
+    func testSchoolworkInGoogleCalendar() async throws {
+        let app = try app(), who = "export-\(UUID().uuidString.prefix(6).lowercased())@example.org", now = Date(); var cal = Calendar(identifier: .gregorian); cal.timeZone = .gmt; let clock = cal
+        func ask(_ what: String, _ args: [Any]) async throws { var r = URLRequest(url: URL(string: app.drive + "/~do")!); r.httpMethod = "POST"; r.httpBody = try JSONSerialization.data(withJSONObject: ["what": what, "args": args]); _ = try await URLSession.shared.data(for: r) }
+        let iso = ISO8601DateFormatter(); try await ask("event", ["", ["id": "own", "summary": "Dentist", "start": ["dateTime": iso.string(from: now.addingTimeInterval(7200))], "end": ["dateTime": iso.string(from: now.addingTimeInterval(9000))]], who])
+        func work(_ t: String, _ d: Double) -> Assignment { var a = Assignment(title: t); a.schoologyID = t; a.dueDate = now.addingTimeInterval(d * 86_400); a.hasTime = true; return a }
+        var d = AppData(); d.assignments = [work("Cells", 2), work("Poster", 3), work("Map", 4)]; d.tasks = [TaskItem(title: "Atlas", dueDate: DueDate.dateOnly(LocalDate(now, zone: .gmt).adding(days: 1)))]
+        var text: String?, other: String?; let a = GoogleExport(nil, file: nil, here: { (d, Date(), clock) }) { text = $0 }, b = GoogleExport(nil, file: nil, here: { (d, Date(), clock) }) { other = $0 }
+        // Seen as the student sees it, with the sign-in that only reads.
+        let see = GoogleCalendars(nil, file: FileManager.default.temporaryDirectory.appendingPathComponent("see-\(UUID())")) { _ in }, g = DriveTransport(app, GoogleKeeper(try await signIn(app, as: who, for: .export)))
+        func there() async throws -> [String: [String: Any]] {
+            let (_, l) = try await g.look("/calendar/v3/users/me/calendarList", [:]); var out: [String: [String: Any]] = [:]
+            for c in (try JSONSerialization.jsonObject(with: l) as! [String: Any])["items"] as! [[String: Any]] where (c["summary"] as? String) == "Nexus" { let (_, e) = try await g.look("/calendar/v3/calendars/\(DriveTransport.escaped(c["id"] as! String))/events", ["timeMin": iso.string(from: now.addingTimeInterval(-9e6)), "timeMax": iso.string(from: now.addingTimeInterval(9e6))]); for i in (try JSONSerialization.jsonObject(with: e) as! [String: Any])["items"] as! [[String: Any]] { out[i["summary"] as! String] = i } }; return out
+        }
+        do { try await a.signedIn(signIn(app, as: who, for: .calendar), zone: "UTC"); XCTFail("reading is not writing") } catch {}; XCTAssertFalse(a.isOn); XCTAssertNil(text)
+        try await a.signedIn(signIn(app, as: who, for: .export), zone: "UTC"); XCTAssertEqual(a.email, who); XCTAssertNotNil(text); var e = try await there(); XCTAssertEqual(e.keys.sorted(), ["Atlas", "Cells", "Map", "Poster"]); XCTAssertNotNil((e["Atlas"]?["start"] as? [String: Any])?["date"]); XCTAssertNil(a.exporter.words)
+        let (c, _) = try await g.tell("DELETE", "/calendar/v3/calendars/\(DriveTransport.escaped(who))/events/own", nil); XCTAssertEqual(c, 404, "the student's own calendar is out of reach")
+        // A deadline moves, one is taken out by hand, and the other device steps in.
+        d.assignments[0].dueDate = now.addingTimeInterval(6 * 86_400); let n = a.exporter.calendarID!, poster = e["Poster"]!["id"] as! String; _ = try await g.tell("DELETE", "/calendar/v3/calendars/\(DriveTransport.escaped(n))/events/\(poster)", nil); await a.exporter.run()
+        e = try await there(); XCTAssertEqual(e.keys.sorted(), ["Atlas", "Cells", "Map"]); XCTAssertEqual(((e["Cells"]?["start"] as? [String: Any])?["dateTime"] as? String).flatMap(iso.date)?.timeIntervalSince1970.rounded(), now.addingTimeInterval(6 * 86_400).timeIntervalSince1970.rounded(.down)); XCTAssertEqual(a.exporter.takenOut, 1)
+        try await b.signedIn(signIn(app, as: who, for: .export), zone: "UTC"); XCTAssertEqual(b.exporter.calendarID, n, "one calendar for all devices"); await b.exporter.takeOver(); await a.exporter.run(); XCTAssertEqual(a.exporter.standing, .other); e = try await there(); XCTAssertEqual(e.keys.sorted(), ["Atlas", "Cells", "Map", "Poster"])
+        // Reading Google's calendars shows none of it a second time.
+        try await see.signedIn(signIn(app, as: who, for: .calendar)); see.choose(Set(see.sources.map(\.id))); await see.refresh(force: true); XCTAssertEqual(see.events(from: now.addingTimeInterval(-86_400), to: now.addingTimeInterval(9 * 86_400)).map(\.title), ["Dentist"]); try see.leave()
+        try await a.leave(takeOut: true); e = try await there(); XCTAssertEqual(e.count, 4); try await b.leave(takeOut: true); e = try await there(); XCTAssertEqual(e.count, 0); XCTAssertNil(other); XCTAssertNil(text)
+    }
     /// The same event in two calendars, in Nexus itself and as a deadline is shown once; two that only look alike are two.
     func testAnEventIsShownOnce() {
         let t = Date(timeIntervalSince1970: 1_798_000_000); func e(_ id: String, _ title: String, _ h: Double = 0, uid: String? = nil, cal: String = "a") -> ExternalEvent { var x = ExternalEvent(id: id, title: title, start: t.addingTimeInterval(h * 3600), end: t.addingTimeInterval(h * 3600 + 3600), allDay: false, calendarID: cal); x.uid = uid; return x }

@@ -50,6 +50,9 @@ class DriveFlowTests {
         for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")); core("account.local")
         ActivityScenario.launch<MainActivity>(Intent(c, MainActivity::class.java).putExtra("open", "settings")).use {
             press("Google Calendar"); press("Show my Google Calendar"); rule.waitUntilAtLeastOneExists(hasText("Team"), 20000); shot("days-settings"); assertTrue(core("calendar.google").flag("on"))
+            // The other way, with a sign-in of its own.
+            core("capture", "text" to "Bring the atlas tomorrow"); press("Add my schoolwork to Google Calendar"); rule.waitUntil(20000) { core("calendar.export").flag("on") }; press("My classes"); rule.waitUntil(5000) { core("calendar.export").list("kinds").any { it.text("id") == "classes" && it.flag("on") } }; shot("export-settings")
+            assertEquals("", core("calendar.export").text("words")); press("Stop adding to Google Calendar"); press("Take it out"); rule.waitUntil(10000) { !core("calendar.export").flag("on") }
         }
         ActivityScenario.launch<MainActivity>(Intent(c, MainActivity::class.java).putExtra("open", "calendar")).use {
             fun shown(t: String) = hasText(t, substring = true) or hasContentDescription(t, substring = true)

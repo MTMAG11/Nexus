@@ -262,6 +262,7 @@ struct SettingsView: View {
             }
         }
         GoogleCalendarParts(model.google)
+        CalendarExportParts(model.exports, ask: { try? await model.calendar.requestCalendarAccess() }, settings: { if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") { NSWorkspace.shared.open(u) } })
         SwiftUI.Section("Apple Reminders") {
             if service.reminderAccess {
                 let lists = service.reminderLists()
