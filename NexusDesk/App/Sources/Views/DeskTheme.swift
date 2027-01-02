@@ -100,7 +100,7 @@ struct DeskThemed: ViewModifier {
         let desk = model.deskTheme(systemIsDark: MacLook.shared.isDark)
         content
             .environment(\.desk, desk)
-            .tint(desk.accent)
+            .tint(desk.accent).accentColor(desk.accent)
             .fontDesign(desk.style.monoEverywhere ? .monospaced : TypeFaces.has(desk.spec.font) || TypeFaces.has(desk.spec.headingFont) ? nil : desk.design)
             .controlSize(desk.style.control < 0.95 ? .small : desk.style.control > 1.1 ? .large : .regular)
             .buttonBorderShape(.roundedRectangle(radius: CGFloat(min(12, desk.style.controlCorner))))

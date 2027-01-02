@@ -25,12 +25,13 @@ struct InboxScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
+                PageHead(name: "Inbox", fact: "From Schoology")
                 Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("inbox-part")
                 switch part { case .notifications: notifications; case .messages: messages; case .updates: updates }
             }
             .padding(16)
         }
-        .screen(look).navigationTitle("Inbox").navigationBarTitleDisplayMode(.inline)
+        .screen(look).named("Inbox", showsInBar: false)
         .toolbar { if part == .messages { ToolbarItem(placement: .topBarTrailing) { Button { visit("/messages/new", "New message") } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("New message").accessibilityIdentifier("compose") } } }
         .refreshable { await load(true) }.task(id: part) { await load(false) }
         .navigationDestination(item: $work) { if case .assignment(let id) = $0 { AssignmentScreen(id: id).id(id) } }

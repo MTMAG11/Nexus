@@ -37,14 +37,14 @@ fun clockWords(s: Double): String { val x = maxOf(0, ceil(s).toInt()); return if
 @Composable fun FocusScreen(ref: String?, n: Nexus) {
     val a = n.answer("focus")?.obj("focus") ?: return; val l = LocalLook.current; val t = a.obj("on"); var target by rememberSaveable(ref ?: ""); var minutes by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(25) }; var choosing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Title("Focus", if (a.int("worked") > 0) "${a.int("worked")} minutes worked today" else "") { IcoButton(Ic.Close, "Close") { n.back() } }
+        Title("Focus", if (a.int("worked") > 0) "${a.int("worked")} minutes worked today" else "") { Leave(n) }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (t == null) {
                 val w = if (target.isEmpty()) null else n.answer("work", "ref" to target)?.obj("work")
                 Ring(1f, l.accent) { Text("$minutes", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light); Text("minutes", color = l.quiet) }
                 Spacer(Modifier.height(26.dp)); Chips(a.numbers("lengths").map { "${it.toInt()}" to "${it.toInt()} min" }, "$minutes") { minutes = it.toInt() }
                 Panel(Modifier.padding(top = 18.dp)) { Line(w?.text("title") ?: "Nothing in particular", w?.maybe("course") ?: "What are you working on?", Ic.Tasks, { choosing = true }) { if (target.isNotEmpty()) IcoButton(Ic.Close, "Nothing in particular", tint = l.quiet) { target = "" } } }
-                Button({ n.act("focus.start", "ref" to target.ifEmpty { null }, "minutes" to minutes) { app.nexus.student.system.FocusAlarm.set(n.getApplication(), it.obj("focus")?.obj("on")) } }, Modifier.padding(top = 26.dp).fillMaxWidth().heightIn(min = 54.dp), shape = l.controlShape) { Ico(Ic.Play, null, Modifier.size(20.dp), l.onAccent); Text("Start", Modifier.padding(start = 8.dp)) }
+                Button({ n.act("focus.start", "ref" to target.ifEmpty { null }, "minutes" to minutes) { app.nexus.student.system.FocusAlarm.set(n.getApplication(), it.obj("focus")?.obj("on")) } }, Modifier.padding(top = 26.dp).fillMaxWidth().heightIn(min = 54.dp), shape = l.pill) { Ico(Ic.Play, null, Modifier.size(20.dp), l.onAccent); Text("Start", Modifier.padding(start = 8.dp)) }
             } else {
                 val s = left(t); val over = s <= 0 && !t.flag("paused"); val rest = t.flag("rest"); val color = if (t.has("color")) hex(t.text("color")) else l.accent
                 LaunchedEffect(over) { if (over && !t.flag("over")) { n.ask("focus"); n.refresh() } }
@@ -52,8 +52,8 @@ fun clockWords(s: Double): String { val x = maxOf(0, ceil(s).toInt()); return if
                 Ring(if (over) 0f else (s / t.num("length", 1.0)).toFloat(), color) { Text(if (over) (if (rest) "Break over" else "Time is up") else clockWords(s), style = if (over) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light, modifier = Modifier.testTagOf("focus-left")); if (!over) Text(if (t.flag("paused")) "Paused" else if (rest) "Break" else "of ${t.int("minutes")} minutes", color = l.quiet) }
                 if (t.text("title").isNotEmpty()) Text(t.text("title"), Modifier.padding(top = 22.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis); if (t.text("course").isNotEmpty()) Small(t.text("course"))
                 Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (over) { if (!rest) FilledTonalButton({ go("focus.rest") }, shape = l.controlShape, modifier = Modifier.heightIn(min = 50.dp)) { Text("Take a break") }; Button({ go("focus.again") }, shape = l.controlShape, modifier = Modifier.heightIn(min = 50.dp)) { Text(if (rest) "Back to work" else "Go on") } }
-                    else { FilledTonalButton({ go("focus.add", "minutes" to 5) }, shape = l.controlShape, modifier = Modifier.heightIn(min = 50.dp)) { Text("+5 min") }; val p = t.flag("paused"); Button({ go(if (p) "focus.resume" else "focus.pause") }, shape = l.controlShape, modifier = Modifier.heightIn(min = 50.dp)) { Ico(if (p) Ic.Play else Ic.Pause, null, Modifier.size(20.dp), l.onAccent); Text(if (p) "Go on" else "Pause", Modifier.padding(start = 6.dp)) } }
+                    if (over) { if (!rest) FilledTonalButton({ go("focus.rest") }, shape = l.pill, modifier = Modifier.heightIn(min = 50.dp)) { Text("Take a break") }; Button({ go("focus.again") }, shape = l.pill, modifier = Modifier.heightIn(min = 50.dp)) { Text(if (rest) "Back to work" else "Go on") } }
+                    else { FilledTonalButton({ go("focus.add", "minutes" to 5) }, shape = l.pill, modifier = Modifier.heightIn(min = 50.dp)) { Text("+5 min") }; val p = t.flag("paused"); Button({ go(if (p) "focus.resume" else "focus.pause") }, shape = l.pill, modifier = Modifier.heightIn(min = 50.dp)) { Ico(if (p) Ic.Play else Ic.Pause, null, Modifier.size(20.dp), l.onAccent); Text(if (p) "Go on" else "Pause", Modifier.padding(start = 6.dp)) } }
                 }
                 Row(Modifier.padding(top = 8.dp)) { if (over && t.has("ref") && !rest) TextButton({ n.act("done", "ref" to t.text("ref"), "done" to true); go("focus.stop") }) { Text("It is done") }; TextButton({ go("focus.stop") }) { Text(if (over) "Finish" else "Stop", color = l.quiet) } }
             }
@@ -73,7 +73,7 @@ private fun Modifier.testTagOf(t: String) = this.semantics { testTag = t }
 @Composable fun ProjectsScreen(n: Nexus) {
     val a = n.answer("projects") ?: return; val all = a.list("projects"); val old = a.list("archived"); val notes = a.list("notes"); var shows by remember { mutableStateOf(false) }
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Projects") { IcoButton(Ic.File, "New note") { n.open(Place.Note(null)) }; IcoButton(Ic.Plus, "New project") { n.sheet = Sheet.Project(null) }; IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Projects") { IcoButton(Ic.File, "New note") { n.open(Place.Note(null)) }; IcoButton(Ic.Plus, "New project") { n.sheet = Sheet.Project(null) }; Leave(n) } }
         if (all.isEmpty() && notes.isEmpty()) item { Nothing("No projects yet", "Keep the tasks, steps and notes of something bigger together.") { Button({ n.sheet = Sheet.Project(null) }) { Text("New project") } } }
         for (p in all) item(p.text("id")) { ProjectCard(p, n) }
         if (notes.isNotEmpty()) { item { Head("Notes", notes.size) }; item { Panel { for (x in notes) NoteLine(x, n) } } }
@@ -104,7 +104,7 @@ private fun Modifier.testTagOf(t: String) = this.semantics { testTag = t }
 @Composable fun ProjectEditor(p: J?, n: Nexus) {
     var name by remember { mutableStateOf(p?.text("name") ?: "") }; var day by remember { mutableStateOf(p?.maybe("day")?.let(LocalDate::parse)) }; var color by remember { mutableStateOf(p?.text("hex") ?: "") }; var notes by remember { mutableStateOf(p?.text("notes") ?: "") }; val l = LocalLook.current
     Text(if (p == null) "New project" else "Edit project", style = MaterialTheme.typography.titleLarge); OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = l.controlShape); DayField("Due", day, true) { day = it }; Swatches(color) { color = it }; OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes") }, minLines = 2, shape = l.controlShape)
-    Row { Spacer(Modifier.weight(1f)); Button({ n.act("project.save", *listOfNotNull(p?.let { "id" to it.text("id") }, "name" to name, "day" to (day?.toString() ?: ""), if (color.isNotEmpty()) "color" to color else null, "notes" to notes).toTypedArray()) { if (p == null) n.open(Place.Project(it.text("id"))) }; n.sheet = null }, enabled = name.isNotBlank(), shape = l.controlShape) { Text("Save") } }
+    Row { Spacer(Modifier.weight(1f)); Button({ n.act("project.save", *listOfNotNull(p?.let { "id" to it.text("id") }, "name" to name, "day" to (day?.toString() ?: ""), if (color.isNotEmpty()) "color" to color else null, "notes" to notes).toTypedArray()) { if (p == null) n.open(Place.Project(it.text("id"))) }; n.sheet = null }, enabled = name.isNotBlank(), shape = l.pill) { Text("Save") } }
 }
 /** Saved as it is written, a moment after the last key and when it is left. */
 @Composable fun NoteScreen(p: Place.Note, n: Nexus) {
@@ -131,5 +131,5 @@ private fun Modifier.testTagOf(t: String) = this.semantics { testTag = t }
     fun keep(d: String, m: Int, k: Int) { n.act("plan.save", "ref" to ref, "day" to d, "minute" to m, "minutes" to k); n.sheet = null }
     Text("Set time aside", style = MaterialTheme.typography.titleLarge); Row(Modifier.offset(x = (-16).dp)) { Chips(listOf("15" to "15 min", "30" to "30 min", "45" to "45 min", "60" to "1 hour", "90" to "1½ hours"), long) { long = it } }
     if (!offers.isNullOrEmpty()) Column(Modifier.clip(l.controlShape).background(l.raised)) { for (o in offers) Line(o.text("words"), icon = Ic.Calendar, onClick = { keep(o.text("day"), o.int("minute"), o.int("minutes")) }) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { DayField("Day", day) { day = it }; TimeField("At", minute) { minute = it }; Button({ keep(day.toString(), minute!!, long.toInt()) }, enabled = day != null && minute != null, shape = l.controlShape, modifier = Modifier.heightIn(min = 52.dp)) { Text("Set aside") } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { DayField("Day", day) { day = it }; TimeField("At", minute) { minute = it }; Button({ keep(day.toString(), minute!!, long.toInt()) }, enabled = day != null && minute != null, shape = l.pill, modifier = Modifier.heightIn(min = 52.dp)) { Text("Set aside") } }
 }

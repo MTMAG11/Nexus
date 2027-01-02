@@ -21,22 +21,91 @@ struct CourseFacts {
     }
 }
 
-/// All your courses as covers: the picture you chose, the grade if you share it, and what is waiting.
+/// How the courses are laid out: the student's choice, not the window's.
+enum CourseShape: String { case large, small, list }
+
+/// All your courses: as large covers, as small ones, or as a list with more said about each.
 struct CoursesOverview: View {
     @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
+    var query = ""
+    var shape = CourseShape.large
     var edit: (Course) -> Void
 
     var body: some View {
-        let courses = model.sidebarCourses
+        let key = TextNormalize.key(query), courses = model.sidebarCourses.filter { key.isEmpty || TextNormalize.key(model.courseLabel($0) + " " + $0.name).contains(key) }
         ScrollView {
-            if courses.isEmpty {
-                DeskEmpty(icon: "graduationcap", title: "No courses yet", detail: "They show up here after you sign in to Schoology, or from Nexus in Chrome.")
-                    .padding(.top, 40)
-            } else {
-                LazyVGrid(columns: CourseCard.columns(desk), spacing: 22) { ForEach(courses) { c in CourseCard(course: c) } }
-                .padding(.horizontal, 28).padding(.bottom, 32).padding(.top, 4)
+            Group {
+                if courses.isEmpty {
+                    if key.isEmpty { DeskEmpty(icon: "graduationcap", title: "No courses yet", detail: "They show up here after you sign in to Schoology, or from Nexus in Chrome.").padding(.top, 40) }
+                    else { DeskEmpty(icon: "magnifyingglass", title: "No matches", detail: "None of your courses is called “\(query)”.").padding(.top, 40) }
+                } else {
+                    switch shape {
+                    case .large: LazyVGrid(columns: CourseCard.columns(desk), spacing: 22) { ForEach(courses) { CourseCard(course: $0) } }
+                    case .small: LazyVGrid(columns: [GridItem(.adaptive(minimum: 176, maximum: 300), spacing: 16)], spacing: 16) { ForEach(courses) { CourseTile(course: $0) } }
+                    case .list: VStack(spacing: 0) { ForEach(courses) { c in CourseLine(course: c); if c.id != courses.last?.id { Rectangle().fill(desk.border).frame(height: 1).padding(.leading, 116) } } }.deskSurface(padding: 8)
+                    }
+                }
             }
+            .pageInset().padding(.bottom, 32).padding(.top, 2)
+        }
+    }
+}
+
+/// A course as little more than its cover.
+private struct CourseTile: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    var course: Course
+    @State private var hover = false
+    var body: some View {
+        let _ = model.gradesRevision
+        let facts = CourseFacts(course, model: model), shape = RoundedRectangle(cornerRadius: desk.cardRadius == 0 ? 0 : desk.cardRadius + 2, style: .continuous)
+        Button { model.selectedCourseID = course.id; model.section = .school } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                CoverView(course: course, pointed: hover).frame(height: 84).frame(maxWidth: .infinity).overlay(alignment: .topLeading) { GradePill(course: course).padding(8) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.courseLabel(course)).font(desk.font(13.5, .semibold, heading: true)).foregroundStyle(desk.ink(course.colorHex)).lineLimit(1)
+                    Text(facts.line).font(desk.font(12)).foregroundStyle(facts.overdue > 0 ? desk.danger : desk.muted).lineLimit(1)
+                }.padding(.horizontal, 12).padding(.vertical, 9)
+            }
+            .background(desk.surface.opacity(desk.style.fillOpacity), in: shape).clipShape(shape).overlay(shape.strokeBorder(desk.border, lineWidth: max(0.75, desk.style.line)))
+            .shadow(color: .black.opacity(hover ? 0.16 : 0.05), radius: hover ? 12 : 4, y: hover ? 6 : 1).offset(y: hover ? -2 : 0).animation(.snappy(duration: 0.2), value: hover).contentShape(Rectangle())
+        }.buttonStyle(.plain).onHover { hover = $0 }
+    }
+}
+
+/// A course as a line: what is next, how much is open, where the grade stands and has been.
+private struct CourseLine: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    var course: Course
+    var body: some View {
+        let _ = model.gradesRevision
+        let facts = CourseFacts(course, model: model), grade = model.gradesHidden ? nil : model.grade(for: course)
+        HStack(spacing: 14) {
+            CoverView(course: course, still: true).frame(width: 92, height: 50).clipShape(RoundedRectangle(cornerRadius: desk.cardRadius == 0 ? 0 : 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(model.courseLabel(course)).font(desk.font(14.5, .semibold, heading: true)).foregroundStyle(desk.ink(course.colorHex)).lineLimit(1)
+                Text(facts.next.flatMap { n in n.dueDate.map { "\(n.title), \(Format.due($0, hasTime: n.hasTime))" } } ?? "Nothing coming up").font(desk.font(12.5)).foregroundStyle(desk.muted).lineLimit(1)
+            }
+            Spacer(minLength: 10)
+            Text(facts.line).font(desk.font(12.5)).foregroundStyle(facts.overdue > 0 ? desk.danger : desk.muted).lineLimit(1).frame(width: 130, alignment: .trailing)
+            if let grade, grade.series.count > 1 { Sparkline(series: grade.series, color: Color(hex: course.colorHex), showsEnd: false).frame(width: 84, height: 24) } else { Color.clear.frame(width: 84, height: 24) }
+            GradePill(course: course).frame(width: 104, alignment: .trailing)
+        }.hoverRow().rowAction { model.selectedCourseID = course.id; model.section = .school }
+    }
+}
+
+/// The grade in a pale pill, in the course's own colour. Nothing where there is none.
+struct GradePill: View {
+    @Environment(AppModel.self) private var model
+    var course: Course
+    var body: some View {
+        if let g = model.grade(for: course) {
+            Text(model.gradesHidden ? "•••" : [g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }, g.letter.isEmpty ? nil : g.letter].compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Color(hex: ThemeInk.readable(course.colorHex, on: ["#f4f4f6"], ratio: 5))).lineLimit(1).fixedSize()
+                .padding(.horizontal, 10).frame(height: 24).background(.white.opacity(0.92), in: Capsule()).shadow(color: .black.opacity(0.15), radius: 3, y: 1)
         }
     }
 }
@@ -57,7 +126,7 @@ struct CourseCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { model.school.go(course.id, model.school.hasPages ? "materials" : "work") } label: {
                 CoverView(course: course, pointed: hover).frame(height: 128).frame(maxWidth: .infinity)
-                    .overlay(alignment: .topLeading) { if let grade { pill(grade).padding(10) } }
+                    .overlay(alignment: .topLeading) { GradePill(course: course).padding(10) }
                     .overlay(alignment: .topTrailing) { if course.pinned == true { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.white).shadow(radius: 2).padding(12) } }
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(model.gradesHidden ? "" : grade.map { ", grade \($0.letter)" } ?? "")")
@@ -89,11 +158,6 @@ struct CourseCard: View {
         .offset(y: hover ? -2 : 0).animation(.snappy(duration: 0.2), value: hover).onHover { hover = $0 }
         .contextMenu { Button("Open") { model.selectedCourseID = course.id; model.section = .school }; Button("Edit Course…") { editing = true }; Button("Change the Picture…") { model.openStudio(.covers) } }
         .sheet(isPresented: $editing) { CourseEditor(course: course) }
-    }
-    private func pill(_ g: CourseGrade) -> some View {
-        let hex = ThemeInk.readable(course.colorHex, on: ["#f4f4f6"], ratio: 5)
-        return Text(model.gradesHidden ? "•••" : [g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }, g.letter.isEmpty ? nil : g.letter].compactMap { $0 }.joined(separator: " · "))
-            .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Color(hex: hex)).padding(.horizontal, 10).frame(height: 24).background(.white.opacity(0.9), in: Capsule()).shadow(color: .black.opacity(0.15), radius: 3, y: 1)
     }
     private func tool(_ icon: String, _ name: String, _ count: Int, _ go: @escaping () -> Void) -> some View { CardTool(icon: icon, name: name, count: count, color: course.colorHex, go: go) }
 }

@@ -177,27 +177,27 @@ struct CheckButton: View {
     }
 }
 
-/// A screen title with its primary actions.
+/// How every page begins: a small line in the accent that says when or how much, the title, and at the right what the page can do.
 struct PageHeader<Actions: View>: View {
     @Environment(\.desk) private var desk
     var title: String
     var subtitle: String = ""
     @ViewBuilder var actions: Actions
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                // The title never wraps or shrinks: a wide control beside it must give way, not squeeze it into a tall,
-                // empty column (which once covered the top of Settings).
-                Text(title).font(desk.font(28, heading: true)).tracking(desk.tracking * 0.5).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                if !subtitle.isEmpty { Text(subtitle).font(desk.font(13)).foregroundStyle(desk.muted).lineLimit(2) }
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 12)
-            actions
+        // Beside the name where there is room for all of them, under it where there is not: nothing is pushed off the window.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .bottom, spacing: 16) { names.layoutPriority(1); Spacer(minLength: 12); HStack(spacing: 8) { actions }.fixedSize(horizontal: true, vertical: false).padding(.bottom, 2) }
+            VStack(alignment: .leading, spacing: 12) { names; HStack(spacing: 8) { actions } }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 18)
-        .padding(.bottom, 12)
+        .pageInset().padding(.top, 20).padding(.bottom, 18)
+    }
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(subtitle.isEmpty ? " " : subtitle).font(desk.font(13, .medium)).foregroundStyle(desk.accentInk).lineLimit(1).accessibilityHidden(subtitle.isEmpty)
+            // The title never wraps or shrinks: a wide control beside it must give way, not squeeze it into a tall,
+            // empty column (which once covered the top of Settings).
+            Text(title).font(desk.font(27, heading: true)).tracking(desk.tracking * 0.4).lineLimit(1).fixedSize(horizontal: true, vertical: false).accessibilityAddTraits(.isHeader)
+        }
     }
 }
 

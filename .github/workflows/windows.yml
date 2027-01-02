@@ -43,6 +43,16 @@ jobs:
         timeout-minutes: 8
         shell: pwsh
         run: python NexusWindows/browser-test.py NexusWindows/dist/Nexus NexusWindows/dist/pictures
+      # Signing in and reading, against the invented school of NexusMobile/lab: the web view of this Windows, the program as it is shipped.
+      - name: Schoology, signed in
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $to = "$PWD/NexusWindows/dist/pictures/school"; New-Item $to -ItemType Directory -Force | Out-Null
+          $lab = Start-Process python -ArgumentList '-I', '-B', 'NexusMobile/lab/server.py', '8765' -PassThru; Start-Sleep 3
+          try { $p = Start-Process NexusWindows/dist/Nexus/Nexus.exe -ArgumentList '--lab', '--home', "$env:RUNNER_TEMP/school", '--school-check', $to -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(240000)) { $p.Kill(); 'the school check did not end' } } finally { Stop-Process $lab -ErrorAction Ignore }
+          Get-Content "$to/result.txt"; if ((Select-String '^FAIL' "$to/result.txt") -or -not (Select-String 'DONE' "$to/result.txt")) { exit 1 }
       - name: Installer
         timeout-minutes: 8
         shell: pwsh

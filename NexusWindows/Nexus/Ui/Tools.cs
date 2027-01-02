@@ -99,19 +99,6 @@ static partial class Pages
 
     // MARK: Grades
 
-    static readonly Dictionary<string, string> letters = []; static string? opened;
-    static async Task<Control> GpaPage()
-    {
-        var a = await Shell.Ask("gpa", ("tried", new JsonObject(letters.Select(x => KeyValuePair.Create(x.Key, (JsonNode?)JsonValue.Create(x.Value)))))); var all = a.List("courses"); void Again() => _ = Shell.Here!.Render(); if (all.Length == 0) return Down(0, Title("Grades"), Nothing("No courses yet")); var k = a.Int("counted"); var trying = letters.Count > 0;
-        var sum = Panel(Down(4, Text(trying ? "What if" : "GPA", 13, trying ? L.Warning : L.Quiet), Text(a.Text("unweighted", "None yet"), 52, null, FontWeight.Light), a.Has("weighted") ? Text($"{a.Text("weighted")} with extra points for honors and AP", wrap: true) : null, Small(k == 0 ? "No letter grades yet. Try one at a course." : $"From {k} {(k == 1 ? "letter" : "letters")} on a 4.0 scale. Your school may count differently.", wrap: true), trying ? Button("Back to my grades", () => { letters.Clear(); Again(); }).At(0, 8) : null), new Thickness(20, 16));
-        var list = Down(0); var names = a.Texts("letters"); foreach (var c in all)
-        {
-            var id = c.Text("id"); var now = c.Text("letter"); var try_ = Pick("Try another grade in " + c.Text("name"), [.. now == "" ? new (string, string)[] { ("", "None") } : [], .. names.Select(x => (x, x))], now, x => { if (x != "") letters[id] = x; Again(); }); try_.MinWidth = 84;
-            var row = Cols("*,Auto,Auto", new Tap(L, Cols("Auto,*", new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Look.Brush(c.Text("color")), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center }, Mid(Down(1, Text(c.Text("name"), 14, c.Flag("counts") ? null : L.Quiet), c.Text("words") != "" ? Small(c.Text("words")) : null))), () => { opened = opened == id ? null : id; Again(); }, c.Text("name")) { Padding = new Thickness(10, 8), MinHeight = 46 }, Mid(Text(c.Text("percent"), 13, L.Quiet).At(8, 0, 10)), try_); list.Children.Add(row.At(0, 0, 8));
-            if (opened == id) { var v = c.Num("credits"); list.Children.Add(Across(18, Labelled("Level", Pick("Level", [("regular", "Regular"), ("honors", "Honors"), ("ap", "AP")], c.Text("level"), x => _ = Shell.Act("gpa.set", ("id", id), ("level", x)))), Labelled("Credits", Across(4, Button("−", () => { if (v > .25) _ = Shell.Act("gpa.set", ("id", id), ("credits", v - .25)); }).Named("Fewer credits"), Text($"{v:0.##}"), Button("+", () => _ = Shell.Act("gpa.set", ("id", id), ("credits", v + .25))).Named("More credits"))), Labelled("Counts", Toggle("Counts", c.Flag("counts"), x => _ = Shell.Act("gpa.set", ("id", id), ("counts", x)))), Button("Open the course", () => { shows = "grades"; Shell.Into(Course(id)); }).At(0, 18)).At(32, 4, 10, 12)); }
-        }
-        return Down(0, Title("Grades"), Room < 640 ? Down(14, sum, Panel(list)) : Cols("300,20,*", Up(sum), null, Up(Panel(list))));
-    }
     static Control Mid(Control c) { c.VerticalAlignment = VerticalAlignment.Center; return c; }
     static Control Up(Control c) { c.VerticalAlignment = VerticalAlignment.Top; return c; }
     static ToggleSwitch Toggle(string name, bool on, Action<bool> set) { var s = new ToggleSwitch { IsChecked = on, OnContent = null, OffContent = null, MinWidth = 0 }.Named(name); s.IsCheckedChanged += (_, _) => set(s.IsChecked == true); return s; }
@@ -129,12 +116,12 @@ static partial class Pages
         {
             var period = x.Text("kind") == "period"; all.Children.Add(Cols("Auto,Auto,*,Auto", Text(L.Title(x.Text("name")), period ? 18 : 14, head: true).Role(), Small(x.Text("weight")).At(8), null, Text(x.Text("mark"), 13, L.Quiet)).At(4, period ? 22 : 14, 12, 6)); if (x.List("items").Length > 0) all.Children.Add(Panel(Down(0, x.List("items").Select(i => Scored(i, color)).ToArray())));
         }
-        if (trying_) return all; var changes = g.List("changes"); var history = g.List("history"); var a = changes.Length > 0 ? new List<Control> { Down(0, Head("Changes", changes.Length), Panel(Down(0, changes.Take(30).Select(Grade).ToArray()))) } : []; var b = history.Length > 1 ? new List<Control> { Down(0, Head("Recorded grade", history.Length), Panel(Down(0, history.Take(30).Select(h => (Control)Cols("*,Auto", Text(h.Text("on"), 14, L.Quiet), Text(h.Text("percent"))).At(10, 6)).ToArray()))) } : []; if (a.Count + b.Count > 0) all.Children.Add(Beside(a, b)); return all;
+        if (trying_) return all; var changes = g.List("changes"); var history = g.List("history"); var a = changes.Length > 0 ? new List<Control> { Down(0, Head("Changes", changes.Length), Panel(Down(0, changes.Take(30).Select(Grade).ToArray()))) } : []; var b = history.Length > 1 ? new List<Control> { Down(0, Head("Recorded grade", history.Length), Panel(Down(0, history.Take(30).Select(h => (Control)Cols("*,Auto", Text(h.Text("on"), 14, L.Quiet), Text(h.Text("percent"))).At(12, 6)).ToArray()))) } : []; if (a.Count + b.Count > 0) all.Children.Add(Beside(a, b)); return all;
     }
     static Control Scored(J i, IBrush color)
     {
         var mine = trying_ && i.Has("tried"); var line = Down(4, Cols("*,Auto", Down(1, Text(i.Text("title"), 14, wrap: true, lines: 2), i.Text("under") != "" ? Small(i.Text("under")) : null), Text(mine ? i.Text("tried") : i.Text("shown"), 14, mine ? L.Accent : i.Flag("missing") ? L.Danger : i.Flag("graded") ? null : L.Quiet, mine ? FontWeight.SemiBold : null).At(12)), i.Text("comment") != "" ? new Border { BorderBrush = color, BorderThickness = new Thickness(2, 0, 0, 0), Padding = new Thickness(10, 0), Child = Text(i.Text("comment"), 13, L.Quiet, wrap: true) } : null);
-        Action? go = trying_ ? () => _ = Editors.Score(i, tried.TryGetValue(i.Text("key"), out var now) ? now : null, v => { if (v is { } x) tried[i.Text("key")] = x; else tried.Remove(i.Text("key")); _ = Shell.Here!.Render(); }) : i.Has("ref") ? () => Shell.Show(i.Text("ref")) : i.Has("url") ? () => _ = Browsers.Open(i.Text("url")) : null;
+        Action? go = trying_ ? () => _ = Editors.Score(i, tried.TryGetValue(i.Text("key"), out var now) ? now : null, v => { if (v is { } x) tried[i.Text("key")] = x; else tried.Remove(i.Text("key")); _ = Shell.Here!.Render(); }) : i.Has("ref") ? () => Shell.Show(i.Text("ref")) : i.Has("url") ? () => Go(i.Text("url"), i.Text("title")) : null;
         return go == null ? new Border { Padding = new Thickness(10, 8), Child = line } : new Tap(L, line, go, $"{i.Text("title")}, {i.Text("shown")}") { Padding = new Thickness(10, 8) };
     }
     /// <summary>What has been recorded, drawn as steps because that is what it is.</summary>

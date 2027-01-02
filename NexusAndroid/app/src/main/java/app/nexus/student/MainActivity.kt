@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable private fun App(n: Nexus, first: (suspend () -> Unit)?) {
     val dark = isSystemInDarkTheme(); LaunchedEffect(dark) { n.start(dark, first) }
-    val view = LocalView.current; val lightBelow = !n.look.dark && (n.account != null || n.path.isNotEmpty()); val light = lightBelow && !n.onPicture && n.path.lastOrNull().let { it !is Place.Course && it !is Place.ArtPiece }
+    val view = LocalView.current; val lightBelow = !n.look.dark; val light = lightBelow && !n.onPicture && n.path.lastOrNull().let { it !is Place.Course && it !is Place.ArtPiece }
     SideEffect { (view.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = lightBelow } } }
     NexusTheme(n.look) { CompositionLocalProvider(LocalLinks provides { u -> n.link(u, android.net.Uri.parse(u).host ?: "") }) {
         val l = LocalLook.current
@@ -71,18 +72,19 @@ class MainActivity : ComponentActivity() {
 /** The app itself, and while it is being customized the panel under it or beside it. */
 @Composable private fun Shell(n: Nexus) = BoxWithConstraints { if (n.studio == null) { Pages(n); return@BoxWithConstraints }
     BackHandler { n.endStudio(false) }
-    if (maxWidth >= 720.dp) Row { Box(Modifier.weight(1f)) { Pages(n, true) }; StudioPanel(n, Modifier.width(400.dp).fillMaxHeight().statusBarsPadding()) } else Column { Box(Modifier.weight(1f)) { Pages(n, true) }; StudioPanel(n, Modifier.fillMaxWidth().height(minOf(372.dp, this@BoxWithConstraints.maxHeight * .6f))) }
+    if (maxWidth >= 720.dp) Row { Box(Modifier.weight(1f)) { Pages(n, true, this@BoxWithConstraints.maxWidth >= 1000.dp) }; StudioPanel(n, Modifier.width(380.dp).fillMaxHeight().statusBarsPadding()) } else Column { Box(Modifier.weight(1f)) { Pages(n, true) }; StudioPanel(n, Modifier.fillMaxWidth().height(minOf(372.dp, this@BoxWithConstraints.maxHeight * .6f))) }
 }
-@Composable private fun Pages(n: Nexus, trying: Boolean = false) = BoxWithConstraints {
-    val wide = maxWidth >= 720.dp; val l = LocalLook.current; val place = n.path.lastOrNull()
+@Composable private fun Pages(n: Nexus, trying: Boolean = false, side: Boolean = false) = BoxWithConstraints {
+    val wide = side || maxWidth >= 720.dp; val l = LocalLook.current; val place = n.path.lastOrNull()
     BackHandler(!trying && (place != null || n.tab != Tab.Today)) { if (place != null) n.back() else n.tab = Tab.Today }
     Row(Modifier.fillMaxSize()) {
-        if (wide && !trying) NavigationRail(containerColor = l.panel.copy(alpha = .92f), header = { FloatingActionButton({ n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent, elevation = FloatingActionButtonDefaults.elevation(0.dp)) { Ico(Ic.Plus, "New task", tint = l.onAccent) } }) {
-            Spacer(Modifier.height(12.dp)); for (t in Tab.entries) NavigationRailItem(n.tab == t && place == null, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) })
-        }
-        Scaffold(Modifier.weight(1f), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
-            bottomBar = { if (!wide && !trying && place == null) NavigationBar(containerColor = l.panel.copy(alpha = .96f), tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}")) } },
-            floatingActionButton = { if (!wide && !trying && place == null) FloatingActionButton({ if (n.tab == Tab.Calendar) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent) { Ico(Ic.Plus, if (n.tab == Tab.Calendar) "New event" else "New task", tint = l.onAccent) } },
+        if (wide) { val keep = prefs(LocalView.current.context); var folded by remember { mutableIntStateOf(keep.getInt("side", 0)) }; val whole = !trying && (if (folded == 0) this@BoxWithConstraints.maxWidth >= 1000.dp else folded == 1); SideBar(n, whole, if (trying) null else ({ folded = if (whole) 2 else 1; keep.edit().putInt("side", folded).apply() })) }
+        // The button says what it does until the page is moved down, and again on the way up.
+        var small by remember(n.tab) { mutableStateOf(false) }; val watch = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection { override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset { if (available.y < -4) small = true else if (available.y > 4) small = false; return androidx.compose.ui.geometry.Offset.Zero } } }
+        CompositionLocalProvider(LocalSide provides wide) {
+        Scaffold(Modifier.weight(1f).nestedScroll(watch), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
+            bottomBar = { if (!wide && !trying && place == null) Column { HorizontalDivider(color = l.line); NavigationBar(containerColor = l.panel, tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Badged(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}"), colors = NavigationBarItemDefaults.colors(selectedTextColor = l.accent, indicatorColor = l.accent.copy(alpha = .16f))) } } },
+            floatingActionButton = { val day = n.tab == Tab.Calendar; val says = if (day) "New event" else "New task"; if (!wide && !trying && place == null) ExtendedFloatingActionButton({ Text(says) }, { Ico(Ic.Plus, says, tint = l.onAccent) }, { if (day) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, expanded = !small, containerColor = l.accent, contentColor = l.onAccent, shape = l.pill) },
             snackbarHost = { Notices(n, if (wide || place != null) Modifier.navigationBarsPadding() else Modifier) }) { p ->
             Box(Modifier.padding(p).consumeWindowInsets(p)) {
                 AnimatedContent(place to n.tab, transitionSpec = { if (targetState.first != null && initialState.first == null) (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120)) else fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "place") { (p, t) ->
@@ -95,12 +97,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        }
     }
     Sheets(n)
 }
 /** Lines of text stay short enough to read on a tablet. */
 @Composable private fun Narrow(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 760.dp).fillMaxHeight()) { content() } }
-@Composable private fun Mark(t: Tab, n: Nexus) = BadgedBox({ if (t == Tab.Tasks && n.due > 0) Badge(containerColor = LocalLook.current.accent, contentColor = LocalLook.current.onAccent) { Text("${n.due}") } }) { Ico(t.icon, null) }
+@Composable private fun Badged(t: Tab, n: Nexus) = BadgedBox({ if (t == Tab.Tasks && n.due > 0) Badge(containerColor = LocalLook.current.accent, contentColor = LocalLook.current.onAccent) { Text("${n.due}") } }) { Ico(t.icon, null, tint = if (n.tab == t) LocalLook.current.accent else LocalLook.current.quiet) }
 
 @Composable private fun Notices(n: Nexus, modifier: Modifier = Modifier) {
     val s = remember { SnackbarHostState() }; val l = LocalLook.current; val x = n.notice

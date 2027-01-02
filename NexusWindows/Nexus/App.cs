@@ -18,7 +18,7 @@ sealed class App : Application
     {
         try { await Engine.Begin(); await GoogleHere.Offer(); if (Args.Contains("--sample") && !(await Engine.Ask("state")).Has("account")) await Engine.Ask("account.sample"); if (Args.Contains("--start") && !(await Engine.Ask("state")).Has("account")) await Engine.Ask("account.local"); }
         catch (Exception e) when (e is Refused or DllNotFoundException) { Shell.Here!.Content = Ui.Nothing("Nexus could not open", e.Message); return; }
-        await Shell.Refresh(); Tray.Show(); _ = Task.Run(System_.Settle); if (!Args.Contains("--pictures")) _ = Pages.LookForUpdate(); _ = Reminders.Plan(); foreach (var a in Args) if (a.StartsWith("nexus:")) await Follow(a); if (Args.Contains("--pictures")) await Pictures.Take(Args[Array.IndexOf(Args, "--pictures") + 1]);
+        await Shell.Refresh(); Tray.Show(); _ = Task.Run(System_.Settle); _ = Task.Run(SchoolWeb.Sweep); if (!Args.Contains("--pictures")) _ = Pages.LookForUpdate(); _ = Reminders.Plan(); foreach (var a in Args) if (a.StartsWith("nexus:")) await Follow(a); if (Args.Contains("--school-check")) await SchoolCheck.Run(Args[Array.IndexOf(Args, "--school-check") + 1]); if (Args.Contains("--pictures")) await Pictures.Take(Args[Array.IndexOf(Args, "--pictures") + 1]);
     }
     /// <summary>nexus:open?ref=…, nexus:done?ref=…, nexus:later?ref=…&id=…&in=60, nexus:add, nexus:focus, nexus:today. Only these, and only what the engine knows.</summary>
     public static async Task Follow(string link)

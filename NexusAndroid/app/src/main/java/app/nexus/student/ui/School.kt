@@ -67,7 +67,7 @@ import java.util.UUID
                     Spacer(Modifier.weight(1f)); Text(if (other) "That is a different account" else "You’re signed in", style = MaterialTheme.typography.headlineMedium)
                     if (other) Text("What is here stays as it is. This one opens beside it.", color = l.quiet)
                     SwitchLine("Read my grades too", grades) { grades = it }; Spacer(Modifier.weight(1f))
-                    Button({ if (other) { val new = w; scope.launch { finish(new, grades) } } else finish(w, grades) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape) { Text(if (other) "Open it as another account" else "Continue") }
+                    Button({ if (other) { val new = w; scope.launch { finish(new, grades) } } else finish(w, grades) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.pill) { Text(if (other) "Open it as another account" else "Continue") }
                 } }
         }
     }
@@ -97,7 +97,7 @@ import java.util.UUID
 @Composable fun OtherWaysScreen(n: Nexus) {
     val l = LocalLook.current; var link by remember { mutableStateOf(false) }
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Other ways in") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Other ways in") { Leave(n) } }
         item { Text("Google often refuses its sign-in inside other apps, for your safety. Schools that use it can still be read:", Modifier.padding(20.dp, 0.dp, 20.dp, 12.dp), color = l.quiet) }
         item { Panel { Line("From your computer", "Everything, also grades: Nexus beside your browser reads Schoology and shares it, sealed, with this device", Ic.Devices, { n.open(Place.Sharing) }); Line("With your calendar link", "What is due and when, straight from Schoology", Ic.Calendar, { link = true }); Line("Try to sign in here anyway", "Some schools offer more than one way", Ic.Person, { n.back() }) } }
     }
@@ -177,7 +177,7 @@ private enum class Wrong { Google, Offline }
     DisposableEffect(web) { onDispose { files?.onReceiveValue(null); web.stopLoading(); web.destroy(); n.visited() } }
     BackHandler { if (web.canGoBack()) web.goBack() else n.back() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IcoButton(Ic.Close, "Close") { n.back() }; Text(p.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); if (busy || saving) CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp); IcoButton(Ic.Open, "Open in the browser") { n.outside(p.url) } }
+        Row(verticalAlignment = Alignment.CenterVertically) { Leave(n); Text(p.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); if (busy || saving) CircularProgressIndicator(Modifier.padding(8.dp).size(20.dp), strokeWidth = 2.dp); IcoButton(Ic.Open, "Open in the browser") { n.outside(p.url) } }
         Box(Modifier.weight(1f).fillMaxWidth().background(l.ground).imePadding().navigationBarsPadding()) {
             if (wrong) Nothing("This page did not open", "Check the connection.", Modifier.align(Alignment.Center)) { Button({ web.reload() }) { Text("Try again") } } else AndroidView({ web }, Modifier.fillMaxSize())
         }

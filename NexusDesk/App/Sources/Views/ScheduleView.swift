@@ -3,6 +3,7 @@ import NexusCore
 
 /// The structure of a day: classes, periods, lunch and breaks on a timeline, with personal events beside them.
 struct ScheduleView: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @AppStorage("scheduleHourHeight") private var hourHeight = 0.0
     @AppStorage("scheduleFullDay") private var fullDay = true
@@ -18,57 +19,26 @@ struct ScheduleView: View {
             ScheduleTimeline(days: model.scheduleMode == .day ? [day] : weekDays)
                 .background(HorizontalSwipe { move($0) })
         }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("View", selection: $model.scheduleMode) { ForEach(ScheduleMode.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    .help("Show one day or the whole week")
-            }
-            ToolbarItemGroup(placement: .navigation) {
-                Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
-                    .background(Button("") { move(-1) }.keyboardShortcut(.leftArrow, modifiers: .command).opacity(0).accessibilityHidden(true))
-                    .help("Previous \(model.scheduleMode == .day ? "day" : "week") (⌘[)").accessibilityLabel("Previous")
-                Button("Today") { model.goToSchoolToday() }.keyboardShortcut("t", modifiers: .command).help("Go to today (⌘T)")
-                Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
-                    .background(Button("") { move(1) }.keyboardShortcut(.rightArrow, modifiers: .command).opacity(0).accessibilityHidden(true))
-                    .help("Next \(model.scheduleMode == .day ? "day" : "week") (⌘])").accessibilityLabel("Next")
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                DatePicker("Go to", selection: $model.scheduleDate, displayedComponents: .date).labelsHidden().help("Go to a date")
-                CategoryFilter()
-                zoomMenu
-                Button { model.timetableSheet = .days(nil) } label: { Label("Breaks and Days Off", systemImage: "moon.zzz") }.help("Breaks, holidays, short days and your school's calendar")
-                Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3") }
-                    .help("Change this date, every date like it, or the whole timetable")
-                Button { model.newEvent(on: day) } label: { Label("New Event", systemImage: "plus") }
-                    .help("Add an event")
-            }
-        }
     }
 
     // MARK: Title
 
     private func titleRow(_ day: LocalDate, _ resolved: ResolvedDay) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(title).font(.system(size: 24, weight: .bold, design: .rounded))
-                if model.scheduleMode == .day, day == model.schoolToday { Chip("Today", color: Theme.accent) }
-                Spacer()
+        @Bindable var model = model
+        return PageHeader(title: title, subtitle: ["Schedule", subtitle(day, resolved), academicLine(day) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")) {
+            if let note = model.zoneNote {
+                Chip("School time · \(note.school.localizedName(for: .shortStandard, locale: .current) ?? note.school.identifier)", color: Theme.warm)
+                    .help("Class times follow the school's clock (\(note.school.identifier)). Your Mac is on \(note.device.identifier), \(offsetText(note)) the school's. Change it in Settings › Planning.")
             }
-            HStack(spacing: 8) {
-                let line = subtitle(day, resolved)
-                if !line.isEmpty { Text(line).foregroundStyle(.secondary) }
-                if let period = academicLine(day) { Text("·").foregroundStyle(.tertiary); Text(period).foregroundStyle(.secondary) }
-                if let note = model.zoneNote {
-                    Label("School time · \(note.school.localizedName(for: .shortStandard, locale: .current) ?? note.school.identifier)", systemImage: "globe")
-                        .deskFont(.caption).padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Theme.warm.opacity(0.18), in: Capsule())
-                        .help("Class times follow the school's clock (\(note.school.identifier)). Your Mac is on \(note.device.identifier), \(offsetText(note)) the school's. Change it in Settings › Planning.")
-                }
-            }.deskFont(.callout)
+            DeskTabs($model.scheduleMode, ScheduleMode.allCases.map { ($0, $0.rawValue) })
+            DeskStepper(back: { move(-1) }, now: { model.goToSchoolToday() }, on: { move(1) })
+                .background { Group { Button("") { move(-1) }.keyboardShortcut(.leftArrow, modifiers: .command); Button("") { move(1) }.keyboardShortcut(.rightArrow, modifiers: .command) }.opacity(0).accessibilityHidden(true) }
+            DayPick(date: $model.scheduleDate)
+            Group { CategoryFilter(); zoomMenu }.labelStyle(.iconOnly).menuStyle(.button).buttonStyle(QuietPill()).menuIndicator(.hidden).fixedSize()
+            Menu { DayActions(day: day) } label: { Label("Edit Day", systemImage: "slider.horizontal.3").labelStyle(.iconOnly) }.menuStyle(.button).buttonStyle(QuietPill()).menuIndicator(.hidden).fixedSize().help("Change this date, every date like it, or the whole timetable")
+            Button { model.timetableSheet = .days(nil) } label: { Image(systemName: "moon.zzz") }.help("Breaks, holidays, short days and your school's calendar").accessibilityLabel("Breaks and Days Off")
+            Button { model.newEvent(on: day) } label: { Label("New Event", systemImage: "plus") }.buttonStyle(MainPill())
         }
-        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func offsetText(_ note: ZoneNote) -> String {
@@ -133,10 +103,10 @@ struct ScheduleView: View {
             Text("Add your periods, classes and how your school's days rotate, and Schedule shows what is on, what is next and which day it is.")
                 .deskFont(.callout).foregroundStyle(.secondary)
             Spacer()
-            Button(model.setupPlan == nil ? "Set Up Timetable…" : "Continue Setting Up…") { model.timetableSheet = .setup }.buttonStyle(.borderedProminent)
+            Button(model.setupPlan == nil ? "Set Up Timetable…" : "Continue Setting Up…") { model.timetableSheet = .setup }.buttonStyle(MainPill())
         }
         .padding(10).background(Theme.moss.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 20).padding(.bottom, 6)
+        .pageInset().padding(.bottom, 6)
     }
 }
 

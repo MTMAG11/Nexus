@@ -141,7 +141,7 @@ The extension is public since 2027-01-02. Its users, installs and uninstalls can
 
 1. Google Cloud console, project Nexus for School: switch on the **Chrome Web Store API**.
 2. There, IAM & Admin › Service Accounts: make one (`nexus-store`), with no role. Under Keys, make a JSON key.
-3. Chrome Web Store Developer Dashboard › Account: add that account's email. The publisher ID is on the same page.
+3. Chrome Web Store Developer Dashboard › Settings: add that account's email as the service account. The publisher ID is the long code in the dashboard's address.
 4. In `Cloud/`: `npm run store-key`. It finds the key in Downloads, asks for the publisher ID, tries both with Google, stores them as the secrets `STORE_KEY` and `STORE_PUBLISHER`, and offers to delete the file.
 
 Kept by the day: active users (one day, seven days), installs, uninstalls, opened store pages, impressions, and of the reviews only how many and their average. Asked when Analytics is opened and every day at 09:41 UTC. To end it: `npx wrangler secret delete STORE_KEY -c admin/wrangler.jsonc --env production`, and delete the key in Google Cloud.

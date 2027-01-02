@@ -52,6 +52,7 @@ class H(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); key = u.path + ('?' + u.query if u.query and u.path.endswith('materials') else '')
         if u.path == '/lab/expire': [live.pop(t) for t in [t for t, w in live.items() if w == u.query]]; return self.out(200, 'expired')
         if u.path == '/lab/reset': live.clear(); posts.clear(); asked.clear(); SET.update(START); return self.out(200, 'ok')
+        if u.path == '/robots.txt': self.send_response(200); self.send_header('Content-Type', 'text/plain'); self.send_header('Content-Length', '13'); self.end_headers(); return self.wfile.write(b'User-agent: *')
         if u.path == '/lab/set': SET.update({k: v[0] for k, v in urllib.parse.parse_qs(u.query).items() if k in START}); return self.out(200, json.dumps(SET))
         if u.path == '/lab/asked': return self.out(200, json.dumps(asked))
         asked[key] = asked.get(key, 0) + 1

@@ -18,14 +18,14 @@ struct SchoolInboxView: View {
             if !s.hasPages {
                 DeskEmpty(icon: "bell", title: "Not signed in to Schoology", detail: "Sign in on this Mac to see your notifications, messages and updates.", action: "Sign In…") { s.isSigningIn = true }
             } else {
-                Picker("Show", selection: $part) { ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, 10)
+                DeskTabs($part, Part.allCases.map { ($0, $0.rawValue) }).frame(maxWidth: .infinity, alignment: .leading).pageInset().padding(.bottom, 16)
                 ScrollView { VStack(alignment: .leading, spacing: 14) {
                     switch part {
                     case .notifications: notifications
                     case .messages: messages
                     case .updates: UpdatesPane(name: "updates-home", url: "https://\(s.host)/home/feed?page=0", page: "https://\(s.host)/home/recent-activity", saysPlace: true)
                     }
-                }.padding(.horizontal, 28).padding(.bottom, 32).frame(maxWidth: .infinity, alignment: .leading) }
+                }.pageInset().padding(.bottom, 32).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
         .task(id: "\(part) \(s.isIn) \(s.readsGrades)") {

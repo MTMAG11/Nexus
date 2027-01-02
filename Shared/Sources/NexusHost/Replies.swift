@@ -11,6 +11,7 @@ extension Engine {
         // Looking
         case "state": refreshDays(); refreshExport(); return state()
         case "today": return todayView()
+        case "progress": return progress(q.int("week") ?? 0) ?? [:]
         case "tasks": return tasksView(q)
         case "work": return try workView(q)
         case "days": return try daysView(q)
@@ -48,6 +49,8 @@ extension Engine {
         case "place": try place(q)
         case "tune": try tune(q)
         case "part": try showPart(q)
+        case "block": try moveBlock(q)
+        case "progress.kind": try drawProgress(q)
         case "star.look": if let k = q.text("key") { try change { var l = $0.preferences.look ?? LookState(); l.star(k); $0.preferences.look = l } }
         case "picture.keep": return try keepPicture(q)
         case "setting": try set(q)

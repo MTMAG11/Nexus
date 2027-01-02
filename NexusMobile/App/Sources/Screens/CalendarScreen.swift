@@ -27,7 +27,7 @@ struct CalendarScreen: View {
         // A color means a course. A task that belongs to none is gray, not the shared code's blue, which would read as someone's class.
         let from = days[0].instant(minute: 0, in: z), to = days[days.count - 1].adding(days: 1).instant(minute: 0, in: z)
         return Agenda.items(model.data, external: model.otherEvents(from: from, to: to, zone: z), from: from, to: to, calendar: cal).map { i in
-            var i = i; if i.colorHex == "#0090FF" || i.colorHex == "#5B5BD6" { i.colorHex = "#8B8D98" }; return i
+            var i = i; if i.colorHex == AgendaItem.plain || i.colorHex == "#5B5BD6" { i.colorHex = "#8B8D98" }; return i
         }
     }
     private func isClass(_ i: AgendaItem) -> Bool { if case .classBlock = i.kind { return true }; return false }
@@ -46,9 +46,12 @@ struct CalendarScreen: View {
                 }
                 .screen(look).workDestinations()
                 .navigationTitle(model.clock.text(shown, mode == .month ? .dateTime.month(.wide).year() : .dateTime.month(.wide).day())).navigationBarTitleDisplayMode(.inline)
-                .toolbar { bar }
+                .toolbar { if model.hasSide, mode != .month { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } }.toolbar { bar }
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0 == .day && wide ? "Week" : $0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 6).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    let modes = Picker("View", selection: $mode) { ForEach(Mode.allCases, id: \.self) { Text($0 == .day && wide ? "Week" : $0.rawValue).tag($0) } }.pickerStyle(.segmented).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    // A tablet has room for the page's own name beside its choices.
+                    if model.hasSide { HStack(alignment: .bottom, spacing: 20) { PageHead(name: model.clock.text(shown, mode == .month ? .dateTime.month(.wide).year() : .dateTime.month(.wide).day()), fact: model.clock.text(shown, .dateTime.weekday(.wide))); modes.frame(maxWidth: 320) }.padding(.horizontal, 20).padding(.bottom, 10).background(look.ground) }
+                    else { modes.padding(.horizontal, 16).padding(.vertical, 6).background(look.ground) }
                 }
                 .onChange(of: model.showDay, initial: true) { if let d = model.showDay { day = d; mode = .day; path = NavigationPath(); model.showDay = nil } }
                 .onChange(of: mode) { UserDefaults.standard.set(mode.rawValue, forKey: "calendarMode") }

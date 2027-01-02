@@ -35,6 +35,7 @@ struct GradesView: View {
     @Environment(\.desk) private var desk
     @State private var tried: [UUID: String] = [:]
     @State private var counting: UUID?
+    @AppStorage("gradesList") private var asList = false
 
     private func setup(_ c: Course) -> GPACourse { model.data.preferences.gpa?[c.id.uuidString] ?? GPACourse() }
     private func set(_ c: Course, _ body: @escaping (inout GPACourse) -> Void) {
@@ -47,27 +48,70 @@ struct GradesView: View {
     var body: some View {
         let _ = model.gradesRevision
         let courses = model.sidebarCourses, grades = Dictionary(uniqueKeysWithValues: courses.compactMap { c in model.grade(for: c).map { (c.id, $0) } })
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: "Grades") { if !grades.isEmpty { GradeEye() } }
+        VStack(spacing: 0) {
+            PageHeader(title: "Grades", subtitle: grades.values.compactMap(\.period).first { !$0.isEmpty } ?? "") {
+                if !grades.isEmpty {
+                    if !model.gradesHidden { DeskTabs($asList, [(false, "Cards"), (true, "List")]) }
+                    Button { model.gradesHidden.toggle() } label: { Image(systemName: model.gradesHidden ? "eye.slash" : "eye") }.help(model.gradesHidden ? "Show Grades" : "Hide Grades").accessibilityLabel(model.gradesHidden ? "Show Grades" : "Hide Grades")
+                }
+            }
+            ScrollView {
                 Group {
                     if grades.isEmpty {
-                        DeskEmpty(icon: "chart.xyaxis.line", title: "No grades here yet", detail: "In the extension: Settings, Nexus Desk, Share my grades. Or share them from Nexus on your iPhone.")
+                        DeskEmpty(icon: "chart.xyaxis.line", title: "No grades here yet", detail: "Sign in to Schoology on this Mac and turn on “Read my grades”, or share them from Nexus in Chrome or on your iPhone.")
                     } else if model.gradesHidden {
                         DeskEmpty(icon: "eye.slash", title: "Grades are hidden", detail: "Nexus still receives them and keeps their history.", action: "Show Grades") { model.gradesHidden = false }
                     } else {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .top, spacing: 18) {
-                                list(courses, grades).frame(minWidth: 460)
-                                VStack(spacing: 18) { gpa(courses, grades); changes(courses, grades) }.frame(width: 290)
+                        VStack(alignment: .leading, spacing: 22) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(alignment: .top, spacing: 20) { gpa(courses, grades).frame(width: 280); changes(courses, grades, wide: true).frame(minWidth: 420) }.fixedSize(horizontal: false, vertical: true)
+                                VStack(spacing: 20) { gpa(courses, grades); changes(courses, grades, wide: false) }
                             }
-                            VStack(spacing: 18) { gpa(courses, grades); list(courses, grades); changes(courses, grades) }
+                            if asList { list(courses, grades) }
+                            else { LazyVGrid(columns: [GridItem(.adaptive(minimum: 262, maximum: 460), spacing: 20)], spacing: 20) { ForEach(courses) { card($0, grades[$0.id]) } } }
                         }
                     }
                 }
-                .padding(.horizontal, 24).padding(.bottom, 32)
+                .pageInset().padding(.bottom, 32)
             }
         }
+    }
+
+    /// Where one course stands, large, and how it came there.
+    private func card(_ c: Course, _ g: CourseGrade?) -> some View {
+        let s = setup(c), color = Color(hex: c.colorHex), shape = RoundedRectangle(cornerRadius: desk.cardRadius == 0 ? 0 : desk.cardRadius + 4, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            CoverView(course: c, still: true).frame(height: 62).frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text(model.courseLabel(c)).font(desk.font(14.5, .semibold, heading: true)).foregroundStyle(desk.ink(c.colorHex)).lineLimit(1)
+                    Spacer(minLength: 4); weight(c, s)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(g?.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" } ?? "–").font(desk.figure(30)).foregroundStyle(g?.pct == nil ? desk.muted : desk.text).lineLimit(1)
+                    Spacer(minLength: 4); letter(c, g)
+                }
+                Group { if let g, g.series.count > 1 { Sparkline(series: g.series, color: color) } else { Color.clear } }.frame(height: 38)
+                Text(under(g, s) ?? (g == nil ? "No grade yet" : " ")).font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(1)
+            }.padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 12)
+        }
+        .background(desk.surface.opacity(desk.style.fillOpacity), in: shape).clipShape(shape).overlay(shape.strokeBorder(desk.border, lineWidth: max(0.75, desk.style.line)))
+        .contentShape(shape).rowAction(model.courseLabel(c)) { model.selectedCourseID = c.id; model.section = .school }.help("Open \(model.courseLabel(c))")
+    }
+    /// The letter, which is also where another one is tried.
+    private func letter(_ c: Course, _ g: CourseGrade?) -> some View {
+        Menu {
+            ForEach(DeskGPA.letters, id: \.self) { x in Button(x) { withAnimation { tried[c.id] = x == g?.letter ? nil : x } } }
+        } label: {
+            let l = tried[c.id] ?? g?.letter ?? ""
+            Text(l.isEmpty ? "–" : l).font(desk.font(15, .semibold)).foregroundStyle(tried[c.id] != nil ? desk.accent : desk.text)
+        }
+        .menuStyle(.borderlessButton).fixedSize().help("Try another grade").accessibilityLabel("Try another grade in \(model.courseLabel(c))")
+    }
+    private func weight(_ c: Course, _ s: GPACourse) -> some View {
+        Button { counting = c.id } label: { Image(systemName: "slider.horizontal.3").foregroundStyle(desk.muted).frame(width: 22, height: 22).contentShape(Rectangle()) }
+            .buttonStyle(.plain).help("How it counts").accessibilityLabel("How \(model.courseLabel(c)) counts")
+            .popover(isPresented: Binding(get: { counting == c.id }, set: { if !$0 { counting = nil } }), arrowEdge: .trailing) { counts(c, s) }
     }
 
     private func shown(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "–" }
@@ -81,7 +125,7 @@ struct GradesView: View {
             if weighted { Text("\(shown(r?.weighted)) with extra points for honors and AP").font(desk.font(13)).foregroundStyle(desk.muted) }
             Text("From \(r?.counted ?? 0) \(r?.counted == 1 ? "letter" : "letters") on a 4.0 scale. Your school may count differently.").font(desk.font(12)).foregroundStyle(desk.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).deskSurface(padding: 16)
     }
 
     private func list(_ courses: [Course], _ grades: [UUID: CourseGrade]) -> some View {
@@ -102,16 +146,8 @@ struct GradesView: View {
                     .contentShape(Rectangle())
                     .rowAction { model.selectedCourseID = c.id; model.section = .school }
                     .accessibilityLabel("\(model.courseLabel(c)), \(g.map { $0.letter } ?? "no grade")").help("Open \(model.courseLabel(c))")
-                    Menu {
-                        ForEach(DeskGPA.letters, id: \.self) { x in Button(x) { withAnimation { tried[c.id] = x == g?.letter ? nil : x } } }
-                    } label: {
-                        let l = tried[c.id] ?? g?.letter ?? ""
-                        Text(l.isEmpty ? "–" : l).font(desk.font(15, .semibold)).foregroundStyle(tried[c.id] != nil ? desk.accent : desk.text)
-                    }
-                    .menuStyle(.borderlessButton).fixedSize().frame(width: 52, alignment: .trailing).help("Try another grade").accessibilityLabel("Try another grade in \(model.courseLabel(c))")
-                    Button { counting = c.id } label: { Image(systemName: "slider.horizontal.3").foregroundStyle(desk.muted).frame(width: 22, height: 22).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).help("How it counts").accessibilityLabel("How \(model.courseLabel(c)) counts")
-                        .popover(isPresented: Binding(get: { counting == c.id }, set: { if !$0 { counting = nil } }), arrowEdge: .trailing) { counts(c, s) }
+                    letter(c, g).frame(width: 52, alignment: .trailing)
+                    weight(c, s)
                 }
                 .padding(.vertical, 9)
                 if c.id != courses.last?.id { Divider().overlay(desk.border).padding(.leading, 88) }
@@ -132,22 +168,24 @@ struct GradesView: View {
         .padding(16).frame(width: 290)
     }
 
-    @ViewBuilder private func changes(_ courses: [Course], _ grades: [UUID: CourseGrade]) -> some View {
-        let all = courses.flatMap { c in (grades[c.id]?.changes ?? []).map { (course: c, change: $0) } }.sorted { $0.change.at > $1.change.at }.prefix(8)
+    @ViewBuilder private func changes(_ courses: [Course], _ grades: [UUID: CourseGrade], wide: Bool) -> some View {
+        let all = Array(courses.flatMap { c in (grades[c.id]?.changes ?? []).map { (course: c, change: $0) } }.sorted { $0.change.at > $1.change.at }.prefix(6))
         if !all.isEmpty {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 12) {
                 SectionTitle("Latest changes")
-                ForEach(Array(all.enumerated()), id: \.offset) { _, x in
-                    HStack(alignment: .firstTextBaseline, spacing: 9) {
-                        Circle().fill(Color(hex: x.course.colorHex)).frame(width: 7, height: 7)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(x.change.n.isEmpty ? x.change.t.capitalized : x.change.n).font(desk.font(13, .medium)).lineLimit(1)
-                            Text(x.change.line).font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(1)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18, alignment: .leading), count: wide ? 2 : 1), alignment: .leading, spacing: 11) {
+                    ForEach(Array(all.enumerated()), id: \.offset) { _, x in
+                        HStack(alignment: .firstTextBaseline, spacing: 9) {
+                            Circle().fill(Color(hex: x.course.colorHex)).frame(width: 7, height: 7)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(x.change.n.isEmpty ? x.change.t.capitalized : x.change.n).font(desk.font(13, .medium)).lineLimit(1)
+                                Text(x.change.line).font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(1)
+                            }
                         }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).deskSurface(padding: 16)
         }
     }
 }

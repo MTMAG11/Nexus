@@ -113,7 +113,7 @@ val LocalLinks = staticCompositionLocalOf<(String) -> Unit> { {} }
 @Composable fun TalkBody(d: J, url: String, title: String, n: Nexus) { val l = LocalLook.current; Column {
     if (d.text("text").isNotBlank()) Panel(Modifier.padding(top = 14.dp)) { SelectionContainer { Text(linked(d.text("text"), l), Modifier.padding(16.dp, 10.dp)) }; for (f in d.list("links") + d.list("files")) FileLine(f, n) }
     val posts = d.list("posts"); if (posts.isNotEmpty()) { Head("Posts", posts.size); TalkList(posts, n) } else if (d.flag("hidden")) Text("Others’ posts appear once you have posted.", Modifier.padding(20.dp, 14.dp), color = l.quiet)
-    Button({ n.link(url, title) }, Modifier.padding(20.dp, 14.dp), shape = l.controlShape) { Text(if (d.flag("canPost")) "Post or reply" else "Open on Schoology") } } }
+    Button({ n.link(url, title) }, Modifier.padding(20.dp, 14.dp), shape = l.pill) { Text(if (d.flag("canPost")) "Post or reply" else "Open on Schoology") } } }
 
 // MARK: Grades
 
@@ -127,7 +127,7 @@ private fun LazyListScope.grades(g: J, trying: Boolean, color: Color, setTrying:
                 if (trying && w?.has("percent") == true) { Text(w.text("percent"), color = l.accent, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light); Small(listOf(w.text("letter"), if (w.has("from")) "from ${w.text("from")}" else "").filter { it.isNotEmpty() }.joinToString(" · ")) }
                 else { Text(g.maybe("percent") ?: g.text("letter"), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light); Small(listOf(if (g.has("percent")) g.text("letter") else "", g.text("period"), g.text("read")).filter { it.isNotEmpty() }.joinToString(" · ")) }
             }
-            if (g.flag("canTry")) FilledTonalButton({ setTrying(!trying) }, shape = l.controlShape) { Text(if (trying) "Done" else "What if") }
+            if (g.flag("canTry")) FilledTonalButton({ setTrying(!trying) }, shape = l.pill) { Text(if (trying) "Done" else "What if") }
         }
         if (trying && w == null) Text("Touch a score to change it. Nothing is kept or sent.", color = l.quiet, style = MaterialTheme.typography.bodyMedium)
         if (trying && g.has("guide")) Text(g.text("guide"), color = l.quiet, style = MaterialTheme.typography.bodyMedium)
@@ -172,17 +172,19 @@ private fun LazyListScope.grades(g: J, trying: Boolean, color: Color, setTrying:
 /** The whole of grades: what they come to, and what other letters would. Trying a letter changes nothing that is kept. */
 @Composable fun GPAScreen(n: Nexus) {
     val tried = remember { mutableStateMapOf<String, String>() }; val a = n.answer("gpa", "tried" to J(JSONObject(tried.toMap()))) ?: return; val l = LocalLook.current; var open by remember { mutableStateOf<String?>(null) }; val letters = a.texts("letters")
+    val side = LocalSide.current
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Grades") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Grades", if (tried.isEmpty()) "From Schoology" else "What if, only on this page") { Leave(n) } }
         if (a.list("courses").isEmpty()) { item { Nothing("No courses yet") }; return@LazyColumn }
         item { Panel { Column(Modifier.padding(16.dp, 12.dp)) {
             Text(if (tried.isEmpty()) "GPA" else "What if", color = if (tried.isEmpty()) l.quiet else l.warning, style = MaterialTheme.typography.labelLarge); Text(a.maybe("unweighted") ?: "None yet", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Light)
             if (a.has("weighted")) Text("${a.text("weighted")} with extra points for honors and AP"); val k = a.int("counted"); Text(if (k == 0) "No letter grades yet. Touch a grade below to try one." else "From $k ${if (k == 1) "letter" else "letters"} on a 4.0 scale. Your school may count differently.", color = l.quiet, style = MaterialTheme.typography.bodyMedium)
             if (tried.isNotEmpty()) TextButton({ tried.clear() }, contentPadding = PaddingValues(0.dp)) { Text("Back to my grades") }
         } } }
-        item { Panel(Modifier.padding(top = 12.dp)) { for (c in a.list("courses")) { val id = c.text("id"); var menu by remember { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().clickable { open = if (open == id) null else id }.padding(start = 16.dp, end = 8.dp).heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(hex(c.text("color")), CircleShape)); Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(c.text("name"), color = if (c.flag("counts")) l.ink else l.quiet); if (c.has("words")) Small(c.text("words")) }
+        val across = if (side) 2 else 1
+        for (pair in a.list("courses").chunked(across)) item(pair[0].text("id")) { Row { for (c in pair) Panel(Modifier.weight(1f).padding(top = 10.dp)) { val id = c.text("id"); var menu by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { open = if (open == id) null else id }.padding(start = 10.dp, end = 8.dp).heightIn(min = 62.dp), verticalAlignment = Alignment.CenterVertically) {
+                Art(n.courses.firstOrNull { it.text("id") == id }?.obj("cover"), Modifier.size(64.dp, 44.dp).clip(l.controlShape), width = 220); Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(c.text("name"), color = if (c.flag("counts")) l.ink else l.quiet); if (c.has("words")) Small(c.text("words")) }
                 if (c.has("percent")) Text(c.text("percent"), Modifier.padding(end = 4.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium)
                 Box { TextButton({ menu = true }, Modifier.semantics { contentDescription = "Try another grade in ${c.text("name")}" }) { Text(c.maybe("letter") ?: "None", color = if (c.flag("tried")) l.warning else l.accent, fontWeight = FontWeight.SemiBold) }; DropdownMenu(menu, { menu = false }) { for (x in letters) Choice(x, null) { menu = false; tried[id] = x } } }
             }
@@ -191,7 +193,7 @@ private fun LazyListScope.grades(g: J, trying: Boolean, color: Color, setTrying:
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("Credits", Modifier.weight(1f)); val v = c.num("credits"); TextButton({ n.act("gpa.set", "id" to id, "credits" to v - .25) }, enabled = v > .25) { Text("−") }; Text(if (v % 1 == 0.0) "${v.toInt()}" else "$v"); TextButton({ n.act("gpa.set", "id" to id, "credits" to v + .25) }) { Text("+") } }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Counts", Modifier.weight(1f)); Switch(c.flag("counts"), { n.act("gpa.set", "id" to id, "counts" to it) }) }; TextButton({ n.open(Place.Course(id)) }, contentPadding = PaddingValues(0.dp)) { Text("Open the course") }
             }
-        } } }
+        }; if (pair.size < across) Spacer(Modifier.weight(1f)) } }
         item { Spacer(Modifier.height(48.dp)) }
     }
 }
@@ -201,8 +203,8 @@ private fun LazyListScope.grades(g: J, trying: Boolean, color: Color, setTrying:
 @Composable fun InboxScreen(n: Nexus) {
     var part by rememberSaveable("feed"); val v = n.live(part); val l = LocalLook.current
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item { Title("Inbox") { if (v.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else IcoButton(Ic.Repeat, "Look again") { v.force++ }; IcoButton(Ic.Close, "Close") { n.back() } } }
-        item { Chips(listOf("feed" to "Updates", "messages" to "Messages", "notifications" to "Notifications"), part) { part = it } }
+        item { Title("Inbox", "From Schoology") { if (v.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else IcoButton(Ic.Repeat, "Look again") { v.force++ }; Leave(n) } }
+        item { Tabs(listOf("feed" to "Updates", "messages" to "Messages", "notifications" to "Notifications"), part, Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { part = it } }
         when (part) {
             "feed" -> posts(v, "feed", n, "No updates")
             "messages" -> { item { LiveState(v, n); if (v.page != null && v.items.isEmpty()) Nothing("No messages") }

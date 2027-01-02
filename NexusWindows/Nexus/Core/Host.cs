@@ -15,6 +15,10 @@ static unsafe partial class Host
             case "secret.get": return File.Exists(Place(name)) ? Guard(File.ReadAllBytes(Place(name)), name, false) : null;
             case "secret.set": Directory.CreateDirectory(Path.GetDirectoryName(Place(name))!); File.WriteAllBytes(Place(name) + ".new", Guard(data.ToArray(), name, true)); File.Move(Place(name) + ".new", Place(name), true); return [];
             case "secret.drop": File.Delete(Place(name)); return [];
+            // Schoology, read in the student's own sign-in (Platform/SchoolWeb.cs). The name holds the session and the school.
+            case "school.run": return SchoolWeb.Run(name.Split('\n')[0], name.Split('\n')[1], data.ToArray());
+            case "school.page": return SchoolWeb.Page(name.Split('\n')[0], name.Split('\n')[1], data.ToArray());
+            case "school.forget": _ = SchoolWeb.Forget(name); return [];
             default: throw new NotSupportedException("Not on Windows: " + op);
         }
     }

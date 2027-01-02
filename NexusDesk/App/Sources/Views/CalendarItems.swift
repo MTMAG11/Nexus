@@ -3,6 +3,7 @@ import NexusCore
 
 /// One line for something on the calendar: a filled chip for what happens, a hollow one for what is due.
 struct ItemChip: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var item: AgendaItem
     var showTime = true
@@ -10,7 +11,7 @@ struct ItemChip: View {
     var day: LocalDate?
 
     var body: some View {
-        let color = Color(hex: item.colorHex), span = model.days(of: item)
+        let color = item.ink(desk), span = model.days(of: item)
         let before = day.map { span.lowerBound < $0 } ?? false, after = day.map { span.upperBound > $0 } ?? false
         let shape = UnevenRoundedRectangle(topLeadingRadius: before ? 0 : 4, bottomLeadingRadius: before ? 0 : 4, bottomTrailingRadius: after ? 0 : 4, topTrailingRadius: after ? 0 : 4)
         HStack(spacing: 4) {
@@ -123,6 +124,7 @@ struct CalendarItemMenu: View {
 
 /// An assignment or to-do, looked at from the calendar.
 private struct DeadlineDetails: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     var item: AgendaItem
@@ -132,7 +134,7 @@ private struct DeadlineDetails: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 2).fill(Color(hex: item.colorHex)).frame(width: 8, height: 8)
+                    RoundedRectangle(cornerRadius: 2).fill(item.ink(desk)).frame(width: 8, height: 8)
                     Text(item.subtitle).deskFont(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(item.title).deskFont(.headline).strikethrough(item.completed).fixedSize(horizontal: false, vertical: true)

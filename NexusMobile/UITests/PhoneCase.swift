@@ -37,6 +37,8 @@ class PhoneCase: XCTestCase {
     }
     func tab(_ n: String) { let b = UIDevice.current.userInterfaceIdiom == .pad ? app.buttons[n].firstMatch : app.tabBars.buttons[n];      // an iPad has them at the top
         XCTAssertTrue(b.waitForExistence(timeout: 8), "tab \(n)"); b.tap() }
+    /// Down the page until it is there: a list holds only what is near the screen.
+    @discardableResult func reach(_ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement { let e = el(id); _ = e.waitForExistence(timeout: 4); for _ in 0..<6 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }; return see(id, file: file, line: line) }
     /// Types a new task into the add sheet, once the keyboard has settled.
     func addTask(_ t: String) { let f = see("new-task"); _ = app.keyboards.firstMatch.waitForExistence(timeout: 4); f.typeText(t) }
     func addNow(file: StaticString = #filePath, line: UInt = #line) { still(app.buttons["add-now"], file: file, line: line).tap(); gone("add-now", "the sheet closes", file: file, line: line) }

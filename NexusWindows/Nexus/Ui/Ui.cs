@@ -21,7 +21,7 @@ class Tap : Button
     {
         Theme = look; Content = content; HorizontalContentAlignment = HorizontalAlignment.Stretch; VerticalContentAlignment = VerticalAlignment.Center; Background = Rest; Cursor = new Cursor(StandardCursorType.Hand); CornerRadius = l.Control; Focusable = true;
         Lit = Look.Fade(l.Ink, .06); Click += (_, e) => { e.Handled = true; go(); }; if (name != null) AutomationProperties.SetName(this, name);
-        FocusAdorner = new FuncTemplate<Control>(() => new Border { BorderBrush = l.Ink, BorderThickness = new Thickness(2), CornerRadius = l.Control, Margin = new Thickness(-1) });
+        FocusAdorner = new FuncTemplate<Control>(() => new Border { BorderBrush = l.Accent, BorderThickness = new Thickness(2), CornerRadius = CornerRadius, Margin = new Thickness(-1) });
     }
     public Tap With(IBrush rest, IBrush lit) { Rest = rest; Lit = lit; Background = rest; return this; }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e) { base.OnPropertyChanged(e); if (e.Property == IsPointerOverProperty || e.Property == IsPressedProperty) { Background = IsPointerOver ? Lit : Rest; Opacity = IsPressed ? .8 : 1; Hovered?.Invoke(); } }
@@ -47,15 +47,15 @@ static class Ui
 
     public static Tap Icon(Ic i, string name, Action go, IBrush? ink = null, double size = 18, string? keys = null)
     {
-        var b = new Tap(L, new Border { Width = 34, Height = 34, Child = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = i.Draw(size, ink ?? L.Ink) } }, go, name) { VerticalAlignment = VerticalAlignment.Center };
+        var b = new Tap(L, new Border { Width = 34, Height = 34, Child = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = i.Draw(size, ink ?? L.Ink) } }, go, name) { VerticalAlignment = VerticalAlignment.Center, CornerRadius = L.Pill };
         if (ink == Brushes.White) b.With(Look.Fade(Brushes.Black, .35), Look.Fade(Brushes.Black, .6)); return b.Tip(keys == null ? name : $"{name} ({keys})");
     }
     public static Tap Button(string text, Action go, bool strong = false, Ic? icon = null, IBrush? ink = null)
     {
-        var c = ink ?? (strong ? L.OnAccent : L.Ink); var b = new Tap(L, Across(8, icon?.Draw(17, c), Text(text, 14, c, strong ? FontWeight.SemiBold : null)), go, text) { Padding = new Thickness(14, 0), MinHeight = 34, HorizontalAlignment = HorizontalAlignment.Left };
-        return strong ? b.With(L.Accent, Look.Brush(Look.Mix(((ISolidColorBrush)L.Accent).Color, ((ISolidColorBrush)L.Ink).Color, .14).ToString())) : b.With(Look.Fade(L.Ink, .055), Look.Fade(L.Ink, .11));
+        var c = ink ?? (strong ? L.OnAccent : L.Ink); var b = new Tap(L, Across(8, icon?.Draw(16, c), Text(text, 13, c, strong ? FontWeight.SemiBold : FontWeight.Medium)), go, text) { Padding = new Thickness(14, 0), MinHeight = 32, CornerRadius = L.Pill, HorizontalAlignment = HorizontalAlignment.Left };
+        return strong ? b.With(L.Accent, Look.Brush(Look.Mix(((ISolidColorBrush)L.Accent).Color, ((ISolidColorBrush)L.Ink).Color, .14).ToString())) : b.With(L.Raised, Look.Brush(Look.Mix(((ISolidColorBrush)L.Raised).Color, ((ISolidColorBrush)L.Ink).Color, .08).ToString()));
     }
-    public static Control Head(string s, int? count = null, bool danger = false) => Across(8, Text(L.Title(s), 15, danger ? L.Danger : null, head: true).Role(), count == null ? null : Text($"{count}", 13, L.Quiet)).At(4, 20, 0, 8);
+    public static Control Head(string s, int? count = null, bool danger = false) => Across(8, Text(L.Title(s), 15, danger ? L.Danger : null, head: true).Role(), count == null ? null : Text($"{count}", 13, L.Quiet)).At(0, 22, 0, 8);
     public static TextBlock Role(this TextBlock t) { AutomationProperties.SetHeadingLevel(t, 2); return t; }
 
     /// <summary>A surface in the manner of the theme: a card, a ruled sheet, a window with an edge.</summary>
@@ -70,9 +70,9 @@ static class Ui
     }
     static Control Middle(Control c) { c.VerticalAlignment = VerticalAlignment.Center; return c; }
     /// <summary>A line of a list that leads somewhere or holds one control.</summary>
-    public static Control Row(string title, string? sub = null, Ic? icon = null, Action? go = null, Control? end = null, IBrush? ink = null)
+    public static Control Row(string title, string? sub = null, Ic? icon = null, Action? go = null, Control? end = null, IBrush? ink = null, IBrush? tint = null)
     {
-        var g = Cols("Auto,*,Auto", icon == null ? null : new Border { Margin = new Thickness(2, 0, 12, 0), Child = icon.Draw(18, ink ?? L.Quiet), VerticalAlignment = VerticalAlignment.Center }, Middle(Down(1, Text(title, 14, ink), string.IsNullOrEmpty(sub) ? null : Small(sub))), end); g.MinHeight = 28;
+        var g = Cols("Auto,*,Auto", icon == null ? null : new Border { Margin = new Thickness(2, 0, 12, 0), Child = icon.Draw(18, tint ?? ink ?? L.Quiet), VerticalAlignment = VerticalAlignment.Center }, Middle(Down(1, Text(title, 14, ink), string.IsNullOrEmpty(sub) ? null : Small(sub))), end); g.MinHeight = 28;
         if (end != null) end.Margin = new Thickness(12, 0, 0, 0);
         return go == null ? new Border { Padding = new Thickness(10, 6), Child = g } : new Tap(L, g, go, sub == null ? title : $"{title}, {sub}") { Padding = new Thickness(10, 6) };
     }
@@ -80,8 +80,18 @@ static class Ui
     public static Control Chips(IEnumerable<(string Id, string Name)> all, string now, Action<string> pick)
     {
         var w = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var (id, name) in all) { var on = id == now; var b = new Tap(L, Text(name, 13, on ? L.OnAccent : L.Ink, on ? FontWeight.SemiBold : null), () => pick(id), name) { Padding = new Thickness(12, 0), MinHeight = 30, Margin = new Thickness(0, 0, 6, 6) }; if (on) b.With(L.Accent, L.Accent); else b.With(Look.Fade(L.Ink, .055), Look.Fade(L.Ink, .11)); AutomationProperties.SetItemStatus(b, on ? "selected" : ""); w.Children.Add(b); }
+        foreach (var (id, name) in all) { var on = id == now; var b = new Tap(L, Text(name, 13, on ? L.OnAccent : L.Ink, on ? FontWeight.SemiBold : null), () => pick(id), name) { Padding = new Thickness(12, 0), MinHeight = 30, CornerRadius = L.Pill, Margin = new Thickness(0, 0, 6, 6) }; if (on) b.With(L.Accent, L.Accent); else b.With(L.Raised, Look.Fade(L.Ink, .11)); AutomationProperties.SetItemStatus(b, on ? "selected" : ""); w.Children.Add(b); }
         return w;
+    }
+    /// <summary>A few choices of which one is on: a trough, and the chosen one raised in it. Many go to `Chips`.</summary>
+    public static Control Tabs(IEnumerable<(string Id, string Name)> all, string now, Action<string> pick, IReadOnlyDictionary<string, Ic>? icons = null)
+    {
+        var s = Across(2); foreach (var (id, name) in all)
+        {
+            var on = id == now; var ink = on ? L.Ink : L.Quiet; var b = new Tap(L, icons != null && icons.TryGetValue(id, out var i) ? i.Draw(16, ink).Centre(true) : Text(name, 13, ink, FontWeight.Medium), () => { if (!on) pick(id); }, name) { Padding = new Thickness(icons == null ? 13 : 9, 0), MinHeight = 26, CornerRadius = L.Pill }; if (icons != null) b.Tip(name);
+            if (on) { var c = L.Dark ? L.Line : L.Panel; b.With(c, c); if (!L.Dark) b.BorderBrush = Look.Fade(L.Ink, .08); } AutomationProperties.SetItemStatus(b, on ? "selected" : ""); s.Children.Add(b);
+        }
+        return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Content = new Border { Background = L.Raised, CornerRadius = L.Pill, Padding = new Thickness(3), Child = s } };
     }
     public static Control Nothing(string title, string? sub = null) => Down(4, Text(title, 17, head: true).Centre(), sub == null ? null : Text(sub, 14, L.Quiet, wrap: true).Centre()).At(24, 64, 24, 24);
     public static T Centre<T>(this T c, bool both = false) where T : Layoutable { c.HorizontalAlignment = HorizontalAlignment.Center; if (both) c.VerticalAlignment = VerticalAlignment.Center; if (c is TextBlock t) t.TextAlignment = TextAlignment.Center; return c; }
@@ -89,7 +99,7 @@ static class Ui
     /// <summary>The ring that marks work done: the course's colour, a tick when done.</summary>
     public static Tap Tick(J w)
     {
-        var done = w.Flag("done"); var c = w.Has("color") ? Look.Brush(w.Text("color")) : L.Quiet;
+        var done = w.Flag("done"); var c = w.Has("color") ? Look.Brush(w.Text("color")) : L.Accent;
         var ring = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), BorderBrush = c, Background = done ? c : Brushes.Transparent, Child = done ? Ic.Check.Draw(14, L.Panel) : null };
         Func<Point>? at = null; var b = new Tap(L, new Border { Width = 34, Height = 34, Child = ring.Centre() }, () => { if (!done && at is { } p) Shell.Paper.Throw(p(), c); _ = Shell.Act("done", ("ref", w.Text("ref")), ("done", !done)); }, (done ? "Not done: " : "Done: ") + w.Text("title")) { CornerRadius = new CornerRadius(17) }; ring.VerticalAlignment = VerticalAlignment.Center; at = () => Avalonia.VisualExtensions.TranslatePoint(b, new Point(17, 17), Shell.Paper) ?? default; return b;
     }
@@ -105,7 +115,7 @@ static class Ui
         row.ContextMenu = Menu(w); return Cols("Auto,*", Tick(w), row);
     }
     /// <summary>Work as cards, each with the edge of its course.</summary>
-    public static Control Works(IEnumerable<J> all, bool course = true) => Down(8, all.Select(w => { var c = w.Has("color") ? Look.Brush(w.Text("color")) : L.Quiet; var p = Panel(Cols("5,*", new Border { Background = w.Flag("done") ? Look.Fade(c, .4) : c }, Work(w, course).At(4, 5, 4, 5)), new Thickness(0)); p.ClipToBounds = true; return (Control)p; }).ToArray());
+    public static Control Works(IEnumerable<J> all, bool course = true) => Down(8, all.Select(w => { var c = w.Has("color") ? Look.Brush(w.Text("color")) : L.Accent; var p = Panel(Cols("5,*", new Border { Background = w.Flag("done") ? Look.Fade(c, .4) : c }, Work(w, course).At(4, 5, 4, 5)), new Thickness(0)); p.ClipToBounds = true; return (Control)p; }).ToArray());
     public static ContextMenu Menu(J w)
     {
         var id = w.Text("ref"); var m = new ContextMenu(); void Add(string t, Action go) { var i = new MenuItem { Header = t }; i.Click += (_, _) => go(); m.Items.Add(i); }
@@ -119,7 +129,7 @@ static class Ui
     }
     public static IEnumerable<Control> Sections(IEnumerable<J> all, bool course = true) => all.Where(s => s.List("items").Length > 0).Select(s => (Control)Down(0, Head(s.Text("title"), s.Int("count"), s.Text("kind") is "late" or "overdue" or "missing"), Works(s.List("items"), course)));
 
-    public static TextBox Field(string text, string hint, bool many = false) { var t = new TextBox { Text = text, PlaceholderText = hint, FontFamily = L.Font, FontSize = 14 * L.Scale, MinHeight = 34, VerticalContentAlignment = many ? VerticalAlignment.Top : VerticalAlignment.Center }.Named(hint); if (many) { t.AcceptsReturn = true; t.TextWrapping = TextWrapping.Wrap; t.MinHeight = 76; } return t; }
-    public static ComboBox Pick<T>(string name, IReadOnlyList<(T Id, string Name)> all, T now, Action<T> set) { var c = new ComboBox { ItemsSource = all.Select(x => x.Name).ToList(), SelectedIndex = Math.Max(0, all.ToList().FindIndex(x => Equals(x.Id, now))), MinWidth = 130, MinHeight = 34, FontFamily = L.Font, FontSize = 14 * L.Scale }.Named(name); c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(all[c.SelectedIndex].Id); }; return c; }
+    public static TextBox Field(string text, string hint, bool many = false) { var t = new TextBox { Text = text, PlaceholderText = hint, FontFamily = L.Font, FontSize = 14 * L.Scale, MinHeight = 32, VerticalContentAlignment = many ? VerticalAlignment.Top : VerticalAlignment.Center }.Named(hint); if (many) { t.CornerRadius = L.Control; t.AcceptsReturn = true; t.TextWrapping = TextWrapping.Wrap; t.MinHeight = 76; } return t; }
+    public static ComboBox Pick<T>(string name, IReadOnlyList<(T Id, string Name)> all, T now, Action<T> set) { var c = new ComboBox { ItemsSource = all.Select(x => x.Name).ToList(), SelectedIndex = Math.Max(0, all.ToList().FindIndex(x => Equals(x.Id, now))), MinWidth = 130, MinHeight = 32, FontFamily = L.Font, FontSize = 14 * L.Scale }.Named(name); c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(all[c.SelectedIndex].Id); }; return c; }
     public static Control Labelled(string label, Control c) => Down(4, Small(label), c);
 }

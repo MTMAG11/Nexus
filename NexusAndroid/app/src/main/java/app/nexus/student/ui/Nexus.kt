@@ -33,6 +33,7 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     var look by mutableStateOf(Look(J(JSONObject()))); private set
     var account by mutableStateOf<J?>(null); private set
     var school by mutableStateOf<J?>(null); private set
+    var courses by mutableStateOf<List<J>>(emptyList()); private set
     var focus by mutableStateOf<J?>(null); var studio by mutableStateOf<J?>(null); private set
     /** The clock above stands on a picture. */
     var onPicture by mutableStateOf(false)
@@ -53,13 +54,15 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     fun open(p: Place) { if (path.lastOrNull() != p) path.add(p) }
     fun back() { path.removeLastOrNull() }
     fun go(t: Tab) { path.clear(); tab = t }
+    /** From the side bar: a page of its own, not one more on top of what was open. */
+    fun jump(p: Place) { if (path.size != 1 || path.last() != p) { path.clear(); path.add(p) } }
 
     suspend fun ask(what: String, vararg a: Pair<String, Any?>): J {
         val r = Core.ask(app, what, "dark" to dark, *a)
         r.obj("notice")?.let { say(it.text("text"), it.flag("undo")) }; revision = r.int("revision"); return r
     }
     fun say(t: String, undo: Boolean = false, bad: Boolean = false) { notice = Notice(t, undo, bad, ++notices) }
-    suspend fun refresh() { try { val s = ask("state"); look = Look(s.obj("look")!!); account = s.obj("account"); school = s.obj("school"); focus = s.obj("focus"); studio = s.obj("studio"); today = LocalDate.parse(s.text("today")); due = s.int("due"); isReady = true } catch (e: Refused) { broken = e.message } }
+    suspend fun refresh() { try { val s = ask("state"); look = Look(s.obj("look")!!); account = s.obj("account"); school = s.obj("school"); focus = s.obj("focus"); studio = s.obj("studio"); today = LocalDate.parse(s.text("today")); due = s.int("due"); courses = s.list("courses"); isReady = true } catch (e: Refused) { broken = e.message } }
     fun start(isDark: Boolean, first: (suspend () -> Unit)? = null) { if (isReady && dark == isDark) return; dark = isDark; viewModelScope.launch { first?.invoke(); refresh() } }
 
     /** While the student is customizing: only tried, so nothing is shared, and no widget changes. */

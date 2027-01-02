@@ -43,7 +43,7 @@ import java.time.format.FormatStyle
     Row(Modifier.heightIn(min = 36.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (t.isNotBlank() && r != null) { r.maybe("due")?.let { Understood(Ic.Calendar, it) }; r.maybe("repeats")?.let { Understood(Ic.Repeat, it.replaceFirstChar(Char::uppercase)) }; if (r.flag("high")) Understood(Ic.Bell, "High"); r.maybe("course")?.let { Understood(Ic.Courses, it) } }
     }
-    Row { Spacer(Modifier.weight(1f)); Button(::add, enabled = t.isNotBlank(), shape = l.controlShape) { Text("Add") } }
+    Row { Spacer(Modifier.weight(1f)); Button(::add, enabled = t.isNotBlank(), shape = l.pill) { Text("Add") } }
 }
 @Composable private fun Understood(i: Ic, t: String) = Row(Modifier.background(LocalLook.current.raised, LocalLook.current.controlShape).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Ico(i, null, Modifier.size(16.dp)); Text(t, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge) }
 
@@ -77,7 +77,7 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
     Text("Edit task", style = MaterialTheme.typography.titleLarge)
     OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, shape = l.controlShape)
     Fields { DayField("Day", day, true) { day = it; if (it == null) minute = null }; if (day != null) { TimeField("Time", minute, true) { minute = it }; Pick("Repeats", repeats, rep) { rep = it } }; Pick("Course", listOf("" to "None") + courses.map { it.text("id") to it.text("name") }, course) { course = it }; if (projects.isNotEmpty()) Pick("Project", listOf("" to "None") + projects.map { it.text("id") to it.text("name") }, project) { project = it }; Pick("Priority", listOf(0 to "None", 1 to "Low", 2 to "Medium", 3 to "High"), pri) { pri = it } }
-    Row { Spacer(Modifier.weight(1f)); Button({ n.save("task.save", "id" to w.text("id"), "title" to title, "day" to (day?.toString() ?: ""), "minute" to minute, "repeats" to rep, "priority" to pri, "course" to course, "project" to project) }, enabled = title.isNotBlank(), shape = l.controlShape) { Text("Save") } }
+    Row { Spacer(Modifier.weight(1f)); Button({ n.save("task.save", "id" to w.text("id"), "title" to title, "day" to (day?.toString() ?: ""), "minute" to minute, "repeats" to rep, "priority" to pri, "course" to course, "project" to project) }, enabled = title.isNotBlank(), shape = l.pill) { Text("Save") } }
 }
 
 @Composable private fun EventEditor(s: Sheet.Event, n: Nexus) {
@@ -99,7 +99,7 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
     Fields { DayField("Starts", from) { it?.let { d -> val k = to.toEpochDay() - from.toEpochDay(); from = d; to = d.plusDays(k) } }; if (!all) TimeField("At", a) { it?.let { m -> val k = b - a; a = m; if (from == to) b = (m + k).coerceIn(m, 1439) } } }
     Fields { DayField("Ends", to) { it?.let { d -> to = d } }; if (!all) TimeField("At", b) { it?.let { m -> b = m } } }
     Fields { Pick("Repeats", repeats, rep) { rep = it }; Pick("Kind", listOf("personal" to "Personal", "school" to "School", "activity" to "Sports and activities", "work" to "Work", "appointment" to "Appointment", "other" to "Other"), cat) { cat = it } }
-    Row { if (e != null) TextButton({ ask("delete") }) { Text("Delete", color = l.danger) }; Spacer(Modifier.weight(1f)); Button({ ask("save") }, enabled = title.isNotBlank(), shape = l.controlShape) { Text("Save") } }
+    Row { if (e != null) TextButton({ ask("delete") }) { Text("Delete", color = l.danger) }; Spacer(Modifier.weight(1f)); Button({ ask("save") }, enabled = title.isNotBlank(), shape = l.pill) { Text("Save") } }
     asks?.let { what -> AlertDialog({ asks = null }, {}, title = { Text(if (what == "delete") "Delete which?" else "Change which?") }, text = { Column { for ((id, t) in listOf("this" to "This event", "following" to "This and following events", "all" to "All events")) Line(t, onClick = { asks = null; send(what, id) }) } }) }
 }
 
@@ -113,5 +113,5 @@ private val repeats = listOf("" to "Never", "daily" to "Every day", "weekdays" t
         Line("Choose a picture", icon = Ic.Look, onClick = { n.sheet = null; prefs(n.getApplication()).edit().putString("part", "art").apply(); n.open(Place.Appearance) }); Line(if (c.flag("pinned")) "Do not keep first" else "Keep first", icon = Ic.Star, onClick = { n.act("course.save", "id" to id, "pinned" to !c.flag("pinned")); n.sheet = null })
         Line("Hide this course", icon = Ic.Close, onClick = { n.act("course.save", "id" to id, "hidden" to true); n.sheet = null; if (n.path.lastOrNull() is Place.Course) n.back() })
     }
-    Row { Spacer(Modifier.weight(1f)); Button({ n.save("course.save", "id" to id, "name" to name, "color" to color) }, shape = l.controlShape) { Text("Save") } }
+    Row { Spacer(Modifier.weight(1f)); Button({ n.save("course.save", "id" to id, "name" to name, "color" to color) }, shape = l.pill) { Text("Save") } }
 }

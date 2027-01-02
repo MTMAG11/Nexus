@@ -11,11 +11,12 @@ public struct StudioDraft: Equatable, Sendable {
     public var covers: [UUID: Cover] = [:]
     public var order: [String]?, hidden: [String]?
     public var oneColumn: Bool?
-    public init(_ p: Preferences) { look = p.look ?? LookState(); order = p.dashboardOrder; hidden = p.dashboardHidden; oneColumn = p.dashboardOneColumn }
+    public var blocks: [String]?, progress: String?
+    public init(_ p: Preferences) { look = p.look ?? LookState(); order = p.dashboardOrder; hidden = p.dashboardHidden; oneColumn = p.dashboardOneColumn; blocks = p.homeBlocks; progress = p.progressKind }
 
     /// Home as it is being tried.
-    public func home(_ p: Preferences) -> Preferences { var p = p; p.dashboardOrder = order; p.dashboardHidden = hidden; p.dashboardOneColumn = oneColumn; return p }
-    public mutating func setHome(_ p: Preferences) { order = p.dashboardOrder; hidden = p.dashboardHidden; oneColumn = p.dashboardOneColumn }
+    public func home(_ p: Preferences) -> Preferences { var p = p; p.dashboardOrder = order; p.dashboardHidden = hidden; p.dashboardOneColumn = oneColumn; p.homeBlocks = blocks; p.progressKind = progress; return p }
+    public mutating func setHome(_ p: Preferences) { order = p.dashboardOrder; hidden = p.dashboardHidden; oneColumn = p.dashboardOneColumn; blocks = p.homeBlocks; progress = p.progressKind }
     /// The course with the picture that is being tried on it.
     public func dressed(_ c: Course) -> Course {
         guard let x = covers[c.id] else { return c }
@@ -27,6 +28,8 @@ public struct StudioDraft: Equatable, Sendable {
         if order != start.order { d.preferences.dashboardOrder = order }
         if hidden != start.hidden { d.preferences.dashboardHidden = hidden }
         if oneColumn != start.oneColumn { d.preferences.dashboardOneColumn = oneColumn }
+        if blocks != start.blocks { d.preferences.homeBlocks = blocks }
+        if progress != start.progress { d.preferences.progressKind = progress }
         for (id, c) in covers {
             if !c.ref.isEmpty { d.place(c.ref, on: [id], focus: c.focus) }
             else if let i = d.courses.firstIndex(where: { $0.id == id }) { d.courses[i].cover = nil; d.courses[i].coverArt = nil; d.courses[i].coverStyle = nil }

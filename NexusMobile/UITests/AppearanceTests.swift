@@ -20,7 +20,7 @@ final class AppearanceTests: PhoneCase {
     }
     /// Studio: the page wears what is tried, Cancel gives all of it back, Done keeps it.
     func testStudioTriesAndKeeps() {
-        launch(); shot("studio-before"); app.buttons["customize"].tap(); still(el("try-system")); sleep(1); shot("studio-open"); press("studio-Today"); let s = app.switches["show-courses"].firstMatch; see("show-courses"); s.switches.firstMatch.tap(); gone("today-course-Biology 2"); shot("studio-today")
+        launch(); shot("studio-before"); app.buttons["customize"].tap(); still(el("try-system")); sleep(1); shot("studio-open"); press("studio-Today"); let s = app.switches["show-courses"].firstMatch; see("show-courses"); (s.switches.firstMatch.exists ? s.switches.firstMatch : s).tap(); gone("today-course-Biology 2"); shot("studio-today")
         app.buttons["studio-cancel"].tap(); see("today-course-Biology 2", 8, "Cancel gives it back")
         app.buttons["customize"].tap(); let dark = app.buttons["Dark"].firstMatch; XCTAssertTrue(dark.waitForExistence(timeout: 6)); dark.tap(); still(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'try-'")).firstMatch).tap(); sleep(2); shot("studio-dark")
         press("studio-Covers"); sleep(2); shot("studio-covers"); app.buttons["studio-done"].tap(); gone("studio-done"); again(); sleep(2); shot("studio-kept")

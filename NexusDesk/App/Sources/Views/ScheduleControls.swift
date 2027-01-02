@@ -11,6 +11,7 @@ extension Theme {
 
 /// A choice you can see at a glance: selected is filled with a tick, not selected is outlined. Never relies on colour alone.
 struct ChipToggleStyle: ToggleStyle {
+    @Environment(\.desk) private var desk
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 4) {
@@ -19,9 +20,9 @@ struct ChipToggleStyle: ToggleStyle {
             }
             .deskFont(.callout, weight: .medium)
             .padding(.horizontal, 10).padding(.vertical, 4)
-            .foregroundStyle(configuration.isOn ? Theme.onAccent : Color.primary)
-            .background(configuration.isOn ? Theme.accent : Color.primary.opacity(0.06), in: Capsule())
-            .overlay(Capsule().strokeBorder(configuration.isOn ? Theme.accent : Color.primary.opacity(0.45), lineWidth: 1))
+            .foregroundStyle(configuration.isOn ? desk.onAccent : Color.primary)
+            .background(configuration.isOn ? desk.accent : Color.primary.opacity(0.06), in: Capsule())
+            .overlay(Capsule().strokeBorder(configuration.isOn ? desk.accent : Color.primary.opacity(0.45), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(configuration.isOn ? .isSelected : [])

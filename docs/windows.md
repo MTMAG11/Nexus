@@ -47,6 +47,7 @@ A server without a graphics chip is not a laptop: compare the rows with each oth
 ## On the computer
 - **For one person, without an administrator:** program in `%LOCALAPPDATA%\Programs\Nexus`, the student's work in `%LOCALAPPDATA%\Nexus`. Uninstalling removes the program and its registry entries and **keeps the work**.
 - **Not signed.** SmartScreen warns. A certificate or the Microsoft Store costs money and is the owner's decision.
+- **Schoology without a browser (2027-01-02):** the student signs in on the school's own page in Windows' own web view (`Platform/SchoolWeb.cs`; package `Avalonia.Controls.WebView`, MIT). Nexus never sees the password; the session stays in that web view's folder, on this computer, and goes with Sign out. Everything that hands something in opens Schoology's own page. Checked against the invented school: `scripts/windows-app.sh school <folder>` on a Mac, and a step of `windows.yml`.
 - **The extension** (Chrome and Edge) finds Nexus through the registry (`NativeMessagingHosts\com.nexusdesk.bridge`); the browser starts the same program, which answers and ends without a window. Only the known extension ID is answered.
 - **School links** open in a chosen browser profile, read from the browser's own list of profiles; no cookies or passwords are touched.
 - **Tray, start with Windows, reminders** (scheduled with Windows, so they come while Nexus is closed), `nexus:` links, one running copy.

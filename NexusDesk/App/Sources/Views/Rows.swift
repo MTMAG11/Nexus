@@ -115,18 +115,18 @@ extension AssignmentRow {
         }
         if assignment.isAssessment { parts.append(Text(assignment.school?.category ?? "Assessment").foregroundStyle(Theme.warm)) }
         let standing = assignment.standing(now: model.now, calendar: model.schoolCalendar)
-        if standing == .missing { parts.append(Text("Missing").foregroundStyle(Color.red)) }
+        if standing == .missing { parts.append(Text("Missing").foregroundStyle(desk.danger)) }
         else if standing == .unknown, assignment.school?.submission == nil { parts.append(Text("Status not known")) }
         else if let words = assignment.school?.handInWords, !assignment.isCompleted, !assignment.isArchived {
-            parts.append(Text(words).foregroundStyle(assignment.school?.submission == .submitted ? Color.green : .secondary))
+            parts.append(Text(words).foregroundStyle(assignment.school?.submission == .submitted ? desk.positive : .secondary))
         }
         if let grade = assignment.school?.score { parts.append(Text(model.gradesHidden ? "Graded" : grade)) }
         if !assignment.conflicts.isEmpty { parts.append(Text("Needs review").foregroundStyle(Theme.warm)) }
         if assignment.isArchived { parts.append(Text("Earlier")) }
         if let updated = assignment.updatedBySyncAt, model.now.timeIntervalSince(updated) < 2 * 86400, !assignment.isArchived {
-            parts.append(Text("Updated").foregroundStyle(Theme.accent))
+            parts.append(Text("Updated").foregroundStyle(desk.accent))
         }
-        if assignment.missingFromFeed { parts.append(Text("Removed from feed").foregroundStyle(Color.red)) }
+        if assignment.missingFromFeed { parts.append(Text("Removed from feed").foregroundStyle(desk.danger)) }
         guard var line = parts.first else { return Text("") }
         for part in parts.dropFirst() { line = line + Text("  ·  ") + part }
         return line
@@ -150,13 +150,14 @@ private struct OpenOnClick: ViewModifier {
 }
 
 struct AgendaRow: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var item: AgendaItem
     var showDay = false
 
     var body: some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 2).fill(Color(hex: item.colorHex)).frame(width: 4, height: 30)
+            RoundedRectangle(cornerRadius: 2).fill(item.ink(desk)).frame(width: 4, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     if let icon = item.icon { Image(systemName: icon).deskFont(.caption).foregroundStyle(.secondary) }
@@ -178,6 +179,8 @@ struct AgendaRow: View {
 }
 
 extension AgendaItem {
+    /// Its course's, project's or calendar's color; a to-do of nobody's wears the accent.
+    func ink(_ desk: DeskTheme) -> Color { colorHex == Self.plain ? desk.accent : Color(hex: colorHex) }
     /// Deadlines carry a symbol; events are just events.
     var icon: String? {
         switch kind {

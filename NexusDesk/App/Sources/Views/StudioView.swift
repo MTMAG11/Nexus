@@ -267,7 +267,7 @@ private struct StudioHome: View {
     @Environment(\.desk) private var desk
     var body: some View {
         let p = model.homePreferences, hidden = DashboardLayout.hidden(p), order = DashboardLayout.order(p)
-        StudioPage(title: "Home") {
+        StudioPage(title: "Today") {
             StudioLabel("Switch parts on and off, and drag them where you want them.")
             List {
                 ForEach(order) { s in
@@ -280,6 +280,7 @@ private struct StudioHome: View {
                 }.onMove { from, to in var l = order; l.move(fromOffsets: from, toOffset: to); model.home { $0.dashboardOrder = l.map(\.rawValue) } }
             }.listStyle(.plain).scrollContentBackground(.hidden).scrollDisabled(true).frame(height: CGFloat(order.count) * 34 + 8).padding(.horizontal, -8)
             Toggle("Everything in one column", isOn: Binding(get: { p.dashboardOneColumn ?? false }, set: { on in model.home { $0.dashboardOneColumn = on ? true : nil } })).toggleStyle(.switch)
+            HStack { StudioLabel("Progress"); Spacer(); DeskTabs(Binding(get: { ProgressLook.of(p) }, set: { k in model.home { $0.progressKind = k == .rings ? nil : k.rawValue } }), ProgressLook.allCases.map { ($0, $0.title) }) }
             Button("Back to the usual layout") { model.home { DashboardLayout.reset(&$0) } }
         }
     }

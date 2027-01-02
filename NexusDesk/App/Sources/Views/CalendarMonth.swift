@@ -34,6 +34,7 @@ struct MonthView: View {
 }
 
 private struct MonthGrid: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var days: [LocalDate]
     var items: [LocalDate: [AgendaItem]]
@@ -65,9 +66,9 @@ private struct MonthGrid: View {
         let today = day == model.calendarToday, inMonth = day.month == model.calendarDay.month, chosen = day == model.calendarDay
         let resolved = model.resolved(day)
         // Typed and named one by one: as one expression this is more than an older compiler will work out.
-        let ink: Color = today ? Theme.onAccent : inMonth ? Color.primary : Color.secondary, pill: Color = today ? Theme.accent : Color.clear
-        let ground: Color = chosen ? Theme.accent.opacity(0.10) : inMonth ? Color.clear : Color.primary.opacity(0.03)
-        let edge: Color = chosen ? Theme.accent.opacity(0.7) : Color.primary.opacity(0.08), edgeWidth: CGFloat = chosen ? 1.5 : 0.5
+        let ink: Color = today ? desk.onAccent : inMonth ? Color.primary : Color.secondary, pill: Color = today ? desk.accent : Color.clear
+        let ground: Color = chosen ? desk.accent.opacity(0.10) : inMonth ? Color.clear : Color.primary.opacity(0.03)
+        let edge: Color = chosen ? desk.accent.opacity(0.7) : Color.primary.opacity(0.08), edgeWidth: CGFloat = chosen ? 1.5 : 0.5
         let name: String = model.date(day).formatted(.dateTime.weekday(.wide).month().day()), label: String = "\(name), \(mine.count) item\(mine.count == 1 ? "" : "s")"
         let face = VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
@@ -160,6 +161,7 @@ struct DayLines: View {
 
 /// The days ahead that have something on them.
 struct AgendaList: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     static let length = 21
 
@@ -192,7 +194,7 @@ struct AgendaList: View {
         let today = day == model.calendarToday
         return VStack(alignment: .leading, spacing: 0) {
             Text(today ? "Today" : day == model.calendarToday.adding(days: 1) ? "Tomorrow" : model.date(day).formatted(.dateTime.weekday(.wide)))
-                .deskFont(.headline).foregroundStyle(today ? Theme.accent : .primary)
+                .deskFont(.headline).foregroundStyle(today ? desk.accent : .primary)
             Text(model.date(day).formatted(.dateTime.month(.abbreviated).day())).deskFont(.caption).foregroundStyle(.secondary)
         }
         .frame(width: 92, alignment: .leading).contentShape(Rectangle())

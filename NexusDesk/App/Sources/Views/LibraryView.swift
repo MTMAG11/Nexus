@@ -27,11 +27,11 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
-                    Picker("Library", selection: $part) { ForEach(Part.allCases.filter { $0 != .others || ServicePlace.service != nil }, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                    if part != .others { TextField("Search", text: $query, prompt: Text(part == .artwork ? "Rain, flowers, city…" : part == .icons ? "Pixel, retro, moon…" : "Space, cozy, dark…")).textFieldStyle(.roundedBorder).frame(maxWidth: 260) }
+                    DeskTabs($part, Part.allCases.filter { $0 != .others || ServicePlace.service != nil }.map { ($0, $0.rawValue) })
+                    if part != .others { DeskSearch(text: $query, prompt: part == .artwork ? "Rain, flowers, city…" : part == .icons ? "Pixel, retro, moon…" : "Space, cozy, dark…", width: 220) }
                     Spacer()
-                    if part != .others { Button { surprise() } label: { Label("Surprise Me", systemImage: "shuffle") }.labelStyle(.iconOnly).help("Surprise Me") }
-                    Button { tuning = true } label: { Label("Fine-tune", systemImage: "slider.horizontal.3") }
+                    if part != .others { Button { surprise() } label: { Label("Surprise Me", systemImage: "shuffle") }.labelStyle(.iconOnly).buttonStyle(QuietPill()).help("Surprise Me") }
+                    Button { tuning = true } label: { Label("Fine-tune", systemImage: "slider.horizontal.3") }.buttonStyle(QuietPill())
                 }
                 if part == .themes || part == .artwork { chips }
             }

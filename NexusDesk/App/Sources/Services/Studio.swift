@@ -5,7 +5,7 @@ import NexusArt
 /// Studio on the Mac: the run, and which subject is open.
 struct Studio {
     enum Subject: String, CaseIterable, Identifiable {
-        case themes = "Themes", colors = "Colors", covers = "Covers", background = "Background", type = "Text", motion = "Motion", home = "Home"
+        case themes = "Themes", home = "Today", covers = "Covers", colors = "Colors", background = "Background", type = "Text", motion = "Motion"
         var id: String { rawValue }
         var icon: String { switch self { case .themes: "paintbrush.pointed"; case .colors: "paintpalette"; case .covers: "photo"; case .background: "square.3.layers.3d.down.right"; case .type: "textformat"; case .motion: "sparkles"; case .home: "house" } }
     }

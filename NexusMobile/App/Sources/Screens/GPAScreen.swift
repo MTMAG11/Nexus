@@ -32,7 +32,8 @@ struct GPAScreen: View {
         let weighted = rows.contains { $0.level != "regular" }
         ScrollView {
             if model.gradesHidden { GradesCovered() } else {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHead(name: "Grades", fact: tried.isEmpty ? "From Schoology" : "What if, only on this page")
                 Panel {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(tried.isEmpty ? "GPA" : "What if").font(.subheadline.weight(.semibold)).foregroundStyle(tried.isEmpty ? look.quiet : look.warning)
@@ -42,25 +43,25 @@ struct GPAScreen: View {
                         if !tried.isEmpty { Button("Back to my grades") { withAnimation { tried = [:] } }.foregroundStyle(look.accent).frame(minHeight: 44) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Panel(padding: 0) { VStack(spacing: 0) { ForEach(model.courses) { c in row(c) } } }
-            }.padding(16)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 12, alignment: .top)], spacing: 10) { ForEach(model.courses) { c in Panel(padding: 0) { row(c) } } }
+            }.padding(16).frame(maxWidth: 1100).frame(maxWidth: .infinity)
             }
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { GradeEye().foregroundStyle(look.ink) } }
         .overlay { if model.courses.isEmpty { EmptyNote(symbol: "books.vertical", title: "No courses yet", text: "They appear once Schoology has been read.") } }
-        .screen(look).navigationTitle("GPA").navigationBarTitleDisplayMode(.inline)
+        .screen(look).named("Grades", showsInBar: false)
     }
     @ViewBuilder private func row(_ c: Course) -> some View {
         let s = setup(c), l = letter(c)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Button { withAnimation(.snappy) { open = open == c.id ? nil : c.id } } label: {
-                    HStack(spacing: 10) { Circle().fill(look.course(c.colorHex)).frame(width: 9, height: 9); VStack(alignment: .leading, spacing: 1) { Text(c.nickname ?? c.name).foregroundStyle(s.leftOut == true ? look.quiet : look.ink); if let d = detail(s) { Text(d).font(.footnote).foregroundStyle(look.quiet) } }; Spacer() }.contentShape(Rectangle())
+                    HStack(spacing: 12) { CourseArt(course: c).frame(width: 60, height: 42).clipShape(RoundedRectangle(cornerRadius: min(9, look.corner), style: .continuous)); VStack(alignment: .leading, spacing: 1) { Text(c.nickname ?? c.name).fontWeight(.medium).lineLimit(1).foregroundStyle(s.leftOut == true ? look.quiet : look.text(c.colorHex)); let d = [model.grade(c)?.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }, detail(s)].compactMap { $0 }.joined(separator: " · "); if !d.isEmpty { Text(d).font(.footnote).monospacedDigit().foregroundStyle(look.quiet) } }; Spacer() }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityHint("How it counts")
                 Menu {
                     ForEach(GPAEngine.letters, id: \.self) { x in Button(x) { withAnimation { tried[c.id] = x == model.grade(c)?.letter ? nil : x } } }
                 } label: { Text(l.isEmpty ? "None" : l).fontWeight(.semibold).foregroundStyle(tried[c.id] != nil ? look.warning : l.isEmpty ? look.quiet : look.accent).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Try another grade in \(c.nickname ?? c.name), now \(l.isEmpty ? "none" : l)").accessibilityIdentifier("try-\(c.name)")
-            }.frame(minHeight: 52)
+            }.frame(minHeight: 62)
             if open == c.id {
                 VStack(spacing: 10) {
                     Picker("Level", selection: Binding { s.level ?? "regular" } set: { v in set(c) { $0.level = v == "regular" ? nil : v } }) { Text("Regular").tag("regular"); Text("Honors").tag("honors"); Text("AP").tag("ap") }.pickerStyle(.segmented)
@@ -68,7 +69,7 @@ struct GPAScreen: View {
                     Toggle("Counts", isOn: Binding { s.leftOut != true } set: { v in set(c) { $0.leftOut = v ? nil : true } })
                 }.padding(.bottom, 12)
             }
-        }.padding(.horizontal, 14)
+        }.padding(.leading, 10).padding(.trailing, 12)
     }
     private func detail(_ s: GPACourse) -> String? { let t = [s.leftOut == true ? "Not counted" : nil, s.level == "ap" ? "AP" : s.level == "honors" ? "Honors" : nil, s.credits.map { "\($0.formatted()) credits" }].compactMap { $0 }; return t.isEmpty ? nil : t.joined(separator: " · ") }
     private func shown(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "None yet" }

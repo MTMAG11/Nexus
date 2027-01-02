@@ -162,7 +162,7 @@ bad += ['too large: ' + f for f in files if os.path.getsize(f) > 25 * 2 ** 20]
 open(OUT + '/_headers', 'w', encoding='utf8').write('''/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
-  Referrer-Policy: no-referrer
+  Referrer-Policy: same-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
 /images/*

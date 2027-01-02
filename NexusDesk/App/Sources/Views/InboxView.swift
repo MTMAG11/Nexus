@@ -44,8 +44,10 @@ struct InboxView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField("Capture something…  Return to add", text: $capture)
-                            .textFieldStyle(.roundedBorder).controlSize(.large)
+                        HStack(spacing: 9) {
+                            Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(desk.muted)
+                            TextField("Capture something", text: $capture, prompt: Text("Capture something, and give it a place later")).textFieldStyle(.plain).font(desk.font(14))
+                        }.padding(.horizontal, 14).frame(height: 42).overlay(RoundedRectangle(cornerRadius: min(12, desk.style.controlCorner + 3), style: .continuous).strokeBorder(desk.border, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                             .onSubmit { model.capture(capture); capture = "" }
                         CapturePreview(text: capture)
                     }
@@ -77,10 +79,8 @@ struct InboxView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 24).padding(.bottom, 24)
+                .pageInset().padding(.bottom, 32)
             }
         }
-        .frame(maxWidth: 980)
-        .frame(maxWidth: .infinity)
     }
 }

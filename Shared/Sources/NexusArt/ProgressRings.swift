@@ -25,3 +25,32 @@ public struct ProgressRings: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("Progress this week").accessibilityValue("\(progress.done) of \(progress.total) done" + (progress.words.isEmpty ? "" : ". " + progress.words))
     }
 }
+
+/// The week's progress in the way the student chose: rings, a bar for each course, or everything on one line.
+public struct ProgressFigure: View {
+    var progress: WorkProgress, kind: ProgressLook, size: Double, text: Font, quiet: Color, color: (WorkProgress.Ring) -> Color
+    public init(_ progress: WorkProgress, kind: ProgressLook, size: Double, text: Font, quiet: Color, color: @escaping (WorkProgress.Ring) -> Color) { self.progress = progress; self.kind = kind; self.size = size; self.text = text; self.quiet = quiet; self.color = color }
+    public var body: some View {
+        switch kind {
+        case .rings: ProgressRings(progress, size: size, color: color)
+        case .bars:
+            VStack(spacing: 9) {
+                ForEach(progress.rings) { r in
+                    VStack(spacing: 4) {
+                        HStack { Text(r.name).lineLimit(1); Spacer(minLength: 6); Text("\(r.done)/\(r.total)").monospacedDigit().foregroundStyle(quiet) }.font(text)
+                        GeometryReader { g in Capsule().fill(color(r).opacity(0.24)); Capsule().fill(color(r)).frame(width: r.done == 0 ? 0 : max(6, g.size.width * r.part)) }.frame(height: 6)
+                    }.accessibilityElement(children: .ignore).accessibilityLabel(r.name).accessibilityValue("\(r.done) of \(r.total) done")
+                }
+            }
+        case .line:
+            VStack(alignment: .leading, spacing: 7) {
+                HStack { Text("\(progress.done) of \(progress.total) done"); Spacer(minLength: 6); Text("\(progress.percent)%").monospacedDigit().foregroundStyle(quiet) }.font(text)
+                // Each course has as much of the line as it has work, filled as far as that is done.
+                GeometryReader { g in
+                    let gap = 3.0, n = Double(max(1, progress.rings.count)), room = max(0, g.size.width - gap * (n - 1)), all = Double(max(1, progress.total))
+                    HStack(spacing: gap) { ForEach(progress.rings) { r in let w = room * Double(r.total) / all; ZStack(alignment: .leading) { Rectangle().fill(color(r).opacity(0.24)); Rectangle().fill(color(r)).frame(width: w * r.part) }.frame(width: w) } }.clipShape(Capsule())
+                }.frame(height: 8)
+            }.accessibilityElement(children: .ignore).accessibilityLabel("Progress this week").accessibilityValue("\(progress.done) of \(progress.total) done")
+        }
+    }
+}

@@ -2,6 +2,9 @@
 
 The agreed order of work. Nothing here is started until the owner says so; details live in each release's plan and the changelogs.
 
+
+**Order (owner, 2027-01-02): the native apps come first.** Community and the major extension update, 1.6.0, wait until the apps are ready to be given out as betas. Small extension work still goes into 1.5.1.
+
 ## V1.4.4 (done, 2026-12-24)
 - Calendar overhaul.
 
@@ -9,7 +12,7 @@ The agreed order of work. Nothing here is started until the owner says so; detai
 1. **Testers move to the hardened extension.** The owner hands out the newest package; older ones are no longer used.
 2. **An outside security review** of extension, accounts and service. Nobody has looked who did not write it.
 3. **A protected copy of the service at Cloudflare,** free plan, behind its key, invented data only (`cloudflare.md`, "Before the first copy"). Needs the owner's yes.
-4. **Chrome Web Store: comes first now** (owner, 2026-12-31). Package, listing, policy, pictures, website and the way from a beta are ready. What is left is the owner's: `NexusExtension/store/release-checklist.md`, "Needs the owner".
+4. **Chrome Web Store: done** (1.5.0 public, 2027-01-02). Left: the store's numbers in the dashboard (`launch.md`); the next upload, 1.5.1, when the owner says.
 5. **Certificates:** Apple's membership (notarized Desk, TestFlight) and one for Windows. Until then every download is unsigned for its system.
 6. **The update key** (`updates.md`), then an end date in signed update lists and a warning when a list is older than it should be.
 7. **Phone and home network:** try the new signed visits between a real Windows computer and a real phone; both need the new build.
@@ -26,14 +29,14 @@ Without an account, through the student's own Google Drive, or through Nexus Clo
 7. Nexus Cloud stays shut until its own list is done (`accounts.md`).
 
 ## Nexus Desk as a place for Schoology (built 2027-01-02)
-Everything a course has, read on the Mac itself: `schoology-coverage.md`. In order: a real school; what the owner finds; the look, together with the owner; then the same for Windows.
+Everything a course has, read on the Mac and on Windows itself: `schoology-coverage.md`. In order: a real school on each; what the owner finds.
 
 ## The native apps' look (first pass built 2027-01-02)
-`DESIGN.md`, "The native apps". In order: the owner's review on real devices; then the pages that only got new colors so far (a course, Grades, Calendar, Settings); dragging the parts of Today on Windows and Android; the picture wall of Desk's first screen on the others; real frame rates and battery on a Windows laptop and an Android phone.
+`DESIGN.md`, "The Nexus system" (second pass, 2027-01-02). In order: the owner's review; one arrangement of Today for all (the Mac knows twelve parts, the others four); a course's own pages in two columns on Windows, iPad and tablets; films on a real Windows and Android device.
 
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
 1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-05).
-2. **Extension 1.5.0 in the Chrome Web Store.** Its look is being designed again (`HANDOFF.md`); 1.4.50 goes to no tester. What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).
+2. **Extension 1.5.0 in the Chrome Web Store:** public since 2027-01-02. What is still open from before: the licence in `licensing.md`.
 3. **Desk 1.5.0.** The sweep is done (build 65). `NexusDesk/scripts/package.sh` makes the copy to give away and was rehearsed without a certificate (`NexusDesk/docs/release.md`). Missing: a paid membership with a Developer ID certificate, Apple's notarization, the store's extension ID. It looks for updates once the service has an address and the owner has made the release key (`updates.md`); until then a new version is downloaded by hand.
 4. **Mobile in TestFlight, then the App Store.** A paid membership; **Schoology's terms** (`licensing.md`) and the reviewers' way in (`app-review.md`); a week of the owner's daily use; a second school. The iPad was only tried in the simulator.
 

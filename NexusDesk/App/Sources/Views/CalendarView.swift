@@ -45,7 +45,7 @@ struct CalendarView: View {
     }
 
     private var header: some View {
-        PageHeader(title: title) {
+        PageHeader(title: title, subtitle: "Calendar") {
             // The widest set of controls that fits beside the title; nothing is ever pushed off the window.
             ViewThatFits(in: .horizontal) {
                 controls(date: true, words: true)
@@ -67,22 +67,16 @@ struct CalendarView: View {
                 .labelsHidden().fixedSize()
                 .help("The school is on \(name(note.school)), this Mac on \(name(note.device))")
             }
-            let modes = Picker("View", selection: $model.calendarMode) { ForEach(CalendarMode.allCases, id: \.self) { Text($0.rawValue) } }.labelsHidden().fixedSize()
-            if small { modes.pickerStyle(.menu) } else { modes.pickerStyle(.segmented) }
-            HStack(spacing: 2) {
-                Button { move(-1) } label: { Image(systemName: "chevron.left") }.keyboardShortcut("[", modifiers: .command)
-                    .help("Previous (⌘[)").accessibilityLabel("Previous")
-                Button("Today") { model.calendarDay = model.calendarToday }.keyboardShortcut("t", modifiers: .command).fixedSize().help("Go to today (T)")
-                Button { move(1) } label: { Image(systemName: "chevron.right") }.keyboardShortcut("]", modifiers: .command)
-                    .help("Next (⌘])").accessibilityLabel("Next")
-            }
-            if date { DatePicker("Go to", selection: $model.calendarDate, displayedComponents: .date).labelsHidden().fixedSize() }
-            if small { CategoryFilter().labelStyle(.iconOnly) } else { CategoryFilter() }
+            if small { Picker("View", selection: $model.calendarMode) { ForEach(CalendarMode.allCases, id: \.self) { Text($0.rawValue) } }.labelsHidden().fixedSize().pickerStyle(.menu) }
+            else { DeskTabs($model.calendarMode, CalendarMode.allCases.map { ($0, $0.rawValue) }) }
+            DeskStepper(back: { move(-1) }, now: { model.calendarDay = model.calendarToday }, on: { move(1) })
+            if date { DayPick(date: $model.calendarDate) }
+            CategoryFilter().labelStyle(.iconOnly).menuStyle(.button).buttonStyle(QuietPill()).menuIndicator(.hidden).fixedSize()
             Button { model.showPlanning = true } label: { Label("Planning", systemImage: "chart.bar.xaxis").labelStyle(.iconOnly) }.help("Estimates, work sessions and workload")
             Button { model.newEvent(on: model.calendarDay) } label: {
                 if words { Label("New Event", systemImage: "plus") } else { Label("New Event", systemImage: "plus").labelStyle(.iconOnly) }
             }
-            .buttonStyle(.borderedProminent).fixedSize().help("New event (N)")
+            .buttonStyle(MainPill()).fixedSize().help("New event (N)")
         }
     }
 

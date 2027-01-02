@@ -10,8 +10,7 @@ extension UIColor {
     }
 }
 
-/// The shared theme, as an iPhone draws it: its colours, type, corners and panel treatment on native controls. What a theme says about widths,
-/// sidebars and density belongs to bigger screens and is left alone.
+/// The shared theme, as an iPhone and an iPad draw it: its colours, type, corners, spacing and panel treatment on native controls.
 struct Look: Equatable {
     var id: String, name: String, dark: Bool
     var ground, panel, raised, ink, quiet, line, accent, onAccent, danger, warning, positive: Color
@@ -23,8 +22,12 @@ struct Look: Equatable {
     var heading: Font.Weight
     /// What the theme puts behind the pages, and the student's own picture for it.
     var back: ThemeSpec.Background?, backPicture: String?
+    /// The side of an iPad, in the theme's own colours for it.
+    var side, sideOn, sideInk, sideQuiet, sideAccent: Color
+    /// How much larger the student wants text, and how much room between things.
+    var scale: Double, gap: Double
 
-    init(_ t: ThemeSpec, art: String? = nil) {
+    init(_ t: ThemeSpec, art: String? = nil, scale: Double = 1) {
         let s = ThemeStyle(t), bg = t.color("bg"), top = t.color("surface")
         func ink(_ k: String, _ ratio: Double) -> Color { Color(hex: ThemeInk.readable(t.color(k), on: [bg, top], ratio: ratio)) }
         id = t.id; name = t.name; dark = t.base == .dark
@@ -38,16 +41,19 @@ struct Look: Equatable {
         // A phone's panels are larger than their corners on a Mac suggest; square themes stay square.
         corner = s.panelCorner == 0 ? 0 : min(22, s.panelCorner + 8); border = min(3, s.line); hardShadow = s.hardShadow
         switch t.font { case "rounded", "soft": design = .rounded; case "serif", "editorial", "story": design = .serif; case "mono", "typewriter", "pixel": design = .monospaced; default: design = nil }
+        let sb = t.color("sidebar"), on = t.color("navActive"); side = Color(hex: sb); sideOn = Color(hex: on)
+        sideInk = Color(hex: ThemeInk.readable(t.color("sidebarText"), on: [sb, on], ratio: 7)); sideQuiet = sideInk.opacity(0.72); sideAccent = Color(hex: ThemeInk.readable(t.color("accent"), on: [on], ratio: 3.5))
+        self.scale = min(1.5, max(0.8, scale)); gap = t.density == "compact" ? 0.75 : t.density == "spacious" ? 1.25 : 1
         face = t.headingFont; faceWeight = t.headingWeight; spec = t
         heading = t.headingWeight >= 700 ? .bold : t.headingWeight >= 550 ? .semibold : .medium
     }
-    static func make(_ data: AppData, look l: LookState? = nil, systemIsDark: Bool) -> Look { let l = l ?? data.preferences.look; return Look(Themes.resolve(look: l, presets: data.presets, systemIsDark: systemIsDark), art: l?.backgroundArt) }
+    static func make(_ data: AppData, look l: LookState? = nil, systemIsDark: Bool) -> Look { let l = l ?? data.preferences.look; return Look(Themes.resolve(look: l, presets: data.presets, systemIsDark: systemIsDark), art: l?.backgroundArt, scale: l?.fontScale ?? 1) }
     /// A title in the theme's typeface, as large as the text size setting asks. Without one of its own, the system's.
     func title(_ style: UIFont.TextStyle, weight: Double? = nil) -> Font { ui(style, weight: weight).map { Font($0) } ?? .system(Self.styles[style] ?? .body, design: design).weight(weight == 300 ? .light : heading) }
     private static let styles: [UIFont.TextStyle: Font.TextStyle] = [.largeTitle: .largeTitle, .title1: .title, .title2: .title2, .title3: .title3, .headline: .headline]
     private func ui(_ style: UIFont.TextStyle, weight: Double?) -> UIFont? {
         let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
-        return TypeFaces.ct(face, size: base, weight: weight ?? faceWeight).map { UIFontMetrics(forTextStyle: style).scaledFont(for: $0 as UIFont) }
+        return TypeFaces.ct(face, size: base * scale, weight: weight ?? faceWeight).map { UIFontMetrics(forTextStyle: style).scaledFont(for: $0 as UIFont) }
     }
     /// The titles in the bars, which SwiftUI leaves to UIKit.
     @MainActor func dressBars() {
@@ -154,5 +160,49 @@ extension View {
     /// A screen on the theme's ground, with bars that match.
     func screen(_ look: Look) -> some View {
         scrollContentBackground(.hidden).background(Ground(look: look)).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar).environment(\.onAccent, look.onAccent)
+    }
+}
+
+/// Text as large as Studio asks, in the steps the system has for it, from whatever the device is set to.
+struct TextSize: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var type
+    var scale: Double
+    func body(content: Content) -> some View {
+        let all = Array(DynamicTypeSize.allCases), at = all.firstIndex(of: type) ?? 3, top = type.isAccessibilitySize ? all.count - 1 : all.firstIndex(of: .xxxLarge) ?? 6
+        let step = scale >= 1.28 ? 3 : scale >= 1.17 ? 2 : scale >= 1.05 ? 1 : scale <= 0.86 ? -3 : scale <= 0.91 ? -2 : scale <= 0.96 ? -1 : 0
+        content.dynamicTypeSize(all[min(max(0, at + step), top)])
+    }
+}
+/// How every page begins: the one fact that matters, small, over its name in the theme's typeface.
+struct PageHead: View {
+    @Environment(\.look) private var look
+    var name: String, fact: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if !fact.isEmpty { Text(fact).font(.subheadline.weight(.medium)).foregroundStyle(look.accent) }
+            Text(name).font(look.title(.title1)).fontDesign(nil).foregroundStyle(look.ink).accessibilityAddTraits(.isHeader)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+    }
+}
+extension View {
+    /// The bar says the name only once the page's own has gone under it.
+    func named(_ name: String, showsInBar: Bool) -> some View {
+        navigationTitle(name).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .principal) { Text(name).font(.headline).lineLimit(1).opacity(showsInBar ? 1 : 0).accessibilityHidden(true) } }
+    }
+}
+/// The one button that adds, under the thumb: it says what it does until the page is scrolled, then makes room.
+struct AddButton: View {
+    @Environment(\.look) private var look
+    @Environment(\.accessibilityReduceMotion) private var still
+    var small: Bool, id = "add-task", action: () -> Void
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: look.corner == 0 ? 0 : 27, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 8) { Image(systemName: "plus").font(.title3.weight(.semibold)); if !small { Text("Add a task").font(.body.weight(.semibold)).fixedSize() } }
+                .foregroundStyle(look.onAccent).padding(.horizontal, small ? 0 : 20).frame(minWidth: 54, minHeight: 54).background(look.accent, in: shape).contentShape(shape)
+                .shadow(color: .black.opacity(look.dark ? 0.45 : 0.2), radius: 10, y: 4)
+        }
+        .buttonStyle(Press()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).animation(still ? nil : .snappy(duration: 0.22), value: small)
+        .padding(.trailing, 16).padding(.bottom, 10).accessibilityLabel("Add a task").accessibilityIdentifier(id)
     }
 }

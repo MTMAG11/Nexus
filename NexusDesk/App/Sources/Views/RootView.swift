@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @State private var courseName = ""
+    @State private var width: CGFloat = 1000
     @AppStorage("sidebarCompact") private var compactSidebar = false
 
     /// Small text straight on the page needs a quieter picture than pages whose text is on cards do.
@@ -33,7 +34,7 @@ struct RootView: View {
                         // All of it, as wide as a window usually is, made small enough to fit: what is tried is seen on a page and not on a strip of one.
                         let small = min(1, g.size.width / 1180), size = CGSize(width: g.size.width / small, height: g.size.height / small)
                         HStack(spacing: 0) {
-                            SidebarView(compact: .constant(false)).frame(width: 212).background { if desk.native { Rectangle().fill(.regularMaterial) } }
+                            SidebarView(compact: .constant(false)).frame(width: 232)
                             page
                         }.frame(width: size.width, height: size.height).scaleEffect(small, anchor: .topLeading).frame(width: g.size.width, height: g.size.height, alignment: .topLeading).clipped()
                     }
@@ -41,7 +42,7 @@ struct RootView: View {
             } else {
                 NavigationSplitView {
                     SidebarView(compact: $compactSidebar)
-                        .navigationSplitViewColumnWidth(min: compactSidebar ? 60 : 204, ideal: compactSidebar ? 60 : CGFloat(desk.style.navWidth) + 24, max: compactSidebar ? 60 : 300)
+                        .navigationSplitViewColumnWidth(min: compactSidebar ? 60 : 208, ideal: compactSidebar ? 60 : CGFloat(desk.style.navWidth) + 40, max: compactSidebar ? 60 : 300)
                 } detail: { page }
             }
         }
@@ -109,7 +110,10 @@ struct RootView: View {
                 case .settings: EmptyView()
                 }
             }
+            .buttonStyle(QuietPill())
+            .environment(\.pageInset, width < 700 ? 24 : 36)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .background(DeskBackdrop(veil: veil))
             .navigationTitle(model.section.rawValue)
             .toolbar { if model.studio == nil { toolbarContent } }

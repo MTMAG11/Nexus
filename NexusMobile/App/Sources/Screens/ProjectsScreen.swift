@@ -19,11 +19,12 @@ struct ProjectsScreen: View {
     var body: some View {
         let all = model.data.projects.sorted { ($0.archived ? 1 : 0, $0.createdAt) < ($1.archived ? 1 : 0, $1.createdAt) }, notes = model.data.notes.filter { n in n.projectID == nil || !all.contains { $0.id == n.projectID } }.sorted { $0.modifiedAt > $1.modifiedAt }
         List {
+            Section { PageHead(name: "Projects", fact: all.isEmpty ? "" : "\(all.filter { !$0.archived }.count) going on") }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
             if !all.isEmpty { Section { ForEach(all) { p in NavigationLink(value: PlanPlace.project(p.id)) { row(p) }.accessibilityIdentifier("project-\(p.name)") } } header: { SectionTitle(text: "Projects") }.textCase(nil).listRowBackground(look.panel).listRowSeparatorTint(look.line) }
             if !notes.isEmpty { Section { ForEach(notes) { NoteRow(note: $0) } } header: { SectionTitle(text: "Notes") }.textCase(nil).listRowBackground(look.panel).listRowSeparatorTint(look.line) }
         }
         .listStyle(.insetGrouped).screen(look).overlay { if all.isEmpty, notes.isEmpty { EmptyNote(symbol: "folder", title: "No projects yet", text: "Keep the tasks, steps and notes of something bigger together.", action: ("New project", { naming = true })) } }
-        .navigationTitle("Projects and notes").navigationBarTitleDisplayMode(.inline)
+        .named("Projects", showsInBar: false)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Menu { Button("New project", systemImage: "folder.badge.plus") { naming = true }; Button("New note", systemImage: "square.and.pencil") { note() } } label: { Image(systemName: "plus") }.accessibilityLabel("New project or note").accessibilityIdentifier("new-plan") } }
         .alert("New project", isPresented: $naming) { TextField("Name", text: $name).accessibilityIdentifier("project-name"); Button("Cancel", role: .cancel) { name = "" }; Button("Add") { project() } }
         .navigationDestination(item: $goes) { PlanDestination(place: $0) }

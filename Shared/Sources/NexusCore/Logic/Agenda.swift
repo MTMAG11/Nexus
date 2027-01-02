@@ -48,6 +48,8 @@ public enum CalendarCategory: String, CaseIterable, Codable, Sendable {
 
 /// Anything that can appear on the calendar.
 public struct AgendaItem: Identifiable, Equatable {
+    /// The color of a to-do that belongs to no course and no project: not a color anybody can choose, so a screen can tell, and draw its theme's accent.
+    public static let plain = "#0091FE"
     public enum Kind: Equatable {
         case classBlock(String), event(UUID), appleEvent(String), assignment(UUID), task(UUID), projectDeadline(UUID), milestone(project: UUID, milestone: UUID), workSession(UUID)
     }
@@ -160,7 +162,7 @@ public enum Agenda {
             if t.hasTime, let end = t.blockEnd, end > due {
                 guard overlaps(due, end) else { continue }
                 var item = AgendaItem(kind: .task(t.id), title: t.title, subtitle: data.assignments.first { $0.id == t.assignmentID }.map { "To-do · for \($0.title)" } ?? "To-do",
-                                      start: due, end: end, allDay: false, colorHex: course?.colorHex ?? project?.colorHex ?? "#0090FF", completed: t.isCompleted)
+                                      start: due, end: end, allDay: false, colorHex: course?.colorHex ?? project?.colorHex ?? AgendaItem.plain, completed: t.isCompleted)
                 item.isTimedTask = true
                 item.courseID = t.courseID
                 result.append(item)
@@ -168,7 +170,7 @@ public enum Agenda {
             }
             guard overlaps(due, due) else { continue }
             var item = AgendaItem(kind: .task(t.id), title: t.title, subtitle: project?.name ?? "Task", start: due, end: due,
-                                  allDay: !t.hasTime, colorHex: project?.colorHex ?? "#0090FF", completed: t.isCompleted)
+                                  allDay: !t.hasTime, colorHex: project?.colorHex ?? AgendaItem.plain, completed: t.isCompleted)
             item.courseID = t.courseID
             result.append(item)
         }

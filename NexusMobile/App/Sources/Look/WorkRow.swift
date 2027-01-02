@@ -54,7 +54,7 @@ struct WorkRow: View {
     var saysDay = true
 
     var body: some View {
-        let course = model.course(entry.courseID), color = course.map { look.course($0.colorHex) } ?? look.quiet
+        let course = model.course(entry.courseID), color = course.map { look.course($0.colorHex) } ?? look.accent
         let due = Due.text(entry, today: model.today, clock: model.clock, saysDay: saysDay)
         if let chosen {
             let on = chosen.wrappedValue.contains(entry.id)
@@ -129,18 +129,32 @@ struct WorkPanel: View {
     @Environment(\.look) private var look
     var title: String, entries: [WorkEntry], color: Color? = nil, showsCourse = true, saysDay = true
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8 * look.gap) {
             SectionTitle(text: title, count: entries.count, color: color).padding(.horizontal, 4)
             // A card each, with its course's colour along the edge: what the extension's to-do list looks like, in a thumb's size.
             ForEach(entries) { e in
-                WorkRow(entry: e, showsCourse: showsCourse, saysDay: saysDay).padding(.leading, 5).frame(minHeight: 58)
-                    .background(look.panel).overlay(alignment: .leading) { (model.course(e.courseID).map { look.course($0.colorHex) } ?? look.accent).opacity(e.isDone ? 0.35 : 1).frame(width: 5) }
-                    .clipShape(shape).overlay { shape.strokeBorder(look.line, lineWidth: max(0.5, look.border)) }
-                    .background { if look.hardShadow > 0 { shape.fill(look.ink).offset(x: look.hardShadow, y: look.hardShadow) } }
+                WorkRow(entry: e, showsCourse: showsCourse, saysDay: saysDay).modifier(WorkCard(entry: e))
             }
         }
     }
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: min(14, look.corner), style: .continuous) }
+}
+
+/// A card of its own, with its course's colour along the edge.
+struct WorkCard: ViewModifier {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var entry: WorkEntry
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: min(14, look.corner), style: .continuous)
+        content.padding(.leading, 5).frame(minHeight: 58 * max(0.84, look.gap))
+            .background(look.panel).overlay(alignment: .leading) { (model.course(entry.courseID).map { look.course($0.colorHex) } ?? look.accent).opacity(entry.isDone ? 0.35 : 1).frame(width: 5) }
+            .clipShape(shape).overlay { shape.strokeBorder(look.line, lineWidth: max(0.5, look.border)) }
+            .background { if look.hardShadow > 0 { shape.fill(look.ink).offset(x: look.hardShadow, y: look.hardShadow) } }
+    }
+}
+extension View {
+    /// The card says by itself that it opens.
+    @ViewBuilder func withoutArrow() -> some View { if #available(iOS 26, *) { navigationLinkIndicatorVisibility(.hidden) } else { self } }
 }
 
 /// What just happened, and the way back.

@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 // The sidebar: where you are, and your courses in their own colours. Custom rows so the selection can follow the theme;
 // a compact mode keeps only the symbols.
@@ -35,25 +36,6 @@ extension AppModel {
     }
 }
 
-/// The Nexus mark (the extension's icon, drawn natively so it follows nothing but the brand): an indigo tile, a white N, an amber dot.
-struct NexusMark: View {
-    var size: CGFloat = 22
-    var body: some View {
-        Canvas { ctx, sz in
-            // The same numbers as Artwork/shapes.py, a little larger in its square.
-            let k = sz.width / 1024 * 1.2, o = sz.width / 2 - 512 * k
-            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x * k + o, y: y * k + o, width: w * k, height: h * k) }
-            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: sz), cornerRadius: sz.width * 0.225, style: .continuous), with: .linearGradient(Gradient(colors: [Color(hex: "#6a5cf0"), Color(hex: "#3f31bd")]), startPoint: .zero, endPoint: CGPoint(x: 0, y: sz.height)))
-            var slant = Path(); for (i, p) in [(296.0, 286.0), (402, 286), (728, 738), (622, 738)].enumerated() { let q = CGPoint(x: p.0 * k + o, y: p.1 * k + o); if i == 0 { slant.move(to: q) } else { slant.addLine(to: q) } }
-            slant.closeSubpath(); ctx.fill(slant, with: .color(Color(hex: "#cfc8ff")))
-            for r in [box(270, 286, 132, 452), box(622, 468, 132, 270)] { ctx.fill(Path(roundedRect: r, cornerRadius: 34 * k), with: .color(.white)) }
-            ctx.fill(Path(ellipseIn: box(606, 262, 164, 164)), with: .color(Color(hex: "#ffb02e")))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}
-
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
@@ -70,14 +52,16 @@ struct SidebarView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 brand.padding(.bottom, 10)
-                row(.dashboard); row(.schedule); row(.calendar)
-                header("Work")
+                // What a day is made of, then what is the student's own to do, then school: what it says, the grades and the courses.
+                row(.dashboard); row(.calendar); row(.schedule)
+                header("To do")
                 row(.tasks, count: counts.dueToday)
-                row(.grades)
-                row(.projects)
                 row(.inbox, count: attention, alert: counts.overdue > 0)
+                row(.projects)
+                header("School")
                 if model.school.hasPages { row(.letters, count: model.school.messages.page?.items.filter { $0.isNew == true }.count ?? 0) }
-                coursesHeader
+                row(.grades)
+                coursesRow
                 if coursesOpen || compact {
                     ForEach(model.sidebarCourses) { c in courseRow(c) }
                 }
@@ -94,7 +78,7 @@ struct SidebarView: View {
     private var brand: some View {
         HStack(spacing: 8) {
             NexusMark(size: compact ? 28 : 26)
-            if !compact { Text("Nexus").font(desk.nav(16, .bold)).tracking(0.3).foregroundStyle(desk.native ? Color.primary : desk.sidebarText) }
+            if !compact { Text("Nexus").font(TypeFaces.font("display", size: 17, weight: 700) ?? desk.nav(16, .bold)).foregroundStyle(desk.sidebarInk) }
             if !compact { Spacer(minLength: 0) }
         }
         .padding(.horizontal, compact ? 0 : 8).frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
@@ -114,28 +98,12 @@ struct SidebarView: View {
         NavRow(icon: s.icon, title: s.rawValue, count: count, alert: alert, selected: isOn(s), compact: compact) { go(s) }
     }
 
-    /// One heading for the whole group: it folds the list, and "All" opens the overview.
-    @ViewBuilder private var coursesHeader: some View {
-        if compact { header("Courses") } else {
-            HStack(spacing: 4) {
-                Button { withAnimation(.snappy(duration: 0.2)) { coursesOpen.toggle() } } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "chevron.right").font(desk.nav(8, .bold)).rotationEffect(.degrees(coursesOpen ? 90 : 0)).frame(width: 10)
-                        Text("Courses").font(desk.nav(11, .bold))
-                    }
-                    .foregroundStyle(desk.sidebarQuiet).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help(coursesOpen ? "Hide courses" : "Show courses")
-                .accessibilityLabel(coursesOpen ? "Hide courses" : "Show courses")
-                Spacer(minLength: 0)
-                Button { go(.school) } label: {
-                    Text("All").font(desk.nav(10.5, .semibold)).foregroundStyle(isOn(.school) ? desk.accent : desk.sidebarQuiet)
-                        .padding(.horizontal, 6).padding(.vertical, 2).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help("All courses").accessibilityLabel("All courses")
-            }
-            .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 3)
-        }
+    /// All the courses, and the arrow that folds the list of them under it.
+    @ViewBuilder private var coursesRow: some View {
+        NavRow(icon: Section.school.icon, title: "Courses", selected: isOn(.school), compact: compact, trailing: compact ? nil : AnyView(
+            Button { withAnimation(.snappy(duration: 0.2)) { coursesOpen.toggle() } } label: {
+                Image(systemName: "chevron.right").font(desk.nav(9.5, .bold)).rotationEffect(.degrees(coursesOpen ? 90 : 0)).foregroundStyle(desk.sidebarQuiet).frame(width: 28, height: 33).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(coursesOpen ? "Hide courses" : "Show courses").accessibilityLabel(coursesOpen ? "Hide courses" : "Show courses"))) { go(.school) }
     }
 
     private func courseRow(_ c: Course) -> some View {
@@ -183,7 +151,7 @@ struct SidebarView: View {
 }
 
 /// One line of the sidebar.
-private struct NavRow: View {
+struct NavRow: View {
     @Environment(\.desk) private var desk
     var icon: String?
     var course: Course?
@@ -207,7 +175,7 @@ private struct NavRow: View {
     /// The selected row: a tinted pill, a bar on the leading edge, or inverse video, by skin.
     @ViewBuilder private func rowBackground(shape: RoundedRectangle, accent: Color, sel: ThemeStyle.Selection) -> some View {
         switch sel {
-        case .pill: shape.fill(selected ? (desk.native ? desk.accent.opacity(0.15) : Color(hex: desk.spec.color("navActive"))) : Color.primary.opacity(hover ? 0.06 : 0))
+        case .pill: shape.fill(selected ? Color(hex: desk.spec.color("navActive")) : desk.sidebarText.opacity(hover ? 0.09 : 0)).shadow(color: .black.opacity(selected && !desk.isDark ? 0.07 : 0), radius: 2, y: 1)
         case .bar:
             ZStack(alignment: .leading) {
                 Rectangle().fill(accent.opacity(selected ? 0.07 : hover ? 0.05 : 0))
@@ -225,20 +193,20 @@ private struct NavRow: View {
         let inverse = selected && sel == .inverse
         HStack(spacing: 4) {
             Button(action: action) {
-                HStack(spacing: 11) {
+                HStack(spacing: 10) {
                     Group {
                         if let icon {
                             Image(systemName: icon).font(desk.nav(15, .medium)).symbolRenderingMode(.monochrome).symbolVariant(selected && sel == .pill ? .fill : .none)
-                                .foregroundStyle(inverse ? desk.sidebar : selected ? (desk.native ? desk.accentInk : desk.sidebarText) : desk.native ? Color.primary.opacity(0.62) : desk.sidebarText.opacity(0.8)).frame(width: 24, height: 24)
+                                .foregroundStyle(inverse ? desk.sidebar : selected ? desk.sidebarAccent : desk.sidebarText.opacity(0.85)).frame(width: 24, height: 24)
                         } else if let course {
                             let edge = RoundedRectangle(cornerRadius: desk.style.controlCorner == 0 ? 0 : 6, style: .continuous)
-                            CoverView(course: course, still: true).frame(width: compact ? 34 : 30, height: compact ? 26 : 22).clipShape(edge).overlay { edge.strokeBorder(Color(hex: course.colorHex).opacity(selected ? 1 : 0), lineWidth: 2) }
+                            CoverView(course: course, still: true).frame(width: compact ? 34 : 28, height: compact ? 26 : 21).clipShape(edge).overlay { edge.strokeBorder(Color(hex: course.colorHex).opacity(selected ? 1 : 0), lineWidth: 2) }
                         }
                     }
-                    .frame(width: course == nil ? 24 : 30)
+                    .frame(width: compact ? 34 : 28)
                     if !compact {
                         Text(title).font(desk.nav(13.5, selected ? .semibold : .medium)).lineLimit(1)
-                            .foregroundStyle(inverse ? desk.sidebar : (desk.native ? Color.primary.opacity(selected ? 1 : 0.86) : desk.sidebarText.opacity(selected ? 1 : 0.86)))
+                            .foregroundStyle(inverse ? desk.sidebar : selected ? desk.sidebarInk : desk.sidebarText)
                         Spacer(minLength: 4)
                         if count > 0 {
                             Text("\(count)").font(desk.nav(10.5, .medium)).monospacedDigit()
@@ -251,7 +219,7 @@ private struct NavRow: View {
                 }
                 .padding(.leading, compact ? 0 : 8).padding(.trailing, compact ? 0 : 8)
                 .frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
-                .frame(height: 34)
+                .frame(height: course == nil ? 33 : 31)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -269,12 +237,10 @@ private struct NavRow: View {
     }
 }
 
-/// On a Mac the sidebar is the system's material for Nexus Light and Dark; other themes colour it themselves.
+/// The sidebar is the theme's own colour in every theme, so the window is one thing and not a gray strip beside a page.
 struct SidebarGround: ViewModifier {
     @Environment(\.desk) private var desk
     func body(content: Content) -> some View {
-        if desk.native { content } else {
-            content.background(desk.sidebar).environment(\.colorScheme, desk.isDark ? .dark : .light)
-        }
+        content.background { desk.sidebar.ignoresSafeArea() }
     }
 }

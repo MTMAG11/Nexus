@@ -52,21 +52,23 @@ Sections pinned beside Materials and Grades are `Preferences.courseSections`: in
 
 | | Extension | iPhone, iPad | Android | Mac | Windows |
 |---|---|---|---|---|---|
-| Reads Schoology by itself | yes | yes | yes | yes, once signed in | no: from the browser |
-| Courses, work, due dates, calendar | Native | Native | Native | Native | Native, from the browser |
-| Materials and folders | Native overview; the page itself redesigned | Native | Native | Native | the same |
-| An assignment's text and files | Page, redesigned | Native | Native | Native | what the browser read |
-| Grades, history, what-if, GPA | Native | Native | Native | Native | Native, once shared |
-| Rubrics | Page | Page | Page | Native, without the marks given | browser |
-| Updates and announcements | Page, redesigned; feedback on Home | Native | Native | Native | browser |
-| Members | Page | Native | Native | Native | browser |
-| Messages | Page | Page | Native to read, Page to write | Native to read, Page to write | browser |
-| Discussions | Page | Page | Native to read, Page to write | Native to read, Page to write | browser |
-| Tests, tools of other companies | Page | Page | Page | Page | browser |
-| **Handing in** | **Schoology's own form** | **Schoology's own form** | **Schoology's own form** | **Schoology's own form** | browser |
+| Reads Schoology by itself | yes | yes | yes | yes, once signed in | yes, once signed in |
+| Courses, work, due dates, calendar | Native | Native | Native | Native | Native |
+| Materials and folders | Native overview; the page itself redesigned | Native | Native | Native | Native |
+| An assignment's text and files | Page, redesigned | Native | Native | Native | Native |
+| Grades, history, what-if, GPA | Native | Native | Native | Native | Native |
+| Rubrics | Page | Native, without the marks given | Native, without the marks given | Native, without the marks given | Native, without the marks given |
+| Updates and announcements | Page, redesigned; feedback on Home | Native | Native | Native | Native |
+| Members | Page | Native | Native | Native | Native |
+| Messages | Page | Native to read, Page to write | Native to read, Page to write | Native to read, Page to write | Native to read, Page to write |
+| Discussions | Page | Native to read, Page to write | Native to read, Page to write | Native to read, Page to write | Native to read, Page to write |
+| Tests, tools of other companies | Page | Page | Page | Page | Page |
+| **Handing in** | **Schoology's own form** | **Schoology's own form** | **Schoology's own form** | **Schoology's own form** | **Schoology's own form** |
 
 There is no approved interface for students, so every reader works on the pages a signed-in student sees. Where a page cannot be read, the official page is one touch away, and what is missing is said.
 
 **The Mac (2027-01-02).** Nexus Desk signs in to Schoology on the school's own page, in a place of its own beside the browser, and reads what the phone reads. It is optional: the extension and the calendar link work as before, and a Mac without a sign-in looks as it did. One Schoology account at a time. Handing in, tests, posting, messages and everything without a screen in Nexus open Schoology's own page in a window, where nothing is filled in or pressed by Nexus. Its own grade readings lie in `Schoology/<account>/Grades`, because each snapshot of the extension replaces the one in `Grades`; both are shown, shared and backed up together. **Only tried with the invented school so far** (`NexusDesk/scripts/school-check.sh`). Whether Google lets a school's sign-in through inside the app is not known. It is not worked around if it doesn't.
 
-**Not built, and why.** Windows still shows what the browser read; its engine already has the same readers (`NexusHost`), what is missing is the web view and the screens. Pages, albums and packages open as Schoology's page everywhere. Search finds what was read: names, descriptions and updates, not the inside of files. Tools for getting a file ready (joining PDFs, scanning, converting) are not built either: nothing in them needs Schoology, the phone's own scanner and Preview do them, and they come after the first real hand-in has been confirmed by the owner. Nexus says "handed in" only when Schoology's own page says so.
+**Windows (2027-01-02).** Nexus for Windows signs in by itself too, without Chrome or Edge: the school's own page in Windows' own web view (WebView2, part of Windows 11), in a place of its own, and the same readers as Android (`Platform/SchoolWeb.cs`, `Ui/School.cs`). The browser stays the other way in. What was only tried with the invented school is the same as on the Mac, and no Windows computer with a real school has done it. Google may refuse a school's sign-in inside an app; then the browser is the way, and it is not worked around.
+
+**Not built, and why.** Pages, albums and packages open as Schoology's page everywhere. Search finds what was read: names, descriptions and updates, not the inside of files. Tools for getting a file ready (joining PDFs, scanning, converting) are not built either: nothing in them needs Schoology, the phone's own scanner and Preview do them, and they come after the first real hand-in has been confirmed by the owner. Nexus says "handed in" only when Schoology's own page says so.

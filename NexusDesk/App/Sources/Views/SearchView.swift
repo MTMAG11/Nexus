@@ -2,6 +2,7 @@ import SwiftUI
 import NexusCore
 
 struct SearchView: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -50,7 +51,7 @@ struct SearchView: View {
                                     if let d = result.date { Text(Format.day(d)).deskFont(.caption).foregroundStyle(.secondary) }
                                 }
                                 .padding(8)
-                                .background(Theme.accent.opacity(index == selection ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 8))
+                                .background(desk.accent.opacity(index == selection ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
                                 .onTapGesture { model.open(result) }
                                 .id(index)

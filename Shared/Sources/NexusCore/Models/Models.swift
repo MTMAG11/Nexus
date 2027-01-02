@@ -654,6 +654,9 @@ public struct Preferences: Record {
     public var dashboardOrder: [String]?
     public var dashboardHidden: [String]?
     public var dashboardOneColumn: Bool?
+    /// Today's parts in the student's order on a phone, a tablet and in Windows (`HomeBlock`), and how the week's progress is drawn (`ProgressLook`).
+    public var homeBlocks: [String]?
+    public var progressKind: String?
     /// Tell me when a class is about to start. Off unless chosen.
     public var notifyClasses: Bool?
     public var classLeadMinutes: Int?

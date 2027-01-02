@@ -53,7 +53,7 @@ import org.json.JSONObject
     val chosen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val email = r.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME); val c = here; if (email != null && c != null) { busy = true; Google.signIn(c, email, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) } }
     fun other() { try { chosen.launch(android.accounts.AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) } catch (_: android.content.ActivityNotFoundException) { google() } }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
-        item { Title("Google Drive") { IcoButton(Ic.Close, "Close") { n.back() } } }; val v = a
+        item { Title("Google Drive") { Leave(n) } }; val v = a
         said?.let { item { Words(it) } }
         if (v == null) item { Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() } }
         else if (!v.flag("offered")) item { Words("Google Drive isn’t offered yet.") }
@@ -116,7 +116,7 @@ import org.json.JSONObject
 
 @Composable fun DeletedScreen(n: Nexus) {
     val a = n.answer("deleted"); LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Recently deleted") { IcoButton(Ic.Close, "Close") { n.back() } } }; val l = a?.list("items").orEmpty()
+        item { Title("Recently deleted") { Leave(n) } }; val l = a?.list("items").orEmpty()
         if (a != null) item { if (l.isEmpty()) Words("Nothing was deleted lately. What you delete stays here for 60 days.") else Panel { for (x in l) Line(x.text("title"), "Deleted ${x.text("when")}", Ic.Trash) { TextButton({ n.act("deleted.restore", "id" to x.text("id")) }) { Text("Put back") } } } }
         item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
@@ -154,7 +154,7 @@ import org.json.JSONObject
     val asked = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r -> here?.let { signed(Google.answer(it, r.data, Want.DAYS)) } }
     fun google() { val c = here ?: return; busy = true; Google.signIn(c, a?.text("email").orEmpty(), Want.DAYS, ask = { asked.launch(IntentSenderRequest.Builder(it).build()) }, done = ::signed) }
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Google Calendar") { IcoButton(Ic.Close, "Close") { n.back() } } }; if (a == null) return@LazyColumn
+        item { Title("Google Calendar") { Leave(n) } }; if (a == null) return@LazyColumn
         if (!a.flag("offered")) item { Words("Google Calendar isn’t offered yet.") }
         else if (!a.flag("on")) item { Card { Text("Your Google events beside your classes and deadlines. Nexus can only read them, and it can be a different Google account than the one you sync with."); Button(::google, enabled = !busy) { Text(if (busy) "Waiting for Google…" else "Show my Google Calendar") } } }
         else {

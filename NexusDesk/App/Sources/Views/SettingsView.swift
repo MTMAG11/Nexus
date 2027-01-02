@@ -9,6 +9,7 @@ struct SettingsView: View {
         var icon: String { switch self { case .general: return "gearshape"; case .appearance: return "paintpalette"; case .browser: return "link"; case .planning: return "calendar.badge.clock"; case .schoology: return "graduationcap"; case .devices: return "iphone"; case .apple: return "calendar"; case .notifications: return "bell"; case .data: return "externaldrive" } }
     }
     @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
     @AppStorage("settingsTab") private var tab = Tab.general
     @State private var feedText = ""
     @State private var confirmUnlink = false
@@ -27,27 +28,34 @@ struct SettingsView: View {
     @State private var cards = AccountCards()
     private struct Cards: ViewModifier { var cards: AccountCards?; func body(content: Content) -> some View { if let cards { content.accountCards(cards) } else { content } } }
     var body: some View {
-        TabView(selection: $tab) {
-            ForEach(Tab.allCases, id: \.self) { t in
-                if t == .appearance { LibraryView().tabItem { Label(t.rawValue, systemImage: t.icon) }.tag(t) } else { Form {
-                    switch t {
-                    case .general: general
-                    case .appearance: EmptyView()
-                    case .browser: BrowserSettings()
-                    case .planning: planning
-                    case .schoology: schoology
-                    case .devices: Devices(cards: cards)
-                    case .apple: apple
-                    case .notifications: notifications
-                    case .data: data
+        HStack(spacing: 0) {
+            // The same side bar as the main window's, so Settings is another page of Nexus and not another program.
+            VStack(alignment: .leading, spacing: 2) { ForEach(Tab.allCases, id: \.self) { t in NavRow(icon: t.icon, title: t.rawValue, selected: tab == t, compact: false) { tab = t } }; Spacer(minLength: 0) }
+                .padding(10).padding(.top, 4).frame(width: 236).background(desk.sidebar)
+            Rectangle().fill(desk.border).frame(width: 1)
+            VStack(alignment: .leading, spacing: 0) {
+                if tab == .appearance { LibraryView() } else {
+                    Text(tab.rawValue).font(desk.font(22, heading: true)).accessibilityAddTraits(.isHeader).padding(.horizontal, 26).padding(.top, 20)
+                    Form {
+                        Group {
+                            switch tab {
+                            case .general: general
+                            case .appearance: EmptyView()
+                            case .browser: BrowserSettings()
+                            case .planning: planning
+                            case .schoology: schoology
+                            case .devices: Devices(cards: cards)
+                            case .apple: apple
+                            case .notifications: notifications
+                            case .data: data
+                            }
+                        }.listRowBackground(desk.surface)
                     }
+                    .formStyle(.grouped).scrollContentBackground(.hidden).buttonStyle(QuietPill()).modifier(Cards(cards: tab == .devices ? cards : nil)).id(tab)
                 }
-                .formStyle(.grouped).modifier(Cards(cards: t == .devices ? cards : nil))
-                .tabItem { Label(t.rawValue, systemImage: t.icon) }
-                .tag(t) }
-            }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(desk.bg)
         }
-        .frame(width: 860, height: 660)
+        .foregroundStyle(desk.text).frame(width: 1000, height: 680)
         .onDisappear { model.tryingTheme = nil }
         .alert("Restore this backup?", isPresented: Binding(get: { restoreURL != nil }, set: { if !$0 { restoreURL = nil } })) {
             if let url = restoreURL, Backup.isEncrypted(url) { SecureField("Backup password", text: $restorePassword) }

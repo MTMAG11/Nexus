@@ -23,6 +23,7 @@ private struct DayColumn: Identifiable {
 /// Schedule's visual timeline for one day or a week: an hour axis, entries placed by their real times and
 /// sized by their length, a live current-time line, and the same colours in both views.
 struct ScheduleTimeline: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     var days: [LocalDate]
@@ -128,11 +129,11 @@ struct ScheduleTimeline: View {
                 Button { model.scheduleDate = model.date(c.day); model.scheduleMode = .day } label: {
                     VStack(spacing: 2) {
                         HStack(spacing: 4) {
-                            Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption, weight: .medium).foregroundStyle(today ? Theme.accent : .secondary)
+                            Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption, weight: .medium).foregroundStyle(today ? desk.accent : .secondary)
                             Text(model.date(c.day).formatted(.dateTime.day()))
-                                .deskFont(.callout, weight: .semibold).foregroundStyle(today ? Theme.onAccent : .primary)
+                                .deskFont(.callout, weight: .semibold).foregroundStyle(today ? desk.onAccent : .primary)
                                 .padding(.horizontal, 6).padding(.vertical, 1)
-                                .background(today ? Theme.accent : Color.clear, in: Capsule())
+                                .background(today ? desk.accent : Color.clear, in: Capsule())
                         }
                         Text(dayCaption(c)).deskFont(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         if !c.banners.isEmpty { Label("\(c.banners.count) due", systemImage: "flag").deskFont(.caption2).foregroundStyle(.secondary) }
@@ -196,10 +197,10 @@ struct ScheduleTimeline: View {
             quickOpen = isOpen
             if !isOpen { quick = nil }
         })
-        RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.25))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accent, lineWidth: 1.5))
+        RoundedRectangle(cornerRadius: 6).fill(desk.accent.opacity(0.25))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(desk.accent, lineWidth: 1.5))
             .overlay(alignment: .topLeading) {
-                Text(label).deskFont(.caption, weight: .semibold).foregroundStyle(Theme.accent).padding(6)
+                Text(label).deskFont(.caption, weight: .semibold).foregroundStyle(desk.accent).padding(6)
             }
             .overlay(alignment: .center) {
                 // Anchored mid-block so the form has room on either side and is never pushed off-screen.
@@ -229,7 +230,7 @@ struct ScheduleTimeline: View {
         let nextBlock = nextBlockID(c)
         // Background: days without school are quieter, today is slightly tinted.
         Rectangle()
-            .fill(today ? Theme.accent.opacity(0.05) : (school || !model.hasTimetable ? Color.clear : Color.primary.opacity(0.035)))
+            .fill(today ? desk.accent.opacity(0.05) : (school || !model.hasTimetable ? Color.clear : Color.primary.opacity(0.035)))
             .frame(width: width, height: total + 8).offset(x: x, y: 0)
             .contentShape(Rectangle())
             // Press to put down a block (an hour by default), drag to stretch it, let go to fill in the details.
@@ -266,10 +267,10 @@ struct ScheduleTimeline: View {
 
     private func nowLine(x: CGFloat, width: CGFloat, y: CGFloat, today: Bool) -> some View {
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(Color.red).frame(width: width, height: 1.5).offset(x: x, y: y)
-            Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: x - 4, y: y - 3)
+            Rectangle().fill(desk.danger).frame(width: width, height: 1.5).offset(x: x, y: y)
+            Circle().fill(desk.danger).frame(width: 8, height: 8).offset(x: x - 4, y: y - 3)
             Text(model.schoolTime(model.now)).deskFont(size: 9, weight: .bold).monospacedDigit().foregroundStyle(.white)
-                .padding(.horizontal, 3).padding(.vertical, 1).background(Color.red, in: RoundedRectangle(cornerRadius: 3))
+                .padding(.horizontal, 3).padding(.vertical, 1).background(desk.danger, in: RoundedRectangle(cornerRadius: 3))
                 .offset(x: x - gutter + 2, y: y - 7)
         }
         .allowsHitTesting(false)
@@ -295,6 +296,7 @@ private extension View {
 // MARK: One entry
 
 private struct TimelineEntryView: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     var thing: TimelineThing
@@ -317,7 +319,7 @@ private struct TimelineEntryView: View {
                     Text(style.title).font(.system(size: roomy ? 12.5 : 11.5, weight: .semibold)).lineLimit(1).strikethrough(style.struck)
                     if !medium { Text(style.shortTime).deskFont(size: 10).foregroundStyle(.secondary).lineLimit(1) }
                     Spacer(minLength: 0)
-                    if isNow { Text("NOW").deskFont(size: 8, weight: .heavy).foregroundStyle(Theme.onAccent).padding(.horizontal, 3).background(Theme.accent, in: Capsule()) }
+                    if isNow { Text("NOW").deskFont(size: 8, weight: .heavy).foregroundStyle(desk.onAccent).padding(.horizontal, 3).background(desk.accent, in: Capsule()) }
                     else if isNext && medium { Text("NEXT").deskFont(size: 8, weight: .bold).foregroundStyle(.secondary).padding(.horizontal, 3).overlay(Capsule().strokeBorder(Color.secondary.opacity(0.6))) }
                 }
             } else {
@@ -360,7 +362,7 @@ private struct TimelineEntryView: View {
     }
 
     private func border(color: Color, style: Style) -> Color {
-        if isNow { return Theme.accent }
+        if isNow { return desk.accent }
         return color.opacity(style.custom || style.personal ? 0.75 : (style.quiet ? 0.35 : 0.0))
     }
 

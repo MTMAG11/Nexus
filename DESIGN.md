@@ -88,28 +88,44 @@ Approved by the owner as a preview (`design/next/`) and then carried to every pa
 - Class colors follow the theme only where the student picked none, and that can be switched off.
 - One way in: where the side bar stands, no other Nexus button floats over Schoology.
 
-## The native apps, first pass (2027-01-02; built, waiting for the owner's review)
-The owner ordered the overhaul: the extension is the identity, each app is made for its own platform, and not a reskin. What every app shares:
+## The Nexus system (2027-01-02, second pass; for the Mac, Windows, iPhone, iPad and Android)
+The owner reviewed the first pass: the Mac is the direction, and the rest felt like other people's versions of it. So one system, and each platform only decides how it is reached and touched.
 
-- **Today speaks first.** The date, small and in the accent; under it one sentence, large (`DayVoice`, the same words as the extension's `voice.js`). It counts, it never praises or scolds.
-- **Now, then the day.** The lesson that is on, over its moving picture, with the minutes left. Beside or under it what comes after.
-- **A course is its cover.** The picture moves, the grade lies on it in a light pill, the name stands in the course's color (made readable), and what comes next is under it. The same card on Today and under Courses.
-- **Work is a card with the edge of its course.** Round tick at the left, one line of facts, the date at the right. A tick throws a little paper from where it was pressed, once, in under a second. Switch in Customize, Motion; never with reduced motion.
-- **Customize is Studio, on the real page.** Themes, Colors, Covers, Today and Motion (Desk adds Background and Text). Everything tried is worn at once, Undo and Redo, Cancel gives it all back, only Done keeps and shares it (`StudioDraft`, `StudioRun`; Windows and Android ask the engine for `studio.*`).
-- **Same words everywhere:** Sign in to Schoology, I have Nexus on another device, See a sample, Customize.
-- **Pictures cost something.** They rest out of sight, in the background, in power saving and with reduced motion. Windows and Android play four films at most at a time.
+**Every page** starts the same way: one fact in the accent, small (what day, how much is due, where it comes from), and under it the page's name, large, in the theme's own typeface. The page's tools stand at the right. No page begins with a toolbar title and nothing else.
 
-And what is each platform's own:
-
-| | Getting around | Studio | Today |
+| | Computer | Tablet | Phone |
 |---|---|---|---|
-| Mac | Side bar with courses, menus, keys | Beside a scaled-down window | Line of the day, covers, to-do column |
-| Windows | Side bar, thin in a small window, Ctrl keys | Panel at the right | Now, rest of the day, covers, work at the right |
-| iPhone | Tabs, sheets | Low sheet, page live above it | Day line, covers that slide, work |
-| iPad | Tabs or side bar | Panel at the right | Two columns by the page's own width, not the device's |
-| Android | Bottom bar, rail on a tablet | Low panel, or at the right on a tablet | As the iPhone, two columns on a tablet |
+| Page's name | 27 | 28 | 28 |
+| Edge of a page | 36, 22 when narrow | 16-28 | 16 |
+| Controls | 30-32 high | 44-48 to touch | 44-48 to touch |
+| Between cards / sections | 20 / 30 | 14-16 / 18 | 8-14 / 18 |
 
-Still uneven: course, grade, calendar and settings pages wear the new colors, cards and words but not a new layout; Windows and Android cannot drag the parts of Today, only show and hide them; the larger first screen with pictures is Desk's only.
+- **Type:** the theme's heading typeface for names, its body typeface for everything else. Body 14 on a computer, 16 in the hand. What is less important is smaller and quieter, never both hidden and needed.
+- **Surfaces:** the theme's panel, a hairline in its line color and its corner. In a light theme too: a card has to be seen without its shadow. The side bar wears the theme's own color for it.
+- **Controls:** round, or square where the theme is. One filled button to a page. A choice of few is a trough with the chosen one lifted. A search is a round field with its glass.
+- **Color means a course.** A task without one wears the accent, everywhere, the calendar too.
+- **The course card** is the same on every page and platform: the cover, the grade on it in a light pill, the name in the course's color, what comes next. Courses can be large covers, small ones or a list.
+- **Work** is a card with its course's edge: tick, title, course, when.
+- **The day is one strip:** what is on with its picture and the minutes left, the rest beside it or under it, the whole day behind one touch. It never takes more than a fifth of a phone: what is due has to be seen without scrolling.
+- **Progress** is rings, a bar for each course, or one line. The student picks it; held or in Customize.
+- **Today belongs to the student:** Today's schedule, To do, Courses and Progress are shown or not, in the order they are dragged to (`HomeBlock`, `ProgressLook`; `Preferences.homeBlocks`, `progressKind`; the Mac keeps its finer parts). It travels with the look. Nobody's order is changed by an update.
+- **Side bar** (Mac, Windows, iPad, Android tablets), always in this order: New task; Today, Calendar; To do: Tasks, Projects, Focus; School: Inbox, Grades, Courses with each course under it; Customize and Settings at the bottom. Whole or only its symbols, as the student left it.
+- **Customize is Studio beside the real page:** Themes, Today, Covers, Colors, Background, Text, Motion. Undo, redo, hold to compare, Surprise me. Cancel gives everything back; only Done keeps it.
+- **The first screen** is six moving pictures and the same words on every device.
+- **Movement** takes 0.15 to 0.25 seconds and answers something the student did. None with reduced motion. Pictures rest out of sight, in the background and in power saving; Windows and Android play four films at most.
+- **Words:** Sign in to Schoology, I have Nexus on another device, See a sample, Customize, New task.
+
+What stays each platform's own:
+
+| | Getting around | Adding a task | Studio |
+|---|---|---|---|
+| Mac | Side bar, menus, keys | Button, key, a line in the to-do list | Beside a scaled-down window |
+| Windows | Side bar, thin in a small window, Ctrl keys | Button in the side bar | Panel at the right |
+| iPhone | Tab bar | Button over the page that shrinks when it is scrolled | Low sheet, page live above it |
+| iPad | Side bar by the window's width; tabs when it shares the screen with another app and is narrow | In the side bar | Panel at the right, the side bar becomes symbols |
+| Android | Bottom bar; side bar on a tablet | Floating button that shrinks | Low panel; at the right on a tablet |
+
+Still uneven: the Mac arranges Today in twelve parts, the others in four, so an order made on one is not the order on the other. Windows, Android and iPad draw a course's own pages in one narrow column. The iPhone still says "Add a task" and "I have Nexus on my Mac" where the others say "New task" and "I have Nexus on another device".
 
 ## Worlds: the direction of 2026-12-29 (the approved design above wins where they differ)
 The owner: Nexus had function and no personality, felt generic, and seemed made for people who like settings. Simple is not the same as having character, and easy is not the

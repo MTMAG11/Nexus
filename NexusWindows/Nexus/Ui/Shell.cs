@@ -14,12 +14,14 @@ sealed record Page(string Key, Func<Task<Control>> Build, bool Fixed = false);
 /// <summary>The window: places at the left, search on top, the page, and beside it the piece of work that was chosen.</summary>
 sealed class Shell : Window
 {
-    public static Shell? Here; public static Look Look = new(J.Empty); public static J? Account; public static string Today = DateTime.Now.ToString("yyyy-MM-dd"); public static int Due; public static J? Timer; public static J? Studio; public static bool Held;
-    public static string? Shown; public static bool IsAwake; public static event Action? Awake; public static bool Quitting;
+    public static Shell? Here; public static Look Look = new(J.Empty); public static J? Account; public static string Today = DateTime.Now.ToString("yyyy-MM-dd"); public static int Due; public static J? Timer; public static J? Studio; public static J? School; public static bool Held;
+    public static string? Shown; public static bool IsAwake, Comparing; public static event Action? Awake; public static bool Quitting;
     static Page page = Pages.Today; static readonly Stack<Page> before = []; static int turn; static readonly Dictionary<string, Vector> scrolls = [];
     readonly Grid root = new(), body = new(); readonly ContentControl side = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch }, main = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch }, beside = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch }, notices = new(), back = new();
-    readonly Panel over = new(); readonly TextBox find = new() { PlaceholderText = "Search", MaxWidth = 420, MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Stretch }; readonly Border top = new(), shade = new() { HorizontalAlignment = HorizontalAlignment.Left }; string? dressed; DispatcherTimer? fades; CancellationTokenSource? sharing;
-    static bool Narrow => Here!.Bounds.Width < 1080; static bool Thin => Here!.Bounds.Width < 900;
+    readonly Panel over = new(); readonly TextBox find = new() { PlaceholderText = "Search", MaxWidth = 440, MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Stretch }; readonly ContentControl add = new(); readonly Border top = new(), shade = new() { HorizontalAlignment = HorizontalAlignment.Left }; string? dressed; DispatcherTimer? fades; CancellationTokenSource? sharing;
+    static bool Narrow => Here!.Bounds.Width < 1080; static bool Thin => Here!.Bounds.Width < 900; public static J[] Courses = [];
+    /// <summary>The side bar, and the same margin round every page.</summary>
+    public static double SideWide => Thin ? 66 : 224; public static double Inset => Here!.Bounds.Width - SideWide < 740 ? 22 : 36;
 
     public Shell()
     {
@@ -40,6 +42,8 @@ sealed class Shell : Window
         SizeChanged += (_, _) => { if ((Narrow, Thin) != was) { was = (Narrow, Thin); width = Bounds.Width; Frame(); _ = Render(); } else { settle.Stop(); settle.Start(); } };
         if (Prefs.Flag("large")) WindowState = WindowState.Maximized;
         Closing += (_, e) => { Prefs.Set("large", WindowState == WindowState.Maximized); if (WindowState == WindowState.Normal) { Prefs.Set("width", Bounds.Width); Prefs.Set("height", Bounds.Height); Prefs.Set("x", (double)Position.X); Prefs.Set("y", (double)Position.Y); } if (!Quitting && e.CloseReason is not (WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) && Prefs.Flag("tray", true) && System_.Here) { e.Cancel = true; Hide(); } };
+        // Held down to see what it was before Studio: let go anywhere, and the page is back.
+        AddHandler(PointerReleasedEvent, (_, _) => { if (Comparing) { Comparing = false; _ = Compare(false); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var minute = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; minute.Tick += (_, _) => _ = Live(); minute.Start();
         knock.VerticalAlignment = VerticalAlignment.Bottom; knock.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetRowSpan(knock, 2); root.Children.Insert(root.Children.IndexOf(over), knock); Grid.SetRowSpan(Paper, 2); root.Children.Add(Paper);
@@ -69,12 +73,24 @@ sealed class Shell : Window
     /// <summary>Something only tried in Studio: nothing is shared, no reminder moves.</summary>
     public static async Task Try(string what, params (string, object?)[] more) { try { await Ask(what, more); await Refresh(); } catch (Refused e) { Say(e.Message, bad: true); } }
     public static async Task OpenStudio() { Shown = null; if (page.Key is not ("courses" or "today")) Go(Pages.Today); await Try("studio.open"); }
+    /// <summary>While it is held, the page shows what it was.</summary>
+    public static Task Compare(bool on) => Try("studio.compare", ("on", on));
     public static Task EndStudio(bool keep) => Act("studio.close", ("keep", keep));
     public static readonly Confetti Paper = new();
     public static async Task Refresh()
     {
-        var s = await Ask("state"); Look = new Look(s.Obj("look") ?? J.Empty); Account = s.Obj("account"); Today = s.Text("today"); Due = s.Int("due"); HomeServer.Settle(Account?.Text("id")); Timer = s.Obj("focus"); Studio = s.Obj("studio"); revision = s.Int("revision"); Tray.Update(); if (Here is { } h) { h.Frame(); await h.Render(); }
+        var s = await Ask("state"); Look = new Look(s.Obj("look") ?? J.Empty); Account = s.Obj("account"); Today = s.Text("today"); Due = s.Int("due"); HomeServer.Settle(Account?.Text("id")); School = s.Obj("school"); Courses = s.List("courses"); Timer = s.Obj("focus"); Studio = s.Obj("studio"); revision = s.Int("revision"); Tray.Update(); if (Here is { } h) { h.Frame(); await h.Render(); }
     }
+    static long readAt = -700_000, visited = -400_000;
+    /// <summary>Reads the school. Several minutes the first time; what is found shows as it comes.</summary>
+    public static async Task ReadSchool()
+    {
+        if (School?.Flag("reading") == true) return; readAt = Environment.TickCount64; void More() { if (Here is { } h) _ = h.Live_(); } SchoolWeb.News += More;
+        try { var r = Engine.Ask("school.read"); await Task.Delay(300); More(); await r; } catch (Refused e) { Say(e.Message, bad: true); } finally { SchoolWeb.News -= More; } if (Here is { } w) { await w.Live_(); _ = Reminders.Plan(); w.Soon(); }
+    }
+    /// <summary>Something may have been handed in on that page: read again, but not every time a page is glanced at.</summary>
+    public static void Visited() { if (School?.Flag("signedIn") == true && Environment.TickCount64 - visited > 300_000) { visited = Environment.TickCount64; _ = ReadSchool(); } }
+    bool again; public async Task Live_() { if (Occupied) { if (again) return; again = true; while (Occupied) await Task.Delay(1000); again = false; } await Refresh(); }
     void Soon() { sharing?.Cancel(); sharing = new(); var t = sharing.Token; _ = Task.Delay(3000, t).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = Share()), t, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default); }
     static async Task Share() { try { if ((await Engine.Ask("sharing")).Flag("on")) { await Engine.Ask("sharing.now"); await Refresh(); } } catch (Refused) { } }
     /// <summary>Every few seconds while the program runs: the browser may have said something, the minute has turned, another device may have left something.</summary>
@@ -96,6 +112,7 @@ sealed class Shell : Window
         {
             if (Account == null) return; if (Directory.Exists(Path.Combine(Bridge.Home() ?? "", "Inbox"))) await Engine.Ask("inbox");
             var s = await Engine.Ask("state"); if (s.Int("revision") != revision && !Occupied) { await Refresh(); _ = Reminders.Plan(); }
+            if (School is { } sc && sc.Flag("due") && !sc.Flag("signedOut") && Environment.TickCount64 - readAt > 600_000) _ = ReadSchool();
             if ((await Engine.Ask("sharing.look", ("again", back))).Flag("news")) await Share();
         }
         catch (Refused) { }
@@ -119,7 +136,7 @@ sealed class Shell : Window
         if (Account == null || over.IsVisible) return;
         if (e.Key == Key.F5) { _ = Act("sharing.now"); e.Handled = true; return; }
         if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left) { Back(); e.Handled = true; return; }
-        if (!ctrl) return; var typing = FocusManager?.GetFocusedElement() is TextBox; var p = e.Key switch { Key.D1 => Pages.Today, Key.D2 => Pages.Tasks, Key.D3 => Pages.Calendar, Key.D4 => Pages.Courses, Key.D5 => Pages.Projects, Key.D6 => Pages.Focus, Key.OemComma => Pages.Settings, _ => null };
+        if (!ctrl) return; var typing = FocusManager?.GetFocusedElement() is TextBox; var p = e.Key switch { Key.D1 => Pages.Today, Key.D2 => Pages.Tasks, Key.D3 => Pages.Calendar, Key.D4 => Pages.Courses, Key.D5 => Pages.Projects, Key.D6 => Pages.Focus, Key.D7 => Pages.GPA, Key.D8 when Pages.HasInbox => Pages.Inbox, Key.OemComma => Pages.Settings, _ => null };
         if (p != null) Go(p); else if (e.Key == Key.N) _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Editors.Event(null, "", Today, 960) : Editors.Add(); else if (e.Key is Key.F or Key.K) find.Focus(); else if (e.Key == Key.Z && !typing) _ = Studio != null ? Try("studio.undo") : Act("undo"); else return;
         e.Handled = true;
     }
@@ -134,30 +151,37 @@ sealed class Shell : Window
         find.MinHeight = find.Height = 32; find.VerticalAlignment = VerticalAlignment.Center; find.VerticalContentAlignment = VerticalAlignment.Center;
         if (top.Child == null)
         {
-            var g = Cols("212,*,150", null, find); find.Margin = new Thickness(8, 0); top.Child = g; Avalonia.Controls.Chrome.WindowDecorationProperties.SetElementRole(top, Avalonia.Input.WindowDecorationsElementRole.TitleBar);
+            add.VerticalAlignment = VerticalAlignment.Center; add.Margin = new Thickness(8, 0, 0, 0); var mid = Cols("*,Auto", find, add); mid.MaxWidth = 500; var g = Cols("224,*,150", null, mid); mid.Margin = new Thickness(12, 0); top.Child = g; Avalonia.Controls.Chrome.WindowDecorationProperties.SetElementRole(top, Avalonia.Input.WindowDecorationsElementRole.TitleBar);
         }
-        var bar = (Grid)top.Child; if (bar.Children.Count > 1) bar.Children.RemoveAt(1); bar.ColumnDefinitions[0].Width = new GridLength(Thin ? 108 : 212);
+        var bar = (Grid)top.Child; if (bar.Children.Count > 1) bar.Children.RemoveAt(1); bar.ColumnDefinitions[0].Width = new GridLength(Thin ? 108 : SideWide); find.CornerRadius = l.Pill; find.InnerLeftContent = new Border { Child = Ic.Search.Draw(15, l.Quiet), Margin = new Thickness(11, 0, 2, 0) }; add.Content = welcome ? null : Ui.Button("New", () => _ = Editors.Add(), icon: Ic.Plus).Tip("New task (Ctrl+N)").Named("New task");
         var brand = Across(4, before.Count > 0 ? Ui.Icon(Ic.Back, "Back", Back, keys: "Alt+Left") : new Border { Width = 34, Height = 34, Child = Mark(20, l, l.SideInk).Centre() }, welcome || Thin ? null : Text(l.Title("Nexus"), 15, l.SideInk, head: true)).At(System_.Here ? 10 : 78); brand.VerticalAlignment = VerticalAlignment.Center; if (!welcome) bar.Children.Add(brand);
         shade.IsVisible = !welcome; if (welcome) return;
-        shade.Width = Thin ? 66 : 212; shade.Background = l.Back == null ? l.Side : Look.Fade(l.Side, .72);
-        var thin = Thin; Control Place(Page p, Ic i, string name, string key, int count = 0)
+        shade.Width = SideWide; shade.Background = l.Back == null ? l.Side : Look.Fade(l.Side, .72); var thin = Thin; var root_ = before.Count > 0 && page.Key != "search" ? before.Last().Key : page.Key;
+        Tap Line(Control icon, string name, string? key, bool on, Action go, int count = 0, double high = 36, Control? end = null)
         {
-            var on = page.Key == p.Key || before.Any(x => x.Key == p.Key && page.Key != "search") && before.Last().Key == p.Key; var pill = l.Selection == "pill"; var ink = on ? (l.Selection == "inverse" ? l.Side : l.SideInk) : l.SideInk;
-            var c = Cols("Auto,*,Auto", new Border { Width = 34, Child = i.Draw(19, ink) }, thin ? null : Text(name, 14, ink, on ? FontWeight.SemiBold : null).At(4), count > 0 && !thin ? new Border { Background = l.Accent, CornerRadius = new CornerRadius(9), MinWidth = 20, Padding = new Thickness(5, 1), Child = Text($"{count}", 11, l.OnAccent, FontWeight.SemiBold).Centre() } : null);
-            var b = new Tap(l, c, () => Go(p), count > 0 ? $"{name}, {count} due" : name) { MinHeight = 38, Padding = new Thickness(5, 0, 10, 0) }.Tip($"{name} ({key})"); if (on) b.With(l.Selection == "inverse" ? l.SideInk : Look.Fade(l.SideInk, .13), l.Selection == "inverse" ? l.SideInk : Look.Fade(l.SideInk, .18)); AutomationProperties.SetItemStatus(b, on ? "current" : ""); return b;
+            var ink = on ? (l.Selection == "inverse" ? l.Side : l.Ink) : l.SideInk;
+            var c = Cols("Auto,*,Auto", new Border { Width = 34, Child = icon }, thin ? null : Text(name, 14, ink, on ? FontWeight.SemiBold : null).At(4), thin ? null : end ?? (count > 0 ? Text($"{count}", 12, on && l.Selection != "inverse" ? l.Accent : ink, FontWeight.SemiBold).At(6, 0, 2) : null));
+            var b = new Tap(l, c, go, count > 0 ? $"{name}, {count} due" : name) { MinHeight = high, Padding = new Thickness(5, 0, 8, 0), CornerRadius = l.Pill }; if (key != null || thin) b.Tip(key == null ? name : $"{name} ({key})");
+            if (on) b.With(l.Selection == "inverse" ? l.SideInk : Look.Fade(l.SideInk, .13), l.Selection == "inverse" ? l.SideInk : Look.Fade(l.SideInk, .18)); AutomationProperties.SetItemStatus(b, on ? "current" : ""); return b;
         }
-        var add = new Tap(l, Across(8, Ic.Plus.Draw(18, l.OnAccent), thin ? null : Text("New task", 14, l.OnAccent, FontWeight.SemiBold)), () => _ = Editors.Add(), "New task") { MinHeight = 38, Padding = new Thickness(13, 0), Margin = new Thickness(0, 0, 0, 10) }.Tip("New task (Ctrl+N)").With(l.Accent, Look.Fade(l.Accent, .85));
-        var places = Down(3, add, Place(Pages.Today, Ic.Today, "Today", "Ctrl+1"), Place(Pages.Tasks, Ic.Tasks, "Tasks", "Ctrl+2", Due), Place(Pages.Calendar, Ic.Calendar, "Calendar", "Ctrl+3"), Place(Pages.Courses, Ic.Courses, "Courses", "Ctrl+4"), Place(Pages.Projects, Ic.Folder, "Projects", "Ctrl+5"), Place(Pages.Focus, Ic.Play, "Focus", "Ctrl+6"), Running());
-        Control Customize() { var on = Studio != null; var b = new Tap(l, Cols("Auto,*", new Border { Width = 34, Child = Ic.Look.Draw(19, l.SideInk) }, thin ? null : Text("Customize", 14, l.SideInk, on ? FontWeight.SemiBold : null).At(4)), () => _ = on ? EndStudio(false) : OpenStudio(), "Customize") { MinHeight = 38, Padding = new Thickness(5, 0, 10, 0) }.Tip("Customize"); return on ? b.With(Look.Fade(l.SideInk, .13), Look.Fade(l.SideInk, .18)) : b; }
-        var low = Down(3, Customize(), Place(Pages.Settings, Ic.Settings, "Settings", "Ctrl+,")); var g2 = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Width = thin ? 46 : 192, Margin = new Thickness(10, 4, 10, 12) }; Grid.SetRow(low, 1); g2.Children.AddRange([places, low]); side.Content = g2; side.VerticalContentAlignment = VerticalAlignment.Stretch;
+        Control Place(Page p, Ic i, string name, string key, int count = 0, Control? end = null) { var on = root_ == p.Key; return Line(i.Draw(19, on ? l.Selection == "inverse" ? l.Side : l.Accent : l.SideInk), name, key, on, () => Go(p), count, end: end); }
+        Control? Name(string s) => thin ? new Border { Height = 12 } : Text(l.Title(s), 12, l.SideInk, FontWeight.Medium).At(13, 16, 0, 4);
+        var folded = Prefs.Flag("coursesFolded"); var fold = Courses.Length == 0 || thin ? null : new Tap(l, new Border { Width = 24, Height = 24, Child = (folded ? Ic.Next : Ic.Down).Draw(13, l.SideInk).Centre(true) }, () => { Prefs.Set("coursesFolded", !folded); Frame(); }, folded ? "Show the courses" : "Hide the courses") { CornerRadius = l.Pill };
+        var places = Down(2, Place(Pages.Today, Ic.Today, "Today", "Ctrl+1"), Place(Pages.Calendar, Ic.Calendar, "Calendar", "Ctrl+3"),
+            Name("To do"), Place(Pages.Tasks, Ic.Tasks, "Tasks", "Ctrl+2", Due), Place(Pages.Projects, Ic.Folder, "Projects", "Ctrl+5"), Place(Pages.Focus, Ic.Play, "Focus", "Ctrl+6"),
+            Name("School"), Pages.HasInbox ? Place(Pages.Inbox, Ic.Mail, "Inbox", "Ctrl+8") : null, Place(Pages.GPA, Ic.Chart, "Grades", "Ctrl+7"), Place(Pages.Courses, Ic.Courses, "Courses", "Ctrl+4", end: fold));
+        if (!folded || thin) foreach (var c in Courses) { var cid = c.Text("id"); places.Children.Add(Line(new Border { Width = 26, Height = 20, CornerRadius = l.Pill == default ? default : new CornerRadius(5), ClipToBounds = true, Child = new Art(c.Obj("cover") ?? c, width: 120), HorizontalAlignment = HorizontalAlignment.Center }, c.Text("name"), null, page.Key == "course " + cid, () => Go(Pages.Course(cid)), high: 32)); }
+        var cust = Studio != null; var low = Down(2, Running(), Line(Ic.Look.Draw(19, cust ? l.Accent : l.SideInk), "Customize", null, cust, () => _ = cust ? EndStudio(false) : OpenStudio()), Place(Pages.Settings, Ic.Settings, "Settings", "Ctrl+,")).At(0, 8);
+        var g2 = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Width = SideWide - 16, Margin = new Thickness(8, 4, 8, 10) }; var list = new ScrollViewer { Content = places, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Offset = rolled }; list.ScrollChanged += (_, _) => rolled = list.Offset; Grid.SetRow(low, 1); g2.Children.AddRange([list, low]); side.Content = g2; side.VerticalContentAlignment = VerticalAlignment.Stretch;
     }
+    Vector rolled;
     /// <summary>What is left of the focus session, wherever one is.</summary>
     static Control? Running()
     {
         if (Timer is not { } t || page.Key == "focus") return null; var l = Look; var time = new Countdown(t, 0, false, l.Accent); var name = t.Flag("rest") ? "Break" : t.Text("title") is { Length: > 0 } n ? n : "Focus";
         return new Tap(l, Thin ? time : Cols("*,Auto", Text(name, 13, l.SideInk), time.At(8, 0, 0)), () => Go(Pages.Focus), "Focus session: " + name) { MinHeight = 40, Padding = new Thickness(Thin ? 2 : 12, 6), Margin = new Thickness(0, 8, 0, 0) }.With(Look.Fade(l.Accent, .16), Look.Fade(l.Accent, .26));
     }
-    static Control Mark(double s, Look l, IBrush ink) => new Viewbox { Width = s, Height = s, Child = new Canvas { Width = 24, Height = 24, Children = { new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2.38 1.94L7.10 1.94L21.62 22.06L16.90 22.06z"), Fill = Look.Fade(ink, .55) }, new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2.74 1.94h2.85a1.51 1.51 0 0 1 1.51 1.51v17.10a1.51 1.51 0 0 1 -1.51 1.51h-2.85a1.51 1.51 0 0 1 -1.51 -1.51v-17.10a1.51 1.51 0 0 1 1.51 -1.51zM18.41 10.04h2.85a1.51 1.51 0 0 1 1.51 1.51v9.00a1.51 1.51 0 0 1 -1.51 1.51h-2.85a1.51 1.51 0 0 1 -1.51 -1.51v-9.00a1.51 1.51 0 0 1 1.51 -1.51z"), Fill = ink }, new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M16.19 4.52a3.65 3.65 0 1 0 7.30 0a3.65 3.65 0 1 0 -7.30 0z"), Fill = l.Accent } } } };
+    public static Control Mark(double s, Look l, IBrush ink) => new Viewbox { Width = s, Height = s, Child = new Canvas { Width = 24, Height = 24, Children = { new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2.38 1.94L7.10 1.94L21.62 22.06L16.90 22.06z"), Fill = Look.Fade(ink, .55) }, new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2.74 1.94h2.85a1.51 1.51 0 0 1 1.51 1.51v17.10a1.51 1.51 0 0 1 -1.51 1.51h-2.85a1.51 1.51 0 0 1 -1.51 -1.51v-17.10a1.51 1.51 0 0 1 1.51 -1.51zM18.41 10.04h2.85a1.51 1.51 0 0 1 1.51 1.51v9.00a1.51 1.51 0 0 1 -1.51 1.51h-2.85a1.51 1.51 0 0 1 -1.51 -1.51v-9.00a1.51 1.51 0 0 1 1.51 -1.51z"), Fill = ink }, new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M16.19 4.52a3.65 3.65 0 1 0 7.30 0a3.65 3.65 0 1 0 -7.30 0z"), Fill = l.Accent } } } };
     /// <summary>What lies under everything: the theme's colour, and its picture or gradient if it has one.</summary>
     public static Control Ground(Look l, bool small = false)
     {
@@ -172,14 +196,14 @@ sealed class Shell : Window
         var t = ++turn; var p = page;
         try
         {
-            if (Account == null) { main.Content = await Pages.Welcome(); beside.Content = null; return; }
+            if (Account == null && p.Key is not ("signin" or "otherways")) { main.Content = await Pages.Welcome(); beside.Content = null; return; }
             var made = await p.Build(); var studio = Studio != null; var pane = studio ? await Pages.StudioPanel() : Shown == null ? null : await Pages.Pane(Shown); if (t != turn) return; if (!studio && Shown != null && pane == null) Shown = null;
             if (main.Content is Control { Tag: string key } old && Find(old) is { } s) scrolls[key] = s.Offset;
-            Control c = p.Fixed ? made : new ScrollViewer { Content = new Border { Child = made, Padding = new Thickness(20, 4, 24, 32) }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+            Control c = p.Fixed ? made : new ScrollViewer { Content = new Border { Child = made, Padding = new Thickness(Inset, 12, Inset, 36) }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
             c.Tag = p.Key; main.Content = c; if (scrolls.TryGetValue(p.Key, out var at) && Find(c) is { } v) { v.Offset = at; Dispatcher.UIThread.Post(() => v.Offset = at, DispatcherPriority.Loaded); }
             if (Studied(beside.Content as Control) is { Tag: string studied } was) scrolls[studied] = was.Offset; if (studio && Studied(pane) is { Tag: string here } shelf && scrolls.TryGetValue(here, out var then)) Dispatcher.UIThread.Post(() => shelf.Offset = then, DispatcherPriority.Loaded);
             // Beside the page where there is room, over it where there is not.
-            beside.Content = pane == null ? null : new Border { Width = Narrow ? 380 : 400, Margin = new Thickness(0, 6, 12, 12), Child = pane }; Grid.SetColumn(beside, Narrow ? 1 : 2); beside.HorizontalAlignment = HorizontalAlignment.Right; beside.IsVisible = pane != null;
+            beside.Content = pane == null ? null : new Border { Width = Narrow ? 392 : Studio != null ? 430 : 400, Margin = new Thickness(0, 6, 12, 12), Child = pane }; Grid.SetColumn(beside, Narrow ? 1 : 2); beside.HorizontalAlignment = HorizontalAlignment.Right; beside.IsVisible = pane != null;
         }
         catch (Refused e) { if (t == turn) main.Content = Nothing("This cannot be shown", e.Message); }
     }

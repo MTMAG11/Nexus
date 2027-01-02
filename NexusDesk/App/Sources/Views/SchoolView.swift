@@ -2,11 +2,13 @@ import SwiftUI
 import NexusCore
 
 struct SchoolView: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     @State private var selection = Set<UUID>()
     @State private var query = ""
     @State private var editingCourse: Course?
     @State private var assessmentsOnly = false
+    @AppStorage("coursesShape") private var shape = CourseShape.large
 
     var body: some View {
         @Bindable var model = model
@@ -21,52 +23,49 @@ struct SchoolView: View {
         VStack(spacing: 0) {
             if model.selectedCourseID == nil {
             PageHeader(title: "Courses", subtitle: subtitle) {
-                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(minWidth: 80, idealWidth: 160, maxWidth: 160)
+                DeskSearch(text: $query, prompt: "Find a course", width: 160)
+                DeskTabs($shape, [(CourseShape.large, "Covers"), (.small, "Small"), (.list, "List")])
                 if model.hasFeedURL {
                     Button { Task { await model.syncFeed(announce: true) } } label: {
                         if model.syncingFeed { ProgressView().controlSize(.small) }
-                        else { Label("Sync", systemImage: "arrow.clockwise") }
+                        else { Image(systemName: "arrow.clockwise") }
                     }
-                    .disabled(model.syncingFeed)
+                    .disabled(model.syncingFeed).help("Read the calendar feed again  ⌘R").accessibilityLabel("Sync")
                 } else {
-                    if !model.school.isIn { Button("Sign in to Schoology") { model.school.isSigningIn = true } }
+                    if !model.school.isIn { Button("Sign In") { model.school.isSigningIn = true }.help("Sign in to Schoology on this Mac") }
                 }
                 newAssignment
             }
             }
             if let error = model.feedError {
-                Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 6)
+                Label(error, systemImage: "wifi.exclamationmark").foregroundStyle(desk.danger)
+                    .frame(maxWidth: .infinity, alignment: .leading).pageInset().padding(.bottom, 6)
             }
             if model.selectedCourseID == nil {
-                CoursesOverview { editingCourse = $0 }
+                CoursesOverview(query: query, shape: shape) { editingCourse = $0 }
             } else {
             if let course = model.course(model.selectedCourseID) {
                 if model.school.hasPages, !(model.school.tab == "work" && model.school.path.isEmpty) { CourseWorkspace(course: course) { editingCourse = course } }
                 else {
-                    CourseHeader(course: course) { editingCourse = course }.padding(.horizontal, 28).padding(.top, 18).padding(.bottom, 16)
-                    if model.school.hasPages { CourseTabs(course: course).padding(.horizontal, 28).padding(.bottom, 12) } else { SchoolDoor().padding(.horizontal, 28).padding(.bottom, 10) }
+                    CourseHeader(course: course) { editingCourse = course }.pageInset().padding(.top, 18).padding(.bottom, 16)
+                    if model.school.hasPages { CourseTabs(course: course).pageInset().padding(.bottom, 12) } else { SchoolDoor().pageInset().padding(.bottom, 10) }
                 }
             }
             if !model.school.hasPages || model.school.tab == "work" && model.school.path.isEmpty {
             HStack {
-                Picker("Show", selection: $model.assignmentFilter) {
-                    ForEach(AssignmentFilter.allCases, id: \.self) { f in
-                        let count = all.filter { f.includes($0, now: model.now) && (model.selectedCourseID == nil || $0.courseID == model.selectedCourseID) }.count
-                        Text("\(f.rawValue) \(count)").tag(f)
-                    }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                DeskTabs($model.assignmentFilter, counted: AssignmentFilter.allCases.map { f in
+                    (f, f.rawValue, all.filter { f.includes($0, now: model.now) && (model.selectedCourseID == nil || $0.courseID == model.selectedCourseID) }.count)
+                })
                 Toggle("Assessments only", isOn: $assessmentsOnly).toggleStyle(.checkbox)
                 Spacer()
                 if filter == .open && !handedIn.isEmpty {
                     Button("Mark \(handedIn.count) Handed In as Done") { model.bulk(.complete, handedIn) }
                         .help("Marks everything Schoology shows as handed in as done. ⌘Z undoes.")
                 }
-                TextField("Filter", text: $query).textFieldStyle(.roundedBorder).frame(minWidth: 80, idealWidth: 140, maxWidth: 140)
+                DeskSearch(text: $query, width: 140)
                 newAssignment
             }
-            .padding(.horizontal, 28)
+            .pageInset()
             .padding(.bottom, 8)
             if let course = model.course(model.selectedCourseID), let scanned = course.lastScannedAt {
                 VStack(alignment: .leading, spacing: 2) {
@@ -75,7 +74,7 @@ struct SchoolView: View {
                 }
                 .deskFont(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24).padding(.bottom, 4)
+                .pageInset().padding(.bottom, 4)
             }
 
             if groups.isEmpty {
@@ -88,7 +87,7 @@ struct SchoolView: View {
                         } header: {
                             HStack(spacing: 6) {
                                 Text(group.title).deskFont(.subheadline, weight: .semibold)
-                                    .foregroundStyle(group.kind == .overdue ? Color.red : .primary)
+                                    .foregroundStyle(group.kind == .overdue ? desk.danger : .primary)
                                 Text("\(group.items.count)").foregroundStyle(.secondary).monospacedDigit()
                             }
                             .textCase(nil)
@@ -114,7 +113,7 @@ struct SchoolView: View {
     }
 
     private var newAssignment: some View {
-        Button { model.newAssignment(course: model.course(model.selectedCourseID)) } label: { Label("New Assignment", systemImage: "plus").fixedSize() }.buttonStyle(.borderedProminent)
+        Button { model.newAssignment(course: model.course(model.selectedCourseID)) } label: { Label("New Assignment", systemImage: "plus").fixedSize() }.buttonStyle(MainPill())
     }
 
     private var subtitle: String {
@@ -149,7 +148,7 @@ struct SchoolView: View {
         HStack(spacing: 10) {
             Text("\(ids.count) selected").fontWeight(.medium).monospacedDigit()
             Spacer()
-            Button("Mark Done") { model.bulk(.complete, ids) }.buttonStyle(.borderedProminent)
+            Button("Mark Done") { model.bulk(.complete, ids) }.buttonStyle(MainPill())
             CourseMenu(ids: ids).fixedSize()
             Menu("More") { AssignmentMenu(ids: ids) }.fixedSize()
             Button("Clear") { selection = [] }.buttonStyle(.borderless)
@@ -174,7 +173,7 @@ struct SchoolView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background((course.map { Color(hex: $0.colorHex) } ?? Theme.accent).opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .background((course.map { Color(hex: $0.colorHex) } ?? desk.accent).opacity(selected ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

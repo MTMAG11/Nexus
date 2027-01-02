@@ -10,6 +10,8 @@ extension Engine {
         return Themes.resolve(look: l, presets: data.presets, systemIsDark: dark)
     }
     var ground: String { theme(nil).color("bg") }
+    /// A thing of the calendar: a to-do of no course and no project wears the accent.
+    func itemInk(_ i: AgendaItem) -> String { i.colorHex == AgendaItem.plain ? theme(nil).color("accent") : ink(i.colorHex) }
     /// A course's colour, moved only as far as small text or a thin line needs to be seen on this theme.
     func ink(_ hex: String) -> String { ThemeInk.readable(hex, on: [ground], ratio: 2.2) }
 
@@ -26,7 +28,7 @@ extension Engine {
                        "accent": accent, "onAccent": ThemeInk.contrast(accent, "#ffffff") >= ThemeInk.contrast(accent, "#111111") ? "#ffffff" : "#111111", "danger": ink("danger", 4.5), "warning": ink("warning", 4.5), "positive": ink("positive", 4.5),
                        "side": side, "sideInk": ThemeInk.readable(t.color("sidebarText"), on: [side], ratio: 4.5), "corner": s.panelCorner, "control": s.controlCorner, "border": s.line, "shadow": s.softShadow, "hardShadow": s.hardShadow, "panels": s.panel.rawValue,
                        "titles": s.title.rawValue, "selection": s.selection.rawValue, "texture": s.texture, "font": t.font, "headingFont": t.headingFont, "heading": t.headingWeight, "body": t.bodyWeight, "scale": t.fontScale, "space": t.space, "back": back, "art": t.art.flatMap { art($0.id) },
-                       "ownAccent": worn.look?.accent])
+                       "ownAccent": worn.look?.accent, "density": worn.look?.density])
     }
 
     /// Where a picture comes from: a piece of the library by its file name, one of the small pixel scenes, or a picture that was added.
@@ -39,6 +41,8 @@ extension Engine {
         return o
     }
     /// A course's picture: its own, or the one its world gives it, the same in every product.
+    /// The picture the student gave this course, or is trying on it; none when it wears the theme's.
+    func ownCover(_ c: Course) -> String? { let d = studio?.shown.dressed(c) ?? c, tried = studio?.shown.covers[c.id].map { !$0.ref.isEmpty }; return tried ?? data.hasOwnCover(c) ? d.cover ?? d.coverArt : nil }
     func cover(_ c: Course) -> Answer {
         var o: Answer?; let own = data.hasOwnCover(c), c = studio?.shown.dressed(c) ?? c, tried = studio?.shown.covers[c.id].map { !$0.ref.isEmpty }
         if tried ?? own { let f = ArtFocus(c.coverStyle); o = c.cover.flatMap { art($0, f) } ?? c.coverArt.flatMap { art($0, f) } }

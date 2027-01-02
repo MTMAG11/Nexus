@@ -51,7 +51,7 @@ internal fun copy(c: android.content.Context, t: String) = c.getSystemService(an
     fun code(t: String) { act("nexus.enter", "code" to t) }
     val scan = rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r -> r.contents?.let(::code) }
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Nexus account") { IcoButton(Ic.Close, "Close") { n.back() } } }; item { Notices(n) }
+        item { Title("Nexus account") { Leave(n) } }; item { Notices(n) }
         if (wrong != null) item { Trouble(wrong) { again++ } }
         a?.maybe("problem")?.let { item { Text(it, Modifier.padding(20.dp, 6.dp), color = l.danger) } }
         if (a == null) { if (wrong == null) item { Box(Modifier.fillMaxWidth().padding(40.dp), androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() } } }
@@ -83,15 +83,15 @@ internal fun copy(c: android.content.Context, t: String) = c.getSystemService(an
     var kind by rememberSaveable { mutableStateOf("bug") }; var said by rememberSaveable { mutableStateOf("") }; var reach by rememberSaveable { mutableStateOf("") }; var along by rememberSaveable { mutableStateOf(true) }; val shots = remember { mutableStateListOf<String>() }; var busy by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) scope.launch { val d = withContext(Dispatchers.IO) { runCatching { small(c, u) }.getOrNull() }; if (d == null) n.say("That picture cannot be used.", bad = true) else shots.add(d) } }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
-        item { Title("Send feedback") { IcoButton(Ic.Close, "Close") { n.back() } } }; item { Notices(n) }; if (wrong != null) item { Trouble(wrong) { again++ } }; if (a == null) return@LazyColumn
+        item { Title("Send feedback") { Leave(n) } }; item { Notices(n) }; if (wrong != null) item { Trouble(wrong) { again++ } }; if (a == null) return@LazyColumn
         item { Chips(a.list("kinds").map { it.text("id") to it.text("name") }, kind, Modifier.padding(bottom = 10.dp)) { kind = it } }
         item { Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(said, { said = it }, Modifier.fillMaxWidth().testTag("said"), label = { Text("What happened, or what would you like?") }, minLines = 5, shape = l.controlShape); OutlinedTextField(reach, { reach = it }, Modifier.fillMaxWidth(), label = { Text("How to reach you (optional)") }, singleLine = true, shape = l.controlShape)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (x in shots.toList()) Column { val b = remember(x) { android.util.Base64.decode(x, 0).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } }; Image(b.asImageBitmap(), "The picture that is sent", Modifier.height(130.dp).clip(l.shape)); TextButton({ shots.remove(x) }) { Text("Remove") } } }
-            if (shots.size < 3) OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, shape = l.controlShape) { Text("Add a picture") }
+            if (shots.size < 3) OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, shape = l.pill) { Text("Add a picture") }
         } }
         item { Quiet(a.text("warning")) }; item { Panel { SwitchLine("Add this", along) { along = it }; if (along) Text(a.texts("facts").joinToString("\n"), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).testTag("facts"), color = l.quiet, style = MaterialTheme.typography.bodySmall) } }; item { Quiet(a.text("promise")) }
-        item { Button({ busy = true; scope.launch { try { n.ask("feedback.send", *facts, "kind" to kind, "text" to said, "contact" to reach, "pictures" to shots.toList(), "facts" to along); said = ""; shots.clear(); again++; n.say("Sent. Thank you.") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp), enabled = said.isNotBlank() && !busy, shape = l.controlShape) { Text("Send") } }
+        item { Button({ busy = true; scope.launch { try { n.ask("feedback.send", *facts, "kind" to kind, "text" to said, "contact" to reach, "pictures" to shots.toList(), "facts" to along); said = ""; shots.clear(); again++; n.say("Sent. Thank you.") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp), enabled = said.isNotBlank() && !busy, shape = l.pill) { Text("Send") } }
         if (a.list("sent").isNotEmpty()) { item { Head("What you sent") }; item { Panel { for (x in a.list("sent")) Line(x.text("text"), listOf(x.text("state"), x.text("reply")).filter { it.isNotEmpty() }.joinToString(". "), Ic.File) { if (!x.flag("gone")) TextButton({ n.act("feedback.back", "id" to x.text("id")) { again++ } }) { Text("Take back") } } } } }
         item { TestService(n) }; item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
@@ -126,7 +126,7 @@ class Others(private val n: Nexus) {
 @Composable fun SchoolsScreen(n: Nexus) {
     var q by rememberSaveable { mutableStateOf("") }; var asked by rememberSaveable { mutableStateOf("") }; var again by remember { mutableIntStateOf(0) }; val (a, wrong) = n.reach("community.schools", "text" to asked, again = again); var use by remember { mutableStateOf<J?>(null) }; val l = LocalLook.current
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Find your school") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Find your school") { Leave(n) } }
         item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 14.dp), placeholder = { Text("School or city") }, singleLine = true, shape = l.controlShape, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { asked = q }) }
         if (wrong != null) item { Trouble(wrong) { again++ } }
         val s = a?.list("schools") ?: return@LazyColumn; if (s.isEmpty()) item { Nothing("Nobody has shared this school yet", "Add your class times here, then share the schedule with others.") } else item { Panel { for (x in s) Line(x.text("name"), "${x.text("place")} · ${x.text("year")} · ${x.text("days")}", Ic.School, { use = x }) } }; item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
@@ -138,9 +138,9 @@ class Others(private val n: Nexus) {
     val a = n.answer("community.offer") ?: return; val l = LocalLook.current; var name by rememberSaveable { mutableStateOf("") }; var part by rememberSaveable { mutableStateOf("") }; var city by rememberSaveable { mutableStateOf("") }; var region by rememberSaveable { mutableStateOf("") }; var source by rememberSaveable { mutableStateOf("") }; val off = remember(a.list("off").size) { mutableStateMapOf<String, Boolean>().apply { for (d in a.list("off")) put(d.text("id"), d.flag("on")) } }
     if (!a.flag("account")) { NeedsAccount(n) { n.back() }; return }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
-        item { Title("Share your school’s schedule") { IcoButton(Ic.Close, "Close") { n.back() } } }; item { Quiet("Only the bells, the order of days and the days off below. Never your classes, rooms or teachers. Somebody checks it before others see it.") }
+        item { Title("Share your school’s schedule") { Leave(n) } }; item { Quiet("Only the bells, the order of days and the days off below. Never your classes, rooms or teachers. Somebody checks it before others see it.") }
         item { Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { Word(name, "School") { name = it }; Word(part, "Part of the school, such as grades 9 to 12 (optional)") { part = it }; Word(city, "City") { city = it }; Word(region, "State or country") { region = it }; Word(source, "Web page to check it against") { source = it } } }
         if (a.list("off").isNotEmpty()) { item { Head("Days off for everybody") }; item { Panel { for (d in a.list("off")) SwitchLine(d.text("name"), off[d.text("id")] == true, d.text("when")) { off[d.text("id")] = it } } } }
-        item { Button({ n.act("community.share", "name" to name, "part" to part, "city" to city, "region" to region, "source" to source, "off" to off.filter { it.value }.keys.toList()) { n.back(); n.say("Sent. Somebody checks it first.") } }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp), enabled = name.isNotBlank() && city.isNotBlank(), shape = l.controlShape) { Text("Share") } }; item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
+        item { Button({ n.act("community.share", "name" to name, "part" to part, "city" to city, "region" to region, "source" to source, "off" to off.filter { it.value }.keys.toList()) { n.back(); n.say("Sent. Somebody checks it first.") } }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp), enabled = name.isNotBlank() && city.isNotBlank(), shape = l.pill) { Text("Share") } }; item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }
 }

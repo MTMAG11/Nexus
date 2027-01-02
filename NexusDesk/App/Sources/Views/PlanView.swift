@@ -3,6 +3,7 @@ import NexusCore
 
 /// Seven days of work against the time you have, with the reason whenever the two don't fit.
 struct WorkloadBars: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var days: [Workload.Day]
 
@@ -13,13 +14,13 @@ struct WorkloadBars: View {
                 let over = day.isOverloaded
                 VStack(spacing: 4) {
                     Text(day.dueMinutes > 0 ? Workload.hours(day.dueMinutes) : (day.unknownCount > 0 ? "?" : ""))
-                        .deskFont(.caption2).monospacedDigit().foregroundStyle(over ? Color.red : .secondary).frame(height: 12)
+                        .deskFont(.caption2).monospacedDigit().foregroundStyle(over ? desk.danger : .secondary).frame(height: 12)
                     ZStack(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.07)).frame(height: 84)
                         // Time you have, behind; work due, in front.
                         RoundedRectangle(cornerRadius: 4).fill(Theme.sky.opacity(0.28))
                             .frame(height: 84 * CGFloat(day.capacityMinutes) / CGFloat(scale))
-                        RoundedRectangle(cornerRadius: 4).fill(over ? Color.red : Theme.accent)
+                        RoundedRectangle(cornerRadius: 4).fill(over ? desk.danger : desk.accent)
                             .frame(height: 84 * CGFloat(min(day.dueMinutes, scale)) / CGFloat(scale))
                         if day.plannedMinutes > 0 {
                             Rectangle().fill(Theme.violet).frame(height: 2)
@@ -28,7 +29,7 @@ struct WorkloadBars: View {
                     }
                     .frame(height: 84)
                     Text(day.day.formatted(.dateTime.weekday(.abbreviated))).deskFont(.caption)
-                        .foregroundStyle(Calendar.current.isDateInToday(day.day) ? Theme.accent : .secondary)
+                        .foregroundStyle(Calendar.current.isDateInToday(day.day) ? desk.accent : .secondary)
                 }
                 .frame(maxWidth: .infinity)
                 .help(tooltip(day))
@@ -49,13 +50,14 @@ struct WorkloadBars: View {
 }
 
 struct WarningsList: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var warnings: [Workload.Warning]
     var body: some View {
         ForEach(warnings) { w in
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: w.kind == .unknownEffort ? "questionmark.circle" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(w.kind == .unknownEffort ? Color.secondary : (w.kind == .notEnoughTime ? Color.red : Theme.warm))
+                    .foregroundStyle(w.kind == .unknownEffort ? Color.secondary : (w.kind == .notEnoughTime ? desk.danger : Theme.warm))
                 Text(w.message).deskFont(.callout).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
@@ -64,6 +66,7 @@ struct WarningsList: View {
 }
 
 struct PlanView: View {
+    @Environment(\.desk) private var desk
     enum Tab: String, CaseIterable { case week = "Plan", review = "Weekly Review" }
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.week
@@ -72,8 +75,7 @@ struct PlanView: View {
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: "Workload and sessions") {
-                Picker("View", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                DeskTabs($tab, Tab.allCases.map { ($0, $0.rawValue) })
                 Button { model.newSession() } label: { Label("Add Session", systemImage: "plus") }
             }
             ScrollView {
@@ -102,7 +104,7 @@ struct PlanView: View {
         Card(title: "Next 7 days", tint: Theme.sky) {
             WorkloadBars(days: days)
             HStack(spacing: 14) {
-                legend(Theme.accent, "Work due"); legend(Theme.sky.opacity(0.5), "Time you have"); legend(Theme.violet, "Scheduled")
+                legend(desk.accent, "Work due"); legend(Theme.sky.opacity(0.5), "Time you have"); legend(Theme.violet, "Scheduled")
                 Spacer()
                 if model.availability.isDefault { Button("Set your working hours") { model.section = .settings }.buttonStyle(.link).deskFont(.caption) }
             }
@@ -173,7 +175,7 @@ struct PlanView: View {
         }
 
         let upcoming = model.data.workSessions.filter { $0.deletedAt == nil && $0.end > now.addingTimeInterval(-86400) }.sorted { $0.start < $1.start }
-        Card(title: "Work sessions", count: upcoming.filter { !$0.isCompleted }.count, tint: Theme.accent) {
+        Card(title: "Work sessions", count: upcoming.filter { !$0.isCompleted }.count, tint: desk.accent) {
             if upcoming.isEmpty { Hint("No sessions yet. Add one, or use Suggest Time.") }
             ForEach(upcoming) { SessionRow(session: $0) }
         }
@@ -211,7 +213,7 @@ struct PlanView: View {
             stat("Working time you have", Workload.hours(up.capacityMinutes))
             if up.overloadedDays.isEmpty { Hint("No single day is over what you can fit.") } else {
                 Label("Over capacity on " + up.overloadedDays.map { $0.formatted(.dateTime.weekday(.wide)) }.joined(separator: ", ") + ".", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color.red).deskFont(.callout)
+                    .foregroundStyle(desk.danger).deskFont(.callout)
             }
             Button("Plan Next Week") { tab = .week; model.suggestPlan() }
         }
@@ -223,6 +225,7 @@ struct PlanView: View {
 }
 
 struct SessionRow: View {
+    @Environment(\.desk) private var desk
     @Environment(AppModel.self) private var model
     var session: WorkSession
 
@@ -231,7 +234,7 @@ struct SessionRow: View {
         let t = model.data.tasks.first { $0.id == session.taskID }
         let name = session.title.isEmpty ? (a?.title ?? t?.title ?? "Work session") : session.title
         HStack(spacing: 10) {
-            CheckButton(done: session.isCompleted, color: Theme.accent, label: name) { model.toggleSession(session.id) }
+            CheckButton(done: session.isCompleted, color: desk.accent, label: name) { model.toggleSession(session.id) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).strikethrough(session.isCompleted).foregroundStyle(session.isCompleted ? .secondary : .primary).lineLimit(1)
                 Text("\(Format.day(session.start)), \(Format.time(session.start))–\(Format.time(session.end)) · \(Workload.hours(session.plannedMinutes))"

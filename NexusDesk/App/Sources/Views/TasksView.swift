@@ -10,6 +10,7 @@ struct TasksView: View {
     @State private var filter = Filter.open
     @State private var sort = Sort.due
     @State private var query = ""
+    @State private var width: CGFloat = 1000
     @State private var projectID: UUID?
     @State private var includeAssignments = true
 
@@ -90,13 +91,7 @@ struct TasksView: View {
         }()
         VStack(spacing: 0) {
             PageHeader(title: "Tasks", subtitle: entries.isEmpty ? "" : "\(entries.count) \(filter == .completed ? "done" : "open")") {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Filter", text: $query).textFieldStyle(.plain).frame(width: 140)
-                }
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(desk.surface, in: RoundedRectangle(cornerRadius: max(5, desk.radius), style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: max(5, desk.radius), style: .continuous).strokeBorder(desk.border.opacity(0.8)))
+                DeskSearch(text: $query, width: 160)
                 Menu {
                     Toggle("Include assignments", isOn: $includeAssignments)
                     Picker("Project", selection: $projectID) {
@@ -105,13 +100,12 @@ struct TasksView: View {
                     }
                     Picker("Sort by", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) } }
                 } label: { Label("View", systemImage: "line.3.horizontal.decrease") }
-                    .menuStyle(.borderlessButton).fixedSize()
+                    .menuStyle(.button).buttonStyle(QuietPill()).fixedSize()
                 Button { model.newTask(project: projectID) } label: { Label("New Task", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MainPill())
             }
-            Picker("Show", selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) } }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                .padding(.horizontal, 24).padding(.bottom, 12)
+            DeskTabs($filter, Filter.allCases.map { ($0, $0.rawValue) })
+                .pageInset().padding(.bottom, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if entries.isEmpty {
@@ -123,23 +117,29 @@ struct TasksView: View {
                 }
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        ForEach(grouped, id: \.0) { title, items in
-                            Card(title: title, count: items.count) {
-                                ForEach(items) { e in
-                                    switch e {
-                                    case .task(let t): TaskRow(task: t)
-                                    case .work(let a): AssignmentRow(assignment: a)
-                                    }
-                                }
-                            }
-                        }
+                    // What is now beside what is later, when the window has the room: twice as much is seen at once.
+                    let soon = grouped.filter { ["Prioritized", "Overdue", "Today", "Tomorrow"].contains($0.0) }, later = grouped.filter { g in !soon.contains { $0.0 == g.0 } }
+                    Group {
+                        if width >= 860, !soon.isEmpty, !later.isEmpty { HStack(alignment: .top, spacing: 20) { column(soon); column(later) } } else { column(grouped) }
                     }
-                    .padding(.horizontal, 24).padding(.bottom, 24)
+                    .pageInset().padding(.bottom, 32)
                 }
             }
         }
-        .frame(maxWidth: 980)
-        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+    }
+    private func column(_ groups: [(String, [Entry])]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(groups, id: \.0) { title, items in
+                Card(title: title, count: items.count) {
+                    ForEach(items) { e in
+                        switch e {
+                        case .task(let t): TaskRow(task: t)
+                        case .work(let a): AssignmentRow(assignment: a)
+                        }
+                    }
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

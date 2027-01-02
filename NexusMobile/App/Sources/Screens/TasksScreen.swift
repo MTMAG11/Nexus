@@ -29,6 +29,7 @@ private struct TaskList: View {
     @State private var page: SchoolLink?
     @State private var adding = false
     @State private var open: Set<WorkSection.Kind> = []
+    @State private var scrolled = false
     /// Nil unless several are being chosen.
     @State private var chosen: Set<WorkEntry.Ref>?
     /// Long tails start closed; nothing is hidden without its count.
@@ -38,28 +39,37 @@ private struct TaskList: View {
         let groups = WorkList.groups(query.isEmpty ? model.work : model.work + model.filed, filter: filter, courseID: course, query: query, now: model.now, calendar: model.calendar)
         NavigationStack {
             List {
+                Section {
+                    VStack(spacing: 12) {
+                        if query.isEmpty { PageHead(name: "Tasks", fact: facts) }
+                        Picker("Show", selection: $filter) { ForEach(WorkListFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    }
+                }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 6, trailing: 16)).listRowSeparator(.hidden)
                 ForEach(groups) { g in
                     let closed = Self.tails.contains(g.kind) && !open.contains(g.kind) && query.isEmpty
                     Section {
-                        if !closed { ForEach(g.items) { row($0, saysDay: g.kind != .tomorrow) } }
+                        if !closed { ForEach(g.items) { row($0, saysDay: g.kind != .tomorrow).modifier(WorkCard(entry: $0)) } }
                     } header: {
                         if Self.tails.contains(g.kind), query.isEmpty {
                             Button { withAnimation { if closed { open.insert(g.kind) } else { open.remove(g.kind) } } } label: { HStack { SectionTitle(text: g.title, count: g.items.count); Image(systemName: "chevron.down").rotationEffect(.degrees(closed ? 0 : 180)).font(.caption.weight(.semibold)) }.frame(minHeight: 44) }.foregroundStyle(look.quiet)
                         } else { SectionTitle(text: g.title, count: g.items.count, color: g.kind == .overdue ? look.danger : nil) }
                     }
-                    .textCase(nil).listRowBackground(look.panel).listRowInsets(EdgeInsets()).listRowSeparatorTint(look.line)
+                    .textCase(nil).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4 * look.gap, leading: 16, bottom: 4 * look.gap, trailing: 16)).listRowSeparator(.hidden)
                 }
                 if !query.isEmpty { MaterialsFound(query: query) { u, t in if model.opensHere(u) { page = model.schoolLink(u, title: t) } else { UIApplication.shared.open(u) } }.id(query) }
                 if !query.isEmpty { AlsoFound(query: query, shown: Set(groups.flatMap { $0.items.map(\.id) })) }
             }
-            .listStyle(.insetGrouped).screen(look).workDestinations()
+            .listStyle(.grouped).withoutArrow().screen(look).workDestinations()
             .overlay { if groups.isEmpty, query.isEmpty || AlsoFound.results(query, model, []).isEmpty && model.pages.find(query).isEmpty { empty } }
             .animation(.snappy(duration: 0.24), value: groups.map { $0.items.map(\.id) })
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .searchable(text: $query, prompt: "Search everything")
             .onChange(of: model.query, initial: true) { _, q in if !q.isEmpty { query = q; model.query = "" } }
             .environment(\.chosenWork, chosen == nil ? nil : Binding { chosen ?? [] } set: { chosen = $0 })
-            .navigationTitle(chosen.map { $0.isEmpty ? "Choose" : "\($0.count) chosen" } ?? "Tasks").navigationBarTitleDisplayMode(.inline)
+            .named(chosen.map { $0.isEmpty ? "Choose" : "\($0.count) chosen" } ?? "Tasks", showsInBar: scrolled || chosen != nil)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 60 } action: { _, now in scrolled = now }
+            .overlay(alignment: .bottomTrailing) { if chosen == nil, !model.hasSide { AddButton(small: scrolled, id: "add") { adding = true } } }
+            .contentMargins(.bottom, model.hasSide ? 20 : 78, for: .scrollContent)
             .safeAreaInset(edge: .bottom) { if let c = chosen { actions(c) } }
             .toolbar {
                 if chosen != nil {
@@ -73,16 +83,16 @@ private struct TaskList: View {
                     } label: { Image(systemName: course == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
                         .accessibilityLabel(course == nil ? "Filter by course" : "Showing \(model.course(course)?.name ?? "one course")")
                 }
-                ToolbarItem(placement: .topBarLeading) { NavigationLink(value: PlanPlace.all) { Image(systemName: "folder") }.accessibilityLabel("Projects and notes").accessibilityIdentifier("projects") }
-                ToolbarItem(placement: .topBarTrailing) { Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a task").accessibilityIdentifier("add") }
+                if !model.hasSide { ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: PlanPlace.all) { Image(systemName: "folder") }.accessibilityLabel("Projects and notes").accessibilityIdentifier("projects") } }
                 }
-            }
-            .safeAreaInset(edge: .top) {
-                Picker("Show", selection: $filter) { ForEach(WorkListFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).background(look.ground).dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
         .sheet(isPresented: $adding) { AddTaskSheet(course: course) }
         .sheet(item: $page) { SchoolPage(link: $0) }
+    }
+    private var facts: String {
+        let all = WorkList.groups(model.work, now: model.now, calendar: model.calendar), late = all.first { $0.kind == .overdue }?.items.count ?? 0, due = model.work.filter { $0.day == model.today && !$0.isDone && !$0.isSettled && !$0.isOverdue }.count
+        return [due == 0 ? "Nothing due today" : "\(due) due today", late == 0 ? nil : "\(late) overdue"].compactMap { $0 }.joined(separator: " · ")
     }
     private func actions(_ c: Set<WorkEntry.Ref>) -> some View {
         let all = c.compactMap(model.entry), tasks = c.contains { if case .task = $0 { return true }; return false }, undo = !all.isEmpty && all.allSatisfy(\.isDone), starred = !all.isEmpty && all.allSatisfy(\.isStarred)

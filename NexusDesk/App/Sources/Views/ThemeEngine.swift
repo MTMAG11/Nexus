@@ -52,10 +52,13 @@ extension DeskTheme {
     var style: ThemeStyle { ThemeStyle(spec) }
     /// Quiet text in the sidebar: system secondary for the native look, else the sidebar's own text softened to stay legible.
     var sidebarQuiet: Color {
-        if native { return Color.primary.opacity(0.5) }
         let q = ThemeStyle.sidebarQuiet(ThemeContrastRGB.of(spec.color("sidebarText")), ThemeContrastRGB.of(spec.color("sidebar")))
         return Color(red: q.0, green: q.1, blue: q.2)
     }
+
+    /// The sidebar's strongest words, and the accent as it reads on the row that is chosen.
+    var sidebarInk: Color { Color(hex: ThemeInk.readable(spec.color("sidebarText"), on: [spec.color("sidebar"), spec.color("navActive")], ratio: 9)) }
+    var sidebarAccent: Color { Color(hex: ThemeInk.readable(spec.color("accent"), on: [spec.color("navActive")], ratio: 3.5)) }
 
     /// A font at a size and weight in the theme's typeface; headings use the heading face. Body text at the regular weight takes
     /// the theme's body weight.

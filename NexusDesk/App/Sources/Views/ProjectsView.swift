@@ -18,7 +18,7 @@ struct ProjectsView: View {
         return VStack(spacing: 0) {
             PageHeader(title: "Projects", subtitle: "\(projects.filter { !$0.archived }.count) active") {
                 Button { model.editor = .project(Project(name: ""), isNew: true) } label: { Label("New Project", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(MainPill())
             }
             if projects.isEmpty {
                 DeskEmpty(icon: "square.stack.3d.up", title: "No projects yet",
@@ -26,10 +26,10 @@ struct ProjectsView: View {
                           action: "New Project") { model.editor = .project(Project(name: ""), isNew: true) }
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10), spacing: 14, alignment: .top)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10, maximum: 460), spacing: 20, alignment: .top)], spacing: 20) {
                         ForEach(projects) { card($0) }
                     }
-                    .padding(24)
+                    .pageInset().padding(.bottom, 32)
                 }
             }
         }

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.nexus.student.BuildConfig
@@ -28,22 +29,32 @@ import app.nexus.student.system.AppIcons
 import kotlinx.coroutines.delay
 import java.io.File
 
-/** What a new student sees: one picture, one sentence, three ways in. */
+/** What a new student sees, in the words and over the pictures it has on every device. */
 @Composable fun Welcome(n: Nexus) {
-    var code by remember { mutableStateOf(false) }; val l = LocalLook.current
-    val art = remember { J(org.json.JSONObject("""{"kind":"art","file":"hanami","color":"#20222a"}""")) }
-    Box(Modifier.fillMaxSize()) {
-        Art(art, Modifier.fillMaxSize(), wide = true, width = 1100); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.2f to Color.Transparent, .75f to Color.Black.copy(alpha = .85f))))
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().widthIn(max = 520.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Nexus", color = Color.White, style = MaterialTheme.typography.displayMedium); Text("Your school day, your way.", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
-            Button({ n.open(Place.SignIn(false)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White, Color(0xff20222a))) { Text("Sign in to Schoology") }
-            FilledTonalButton({ code = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("I have Nexus on another device") }
-            if (n.answer("drive")?.flag("could") == true) FilledTonalButton({ n.act("account.local") { n.open(Place.Drive) } }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("I have Nexus in Google Drive") }
-            TextButton({ n.act("account.local") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Start without Schoology", color = Color.White) }
-            TextButton({ n.act("account.sample") }, Modifier.align(Alignment.CenterHorizontally)) { Text("See a sample", color = Color.White) }
-        }
+    var code by remember { mutableStateOf(false) }; val l = LocalLook.current; val art = remember { listOf("hanami", "lily-pond", "meadow", "cloud-sea", "ringed-giant", "cathedral-wood").map { J(org.json.JSONObject().put("kind", "art").put("file", it).put("color", "#c9c6bd")) } }
+    val mosaic: @Composable (Int, Int, Modifier) -> Unit = { rows, columns, m -> Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) { for (r in 0 until rows) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (c in 0 until columns) Art(art[r * columns + c], Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)), moves = true, width = 500) } } }
+    val way: @Composable (String, Ic, Boolean, () -> Unit) -> Unit = { t, i, main, go -> Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).then(if (main) Modifier.clip(l.controlShape).background(l.accent) else Modifier.background(l.panel, l.controlShape).border(1.dp, l.line, l.controlShape).clip(l.controlShape)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = go).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { val ink = if (main) l.onAccent else l.ink; Ico(i, null, Modifier.size(22.dp), ink); Text(t, Modifier.padding(start = 14.dp), color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold) } }
+    val words: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Mark(46.dp); Text("Welcome to Nexus", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.headlineLarge); Text("All your school stuff in one place, and it looks the way you want.", Modifier.padding(bottom = 10.dp), color = l.quiet, style = MaterialTheme.typography.bodyLarge)
+        way("Sign in to Schoology", Ic.School, true) { n.open(Place.SignIn(false)) }; way("I have Nexus on another device", Ic.Devices, false) { code = true }
+        if (n.answer("drive")?.flag("could") == true) way("I have Nexus in Google Drive", Ic.Folder, false) { n.act("account.local") { n.open(Place.Drive) } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton({ n.act("account.local") }, contentPadding = PaddingValues(0.dp)) { Text("Start without Schoology") }; TextButton({ n.act("account.sample") }, contentPadding = PaddingValues(0.dp)) { Text("See a sample") } }
+        Text("Your Schoology password only ever goes to your school’s own page.", color = l.quiet, style = MaterialTheme.typography.bodySmall)
+    } }
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) { val high = maxHeight
+        if (maxWidth >= 720.dp) Row { Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).heightIn(min = high).padding(44.dp), contentAlignment = Alignment.Center) { Box(Modifier.widthIn(max = 460.dp)) { words() } }; mosaic(3, 2, Modifier.weight(.9f).fillMaxHeight().padding(14.dp)) }
+        else Column(Modifier.verticalScroll(rememberScrollState())) { mosaic(2, 3, Modifier.fillMaxWidth().height((high * .34f).coerceIn(150.dp, 330.dp)).padding(horizontal = 8.dp)); Box(Modifier.padding(24.dp)) { words() } }
     }
     if (code) CodeDialog(n) { code = false }
+}
+/** The Nexus mark: the same numbers as on every other device (Artwork/shapes.py). */
+@Composable fun Mark(size: androidx.compose.ui.unit.Dp) = Canvas(Modifier.size(size)) {
+    val k = this.size.width / 1024 * 1.2f; val o = this.size.width / 2 - 512 * k
+    fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * k + o, y * k + o)
+    fun cr(v: Float) = androidx.compose.ui.geometry.CornerRadius(v)
+    drawRoundRect(Brush.verticalGradient(listOf(Color(0xff6a5cf0), Color(0xff3f31bd))), cornerRadius = cr(this.size.width * .225f))
+    drawPath(androidx.compose.ui.graphics.Path().apply { listOf(at(296f, 286f), at(402f, 286f), at(728f, 738f), at(622f, 738f)).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }, Color(0xffcfc8ff))
+    drawRoundRect(Color.White, at(270f, 286f), androidx.compose.ui.geometry.Size(132 * k, 452 * k), cr(34 * k)); drawRoundRect(Color.White, at(622f, 468f), androidx.compose.ui.geometry.Size(132 * k, 270 * k), cr(34 * k)); drawCircle(Color(0xffffb02e), 82 * k, at(688f, 344f))
 }
 @Composable private fun CodeDialog(n: Nexus, close: () -> Unit) {
     var t by remember { mutableStateOf("") }
@@ -59,7 +70,7 @@ import java.io.File
     LaunchedEffect(code != null, s.flag("joining"), s.flag("on")) { while (s.flag("on") && (code != null || s.flag("joining"))) { try { val r = n.ask("sharing.round"); (r.maybe("joined") ?: r.maybe("gave"))?.let { n.say("Connected with $it"); code = null; n.refresh() } } catch (e: app.nexus.student.core.Refused) { n.say(e.message ?: "", bad = true); n.refresh() }; delay(4000) } }
     val scan = rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r -> r.contents?.let { t -> n.act("sharing.join", "code" to t) { n.go(Tab.Today); n.open(Place.Sharing) } } }
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Devices") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Devices") { Leave(n) } }
         // Each way is as good as the others; the folder and the server are for those who have one.
         item { Panel(Modifier.padding(bottom = 12.dp)) { if (drive?.flag("offered") == true && !mine) Line("Google Drive", if (byDrive) s.maybe("problem") ?: if (s.has("last")) "Last exchange ${s.text("last")}" else "Nothing exchanged yet" else "Your devices sync through a hidden folder in your own Google Drive", Ic.Devices, { n.open(Place.Drive) }); if ((nexus?.flag("open") == true || mine) && !byDrive) Line("Nexus Cloud", if (mine) "On" else "Your devices sync through our server", Ic.Person, { n.open(Place.Account) }); Line("Recently deleted", icon = Ic.Trash, onClick = { n.open(Place.Deleted) }) } }
         if (!byDrive) if (s.flag("on") || s.flag("wantsFolder") || n.account?.text("kind") == "school" || s.has("problem") || s.texts("devices").isNotEmpty()) item { Panel {
@@ -96,7 +107,7 @@ import java.io.File
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { val f = File(c.cacheDir, "in.nexusbackup"); runCatching { c.contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { i.copyTo(it) } } }.onSuccess { restore = f }.onFailure { n.say("The file could not be read.", bad = true) } } }
     val newer = n.answer("updates", "build" to BuildConfig.VERSION_CODE)
     LazyColumn(Modifier.statusBarsPadding()) {
-        item { Title("Settings") { IcoButton(Ic.Close, "Close") { n.back() } } }
+        item { Title("Settings") { Leave(n) } }
         item { Panel { Line("Customize", l.name, Ic.Look, { n.openStudio() }); Line("All themes and artwork", icon = Ic.File, onClick = { n.open(Place.Appearance) }); Line("App icon", icon = Ic.Star, onClick = { icon = true }); if (widgets.isRequestPinAppWidgetSupported) Line("Home screen widget", icon = Ic.Today, onClick = { widgets.requestPinAppWidget(android.content.ComponentName(c, app.nexus.student.system.TodayWidget::class.java), null, null) }); Line("Devices", icon = Ic.Devices, onClick = { n.open(Place.Sharing) }) } }
         item { Head("Schoology") }
         item { Panel { val x = n.school; if (x?.flag("signedIn") == true) { Line(x.text("host"), x.maybe("last") ?: "Not read yet", Ic.School) { if (x.flag("reading")) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else TextButton({ n.readSchool() }) { Text("Read now") } }; SwitchLine("Read my grades", x.flag("grades")) { if (it) n.act("school.grades", "on" to true) { n.readSchool() } else noGrades = true }; Line("Sign out", icon = Ic.Close, onClick = { signOut = true }) }

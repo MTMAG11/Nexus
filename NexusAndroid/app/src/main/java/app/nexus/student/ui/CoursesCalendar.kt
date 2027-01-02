@@ -30,11 +30,23 @@ import java.time.temporal.TemporalAdjusters
 
 @Composable fun CoursesScreen(n: Nexus) {
     val a = n.answer("courses") ?: return; val all = a.list("courses"); val hidden = a.list("hidden"); val l = LocalLook.current
-    LazyVerticalGrid(GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720) 230.dp else 160.dp), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", modifier = Modifier.layout { m, k -> val p = m.measure(k.copy(minWidth = 0, maxWidth = k.maxWidth + 24.dp.roundToPx())); layout(k.maxWidth, p.height) { p.place(-12.dp.roundToPx(), 0) } }) { TextButton({ n.open(Place.Grades) }) { Text("GPA") }; IcoButton(Ic.Look, "Customize") { n.openStudio() } } }
+    var shape by remember { mutableStateOf(prefs(n.getApplication()).getString("courses", "large")!!) }; var menu by remember { mutableStateOf(false) }; val wide = LocalSide.current; val due = all.count { it.obj("next")?.text("dueDay") == n.today.toString() }
+    val least = when (shape) { "list" -> if (wide) 340.dp else 300.dp; "small" -> if (wide) 168.dp else 108.dp; else -> if (wide) 220.dp else 160.dp }; val gap = if (shape == "large") 14.dp else 10.dp
+    LazyVerticalGrid(GridCells.Adaptive(least), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+        item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", if (due == 0) "${all.size} this term" else if (due == 1) "1 has something due today" else "$due have something due today", modifier = Modifier.layout { m, k -> val p = m.measure(k.copy(minWidth = 0, maxWidth = k.maxWidth + 32.dp.roundToPx())); layout(k.maxWidth, p.height) { p.place(-16.dp.roundToPx(), 0) } }) { if (!wide) { TextButton({ n.open(Place.Grades) }) { Text("Grades") }; IcoButton(Ic.Look, "Customize") { n.openStudio() } }
+            Box { IcoButton(when (shape) { "list" -> Ic.Rows; "small" -> Ic.SmallGrid; else -> Ic.Grid }, "How courses are shown") { menu = true }; DropdownMenu(menu, { menu = false }) { for ((id, name, icon) in listOf(Triple("large", "Covers", Ic.Grid), Triple("small", "Small", Ic.SmallGrid), Triple("list", "List", Ic.Rows))) Choice(name, icon) { menu = false; shape = id; prefs(n.getApplication()).edit().putString("courses", id).apply() } } } } }
         if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Nothing("No courses yet", if (n.school?.flag("reading") == true) "Schoology is being read." else "They come from Schoology.") { if (n.school?.flag("reading") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Sign in to Schoology") } } }
-        items(all, { it.text("id") }) { c -> CourseCard(c, n) }
+        items(all, { it.text("id") }) { c -> if (shape == "list") CourseLine(c, n) else CourseCard(c, n, height = if (shape == "small") 66.dp else if (wide) 124.dp else 104.dp) }
         if (hidden.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Column { Head("Hidden", hidden.size, Modifier.padding(horizontal = 0.dp)); for (h in hidden) Line(h.text("name"), end = { TextButton({ n.act("course.save", "id" to h.text("id"), "hidden" to false) }) { Text("Show") } }) } }
+    }
+}
+/** A course as one line, with more room for what comes next. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun CourseLine(c: J, n: Nexus) { val l = LocalLook.current; val x = c.obj("next"); val said = listOfNotNull(c.maybe("percent"), c.maybe("letter")?.ifEmpty { null }).joinToString(" · ")
+    Row(Modifier.panel(l).clip(l.shape).combinedClickable(onLongClick = { n.sheet = Sheet.Course(c) }, onLongClickLabel = "Change") { n.open(Place.Course(c.text("id"))) }.semantics(mergeDescendants = true) {}.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Art(c.obj("cover"), Modifier.size(74.dp, 50.dp).clip(l.controlShape), width = 260)
+        Column(Modifier.padding(start = 12.dp).weight(1f)) { Text(c.text("name"), color = hex(c.text("text")), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(x?.let { listOfNotNull(it.text("title"), it.maybe("due")).joinToString(" · ") } ?: "Nothing due", color = if (x?.flag("late") == true) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (said.isNotEmpty()) Text(said, Modifier.padding(start = 10.dp, end = 4.dp), color = hex(c.text("text")), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 /** A course as its cover: the picture moves, the grade lies on it, and what comes next stands under the name. */
@@ -64,10 +76,11 @@ import java.time.temporal.TemporalAdjusters
     LaunchedEffect(a?.int("weekStart")) { a?.int("weekStart")?.let { if (it > 0) starts = if (it == 1) DayOfWeek.SUNDAY else DayOfWeek.of(it - 1) } }
     val one = days.firstOrNull { it.text("day") == at.toString() }
     Column(Modifier.fillMaxSize()) {
-        Title(a?.text("title") ?: "") {
+        Title(a?.text("title") ?: "", one?.let { it.maybe("closed") ?: it.text("name").substringBefore(",") } ?: " ") {
+            if (wide) Tabs(listOf("week" to "Week", "month" to "Month"), if (month) "month" else "week", Modifier.width(220.dp).padding(end = 6.dp, bottom = 4.dp)) { month = it == "month" }
             if (at != n.today) TextButton({ at = n.today }) { Text("Today") }
             IcoButton(Ic.Back, if (month) "Month before" else "Week before") { at = if (month) at.minusMonths(1) else at.minusWeeks(1) }; IcoButton(Ic.Next, if (month) "Next month" else "Next week") { at = if (month) at.plusMonths(1) else at.plusWeeks(1) }
-            IcoButton(if (month) Ic.Today else Ic.Calendar, if (month) "Show the day" else "Show the month") { month = !month }
+            if (!wide) IcoButton(if (month) Ic.Today else Ic.Calendar, if (month) "Show the day" else "Show the month") { month = !month }
         }
         if (month) {
             Row(Modifier.padding(horizontal = 10.dp)) { for (d in days.take(7)) Text(d.text("weekday").take(if (wide) 3 else 1), Modifier.weight(1f), color = LocalLook.current.quiet, style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
@@ -78,7 +91,7 @@ import java.time.temporal.TemporalAdjusters
             Row(Modifier.padding(horizontal = 10.dp)) { for (d in days) DayCell(d, d.text("day") == at.toString(), true, Modifier.weight(1f), d.text("weekday")) { at = LocalDate.parse(d.text("day")) } }
             if (one != null) { val quiet = one.list("items").filter { it.flag("allDay") || it.flag("deadline") && it.text("time") == "Tonight" }
                 Text(listOf(one.text("name"), one.maybe("closed") ?: one.text("label")).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(20.dp, 10.dp, 20.dp, 6.dp), color = LocalLook.current.quiet)
-                if (quiet.isNotEmpty()) Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (x in quiet.take(3)) Block(x, Modifier.fillMaxWidth().height(36.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.8f)), n, one, true); if (quiet.size > 3) Small("   and ${quiet.size - 3} more") }
+                if (quiet.isNotEmpty()) Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (x in quiet.take(3)) Block(x, Modifier.fillMaxWidth().height(36.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.8f)), n, one, true); if (quiet.size > 3) Small("   and ${quiet.size - 3} more") }
                 Hours(listOf(one), a?.int("nowMinute") ?: 0, n, Modifier.weight(1f)) }
         }
     }

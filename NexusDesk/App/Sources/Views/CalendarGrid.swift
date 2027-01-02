@@ -71,7 +71,7 @@ struct TimeGrid: View {
             }
             .fixedSize(horizontal: false, vertical: true)       // every day is as tall as the fullest, so all of the strip takes a drop
             .padding(.bottom, 6)
-            Divider()
+            Rectangle().fill(desk.border).frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     HStack(alignment: .top, spacing: 0) {
@@ -118,9 +118,9 @@ struct TimeGrid: View {
             if !one {
                 Button { model.calendarDay = c.day; model.calendarMode = .day } label: {
                     HStack(spacing: 4) {
-                        Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).foregroundStyle(today ? Theme.accent : .secondary)
-                        Text("\(c.day.day)").fontWeight(.semibold).foregroundStyle(today ? Theme.onAccent : .primary)
-                            .padding(.horizontal, 6).padding(.vertical, 1).background(today ? Theme.accent : .clear, in: Capsule())
+                        Text(model.date(c.day).formatted(.dateTime.weekday(.abbreviated))).foregroundStyle(today ? desk.accent : .secondary)
+                        Text("\(c.day.day)").fontWeight(.semibold).foregroundStyle(today ? desk.onAccent : .primary)
+                            .padding(.horizontal, 6).padding(.vertical, 1).background(today ? desk.accent : .clear, in: Capsule())
                     }
                     .deskFont(.callout).frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
@@ -191,12 +191,12 @@ struct TimeGrid: View {
                         .offset(x: x + left + CGFloat(p.lane) * lane, y: min(y(p.startMinute), hour * 24 - height))
                 }
                 if let m = DayTimeline.nowMinute(model.now, on: c.day, zone: model.calendarZone) {
-                    HStack(spacing: 0) { Circle().fill(.red).frame(width: 7, height: 7); Rectangle().fill(.red).frame(height: 1.5) }
+                    HStack(spacing: 0) { Circle().fill(desk.danger).frame(width: 7, height: 7); Rectangle().fill(desk.danger).frame(height: 1.5) }
                         .frame(width: width + 3).offset(x: x - 3, y: CGFloat(m) / 60 * hour - 3.5)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
-                if let d = drag { landing(d.start, d.end, on: c.day, x: x, width: width, color: Color(hex: d.item.colorHex), title: d.item.title) }
-                if let d = drawn { landing(d.start, d.end, on: c.day, x: x, width: width, color: Theme.accent, title: "New event", form: d.open && d.start.day == c.day) }
+                if let d = drag { landing(d.start, d.end, on: c.day, x: x, width: width, color: d.item.ink(desk), title: d.item.title) }
+                if let d = drawn { landing(d.start, d.end, on: c.day, x: x, width: width, color: desk.accent, title: "New event", form: d.open && d.start.day == c.day) }
             }
         }
         .coordinateSpace(name: space)
@@ -204,10 +204,10 @@ struct TimeGrid: View {
 
     private func ground(_ c: Column, width: CGFloat) -> some View {
         Canvas { ctx, size in
-            for h in 0..<24 { ctx.fill(Path(CGRect(x: 0, y: CGFloat(h) * hour, width: size.width, height: 1)), with: .color(.primary.opacity(0.09))) }
-            ctx.fill(Path(CGRect(x: 0, y: 0, width: 1, height: size.height)), with: .color(.primary.opacity(0.09)))
+            for h in 0..<24 { ctx.fill(Path(CGRect(x: 0, y: CGFloat(h) * hour, width: size.width, height: 1)), with: .color(desk.border.opacity(0.8))) }
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: 1, height: size.height)), with: .color(desk.border.opacity(0.8)))
         }
-        .background(c.day == model.calendarToday && days.count > 1 ? Theme.accent.opacity(0.045) : .clear)
+        .background(c.day == model.calendarToday && days.count > 1 ? desk.accent.opacity(0.045) : .clear)
         .frame(width: width, height: hour * 24)
         .contentShape(Rectangle())
         .gesture(draw(c.day))
@@ -328,16 +328,17 @@ private final class EscapeWatch {
 
 /// A class: part of the day rather than something planned, so it is quiet and everything else sits over it.
 private struct ClassBlock: View {
+    @Environment(\.desk) private var desk
     var item: AgendaItem
     var height: CGFloat
     var body: some View {
-        let color = Color(hex: item.colorHex)
-        Text(item.title).deskFont(.caption2, weight: .medium).foregroundStyle(.secondary).lineLimit(1)
+        let color = item.ink(desk)
+        Text(item.title).deskFont(.caption2, weight: .medium).foregroundStyle(desk.text.opacity(0.78)).lineLimit(1)
             .padding(.leading, 8).padding(.trailing, 3).padding(.top, height >= 18 ? 3 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(color.opacity(0.09))
+            .background(color.opacity(0.13))
             .overlay(alignment: .leading) { Rectangle().fill(color.opacity(0.6)).frame(width: 3) }
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .clipShape(RoundedRectangle(cornerRadius: min(6, desk.radius), style: .continuous))
             .contentShape(Rectangle())
             .calendarItem(item)
     }
@@ -352,7 +353,7 @@ private struct TimedBlock: View {
     var placement: TimelinePlacement
 
     var body: some View {
-        let color = Color(hex: item.colorHex), due = item.isDeadline
+        let color = item.ink(desk), due = item.isDeadline
         let shape = UnevenRoundedRectangle(topLeadingRadius: placement.continuesFromBefore || due ? 0 : 6, bottomLeadingRadius: placement.continuesAfter ? 0 : 6,
                                            bottomTrailingRadius: placement.continuesAfter ? 0 : 6, topTrailingRadius: placement.continuesFromBefore || due ? 0 : 6)
         Group {

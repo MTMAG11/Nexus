@@ -75,3 +75,34 @@ public enum DashboardLayout {
         preferences.dashboardOrder = nil; preferences.dashboardHidden = nil; preferences.dashboardOneColumn = nil
     }
 }
+
+/// What Today is made of where it is one column: whole parts, moved as wholes. In two columns the day and the courses stand at the left, the rest beside them.
+public enum HomeBlock: String, CaseIterable, Identifiable, Sendable {
+    /// Work comes before pictures: what is due is seen without scrolling.
+    case day, todo, courses, progress
+    public var id: String { rawValue }
+    public var title: String { switch self { case .day: "Today’s schedule"; case .todo: "To do"; case .courses: "Courses"; case .progress: "Progress" } }
+    /// The part that is put away with it. What there is to do cannot be.
+    public var section: DashboardSection? { switch self { case .day: .classes; case .todo: nil; case .courses: .courses; case .progress: .progress } }
+    public var isBeside: Bool { self == .todo || self == .progress }
+
+    /// Every part once, whatever was saved.
+    public static func order(_ p: Preferences) -> [HomeBlock] {
+        var seen = Set<HomeBlock>()
+        return ((p.homeBlocks ?? []).compactMap(HomeBlock.init(rawValue:)) + allCases).filter { seen.insert($0).inserted }
+    }
+    /// Those that are shown.
+    public static func shown(_ p: Preferences) -> [HomeBlock] { let away = DashboardLayout.hidden(p); return order(p).filter { $0.section.map(away.contains) != true } }
+    public static func move(_ b: HomeBlock, to place: Int, in p: inout Preferences) {
+        var l = order(p); guard let i = l.firstIndex(of: b) else { return }
+        l.remove(at: i); l.insert(b, at: min(max(0, place), l.count)); p.homeBlocks = l == allCases ? nil : l.map(\.rawValue)
+    }
+}
+
+/// How the week's progress is drawn: the student's choice, the same on every device.
+public enum ProgressLook: String, CaseIterable, Identifiable, Sendable {
+    case rings, bars, line
+    public var id: String { rawValue }
+    public var title: String { switch self { case .rings: "Rings"; case .bars: "Bars"; case .line: "One line" } }
+    public static func of(_ p: Preferences) -> ProgressLook { p.progressKind.flatMap(ProgressLook.init(rawValue:)) ?? .rings }
+}

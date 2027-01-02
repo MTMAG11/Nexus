@@ -7,9 +7,11 @@ final class AccessTests: PhoneCase {
         var found: [String] = []
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .contrast]) { i in
             let behind = i.auditType == .contrast && (i.element?.frame.maxY ?? 0) > self.app.frame.height - (where_ == "today" ? 185 : 100)
+            // A row that slides sideways goes on past the edge of the screen: what is cut off there is not drawn, and is measured against whatever is.
+            let aside = i.auditType == .contrast && (i.element?.frame.maxX ?? 0) > self.app.frame.width
             // The check misreads words on glass and beside a thin band of colour, now and then: what is really drawn decides.
             let drawn = i.auditType == .contrast && !behind ? i.element.map { self.drawnContrast($0.frame) } ?? 0 : 0
-            found.append("\(behind ? "(behind bars) " : drawn >= 4.5 ? "(drawn \(String(format: "%.1f", drawn)) to 1) " : "")\(i.compactDescription) — \(i.element?.identifier ?? "") “\(i.element?.label ?? "")” \(i.element.map { "\($0.frame.integral)" } ?? "no element: \(i.detailedDescription)")"); return true
+            found.append("\(behind ? "(behind bars) " : aside ? "(past the edge) " : drawn >= 4.5 ? "(drawn \(String(format: "%.1f", drawn)) to 1) " : "")\(i.compactDescription) — \(i.element?.identifier ?? "") “\(i.element?.label ?? "")” \(i.element.map { "\($0.frame.integral)" } ?? "no element: \(i.detailedDescription)")"); return true
         }
         let a = XCTAttachment(string: found.joined(separator: "\n")); a.name = "audit-\(look)-\(where_)"; a.lifetime = .keepAlways; add(a); if !found.isEmpty { shot("audited-\(look)-\(where_)") }
         // Apple's own search field, and rows passing behind the bars at the bottom, which the check measures through the glass.

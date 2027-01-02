@@ -39,8 +39,8 @@ final class WorkTests: PhoneCase {
         again(); tab("Tasks"); app.segmentedControls.buttons["My tasks"].tap(); see("row-Print permission slip"); gone("row-Reflection journal"); app.segmentedControls.buttons["Schoolwork"].tap(); see("row-Reflection journal"); gone("row-Print permission slip")
     }
     func testPriorityAndDelete() {
-        launch(); tab("Tasks"); let r = see("row-Print permission slip"); r.press(forDuration: 1); app.buttons["Prioritize"].tap(); app.swipeDown(); XCTAssertTrue(app.staticTexts["Prioritized"].waitForExistence(timeout: 6)); shot("priority")
-        el("row-Print permission slip").press(forDuration: 1); app.buttons["Delete"].tap(); gone("row-Print permission slip"); undoNow(); see("row-Print permission slip")
+        launch(); tab("Tasks"); let r = reach("row-Print permission slip"); r.press(forDuration: 1); app.buttons["Prioritize"].tap(); app.swipeDown(); XCTAssertTrue(app.staticTexts["Prioritized"].waitForExistence(timeout: 6)); shot("priority")
+        el("row-Print permission slip").press(forDuration: 1); app.buttons["Delete"].tap(); gone("row-Print permission slip"); undoNow(); reach("row-Print permission slip")
     }
     func testSeveralAtOnceAndBack() {
         launch(); tab("Tasks"); app.buttons["Filter by course"].tap(); app.buttons["Choose several"].tap()

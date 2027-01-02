@@ -36,7 +36,7 @@ struct DashboardView: View {
                 }
                 if order.isEmpty, hidden.contains(.classes) { Text("You’ve hidden every part of Home. Studio brings them back.").font(desk.font(14)).foregroundStyle(desk.muted) }
             }
-            .padding(.horizontal, width < 700 ? 24 : 36).padding(.top, 20).padding(.bottom, 44)
+            .pageInset().padding(.top, 20).padding(.bottom, 44)
             .frame(maxWidth: 1320 * DeskFonts.boost).frame(maxWidth: .infinity)
         }
         .background { GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } } }
@@ -85,12 +85,13 @@ private struct HomeHead: View {
 /// The one filled button of a page.
 struct MainPill: ButtonStyle {
     @Environment(\.desk) private var desk
+    @Environment(\.isEnabled) private var enabled
     @State private var hover = false
     func makeBody(configuration c: Configuration) -> some View {
         let r = desk.style.controlCorner == 0 ? 0 : 99.0, shape = RoundedRectangle(cornerRadius: r, style: .continuous)
-        c.label.font(desk.font(13, .semibold)).foregroundStyle(desk.onAccent).padding(.horizontal, 16).frame(height: 34)
+        c.label.font(desk.font(13, .semibold)).foregroundStyle(desk.onAccent).lineLimit(1).padding(.horizontal, 14).frame(height: 30)
             .background(shape.fill(desk.accent)).overlay(shape.fill(.white.opacity(hover ? 0.12 : 0))).contentShape(shape)
-            .scaleEffect(c.isPressed ? 0.96 : 1).animation(.snappy(duration: 0.15), value: c.isPressed).onHover { hover = $0 }
+            .opacity(enabled ? 1 : 0.45).scaleEffect(c.isPressed ? 0.96 : 1).animation(.snappy(duration: 0.15), value: c.isPressed).onHover { hover = $0 }
     }
 }
 
@@ -374,9 +375,10 @@ struct ProgressGlance: View {
             Divider().overlay(desk.border)
             if p.total == 0 { Text(offset < 0 ? "Nothing was due that week." : "Nothing is due \(offset == 0 ? "this" : "that") week.").font(desk.font(13)).foregroundStyle(desk.muted).frame(maxWidth: .infinity, minHeight: 90) }
             else {
-                Button { withAnimation(.snappy(duration: 0.25)) { names.toggle() } } label: { ProgressRings(p, size: 176) { color($0) }.frame(maxWidth: .infinity).contentShape(Rectangle()) }
+                let kind = ProgressLook.of(model.homePreferences)
+                Button { if kind == .bars { model.section = .tasks } else { withAnimation(.snappy(duration: 0.25)) { names.toggle() } } } label: { ProgressFigure(p, kind: kind, size: 176, text: desk.font(12.5), quiet: desk.muted) { color($0) }.frame(maxWidth: .infinity).contentShape(Rectangle()) }
                     .buttonStyle(.plain).help(names ? "Hide the courses" : "Show which ring is which").padding(.vertical, 6)
-                if names {
+                if names, kind != .bars {
                     VStack(spacing: 2) {
                         ForEach(p.rings) { r in
                             HStack(spacing: 8) { Circle().fill(color(r)).frame(width: 8, height: 8); Text(r.name).lineLimit(1); Spacer(minLength: 4); Text("\(r.done)/\(r.total)").monospacedDigit().foregroundStyle(desk.muted) }

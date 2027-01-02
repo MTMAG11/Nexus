@@ -122,6 +122,6 @@ internal fun small(c: android.content.Context, uri: android.net.Uri): String {
         Title(a.text("title")) { if (a.has("key") && a.text("key").isNotEmpty()) IcoButton(if (a.flag("starred")) Ic.Starred else Ic.Star, "Favorite", tint = l.warning) { n.act("star.look", "key" to a.text("key")) } }
         Head("On courses"); Panel { for (c in courses) { val id = c.text("id"); SwitchLine(c.text("name"), id in on) { if (it) on += id else on -= id } } }
         Panel(Modifier.padding(top = 12.dp)) { SwitchLine("Behind every page", behind) { behind = it } }
-        Button({ n.act("place", "art" to ref, "courses" to on.toList(), "behind" to behind) { n.back() } }, Modifier.padding(20.dp).fillMaxWidth().heightIn(min = 50.dp), enabled = on.isNotEmpty() || behind, shape = l.controlShape) { Text("Use this picture") }
+        Button({ n.act("place", "art" to ref, "courses" to on.toList(), "behind" to behind) { n.back() } }, Modifier.padding(20.dp).fillMaxWidth().heightIn(min = 50.dp), enabled = on.isNotEmpty() || behind, shape = l.pill) { Text("Use this picture") }
     }
 }

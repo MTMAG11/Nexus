@@ -35,6 +35,13 @@ final class DayVoiceAndStudioTests: XCTestCase {
         XCTAssertEqual(d.preferences.look?.theme, "hanami"); XCTAssertEqual(d.preferences.look?.starred, ["theme:hanami"]); XCTAssertTrue(DashboardLayout.hidden(d.preferences).contains(.projects))
         XCTAssertEqual(d.courses[0].cover, "lib:art-lily-pond"); XCTAssertNil(d.courses[1].cover)
     }
+    func testTodayIsArrangedByTheStudent() {
+        var p = Preferences(); XCTAssertEqual(HomeBlock.order(p), [.day, .todo, .courses, .progress], "work comes before pictures")
+        HomeBlock.move(.progress, to: 0, in: &p); XCTAssertEqual(HomeBlock.order(p), [.progress, .day, .todo, .courses]); HomeBlock.move(.progress, to: 99, in: &p); XCTAssertNil(p.homeBlocks, "the usual order is not kept as a choice")
+        p.homeBlocks = ["todo", "gone", "todo"]; XCTAssertEqual(HomeBlock.order(p), [.todo, .day, .courses, .progress]); DashboardLayout.setHidden(&p, .courses, true); XCTAssertEqual(HomeBlock.shown(p), [.todo, .day, .progress])
+        var d = AppData(); var run = StudioRun(d.preferences); run.adjust { var h = $0.home(d.preferences); HomeBlock.move(.courses, to: 0, in: &h); h.progressKind = "bars"; $0.setHome(h) }; XCTAssertEqual(ProgressLook.of(d.preferences), .rings)
+        run.draft.keep(since: run.start, in: &d); XCTAssertEqual(HomeBlock.order(d.preferences).first, .courses); XCTAssertEqual(ProgressLook.of(d.preferences), .bars)
+    }
     func testASliderIsOneStep() {
         var run = StudioRun(Preferences()); let t = Date()
         for i in 0..<30 { run.adjust(at: t + Double(i) * 0.05) { $0.look.fontScale = 1 + Double(i) / 100 + 0.01 } }

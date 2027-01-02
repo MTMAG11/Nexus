@@ -17,6 +17,10 @@ sealed class Ic(string d, bool filled = false)
     public static readonly Ic Undo = new("M5 9h9.5a4.75 4.75 0 0 1 0 9.5H9M5 9l4-4M5 9l4 4"), Redo = new("M19 9H9.5a4.75 4.75 0 0 0 0 9.5H15M19 9l-4-4M19 9l-4 4");
     public static readonly Ic Back = new("M15 5l-7 7l7 7");
     public static readonly Ic Next = new("M9 5l7 7l-7 7");
+    public static readonly Ic Down = new("M5 9l7 7l7-7"), Up = new("M5 15l7-7l7 7");
+    public static readonly Ic Chart = new("M5 20V13M12 20V5M19 20V9"), Grid = new("M5 5h5.500v5.500H5zM13.500 5H19v5.500h-5.500zM5 13.500h5.500V19H5zM13.500 13.500H19V19h-5.500z"), Rows = new("M5 6.500h14M5 12h14M5 17.500h14"), Small = new("M4.500 7h15v10h-15zM10 7v10");
+    public static readonly Ic Text = new("M5 7V5h14v2M12 5v14M9 19h6"), Picture = new("M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1H5a1 1 0 0 1 -1 -1V6a1 1 0 0 1 1 -1zM4.500 16l4.500-4.500l4 4l2.500-2.500l4 4M15.500 9h.01"), Spark = new("M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800z"), Drop = new("M12 4c3.500 4 5.500 6.700 5.500 9.500a5.500 5.500 0 0 1 -11 0C6.500 10.700 8.500 8 12 4z"), Grip = new("M6 9h12M6 15h12");
+    public static readonly Ic Compare = new("M4 8h11v11H4zM9 8V5h11v11h-5");
     public static readonly Ic More = new("M12 5.500h.01M12 12h.01M12 18.500h.01");
     public static readonly Ic Check = new("M5 12.500l4.500 4.500L19 7.500");
     public static readonly Ic Star = new("M12 3.800l2.500 5.200l5.700.8l-4.100 4l1 5.600l-5.100-2.700l-5.100 2.700l1-5.600l-4.100-4l5.700-.8z");
@@ -35,6 +39,9 @@ sealed class Ic(string d, bool filled = false)
     public static readonly Ic Shield = new("M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500c-4.500-1.500-7.500-5-7.500-9.500V6z");
 
     public static readonly Ic School = new("M3 9.500L12 5l9 4.500L12 14zM7 11.800V16c1.500 1.300 3.200 2 5 2s3.500-.7 5-2v-4.200M21 9.500V15");
+    public static readonly Ic Talk = new("M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1h-7l-4.500 4v-4H5a1 1 0 0 1 -1 -1V6a1 1 0 0 1 1 -1zM8 9h8M8 12.500h5");
+    public static readonly Ic Lock = new("M6.500 11h11a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-11a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM8.500 11V8a3.500 3.500 0 0 1 7 0v3");
+    public static readonly Ic Mail = new("M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V7a1 1 0 0 1 1 -1zM3.500 7l8.500 6.500L20.500 7");
     public static readonly Ic Play = new("M8 5.500l10.500 6.500L8 18.500z");
     public static readonly Ic Pause = new("M9 6v12M15 6v12");
 

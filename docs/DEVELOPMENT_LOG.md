@@ -1320,3 +1320,30 @@ Prompt: review everything across the platforms as one connected product, then be
 - **Checked:** Shared 755 (750 passed, 5 skipped, none failed), Desk's own 5, Desk against the invented school, the service 155. iPhone screens: 72 passed in three runs, after one test was brought to the new grade (one decimal). iPad simulator 2. Android emulator 28 (26 passed, 2 skipped); one earlier run ended in a crash inside Android's own web view (`raw_ptr` check in libwebviewchromium, seen in the system's crash record), not in Nexus. Windows: the interface's check on this Mac and its pictures, no Windows computer.
 - On the owner's iPhone: Today, Studio, trying a theme and Cancel, through Device Hub. The phone had no courses, so covers and films were not seen there.
 - Not done: no Windows package (the owner says when); a real school in Desk; films on a real Windows or Android device; battery measured anywhere.
+
+### 2027-01-02, one design for every native app, second pass after the owner's review   (agent: Claude Code, Claude Opus 5.6)
+
+Prompt: the direction is good, on the Mac above all, but the apps feel like several people's versions of Nexus. One system from the extension and the Mac, each platform's own points fixed, Windows without needing Chrome, and an honest look at whether the Schoology milestone was really done.
+
+- **The system** is written down in `DESIGN.md`, "The Nexus system": how a page begins, sizes, surfaces, controls, the course card, work, the day, progress, the side bar, Studio, the first screen, movement. It replaces "first pass" there.
+- **Shared:** `HomeBlock` and `ProgressLook`, so Today's order and the kind of progress are the student's and travel. The engine answers what Windows and Android need for it.
+- **Mac:** every page begins like Today, controls and cards are one family in every theme, side bar in groups, courses large, small or as a list. In a narrow window the tools go under the page's name; Courses and Schedule were cut off there, in all versions so far.
+- **Windows:** the Mac's pages and side bar, all seven Studio subjects, dragging. Signs in to Schoology on the school's own page by itself, with materials, folders, people, updates, discussions, messages and feedback.
+- **iPhone:** the day is one strip with picture and minutes, so the first assignments stand on the first screen. The add button shrinks when scrolling. Progress as rings, bars or a line. **iPad:** a side bar by the window's width, more columns.
+- **Android:** the same pages and steps of type, a light theme whose cards can be seen, the same Studio; tablets with the side bar.
+- **The Schoology milestone had a hole:** Windows had none of it. Closed now. The table in `schoology-coverage.md` was gone through cell by cell against the code; three cells were wrong in the other direction (iPhone rubrics, discussions and messages are drawn by Nexus).
+- **Found while checking:** the phone's small line over the class's picture was too faint on light pictures (Apple's own check said so). Android's wide add button had no name for a screen reader. The invented school was used by two tests at once and one failed for it: `windows-app.sh school` refuses now.
+- **Not done:** no Windows package; no real school on Windows or the Mac; nothing touched the owner's phone, and no physical device was used.
+
+### 2027-01-02, Nexus for School 1.5.0 is public   (agent: Claude Code, Claude Opus 5.6)
+
+The owner said the review is passed. The listing opens without an account and Chrome's update server hands out 1.5.0. Website (install buttons, which parts are out), README and the dashboard's store section have the listing; website and dashboard deployed, feedback service and extension untouched. Checked: 31 checks of the site, every link inside and outside, each live page. The store's numbers wait for a key only the owner can make (`launch.md`).
+
+### 2027-01-02, the store's numbers in the dashboard   (agent: Claude Code, Claude Opus 5.6)
+
+Analytics has a part for each source: people with the extension (the store), visits (Web Analytics), requests (Workers). Each says what it counts and when it last answered, also when it does not answer now. New from the store: impressions, opened store pages, installs of seven days, number and average of written reviews (no names, no words). `npm run store-key` sets the key up without anybody seeing it. Deployed; waits for the owner's key. Checked: 34 tests of the service, the page with invented numbers in three states, the command with no key and with a key Google does not know. Not checked: a real answer of the store.
+
+### 2027-01-02, the second design pass checked   (agent: Claude Code, Claude Opus 5.6)
+
+iPhone simulator: everything one iPhone can show, 136 passed, none failed (the test of two phones was not run). iPad simulator: its tests passed. Android emulator: 26 tests, one button without a name for screen readers found and fixed, its class run again; phone and tablet looked at again. Shared 709, none failed. The service 155. Desk: its tests and the invented school. Windows: the interface's own check and pictures on a Mac; the sign-in against the invented school, 20 things. Not run: GitHub's Windows, a real Windows computer, a real Android device, the owner's iPhone, a real school.
+The website's visits equalled its opened pages: `Referrer-Policy: no-referrer` in the header beat the pages' own `same-origin`. Seen in a browser, corrected, not deployed yet.

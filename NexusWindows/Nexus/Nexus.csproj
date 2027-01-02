@@ -14,12 +14,13 @@
   <ItemGroup Condition="'$(NEXUS_GOOGLE_CALENDAR)' == 'YES'"><AssemblyMetadata Include="GoogleCalendar" Value="YES" /></ItemGroup>
   <ItemGroup Condition="'$(NEXUS_GOOGLE_CLIENT)' != ''"><AssemblyMetadata Include="GoogleClient" Value="$(NEXUS_GOOGLE_CLIENT)" /><AssemblyMetadata Include="GoogleSecret" Value="$(NEXUS_GOOGLE_SECRET)" /></ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /><PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /><PackageReference Include="QRCoder" Version="1.6.0" /><PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <AvaloniaResource Include="../../Artwork/type/font/*.ttf" Link="Assets/Type/%(Filename)%(Extension)" />
     <Content Include="../Assets/art/**" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../NexusExtension/src/media/pixel/*.gif" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../NexusExtension/src/media/pixel/*.png" Link="Art/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../NexusExtension/src/**" Exclude="../../NexusExtension/**/.DS_Store" Link="Extension/src/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /><Content Include="../../NexusExtension/icons/**" Exclude="../../NexusExtension/**/.DS_Store" Link="Extension/icons/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /><Content Include="../../NexusExtension/manifest.json" Link="Extension/manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Shared/School/Readers/*.js" Link="Readers/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../Assets/nexus.ico" Link="nexus.ico" CopyToOutputDirectory="PreserveNewest" /><Content Include="../Assets/nexus.png" Link="nexus.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

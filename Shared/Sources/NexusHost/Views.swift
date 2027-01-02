@@ -31,7 +31,7 @@ extension Engine {
 
     func row(_ e: WorkEntry, saysDay: Bool = true) -> Answer {
         let c = course(e.courseID); var isTask = false; if case .task = e.id { isTask = true }
-        return answer(["ref": e.id.word, "title": e.title, "course": c.map(name) ?? (e.courseName.isEmpty ? nil : e.courseName), "color": c.map { ink($0.colorHex) }, "inkText": c.map { ThemeInk.readable($0.colorHex, on: [ground, theme(nil).color("surface")], ratio: 4.5) }, "due": dueWords(e, saysDay: saysDay), "day": e.day?.description,
+        return answer(["ref": e.id.word, "title": e.title, "course": c.map(name) ?? (e.courseName.isEmpty ? nil : e.courseName), "color": c.map { ink($0.colorHex) }, "inkText": c.map { ThemeInk.readable($0.colorHex, on: [ground, theme(nil).color("surface")], ratio: 4.5) }, "dueDay": e.day?.description, "due": dueWords(e, saysDay: saysDay), "day": e.day?.description,
                        "done": e.isDone, "late": e.isOverdue, "missing": e.isMissing, "settled": e.isSettled, "test": e.isAssessment, "starred": e.isStarred, "high": e.priority == .high && !e.isDone, "mine": isTask])
     }
     private func section(_ s: WorkSection, title: String? = nil, saysDay: Bool? = nil, most: Int? = nil) -> Answer {
@@ -42,6 +42,7 @@ extension Engine {
 
     func state() -> Answer {
         answer(["account": book.current.map(accountView), "accounts": book.accounts.map(accountView), "today": today.description, "look": lookView(theme(nil)), "due": work.filter { !$0.isDone && !$0.isSettled && ($0.day == today || $0.isOverdue) }.count, "school": schoolView(), "focus": focusView()["on"], "studio": studioView(),
+                "courses": courses.map { ["id": $0.id.uuidString, "name": name($0), "color": ink($0.colorHex), "cover": cover($0)] },
                 "next": Int((60 - now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)).rounded(.up))])
     }
 
@@ -62,15 +63,16 @@ extension Engine {
         let away = DashboardLayout.hidden(worn)
         if away.contains(.comingUp) { lists.removeAll { $0["kind"] as? String == "soon" } }
         return answer(["sentence": DayVoice.headline(DayVoice.Facts(work, today: today)), "date": [weekday(today) + ", " + text(today, .dateTime.month(.wide).day()), day.day.label].compactMap { $0 }.joined(separator: " · "),
-                       "courses": away.contains(.courses) ? [] : courses.map(courseCard), "parts": partsView(), "title": weekday(today), "facts": [text(today, .dateTime.month(.wide).day()), day.day.label, dueToday > 0 ? "\(dueToday) due today" : nil].compactMap { $0 }.joined(separator: " · "),
+                       "courses": away.contains(.courses) ? [] : courses.map(courseCard), "parts": partsView(), "blocks": blocksView(), "arranged": worn.homeBlocks != nil, "progressKinds": ProgressLook.allCases.map { ["id": $0.rawValue, "name": $0.title, "on": ProgressLook.of(worn) == $0] }, "title": weekday(today), "facts": [text(today, .dateTime.month(.wide).day()), day.day.label, dueToday > 0 ? "\(dueToday) due today" : nil].compactMap { $0 }.joined(separator: " · "),
                        "line": away.contains(.classes) ? [:] : line(), "progress": progress(), "lists": lists, "nothing": nothing, "empty": work.isEmpty,
                        "grades": new.prefix(4).map { c, g in answer(["course": c.id.uuidString, "name": name(c), "color": ink(c.colorHex), "title": g.n, "from": g.from.isEmpty ? nil : g.from, "to": g.to]) }])
     }
-    /// The week's work as rings; nothing when none is due or the student put it away.
-    func progress() -> Answer? {
-        guard !DashboardLayout.hidden(worn).contains(.progress) else { return nil }
-        let p = WorkProgress.week(data, today: today, now: now, calendar: calendar, firstWeekday: weekStart); guard p.total > 0 else { return nil }
-        return answer(["done": p.done, "total": p.total, "percent": p.percent, "words": p.words, "rings": p.rings.map { r in answer(["name": r.name, "color": r.course == nil ? nil : ink(r.colorHex), "done": r.done, "total": r.total, "part": r.part, "course": r.course?.uuidString]) }])
+    /// The week's work as rings; nothing when none is due or the student put it away. Another week, asked for by name, is answered even when nothing is due in it.
+    func progress(_ week: Int? = nil) -> Answer? {
+        guard week != nil || !DashboardLayout.hidden(worn).contains(.progress) else { return nil }
+        let p = WorkProgress.week(data, today: today, now: now, calendar: calendar, firstWeekday: weekStart, offset: min(26, max(-26, week ?? 0))); guard week != nil || p.total > 0 else { return nil }
+        func day(_ d: LocalDate) -> String { text(d, .dateTime.month(.abbreviated).day()) }
+        return answer(["done": p.done, "total": p.total, "percent": p.percent, "words": p.words, "span": "\(day(p.from)) – \(day(p.to))", "kind": ProgressLook.of(worn).rawValue, "rings": p.rings.map { r in answer(["name": r.name, "color": r.course == nil ? nil : ink(r.colorHex), "done": r.done, "total": r.total, "part": r.part, "course": r.course?.uuidString]) }])
     }
     /// The Day Line: classes and the student's own events from morning to evening.
     private func line() -> Answer {
@@ -80,7 +82,7 @@ extension Engine {
             return (b.start, b.end, answer(["title": c.map(name) ?? b.title, "place": [b.room, n.map { "\($0) due today" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), "color": ink(b.colorHex), "course": c?.id.uuidString, "quiet": !b.isClass, "cover": c.map(cover)]))
         }
         let from = today.instant(minute: 0, in: zone), to = today.adding(days: 1).instant(minute: 0, in: zone), all = Agenda.items(data, external: otherEvents(from: from, to: to), from: from, to: to, calendar: calendar)
-        let own: [(Date, Date, Answer)] = all.filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }.map { i in (i.start, i.end, answer(["title": i.title, "place": i.subtitle, "color": ink(i.colorHex), "event": true, "quiet": false])) }
+        let own: [(Date, Date, Answer)] = all.filter { i in if case .classBlock = i.kind { return false }; return !i.allDay && !i.isDeadline }.map { i in (i.start, i.end, answer(["title": i.title, "place": i.subtitle, "color": itemInk(i), "event": true, "quiet": false])) }
         var nextMarked = false
         let stops: [Answer] = (blocks + own).sorted { ($0.0, $0.2["title"] as? String ?? "") < ($1.0, $1.2["title"] as? String ?? "") }.map { s in
             var o = s.2; let past = s.1 <= now, on = s.0 <= now && !past
@@ -154,7 +156,7 @@ extension Engine {
         }]
     }
     private func item(_ i: AgendaItem, on d: LocalDate) -> Answer {
-        var o = answer(["title": i.title, "sub": i.subtitle, "color": ink(i.colorHex), "done": i.completed, "test": i.isAssessment, "allDay": i.allDay, "deadline": i.isDeadline, "class": i.category == .school,
+        var o = answer(["title": i.title, "sub": i.subtitle, "color": itemInk(i), "done": i.completed, "test": i.isAssessment, "allDay": i.allDay, "deadline": i.isDeadline, "class": i.category == .school,
                         "time": i.allDay ? "" : i.isDeadline ? (WallTime(i.start, zone: zone).minute >= 1435 ? "Tonight" : clock(i.start)) : "\(clock(i.start)) – \(clock(i.end))", "course": i.courseID?.uuidString])
         switch i.kind {
         case .assignment(let id): o["ref"] = WorkEntry.Ref.assignment(id).word
@@ -178,7 +180,7 @@ extension Engine {
 
     func courseCard(_ c: Course) -> Answer {
         let g = grade(c), next = WorkList.groups(work, courseID: c.id, now: now, calendar: calendar).first { [.starred, .overdue, .today, .tomorrow, .week, .later].contains($0.kind) }?.items.first
-        return answer(["id": c.id.uuidString, "name": name(c), "fullName": c.name, "color": c.colorHex, "ink": ink(c.colorHex), "text": ThemeInk.readable(c.colorHex, on: [ground, theme(nil).color("surface")], ratio: 4.5), "pill": ThemeInk.readable(c.colorHex, on: ["#f4f4f6"], ratio: 5), "cover": cover(c), "pinned": c.pinned == true, "letter": g?.letter, "percent": g?.pct.map { percent($0) },
+        return answer(["id": c.id.uuidString, "name": name(c), "fullName": c.name, "color": c.colorHex, "ink": ink(c.colorHex), "text": ThemeInk.readable(c.colorHex, on: [ground, theme(nil).color("surface")], ratio: 4.5), "pill": ThemeInk.readable(c.colorHex, on: ["#f4f4f6"], ratio: 5), "cover": cover(c), "own": ownCover(c), "pinned": c.pinned == true, "letter": g?.letter, "percent": g?.pct.map { percent($0) },
                        "trend": g?.trend, "next": next.map { row($0) }, "open": work.filter { $0.courseID == c.id && !$0.isDone && !$0.isSettled }.count])
     }
     func percent(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...2)).locale(locale)) + "%" }

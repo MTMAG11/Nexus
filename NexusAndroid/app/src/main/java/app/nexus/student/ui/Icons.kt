@@ -13,6 +13,20 @@ import androidx.compose.ui.unit.dp
 
 /** One set of line icons, drawn for Nexus on a square of 24. The Windows app draws the same paths (NexusWindows/Nexus/Ui/Icons.cs). */
 enum class Ic(val d: String, val filled: Boolean = false) {
+    Down("M5 9l7 7l7-7"),
+    Up("M5 15l7-7l7 7"),
+    Chart("M5 20V13M12 20V5M19 20V9"),
+    Grid("M5 5h5.500v5.500H5zM13.500 5H19v5.500h-5.500zM5 13.500h5.500V19H5zM13.500 13.500H19V19h-5.500z"),
+    Rows("M5 6.500h14M5 12h14M5 17.500h14"),
+    SmallGrid("M4.500 7h15v10h-15zM10 7v10"),
+    Words("M5 7V5h14v2M12 5v14M9 19h6"),
+    Picture("M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1H5a1 1 0 0 1 -1 -1V6a1 1 0 0 1 1 -1zM4.500 16l4.500-4.500l4 4l2.500-2.500l4 4M15.500 9h.01"),
+    Spark("M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800z"),
+    Compare("M4 8h11v11H4zM9 8V5h11v11h-5"),
+    Shuffle("M4 7h3c5 0 5 10 10 10h3M17 14l3 3l-3 3M4 17h3c1.800 0 3-1.200 4-2.800M13 9.800C14 8.200 15.200 7 17 7h3M17 4l3 3l-3 3"),
+    Grip("M5 9h14M5 15h14"),
+    Side("M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1H5a1 1 0 0 1 -1 -1V6a1 1 0 0 1 1 -1zM9.500 5v14"),
+    Drop("M12 3.500c3.500 4 5.500 6.800 5.500 9.700a5.500 5.500 0 0 1 -11 0c0-2.900 2-5.700 5.500-9.700z"),
     Today("M4 7h16M4 12h9M4 17h6M18 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"),
     Tasks("M4 6l1.5 1.5L8.5 4.5M4 13l1.5 1.5L8.5 11.5M4 20l1.5 1.5L8.5 18.5M12 6h8M12 13h8M12 20h8"),
     Calendar("M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1 -1 1H5a1 1 0 0 1 -1 -1V6a1 1 0 0 1 1 -1zM4 10h16M8 3v4M16 3v4"),

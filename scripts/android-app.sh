@@ -28,6 +28,6 @@ test) core   # with the invented school and the stand-in for Google beside it, w
   python3 -I -B NexusMobile/lab/server.py 8765 > "${TMPDIR:-/tmp}/nexus-lab.log" 2>&1 & lab=$!; node Cloud/test/google.mjs 8899 > /dev/null & stand=$!; trap 'kill $lab $stand 2>/dev/null || true' EXIT; adb reverse tcp:8765 tcp:8765 > /dev/null; adb reverse tcp:8899 tcp:8899 > /dev/null
   # The engine starts once in a process, and Google is read around the real day: its tests run on their own, or the stopped clock of the others would be lost.
   one() { g connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.google=1 "-Pandroid.testInstrumentationRunnerArguments.$1" || bad=1; }; bad=""; to=class=app.nexus.student.
-  if [ -n "${2:-}" ]; then one "$to$2"; else one "$to"FlowTests,app.nexus.student.SchoolFlowTests,app.nexus.student.ToolFlowTests; one "$to"DriveFlowTests; fi; [ -z "$bad" ];;
+  if [ -n "${2:-}" ]; then one "$to$2"; else one "$to"FlowTests,app.nexus.student.SchoolFlowTests,app.nexus.student.ToolFlowTests; r=NexusAndroid/app/build/outputs/androidTest-results/connected; rm -rf "$r-first"; cp -R "$r" "$r-first"; one "$to"DriveFlowTests; fi; [ -z "$bad" ];;
 *) echo "core, debug, release, beta, install or test"; exit 1;;
 esac

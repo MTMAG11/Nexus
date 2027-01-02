@@ -3,7 +3,11 @@ import Observation
 import NexusCore
 import NexusArt
 
-enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school }
+/// The last three stand in the side of an iPad; on an iPhone they are reached from the others.
+enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school, inbox, grades, projects
+    /// Where this is found without a side bar.
+    var onPhone: AppTab { switch self { case .inbox: .today; case .grades: .courses; case .projects: .tasks; default: self } }
+}
 
 /// What the screens show and what they may ask for. Rules live in NexusCore; this only holds the state and passes requests on.
 @MainActor @Observable final class MobileModel {
@@ -22,6 +26,15 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
     func hide(_ part: DashboardSection, _ away: Bool = true) {
         if studio != nil { var p = homePreferences; DashboardLayout.setHidden(&p, part, away); studio?.adjust { $0.setHome(p) } } else { change(away ? "Hidden: \(part.title)" : nil) { DashboardLayout.setHidden(&$0.preferences, part, away) } }
     }
+    /// Today arranged, or its progress drawn otherwise.
+    func arrange(_ body: @escaping (inout Preferences) -> Void) {
+        if studio != nil { var p = homePreferences; body(&p); studio?.adjust { $0.setHome(p) } } else { change(nil) { body(&$0.preferences) } }
+    }
+    /// Whether the side bar is there, which has the ways to everywhere, and which course is open beside it.
+    var hasSide = false
+    var openCourse: UUID?
+    /// Goes up when Courses is asked for while a course is open: back to all of them.
+    var closesCourse = 0
     /// Worked out once per change, not once per row.
     private(set) var work: [WorkEntry] = []
     /// Past work that was put away without a tick: not in the lists, still there to open.
