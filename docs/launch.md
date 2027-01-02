@@ -54,7 +54,7 @@ Each secret is asked for and typed or pasted by you. They go into no file and no
 | `PEPPER` | both, a different one in each is fine | long and random; makes the day's codes that count requests |
 | `TURNSTILE_SECRET` | api | from step 2 |
 | `ADMIN_BOOTSTRAP` | admin | long and random; used up by the first passkey |
-| `STORE_KEY` | admin, optional, after publishing | the JSON key of a Google service account that was added in the Chrome Web Store's Developer Dashboard; with `STORE_ITEM` (`publishers/…/items/…`) in `Cloud/admin/wrangler.jsonc` the store's numbers come by themselves. Such an account could also publish, so the key goes nowhere else. Without it the numbers are typed in on the Analytics page |
+| `STORE_KEY`, `STORE_PUBLISHER` | admin, optional | the store's numbers, see "The store's numbers" below. Set by `npm run store-key` |
 
 ```bash
 npx wrangler secret put PEPPER -c api/wrangler.jsonc --env production
@@ -134,4 +134,16 @@ Only links to drive.google.com are taken, and nothing is published without a lin
 
 ## Analytics in the dashboard
 
-Cloudflare's own counts need no token: the binding `STATS` reads them. Before a new dashboard is sent, its table has to be there: `npx wrangler d1 migrations apply` for the production database, then deploy `admin`. Visits to the website are counted by Cloudflare Web Analytics (`count` in `Website/site.json`; no cookies). The store has no interface for ratings: they are typed in.
+Cloudflare's own counts need no token: the binding `STATS` reads them. Before a new dashboard is sent, its table has to be there: `npx wrangler d1 migrations apply` for the production database, then deploy `admin`. Visits to the website are counted by Cloudflare Web Analytics (`count` in `Website/site.json`; no cookies). Each source has its own part on the page and says when it last answered.
+
+### The store's numbers
+The extension is public since 2027-01-02. Its users, installs and uninstalls can come into Analytics by themselves. Once, by the owner:
+
+1. Google Cloud console, project Nexus for School: switch on the **Chrome Web Store API**.
+2. There, IAM & Admin › Service Accounts: make one (`nexus-store`), with no role. Under Keys, make a JSON key.
+3. Chrome Web Store Developer Dashboard › Account: add that account's email. The publisher ID is on the same page.
+4. In `Cloud/`: `npm run store-key`. It finds the key in Downloads, asks for the publisher ID, tries both with Google, stores them as the secrets `STORE_KEY` and `STORE_PUBLISHER`, and offers to delete the file.
+
+Kept by the day: active users (one day, seven days), installs, uninstalls, opened store pages, impressions, and of the reviews only how many and their average. Asked when Analytics is opened and every day at 09:41 UTC. To end it: `npx wrangler secret delete STORE_KEY -c admin/wrangler.jsonc --env production`, and delete the key in Google Cloud.
+
+Google lets such an account publish as well, so its key goes nowhere but there. Nexus asks for read access only. The store is a day or two behind.

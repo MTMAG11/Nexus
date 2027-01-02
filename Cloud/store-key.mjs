@@ -1,0 +1,14 @@
+// The store's numbers for the dashboard, set up once by the owner: npm run store-key (docs/launch.md, "The store's numbers").
+// Finds the service account's key in Downloads, tries it with Google, and only then gives it to Cloudflare as a secret. Shows and logs nothing of it.
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'; import { homedir } from 'node:os'; import { join } from 'node:path'; import { spawnSync } from 'node:child_process'; import { createInterface } from 'node:readline/promises'; import { store } from './src/analytics.js';
+const ITEM = 'cphfmoobaampjomiiijookdnjihgghif', dir = process.argv[2] || join(homedir(), 'Downloads'), io = createInterface({ input: process.stdin, output: process.stdout }), end = (t) => { console.log('\n' + t); io.close(); process.exit(1); };
+const isKey = (f) => { try { const v = JSON.parse(readFileSync(f, 'utf8')); return v.type === 'service_account' && !!v.private_key && !!v.client_email; } catch { return false; } };
+let files = []; try { files = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f)).filter((f) => statSync(f).size < 20_000 && isKey(f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs); } catch { end(`The folder ${dir} could not be read.`); }
+if (!files.length) end(`There is no service account key in ${dir}. Make one in Google Cloud: Service Accounts > nexus-store > Keys > Add key > JSON.`);
+const file = files[0], key = readFileSync(file, 'utf8'); console.log(`Found the key: ${file.split('/').pop()}`);
+const publisher = (await io.question('Publisher ID (Developer Dashboard > Account): ')).trim(); if (!/^[\w-]{6,80}$/.test(publisher)) end('That does not look like a publisher ID. Nothing was changed.');
+console.log('Asking the store...'); let days; try { days = await store({ STORE_KEY: key, STORE_PUBLISHER: publisher, STORE_ITEM: ITEM }, '2026-12-01'); } catch (e) { end(`${e.message}\nNothing was changed. A new account or a switched-on API can take a few minutes; then try again.`); }
+console.log(`The store answered, with ${Object.keys(days).length} day(s) of numbers so far.`);
+for (const [name, value] of [['STORE_PUBLISHER', publisher], ['STORE_KEY', key]]) { const r = spawnSync('npx', ['wrangler', 'secret', 'put', name, '-c', 'admin/wrangler.jsonc', '--env', 'production'], { cwd: import.meta.dirname, input: value, encoding: 'utf8' }); if (r.status) end(`Cloudflare did not take ${name}. Is this Mac still signed in? Try: npx wrangler login`); console.log(`Stored at Cloudflare: ${name}`); }
+if (/^y/i.test(await io.question('Delete the key file from this Mac now? It is not needed any more. (y/n) '))) { rmSync(file); console.log('Deleted.'); } else console.log('It is still there. Delete it yourself, and never send it to anybody.');
+console.log('\nDone. Open Analytics in the dashboard.'); io.close();

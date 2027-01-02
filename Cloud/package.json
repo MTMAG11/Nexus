@@ -7,7 +7,8 @@
     "test": "node --test --test-concurrency=3 \"test/*.test.mjs\"",
     "check": "wrangler deploy --dry-run -c api/wrangler.jsonc --env dev --outdir .build/api && wrangler deploy --dry-run -c admin/wrangler.jsonc --env dev --outdir .build/admin && wrangler deploy --dry-run -c site/wrangler.jsonc --env dev --outdir .build/site && wrangler deploy --dry-run -c api/wrangler.jsonc --env production --outdir .build/live-api && wrangler deploy --dry-run -c admin/wrangler.jsonc --env production --outdir .build/live-admin",
     "dev": "node dev.mjs",
-    "ready": "node ready.mjs"
+    "ready": "node ready.mjs",
+    "store-key": "node store-key.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "14.2.1"
