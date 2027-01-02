@@ -146,6 +146,10 @@ for f, l in seen.items():
         elif frag and (p or f) in seen and frag not in seen[p or f].ids: bad.append(f'{f}: no place called {u}')
 # The host shows this one at whatever address was not found, also deeper ones, so its own links start at the top.
 t = open(OUT + '/404.html', encoding='utf8').read(); open(OUT + '/404.html', 'w', encoding='utf8').write(re.sub(r'(href|src)="(?![a-z]+:|#|/)', r'\1="/', t))
+# The host sends an .html address on to the one without, and a browser remembers that step for good, with the rules it had then. So the pages point at the last address at once: one step less, and a click inside the site is known to come from inside it.
+if SITE['address'] and '--release' in sys.argv:
+    for f in seen:
+        t = open(f'{OUT}/{f}', encoding='utf8').read(); open(f'{OUT}/{f}', 'w', encoding='utf8').write(re.sub(r'(<a\b[^>]*?href=")(/?)([a-z0-9-]+)\.html(?=["#?])', lambda m: m[1] + (m[2] + m[3] if m[3] != 'index' else '/'), t))
 # root/ goes to the top of the site as it is, byte for byte (Google's proof that the site is the owner's). The host would send an .html address on to the one without; the rule answers it directly.
 import subprocess
 own = sorted(os.listdir(W + '/root'))

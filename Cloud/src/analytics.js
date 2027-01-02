@@ -2,6 +2,8 @@
 // Nothing here comes out of the extension: it sends no statistics. A number that a source did not give is missing, not zero.
 import { Refuse, today, words, DAY } from './lib.js'; import { CLOSED } from './inbox.js';
 export const HAND = ['users', 'installs', 'uninstalls', 'rating', 'ratings'], STORE = ['users', 'users-7d', 'installs', 'installs-7d', 'uninstalls', 'impressions', 'page-views'], BEGUN = '2026-12-01';
+/** The first whole day on which visits are counted properly. Until 2027-01-02, 10:26 UTC the website did not say where a click came from, so every page opened inside it passed for a visit too. Those days stay as they were counted and are shown apart. */
+export const VISITS_FROM = '2027-01-03';
 const KEPT = 32, back = (n) => today(Date.now() - n * DAY), clean = (d) => String(d).slice(0, 10);
 const put = (db, rows) => rows.map(([d, s, n, v]) => db.prepare('INSERT INTO stats VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET n = ?4 WHERE n != ?4').bind(d, s, n, v));
 
@@ -23,8 +25,8 @@ async function website(env, start) {
 }
 /** The pages opened most and where visitors came from. Only sums, and only as far back as Cloudflare keeps them. */
 async function top(env, start) {
-  const p = { start, host: env.SITE_HOST }, get = (what, q) => sql(env, `SELECT ${what} AS name, COUNT(*) AS n FROM events.rumPageloadEvents WHERE timestamp >= $start AND bot = 0 AND requestHost = $host${q} GROUP BY name ORDER BY n DESC LIMIT 6`, p).then((l) => l.map((x) => [words(x.name, 80), Number(x.n)]));
-  const [pages, from] = await Promise.all([get('requestPath', ''), get('refererHost', ' AND refererHost != $host')]); return { pages, from };
+  const host = env.SITE_HOST, get = (what, q, start) => sql(env, `SELECT ${what} AS name, COUNT(*) AS n FROM events.rumPageloadEvents WHERE timestamp >= $start AND bot = 0 AND requestHost = $host${q} GROUP BY name ORDER BY n DESC LIMIT 6`, { start, host }).then((l) => l.map((x) => [words(x.name, 80), Number(x.n)]));
+  const [pages, from] = await Promise.all([get('requestPath', '', start), get('refererHost', ' AND refererHost != $host', [start, VISITS_FROM + 'T00:00:00Z'].sort().pop())]); return { pages, from };
 }
 
 const b64 = (x) => btoa(typeof x === 'string' ? x : String.fromCharCode(...new Uint8Array(x))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -65,7 +67,7 @@ export async function analytics(env, days) {
     db.prepare("SELECT area, count(*) n FROM feedback WHERE made >= ? AND status != 'spam' GROUP BY area ORDER BY n DESC LIMIT 6").bind(Date.parse(start)), db.prepare("SELECT min(day) day FROM (SELECT min(day) day FROM stats WHERE source != 'seen' UNION ALL SELECT date(min(made) / 1000, 'unixepoch') FROM feedback)"), db.prepare("SELECT name, max(n) at FROM stats WHERE source = 'seen' GROUP BY name")]);
   for (const x of seen.results) if (state[x.name]) state[x.name].at = x.at;      // when it last answered, also if it does not now
   const kept = start > back(KEPT - 1) ? start : back(KEPT - 1), web = state.web.on && !state.web.error ? await top(env, kept + 'T00:00:00Z').catch(() => null) : null;
-  return { days: n, today: today(), start: n ? start : first.results[0].day || today(), first: first.results[0].day, stats: stats.results, feedback: feedback.results, open: open.results[0], parts: parts.results, web, webSince: kept, state };
+  return { days: n, today: today(), start: n ? start : first.results[0].day || today(), first: first.results[0].day, stats: stats.results, feedback: feedback.results, open: open.results[0], parts: parts.results, web, webSince: kept, visitsFrom: VISITS_FROM, state };
 }
 /** Numbers the owner read elsewhere. They keep their own name and never pass for the store's. An empty field takes a number away. */
 export async function byHand(env, v) {

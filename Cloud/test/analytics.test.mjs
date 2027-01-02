@@ -1,5 +1,5 @@
 // The numbers over time: what each source gives, what is missing, and what may be typed in. All of them are invented.
-import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { generateKeyPairSync } from 'node:crypto'; import { start } from '../local.mjs'; import { analytics, byHand, collect, store } from '../src/analytics.js';
+import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { generateKeyPairSync } from 'node:crypto'; import { start } from '../local.mjs'; import { analytics, byHand, collect, store, VISITS_FROM } from '../src/analytics.js';
 const eq = assert.deepEqual, day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), SITE = 'site.test'; let s; before(async () => { s = await start({}); }); after(() => s.stop());
 const all = async (source) => Object.fromEntries((await s.db.prepare('SELECT day, name, n FROM stats WHERE source = ?').bind(source).all()).results.map((x) => [`${x.day} ${x.name}`, x.n]));
 const STATS = (more = {}) => ({ asked: [], async query({ query, params }) { this.asked.push(params); const d = day(0); if (more.broken) throw new Error('a secret detail'); return { data: /workersInvocations/.test(query) ? [{ day: d, status: 'success', n: 90 }, { day: d, status: 'clientDisconnected', n: 3 }, { day: d, status: 'exceededResources', n: 2 }] : /d1BackendRequest/.test(query) ? [{ day: d, r: 1200, w: 30 }] : /d1Storage/.test(query) ? [{ day: d, id: 'a', b: 5e6 }] : /requestPath/.test(query) ? [{ name: '/', n: 7 }] : /AS name/.test(query) ? [{ name: '', n: 4 }] : /refererHost/.test(query) ? [{ day: d, n: 4 }] : [{ day: d, n: 9 }] }; } });
@@ -7,6 +7,9 @@ test('nothing set up: nothing is invented', async () => { const v = await analyt
 test('Cloudflare’s sums are kept, and asking again counts nothing twice', async () => {
   const env = { DB: s.db, STATS: STATS(), SITE_HOST: SITE }, d = day(0); for (let i = 0; i < 2; i++) { const v = await analytics(env, 7); eq(v.web, { pages: [['/', 7]], from: [['', 4]] }); } eq(await all('cloudflare'), { [`${d} requests`]: 95, [`${d} errors`]: 2, [`${d} read`]: 1200, [`${d} written`]: 30, [`${d} bytes`]: 5e6 }); eq(await all('web'), { [`${d} views`]: 9, [`${d} visits`]: 4 });
   const from = env.STATS.asked.map((p) => p.start.slice(0, 10)); assert.ok(from.every((x) => x >= day(31))); assert.ok(from.includes(day(2)));
+});
+test('visits counted before the website was put right stay apart, and no list of theirs is shown', async () => {
+  const env = { DB: s.db, STATS: STATS(), SITE_HOST: SITE }, v = await analytics(env, 30); eq(v.visitsFrom, VISITS_FROM); const from = env.STATS.asked.filter((p) => p.start >= VISITS_FROM + 'T00:00:00Z'); assert.ok(from.length >= 1, 'where visits come from is only asked for the days that are right');
 });
 test('a source that fails says so, without the reason, and what is known stays', async () => { const v = await analytics({ DB: s.db, STATS: STATS({ broken: true }), SITE_HOST: SITE }, 7); assert.ok(v.state.cloudflare.error && !JSON.stringify(v).includes('secret')); eq(v.stats.find((x) => x.name === 'requests').n, 95); });
 test('the store is asked for reading only, and its days are kept', async () => {

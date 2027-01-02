@@ -1346,4 +1346,8 @@ Analytics has a part for each source: people with the extension (the store), vis
 ### 2027-01-02, the second design pass checked   (agent: Claude Code, Claude Opus 5.6)
 
 iPhone simulator: everything one iPhone can show, 136 passed, none failed (the test of two phones was not run). iPad simulator: its tests passed. Android emulator: 26 tests, one button without a name for screen readers found and fixed, its class run again; phone and tablet looked at again. Shared 709, none failed. The service 155. Desk: its tests and the invented school. Windows: the interface's own check and pictures on a Mac; the sign-in against the invented school, 20 things. Not run: GitHub's Windows, a real Windows computer, a real Android device, the owner's iPhone, a real school.
-The website's visits equalled its opened pages: `Referrer-Policy: no-referrer` in the header beat the pages' own `same-origin`. Seen in a browser, corrected, not deployed yet.
+The website's visits equalled its opened pages: `Referrer-Policy: no-referrer` in the header beat the pages' own `same-origin`. Seen in a browser, corrected.
+
+### 2027-01-02, visits put right   (agent: Claude Code, Claude Opus 5.6)
+
+The website is live with the corrected header (10:26 UTC). A real click still said nothing: browsers keep the host's step from `/downloads.html` to `/downloads` for good, with the old header. So the released pages now point at the last address at once; a click then names the site (looked at in a browser that had been there before). The dashboard keeps the old counts under "Old visit count", dashed, without a comparison; "Visits" begins on 2027-01-03, the first whole day. 31 checks of the website, 34 of the service.
