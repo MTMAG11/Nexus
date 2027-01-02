@@ -61,3 +61,6 @@ Shared/engine.log
 
 # Pictures of one person on one computer (docs/own-covers.md): never committed, never packaged
 NexusExtension/own/
+
+# Pictures a test left in the extension's own folder
+/NexusExtension/*.png
