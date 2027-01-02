@@ -95,7 +95,7 @@ import NexusCore
     }
     private func close() { store = nil; home = nil; AppPaths.home = nil; undoes = nil; grades = [:]; introductions.clear(); derive() }
 
-    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account, drive, ring, days, export }
+    enum Secret: String, CaseIterable { case pairing, join, folder, feed, account, drive, ring, days, export, creator }
     /// Kept by the program around the engine, on every system: never in a keychain the engine finds by itself.
     private func place(_ n: Secret, _ id: UUID) -> String { "nexus.\(n.rawValue)-\(id.uuidString)" }
     func secret(_ n: Secret, _ id: UUID? = nil) -> String? { (id ?? book.currentID).flatMap { (try? host.secrets.read(place(n, $0))) ?? nil } }

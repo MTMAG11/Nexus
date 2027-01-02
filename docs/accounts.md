@@ -5,7 +5,7 @@ Status 2026-12-30: works in the extension and in the Mac, iPhone, iPad, Windows 
 It is one of three equal ways: only this device, the student's own Google Drive ([device-ring.md](device-ring.md)), or this. The screens call it Nexus Cloud.
 
 ## What it is for
-The same tasks, done marks, stars, events, school schedule, course looks and themes on every device, without a Mac at home that is on. Also: publishing a theme or a school's bell schedule, and withdrawing it later. Nexus is whole without one. There is no profile, no name, no email address and no password.
+The same tasks, done marks, stars, events, school schedule, course looks and themes on every device, without a Mac at home that is on. Publishing a theme or a school's schedule needs no account ([community.md](community.md)). Nexus is whole without one. There is no profile, no name, no email address and no password.
 
 ## What the service knows
 
@@ -33,7 +33,7 @@ Cloudflare, like any host, sees the internet address of whoever connects.
 - **A lost or stolen device: Change the keys.** Every other device is out, the service throws away what it held, and this device seals it anew with a key the lost one does not have. The recovery code stays. The other devices join again; nothing on them is lost.
 - **Every device lost**: the recovery code. Without it nobody can open the account, us included.
 - **A new recovery code** makes the old one useless.
-- **Leaving or deleting** never removes anything from a device. Deleting removes the sealed files and everything published.
+- **Leaving or deleting** never removes anything from a device. Deleting removes the sealed files.
 
 ## How it fits what was there
 To the shared core the account is one more WebDAV folder (`<base>/dav/<place>/`, `NexusAccount.place(for:)`) with a `PairingKey` of its own, so `DeviceExchange`, its merge and its tests are unchanged. The extension is now a device of its own (`core/devices.js`) with the same merge as before (`core/sync.js`). A quiet round is one request that answers "nothing new"; the extension looks every 15 minutes, 4 seconds after a change, and when somebody opens Nexus (once a minute at most), the apps once a minute while they are open, and down to every five minutes when nothing moves.

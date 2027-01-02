@@ -707,10 +707,13 @@ final class AppModel {
     private func livePresets() -> [ThemePreset] { data.presets.filter { $0.deletedAt == nil } }
 
     func savePreset(named name: String, from spec: ThemeSpec) {
-        guard livePresets().count < PresetTools.maxPresets, let theme = PresetTools.themeValue(spec) else { errorMessage = "No more themes can be saved."; return }
+        guard livePresets().count < PresetTools.maxPresets, var theme = PresetTools.themeValue(spec) else { errorMessage = "No more themes can be saved."; return }
+        // Made out of somebody else's: that stays with it.
+        if let about = livePresets().first(where: { $0.presetID == data.preferences.look?.theme })?.theme["about"], case .object(var o) = theme { o["about"] = about; theme = .object(o) }
+        let made = theme
         let id = PresetTools.newID(), unique = PresetTools.uniqueName(name, among: livePresets().map(\.name))
         edit {
-            $0.presets.append(ThemePreset(presetID: id, name: unique, theme: theme))
+            $0.presets.append(ThemePreset(presetID: id, name: unique, theme: made))
             // the adjustments are now part of the saved theme
             var l = $0.preferences.look ?? LookState(); l.theme = id; l.accent = nil; l.density = nil; l.fontScale = nil; $0.preferences.look = l
         }

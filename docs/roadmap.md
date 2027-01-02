@@ -3,7 +3,7 @@
 The agreed order of work. Nothing here is started until the owner says so; details live in each release's plan and the changelogs.
 
 
-**Order (owner, 2027-01-02): the native apps come first.** Community and the major extension update, 1.6.0, wait until the apps are ready to be given out as betas. Small extension work still goes into 1.5.1.
+**Order (owner, 2027-01-02): the native apps come first.** The major extension update, 1.6.0, waits until the apps are ready to be given out as betas. Community's foundation was asked for the same evening and is built, private: [community.md](community.md). Small extension work still goes into 1.5.1.
 
 ## V1.4.4 (done, 2026-12-24)
 - Calendar overhaul.

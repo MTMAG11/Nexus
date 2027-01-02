@@ -1,7 +1,6 @@
 // One account: a Durable Object with its own small database. It keeps which devices may come in (hashes only), sealed files it cannot open, and nothing about the person.
 // An object nobody made an account in writes nothing, so guessing names leaves no trace.
 import { DurableObject } from 'cloudflare:workers';
-import { forget } from './community.js';
 import { DAY, Refuse, alike, b64, clock, unb64, count, id, json, empty, limit, secret, shaHex, today, words } from './lib.js';
 
 export const MAX = { file: 12_000_000, whole: 60_000_000, files: 64, spaces: 8, devices: 12, vault: 64_000, part: 1_000_000, link: 600_000, dayBytes: 400_000_000, dayWrites: 5000 };
@@ -13,7 +12,7 @@ const device = (d) => ({ name: words(d && d.name, 40) || 'Device', kind: KINDS.i
 const sealed = (t, max, what) => { let b; try { b = unb64(t); } catch { b = null; } if (!b || b.length < 28 || b.length > max) throw new Refuse(400, 'invalid', `${what} could not be read.`); return b; };
 
 /** What the database outside knows of an account: where its recovery code finds it, and what it published. */
-export const leave = (env, account) => forget(env, account, env.DB.prepare('DELETE FROM recoveries WHERE account = ?').bind(account));
+export const leave = (env, account) => env.DB.prepare('DELETE FROM recoveries WHERE account = ?').bind(account).run();
 
 export class Account extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.there = this.sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'device'").toArray().length > 0;

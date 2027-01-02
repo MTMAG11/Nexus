@@ -53,7 +53,7 @@ So the free plan carries **about 1,100 students a day with extension and phone, 
 |---|---|---|
 | Website and demo | A Worker with static files only (`nexus-site`) | `Website/build.py` already makes the files. The demo is the extension's own screens with invented data. No code runs, so requests are free and unlimited |
 | Programming interface | One Worker (`nexus-api`): `/v1/themes`, `/schedules`, `/feedback`, `/reports`, `/sync`, `/updates` | Apart from the website, so that a day over the limit never takes the site down |
-| Community lists | D1 (`nexus-community`): entries, revisions, reports, moderation; R2 for artwork, named by content hash | The interface of `theme-format.md`. School schedules follow the same path: bell times and terms only, never a student's classes |
+| Community lists | D1 (`nexus-community`): entries, revisions, reports, creators. No R2: no artwork is taken | [community.md](community.md), with its limits. School schedules follow the same path: bell times and terms only, never a student's classes |
 | Accounts and sync | One Durable Object with SQLite for each account, holding sealed files | Below |
 | Feedback and bug reports | The same Worker into D1, with Turnstile where there is a web page and a rate limit everywhere | The student sees and can edit exactly what is sent. No pictures in the first release |
 | Developer dashboard | A Worker of its own (`nexus-admin`), opened by the owner's passkeys only | Moderation, feedback, releases, usage and health. Cloudflare Access can be put in front later |

@@ -36,7 +36,7 @@ struct LibraryView: View {
                 if part == .themes || part == .artwork { chips }
             }
             .padding(.horizontal, 20).padding(.vertical, 14)
-            if part == .others { CommunityThemes(picture: { Sample(spec: $0) }) { t in do { var d = model.data; try d.take(t); model.edit { _ = try? $0.take(t) }; model.statusMessage = "Wearing “\(t.name)”. It is in My Library." } catch { model.errorMessage = error.localizedDescription } } } else { ScrollView {
+            if part == .others { CommunityThemes(creator: DeviceSync.creator, picture: { Sample(spec: $0) }) { t in do { var d = model.data; try d.take(t); model.edit { _ = try? $0.take(t) }; model.statusMessage = "Wearing “\(t.name)”. It is in My Library." } catch { model.errorMessage = error.localizedDescription } } } else { ScrollView {
                 switch part {
                 case .themes: grid(themes) { t in ThemeCell(id: t) }.padding(20)
                 case .artwork: artwork.padding(20)

@@ -51,8 +51,6 @@ export const network = (ip) => { if (!ip.includes(':')) return ip; const [a, b] 
 export const source = async (request, env, now = Date.now()) => (await hmac(pepper(env), today(now) + '|' + network(request.headers.get('cf-connecting-ip') || 'none'))).slice(0, 24);
 /** The neighborhood of that connection, for one day and as unreadable: whoever has many addresses usually has them side by side. */
 export const around = async (request, env, now = Date.now()) => { const ip = request.headers.get('cf-connecting-ip') || 'none', n = network(ip); return (await hmac(pepper(env), today(now) + '|around|' + n.split(ip.includes(':') ? ':' : '.').slice(0, 3).join('.'))).slice(0, 24); };
-/** The name under which somebody's published things are kept. It does not say which account it is. */
-export const owner = async (env, account) => (await hmac(pepper(env), 'owner|' + account)).slice(0, 24);
 /** Counts, and refuses above `max` a day. */
 export async function limit(env, what, key, max, message = 'That is a lot for one day. Please try again tomorrow.', now = Date.now(), by = 1) {
   const r = by > max ? null : await env.DB.prepare('INSERT INTO limits (day, what, key, n) VALUES (?1, ?2, ?3, ?5) ON CONFLICT (day, what, key) DO UPDATE SET n = n + ?5 WHERE n + ?5 <= ?4 RETURNING n').bind(today(now), what, key, max, by).first();

@@ -48,4 +48,15 @@ import Foundation
         if let s = schools.first { try await ask(e, "community.school", ["id": s["id"]!]); XCTAssertNotNil(e.timetable) }
         try await ask(e, "community.take", ["id": "nothing"], fails: true)
     }
+    func testPublishingWithoutAnAccount() async throws {
+        guard ProcessInfo.processInfo.environment["NEXUS_SERVICE"] != nil else { throw XCTSkip("Needs a service on this computer.") }
+        let m = Machine(), e = try engine(m); try await ask(e, "account.local"); let none = try await ask(e, "community.me"); XCTAssertEqual(none["has"] as? Bool, false)
+        let spec = Themes.builtin.first { $0.id == "nocturne" }!, mark = UUID().uuidString.prefix(6); try e.store!.mutate { $0.presets.append(ThemePreset(presetID: "t_1", name: "Evening \(mark)", theme: PresetTools.themeValue(spec)!)) }; e.reload()
+        try await ask(e, "community.publish", ["id": "t_1", "license": "CC BY"], fails: true); try await ask(e, "community.publish", ["id": "t_1", "license": "CC BY", "own": true, "tags": ["calm", "nonsense"]])
+        let me = try await ask(e, "community.me"), items = me["items"] as? [[String: Any]] ?? [], code = try XCTUnwrap(me["code"] as? String); XCTAssertEqual(items.map { $0["name"] as? String }, ["Evening \(mark)"]); XCTAssertTrue(m.secrets.contains { $0.contains("creator") })
+        XCTAssertFalse(try String(contentsOf: m.root.appendingPathComponent("accounts.json"), encoding: .utf8).contains("nxc1"))
+        // The code opens the same things on another device, and deleting them empties both.
+        let b = try engine(Machine(), device: "Tablet"); try await ask(b, "account.local"); try await ask(b, "community.restore", ["code": "nxc1.no"], fails: true); try await ask(b, "community.restore", ["code": code]); let there = try await ask(b, "community.me"); XCTAssertEqual((there["items"] as? [Any])?.count, 1)
+        try await ask(b, "community.back", ["id": items[0]["id"]!, "theme": true]); try await ask(b, "community.leave"); let over = try await ask(e, "community.me"); XCTAssertEqual(over["has"] as? Bool, false)
+    }
 }

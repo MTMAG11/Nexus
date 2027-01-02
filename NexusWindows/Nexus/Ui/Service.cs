@@ -32,7 +32,6 @@ static partial class Pages
         {
             all.Add(Panel(Down(0, [.. a.List("devices").Select(d => Row(d.Text("name"), d.Flag("me") ? "This computer" : "Last here " + d.Text("seen"), Ic.Devices, () => _ = Editors.AccountDevice(d))), Row("Add a device", null, Ic.Plus, () => _ = Editors.LinkCode())])));
             if (a.Maybe("room") is { } r) all.Add(Small(r + " MB used").At(4, 8));
-            if (a.List("published") is { Length: > 0 } own) all.AddRange([Head("What you published"), Panel(Down(0, [.. own.Select(x => Row(x.Text("name"), x.Text("state"), x.Flag("theme") ? Ic.Look : Ic.School, end: x.Flag("down") ? null : Button("Take down", () => _ = Shell.Sure($"Take down “{x.Text("name")}”?", "Nobody finds it any more. Whoever has it keeps it.", "Take down", () => Shell.Act("nexus.withdraw", ("id", x.Text("id")), ("theme", x.Flag("theme"))))))) ]))]);
             all.Add(Panel(Down(0, Row("New recovery code", "The old one stops working", Ic.Shield, () => _ = Shell.Sure("Make a new recovery code?", "The old one stops working at once.", "Make a new one", () => Editors.Proved("nexus.renew", r => { if (r.Maybe("code") is { } c) Editors.After(() => Editors.Recovery(c)); }))),
                 Row("Change the keys", "For a device that was lost or stolen", Ic.Shield, () => _ = Editors.NewKeys()),
                 Row("Leave the account", null, Ic.Close, () => _ = Shell.Sure("Leave the account?", "Everything on this computer stays. It stops sharing with your other devices.", "Leave", () => Shell.Act("nexus.leave")), ink: L.Danger),
@@ -88,12 +87,37 @@ static partial class Pages
 
     // MARK: Themes others made
 
-    static J[] others = []; static string? next; static string looked = "\n";
-    static async Task Others(List<Control> tiles, StackPanel all, bool more = false)
+    static J[] others = []; static string? next; static string looked = "\n", tag = "", light = "";
+    public static void ToOthers() => part = "others";
+    static string Asked => $"{wanted}\n{tag}\n{light}";
+    static async Task<Control> Others()
     {
-        var bad = new List<Control>(); if (looked != wanted || more) { if (await Reach("community.themes", bad, more ? [("text", wanted), ("after", next)] : [("text", wanted)]) is not { } a) { all.Children.AddRange(bad); return; } others = more ? [.. others, .. a.List("themes")] : a.List("themes"); next = a.Maybe("next"); looked = wanted; }
-        foreach (var t in others) { var k = new Look(t); tiles.Add(Choice(k.Name, false, new Border { Height = 122, Child = Miniature(k) }, () => _ = Editors.Try(k, t))); }
-        if (next is { Length: > 0 }) tiles.Add(new Tap(L, Text("More", 14, L.Accent).Centre(true), async () => { await Others([], new StackPanel(), true); await Shell.Refresh(); }, "More themes") { MinHeight = 122 });
+        void Again() => _ = Shell.Here!.Render(); var all = Down(0); var words = Cap((await Shell.Ask("community.words")).Texts("tags"));
+        all.Children.Add(Cols("Auto,10,Auto,*,Auto", Pick("Style", [("", "Any style"), .. words], tag, t => { tag = t; Again(); }), null, Pick("Light or dark", [("", "All"), ("light", "Light"), ("dark", "Dark")], light, t => { light = t; Again(); }), null, Button("What you published", () => Shell.Into(Published), icon: Ic.Look)).At(0, 2, 0, 12));
+        if (looked != Asked && !await Find(all.Children)) return all;
+        if (others.Length == 0) { all.Children.Add(Nothing(Asked == "\n\n" ? "No themes here yet" : "Nothing like that here yet")); return all; }
+        var tiles = new List<Control>(); void Flush() { if (tiles.Count > 0) all.Children.Add(Tiles(tiles)); tiles = []; }
+        foreach (var t in others) { if (t.Maybe("head") is { } h) { Flush(); all.Children.Add(Head(h)); } var k = new Look(t); tiles.Add(Choice(k.Name, false, new Border { Height = 122, Child = Miniature(k) }, () => _ = Editors.Try(k, t), t.Has("by") ? "By " + t.Text("by") : "By a student")); }
+        Flush(); if (next is { Length: > 0 }) all.Children.Add(Button("More", async () => { await Find(new Controls(), true); await Shell.Refresh(); }).At(0, 12)); return all;
+    }
+    static List<(string, string)> Cap(string[] l) => [.. l.Select(x => (x, char.ToUpperInvariant(x[0]) + x[1..]))];
+    static async Task<bool> Find(Controls at, bool more = false)
+    {
+        (string, object?)[] q = [("text", wanted), ("tag", tag), ("base", light)]; var bad = new List<Control>(); var was = Asked; if (await Reach("community.themes", bad, more ? [.. q, ("after", next)] : q) is not { } a) { at.AddRange(bad); return false; }
+        others = more ? [.. others, .. a.List("themes")] : a.List("themes"); next = a.Maybe("next"); looked = was; return true;
+    }
+
+    /// <summary>What was published from here and what became of it, the name on it, and the code that lets somebody back in on another computer.</summary>
+    public static readonly Page Published = new("published", PublishedPage);
+    static async Task<Control> PublishedPage()
+    {
+        var all = new List<Control> { Title("What you published") }; if (await Reach("community.me", all) is not { } a) return Short(Down(0, [.. all]), 720); var has = a.Flag("has"); var items = a.List("items");
+        if (a.Maybe("problem") is { } p) all.Add(Text(p, 14, L.Danger, wrap: true).At(4, 0, 4, 12));
+        if (items.Length == 0) all.Add(Text(has ? "Nothing published at the moment." : "Nothing yet. Publish one of your own themes, or your school’s schedule.", 14, L.Quiet, wrap: true).At(4, 0, 4, 12));
+        else all.Add(Panel(Down(0, [.. items.Select(x => Row(x.Text("name"), string.Join(". ", new[] { x.Text("state"), x.Text("why"), x.Flag("asked") ? "You asked me to look again" : "" }.Where(t => t != "").Select(t => t.TrimEnd('.'))), x.Flag("theme") ? Ic.Look : Ic.School, end: x.Flag("down") ? x.Flag("asked") ? null : Button("That’s a mistake", () => _ = Editors.AskAgain(x)) : Button("Take back", () => _ = Shell.Sure($"Take “{x.Text("name")}” back?", "Nobody can find it anymore, but people who already have it keep it.", "Take back", () => Shell.Act("community.back", ("id", x.Text("id")), ("theme", x.Flag("theme")))))))])));
+        var rows = new List<Control>(); if (has) { rows.Add(Row("Your creator name", a.Maybe("name") is { Length: > 0 } n ? n + (a.Flag("waits") ? ", I still have to look at it" : "") : "None", Ic.Person, () => _ = Editors.CreatorName(a.Text("name")))); if (a.Texts("badges") is { Length: > 0 } b) rows.Add(Switch("Show badges on my themes", !a.Flag("quiet"), v => _ = Shell.Act("community.quiet", ("on", !v)), string.Join(", ", b))); rows.Add(Row("Your creator code", "To change your stuff from another device", Ic.Shield, () => _ = Editors.CreatorCode(a.Text("code")))); }
+        rows.Add(Row(has ? "Use another creator code" : "I published from another device", null, Ic.Link, () => _ = Editors.UseCreator(items.Length > 0))); if (has) rows.Add(Row("Delete all of it", null, Ic.Trash, () => _ = Shell.Sure("Delete everything you published, and your creator name?", "This can’t be undone. People who already use a theme of yours keep it.", "Delete all of it", () => Shell.Act("community.leave"))));
+        all.Add(Panel(Down(0, [.. rows])).At(0, 14, 0, 0)); return Short(Down(0, [.. all]), 720);
     }
 
     // MARK: Schools
@@ -103,7 +127,7 @@ static partial class Pages
     {
         var q = Field(school, "School or city"); q.Width = 260; q.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { school = q.Text ?? ""; _ = Shell.Here!.Render(); } }; var all = new List<Control> { Title("Find your school", null, q) };
         if (await Reach("community.schools", all, ("text", school)) is not { } a) return Short(Down(0, [.. all]), 720); var l = a.List("schools");
-        all.Add(l.Length == 0 ? Nothing("Nobody has shared this school yet", "Add your class times here, then share the schedule with others.") : Panel(Down(0, [.. l.Select(s => Row(s.Text("name"), $"{s.Text("place")} · {s.Text("year")} · {s.Text("days")}", Ic.School, () => _ = Editors.UseSchool(s)))]))); return Short(Down(0, [.. all]), 720);
+        all.Add(l.Length == 0 ? Nothing("Nobody added that school yet", "Set yours up, then you can share it so others don’t have to.") : Panel(Down(0, [.. l.Select(s => Row(s.Text("name"), $"{s.Text("place")} · {s.Text("year")} · {s.Text("days")}", Ic.School, () => _ = Editors.UseSchool(s)))]))); return Short(Down(0, [.. all]), 720);
     }
 }
 
@@ -144,27 +168,33 @@ static partial class Editors
     }
 
     /// <summary>Who made a theme from others, and what may be done with it.</summary>
-    static Control By(J t) => Down(6, Small(string.Join(" · ", new[] { t.Has("by") ? "By " + t.Text("by") : "", t.Text("license") }.Where(x => x != ""))), Button("Report", () => _ = Report(t.Text("id"), t.Int("rev", 1))));
+    static Control By(J t) => Down(6, Text(t.Has("by") ? "By " + t.Text("by") : "By a student", 14), Small(string.Join(" · ", t.Texts("badges").Concat([t.Text("from"), t.Text("license")]).Where(x => x != "")), wrap: true), Button("Report", () => _ = Report(t.Text("id"), t.Int("rev", 1))));
     public static async Task Report(string id, int rev)
     {
-        J w; try { w = await Shell.Ask("community.words"); } catch (Refused) { return; } var why = w.List("reasons")[0].Text("id");
-        await Shell.Question("What is wrong with it?", Pick("What is wrong with it?", w.List("reasons").Select(x => (x.Text("id"), x.Text("name"))).ToList(), why, x => why = x), "Report", async () => { if (await Shell.Act("community.report", ("id", id), ("rev", rev), ("reason", why)) == null) return false; Shell.Say("Reported. Thank you."); return true; });
+        J w; try { w = await Shell.Ask("community.words"); } catch (Refused) { return; } var why = w.List("reasons")[0].Text("id"); var contact = Field("", "Email (optional)"); var whose = Labelled("If it’s your work, leave a way to reach you", contact);
+        await Shell.Question("What is wrong with it?", Down(12, Pick("What is wrong with it?", w.List("reasons").Select(x => (x.Text("id"), x.Text("name"))).ToList(), why, x => { why = x; whose.IsVisible = x == "copied"; }), whose), "Report", async () => { if (await Shell.Act("community.report", ("id", id), ("rev", rev), ("reason", why), ("contact", contact.Text ?? "")) == null) return false; Shell.Say("Thanks, I’ll look at it."); return true; });
     }
+    const string Freely = "I look at everything first. You don’t need an account, and you can take it back whenever.", Sent = "Sent! I look at it first, then it shows up for others.";
     public static async Task Publish(Look t)
     {
-        J w; try { w = await Shell.Ask("community.words"); } catch (Refused) { return; } if (!w.Flag("account")) { Shell.Say("Publishing needs a Nexus account, so you can change it or take it down later.", bad: true); Shell.Into(Pages.Account); return; }
-        var by = Field("", "Name to show (optional)"); var tags = Field("", "calm, green, night"); var license = w.List("licenses")[0].Text("id");
-        await Shell.Question($"Publish “{t.Name}”", Down(12, Text("Somebody looks at it before others see it. Publish only what you made.", wrap: true), Labelled("By", by), Labelled("Words to find it by", tags), Labelled("What others may do with it", Pick("License", w.List("licenses").Select(x => (x.Text("id"), x.Text("name"))).ToList(), license, x => license = x))), "Publish", async () => { if (await Shell.Act("community.publish", ("id", t.Id), ("by", by.Text ?? ""), ("tags", tags.Text ?? ""), ("license", license)) == null) return false; Shell.Say("Sent. Somebody looks at it first."); return true; });
+        J w; try { w = await Shell.Ask("community.words", ("id", t.Id)); } catch (Refused e) { Shell.Say(e.Message, bad: true); return; }
+        var by = Field(w.Text("name"), "Make one up, not your real name"); var license = w.Maybe("license") is { Length: > 0 } k ? k : "CC BY"; var on = new HashSet<string>(); var boxes = new List<CheckBox>(); var tags = new WrapPanel(); var mine = new CheckBox { Content = Text("I made this myself, or I’m allowed to share it"), MinHeight = 32 }.Named("I made this myself, or I’m allowed to share it");
+        foreach (var x in w.Texts("tags")) { var c = new CheckBox { Content = Text(char.ToUpperInvariant(x[0]) + x[1..]), MinWidth = 104, MinHeight = 30 }.Named(x); c.IsCheckedChanged += (_, _) => { if (c.IsChecked == true) on.Add(x); else on.Remove(x); foreach (var o in boxes) o.IsEnabled = o.IsChecked == true || on.Count < 4; }; boxes.Add(c); tags.Children.Add(c); }
+        await Shell.Question($"Publish “{t.Name}”", Down(12, w.Maybe("from") is { } f ? Text(f, wrap: true) : null, Labelled("Pick up to 4 that fit", tags), Labelled("Your creator name (optional)", by), Labelled("What can others do with it?", Pick("What can others do with it?", w.List("licenses").Select(x => (x.Text("id"), x.Text("name"))).ToList(), license, x => license = x)), mine, Small(Freely, wrap: true)), "Send it in", async () => { if (await Shell.Act("community.publish", ("id", t.Id), ("by", by.Text ?? ""), ("tags", on.ToArray()), ("license", license), ("own", mine.IsChecked == true)) == null) return false; Shell.Say(Sent); return true; });
     }
+    public static Task AskAgain(J x) { var t = Field("", "A few words", true); return Shell.Question("Why should it come back?", t, "Send", async () => await Shell.Act("community.again", ("id", x.Text("id")), ("theme", x.Flag("theme")), ("text", t.Text ?? "")) != null); }
+    public static Task CreatorName(string now) { var t = Field(now, "Empty means no name"); return Shell.Question("Your creator name", Down(12, Text("Others see it, so don’t use your real one. I look at it before it shows up.", wrap: true), t), "Save", async () => await Shell.Act("community.name", ("name", t.Text ?? "")) != null); }
+    public static Task CreatorCode(string code) => Shell.Question("Your creator code", Down(12, Text("There’s no account, so this code is the only way to change your stuff from another device. Save it somewhere and don’t show anyone.", wrap: true), new SelectableTextBlock { Text = code, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas, monospace"), FontSize = 14 * L.Scale, Foreground = L.Ink }.Named("Your creator code")), "Copy", async () => { await Copy(code); return true; });
+    public static Task UseCreator(bool had) { var t = Field("", "Creator code", true); return Shell.Question("Use a creator code", Down(12, had ? Text("Save your own code first, or you can’t change what you published here anymore.", wrap: true) : null, t), "Use it", async () => await Shell.Act("community.restore", ("code", t.Text ?? "")) != null); }
 
-    public static Task UseSchool(J s) => Shell.Question(s.Text("name"), Down(6, Text($"{s.Text("place")} · {s.Text("year")}"), Text(s.Text("days"), 14, L.Quiet), Text("You add your own classes and rooms next.", 14, L.Quiet, wrap: true)), "Use this schedule", async () => { if (await Shell.Act("community.school", ("id", s.Text("id"))) == null) return false; Shell.Go(Pages.Times); return true; }, also: "Report", alsoGo: () => _ = Report(s.Text("id"), s.Int("rev", 1)), calm: true);
+    public static Task UseSchool(J s) => Shell.Question(s.Text("name"), Down(10, Text(string.Join(" · ", new[] { s.Text("place"), s.Text("year"), s.Int("used") > 0 ? $"used by {s.Int("used")} or more" : "" }.Where(x => x != "")), 14, L.Quiet), s.Flag("over") ? Text("This is from last school year. You get the days and bell times, but check the dates.", 14, wrap: true) : null, new ScrollViewer { MaxHeight = 300, Content = Down(10, [.. s.List("plan").Select(d => Down(2, [Text(d.Text("day"), 14, null, FontWeight.SemiBold), .. d.List("blocks").Select(b => Cols("*,Auto", Text(b.Text("name"), 13), Text(b.Text("time"), 13, L.Quiet)))]))]) }, s.Text("off") != "" ? Small("Days off: " + s.Text("off"), wrap: true) : null, Small("Another student typed this in, so compare it with what your school says.", wrap: true)), "Use this schedule", async () => { if (await Shell.Act("community.school", ("id", s.Text("id"))) == null) return false; Shell.Go(Pages.Times); return true; }, also: "Report", alsoGo: () => _ = Report(s.Text("id"), s.Int("rev", 1)), calm: true);
     public static async Task ShareSchool()
     {
-        J a; try { a = await Shell.Ask("community.offer"); } catch (Refused e) { Shell.Say(e.Message, bad: true); return; } if (!a.Flag("account")) { Shell.Say("Sharing needs a Nexus account, so you can change it or take it down later.", bad: true); Shell.Into(Pages.Account); return; }
-        TextBox n = Field("", "School"), p = Field("", "High school, grades 9 to 12 (optional)"), c = Field("", "City"), r = Field("", "State or country"), u = Field("https://", "Where the school publishes it"); var off = a.List("off").Where(x => x.Flag("on")).Select(x => x.Text("id")).ToHashSet();
+        J a; try { a = await Shell.Ask("community.offer"); } catch (Refused e) { Shell.Say(e.Message, bad: true); return; }
+        TextBox n = Field("", "School"), p = Field("", "Like Upper School (optional)"), c = Field("", "City"), r = Field("", "State"), u = Field("", "https:// (optional)"); var off = a.List("off").Where(x => x.Flag("on")).Select(x => x.Text("id")).ToHashSet();
         var list = new StackPanel(); foreach (var d in a.List("off")) { var k = new CheckBox { Content = Text($"{d.Text("name")}, {d.Text("when")}"), IsChecked = d.Flag("on"), MinHeight = 30 }.Named(d.Text("name")); k.IsCheckedChanged += (_, _) => { if (k.IsChecked == true) off.Add(d.Text("id")); else off.Remove(d.Text("id")); }; list.Children.Add(k); }
-        await Shell.Question("Share your school’s schedule", Down(12, Text("Only the bells, the order of days and the days off below. Never your classes, rooms or teachers. Somebody checks it before others see it.", wrap: true), Labelled("School", n), Labelled("Part of the school", p), Wrap(Labelled("City", c), Labelled("State or country", r)), Labelled("Web page to check it against", u), list.Children.Count > 0 ? Labelled("Days off for everybody", new ScrollViewer { MaxHeight = 160, Content = list }) : null), "Share",
-            async () => { if (await Shell.Act("community.share", ("name", n.Text ?? ""), ("part", p.Text ?? ""), ("city", c.Text ?? ""), ("region", r.Text ?? ""), ("source", u.Text ?? ""), ("off", off.ToArray())) == null) return false; Shell.Say("Sent. Somebody checks it first."); return true; });
+        await Shell.Question("Share your school’s schedule", Down(12, Text("Only the day types, bell times and dates get shared. Your classes, rooms and teachers stay here, and nobody sees who sent it.", wrap: true), Labelled("School", n), Labelled("Part of the school", p), Wrap(Labelled("City", c), Labelled("State", r)), Labelled("Page with your school’s bell times", u), list.Children.Count > 0 ? Labelled("Days the whole school is off", new ScrollViewer { MaxHeight = 160, Content = list }) : null, Small(Freely, wrap: true)), "Send it in",
+            async () => { if (await Shell.Act("community.share", ("name", n.Text ?? ""), ("part", p.Text ?? ""), ("city", c.Text ?? ""), ("region", r.Text ?? ""), ("source", u.Text ?? ""), ("off", off.ToArray())) == null) return false; Shell.Say(Sent); return true; });
     }
     public static Task TryService(string now) { var t = Field(now == "" ? "https://" : now, "Address"); return Shell.Question("Test service", Down(12, Text("There is no public Nexus service yet. This is for trying one.", wrap: true), t), "Use", async () => await Shell.Act("service.try", ("address", t.Text == "https://" ? "" : t.Text ?? "")) != null, also: now == "" ? null : "Stop using it", alsoGo: () => _ = Shell.Act("service.try", ("address", "")), calm: true); }
 }

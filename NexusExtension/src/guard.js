@@ -22,7 +22,7 @@ const schoolUrl = (sender) => (whoAsks(sender) === 'frame' ? sender.tab?.url || 
 const FRAME_MESSAGES = new Set(['nxGrades', 'nxAdoptLegacy', 'nxClearCollected', 'nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxSnapshot', 'nxFacts', 'nxBackgroundArt', 'nxSweepImages', 'nxSettings', 'nxShare', 'openPage', 'nxRefresh', 'nxCancel', 'nxIndex', 'nxFeedback', 'nxCommunity', 'nxFrameHello', 'nxStand', 'nxKnock']);
 const PAGE_MESSAGES = new Set(['nxParts', 'scanned', 'signedOut', 'nxEnsure', 'nxRead', 'nxFrameOpen', 'nxOp', 'nxSettings', 'openPage']);
 /** Of these, what Nexus's frames in a Schoology tab may ask for. The rest (publishing) belongs to Nexus's own pages. */
-const FRAME_ACTIONS = { nxFeedback: ['list', 'send', 'draft', 'keep', 'check', 'notices', 'takeBack', 'replies', 'read'], nxCommunity: ['find', 'report'] };
+const FRAME_ACTIONS = { nxFeedback: ['list', 'send', 'draft', 'keep', 'check', 'notices', 'takeBack', 'replies', 'read'], nxCommunity: ['shelf', 'find', 'report', 'used'] };
 /** The small things on the page itself: ticks, stars, bookmarks. Notes, tasks, grades and the rest are changed in a frame. */
 const PAGE_OPS = new Set(['toggleComplete', 'star', 'addBookmark', 'removeBookmark', 'addRecent']);
 const PAGE_SETTINGS = new Set(['mode', 'grades', 'clashSeen']);

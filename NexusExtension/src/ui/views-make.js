@@ -27,7 +27,10 @@
     const was = ctx.ui.studio, keys = ctx.settings.keep.flatMap((x) => CFG().KEEPS[x]); let tweaks = null;
     if (keys.length) { const from = now(ctx), to = id === 'system' ? (ctx.prefersDark ? 'nexus-dark' : 'nexus-light') : id; tweaks = copy(ctx.settings.themeTweaks[to] || {}); for (const key of keys) if (from[key]) tweaks[key] = copy(from[key]); else delete tweaks[key]; }
     ctx.ui.studio = { themeId: id, tweaks, base: ctx.settings.themeId, patch: was && was.patch, picks: was && was.picks };
+    if (ctx.ui.studio.patch && ctx.ui.studio.patch.customThemes) { ctx.ui.studio.patch = { ...ctx.ui.studio.patch }; delete ctx.ui.studio.patch.customThemes; }      // one from Community that was only tried on is not kept
   };
+  /** A theme from Community on the student's own page. It becomes theirs with Done, and is gone without. */
+  const tryOn = (ctx, theme) => { const v = T().validate({ ...theme, id: U.uid('theme') }); if (!v.ok) return; step(ctx); const was = ctx.ui.studio; ctx.ui.studio = { themeId: v.theme.id, tweaks: null, base: ctx.settings.themeId, patch: { ...((was || {}).patch || {}), customThemes: [...ctx.settings.customThemes, v.theme] }, picks: was && was.picks }; ctx.act.rerender(); };
   const setPick = (ctx, course, id) => { const st = S().state(ctx); st.picks = { ...st.picks, [course]: id }; };
   // Covers. A collection chosen for all classes dresses every one of them; their own covers can be put back, and an uploaded picture stays among theirs.
   const coverNow = (ctx, c) => { const p = (ctx.ui.studio || {}).picks; return p && c.id in p ? p[c.id] : (c.coverRef || '').replace(/^lib:/, ''); };
@@ -43,7 +46,7 @@
   }
   const doing = (f) => (ctx, ...a) => { step(ctx); f(ctx, ...a); ctx.act.rerender(); };
   const patch = doing(setPatch), tweak = doing(setTweak), world = doing(setWorld);
-  async function save(ctx) { if (touched(ctx)) { await S().apply(ctx); ctx.act.toast('Saved.'); } close(ctx); }
+  async function save(ctx) { const st = ctx.ui.studio || {}, tried = ((st.patch || {}).customThemes || []).find((t) => t.id === st.themeId), from = tried && /^nexus:([a-f0-9]{12})$/.exec((tried.about || {}).source || ''); if (touched(ctx)) { await S().apply(ctx); if (from) ctx.act.service('nxCommunity', { action: 'used', id: from[1] }); ctx.act.toast('Saved.'); } close(ctx); }
   /** Studio fades off the page it was opened from: another of Nexus's screens, scrolled as it was, or one of Schoology's own. */
   function close(ctx) {
     const m = ctx.ui.make, back = m && m.back; ctx.ui.make = null; if (!m) return;
@@ -142,7 +145,10 @@
     themes: (ctx) => {
       const s = ctx.settings, own = s.customThemes, wear = (id) => ({ on: (c) => S().chosen(c) === id, do: (c) => setWorld(c, id) });
       const one = (t) => { const set = W().familyOf(t), l = L().THEMES.find((x) => x[0] === t.id); return { key: t.id, theme: t.id, name: t.name, sub: l ? l[2] : t.own ? 'Only on this computer' : families()[set].name, tags: `${l ? l[3] : ''} ${t.base} ${families()[set].name}`, dark: t.base === 'dark', group: set, pic: (c) => posterOf(c, t.id), ...wear(t.id) }; };
-      if (ctx.ui.make.from === 'community') return shared(ctx).map((x) => { const seen = (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {}, themeTweaks: {} }, c.prefersDark)); return { key: 'c:' + x.id, name: x.theme.name, sub: x.by && 'By ' + x.by, tags: `${x.tags} ${ctx.ui.make.q || ''}`, dark: x.theme.base === 'dark', pic: seen, on: () => false, now: () => true, do: (c) => root.NexusViewsService.theme(c, root.NexusKit.make(c.doc), x, seen(c), (y) => S().adopt(c, y.theme)) }; });
+      if (ctx.ui.make.from === 'community') return shared(ctx).map((x) => {
+        const seen = (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {}, themeTweaks: {} }, c.prefersDark)), mine = { ...x.theme, about: { ...x.theme.about, by: x.by, from: x.theme.name, source: 'nexus:' + x.id, license: x.license } };
+        return { key: `c:${x.at || ''}${x.id}`, head: x.head, name: x.theme.name, sub: x.by ? 'By ' + x.by : 'By a student', tags: `${x.tags} ${ctx.ui.make.q || ''}`, dark: x.theme.base === 'dark', pic: seen, on: () => false, quiet: true, do: (c) => root.NexusViewsService.theme(c, root.NexusKit.make(c.doc), x, seen(c), () => S().adopt(c, mine), c.settings.customThemes.length < T().MAX_CUSTOM ? () => tryOn(c, mine) : null) };
+      });
       if (ctx.ui.make.from === 'mine') return own.map((t) => ({ ...one(t), sub: !t.about ? '' : t.about.by ? 'By ' + t.about.by : t.about.from ? 'From ' + t.about.from : '' }));
       const isLive = (x) => !!x.own || !!W().LIVE[x.covers]; return [...T().BUILTIN.filter(isLive).sort((a, b) => !!b.own - !!a.own).map(one), ...T().BUILTIN.filter((x) => !isLive(x)).map(one), { key: 'system', theme: 'system', name: 'Match my system', sub: 'Light by day, dark by night', tags: 'plain simple automatic', group: 'horizon', pic: (c) => posterOf(c, 'system'), ...wear('system') }];
     },
@@ -255,7 +261,7 @@
 
   // ---------- the tools
   const PLAIN = [['', 'All'], ['fav', 'Favorites'], ['light', 'Light'], ['dark', 'Dark']], sets = () => Object.entries(families()).map(([id, f]) => [id, f.name]);
-  const CHIPS = { themes: () => PLAIN, colors: () => PLAIN, covers: (m) => (m.course ? [['', 'All'], ['fav', 'Favorites'], ['own', 'Yours'], ['recent', 'Recent'], ['pattern', 'Patterns']] : null), backgrounds: () => [['', 'All'], ['fav', 'Favorites'], ['plain', 'Simple']] };
+  const CHIPS = { themes: (m) => (m.from === 'community' ? PLAIN.filter((x) => x[0] !== 'fav') : PLAIN), colors: () => PLAIN, covers: (m) => (m.course ? [['', 'All'], ['fav', 'Favorites'], ['own', 'Yours'], ['recent', 'Recent'], ['pattern', 'Patterns']] : null), backgrounds: () => [['', 'All'], ['fav', 'Favorites'], ['plain', 'Simple']] };
   /** The collections stand in a list of their own: a row of a dozen names runs off the edge of any window. */
   const SETS = { themes: (m) => m.from === 'nexus', covers: (m) => !!m.course, backgrounds: () => true };
   const LOVES = { themes: 'themes', colors: 'favorites', covers: 'favorites', backgrounds: 'favorites' };
@@ -349,18 +355,19 @@
     if (m.tab === 'backgrounds') { const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', 'aria-label': 'Background picture', on: { change: (e) => S().ownBackground(C(m), e.target.files[0]) } }); kids.push(h('label', { class: 'mkup' }, ico('camera', 15), 'Upload', file)); }
     if (chips) kids.push(h('div', { class: 'mkchips', role: 'group', 'aria-label': 'Show' }, chips.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String((m.chip[m.tab] || '') === id), on: { click: () => { m.chip[m.tab] = id; m.n = 24; again(); } } }, id === 'fav' ? ico('heart', 13) : null, name))));
     if (SETS[m.tab] && SETS[m.tab](m)) { const at = m.chip[m.tab] || '', all = sets(), mine = all.some((x) => x[0] === at); kids.push(h('select', { class: 'mkset1' + (mine ? ' on' : ''), 'aria-label': 'Collection', on: { change: (e) => { m.chip[m.tab] = e.target.value; m.n = 24; again(); } } }, h('option', { value: '', selected: !mine }, 'All collections'), all.map(([id, name]) => h('option', { value: id, selected: id === at }, name)))); }
-    if (m.tab === 'themes') { const n = changed(ctx).length; kids.push(h('div', { class: 'mkend' }, k.btn('Surprise me', () => shuffle(C(m)), { kind: 'quiet mklucky', title: 'A combination you have not seen' }), h('button', { type: 'button', class: 'mklook', 'aria-expanded': String(!!m.look), on: { click: () => { m.look = !m.look; again(); } } }, 'Save or share', n ? h('span', { class: 'count' }, String(n)) : null, ico(m.look ? 'close' : 'more', 14)))); }
+    if (m.tab === 'themes' && m.from === 'community' && ctx.service) kids.push(...root.NexusViewsService.galleryTools(ctx, k, m, again));
+    if (m.tab === 'themes' && (m.from !== 'community' || !ctx.service)) { const n = changed(ctx).length; kids.push(h('div', { class: 'mkend' }, k.btn('Surprise me', () => shuffle(C(m)), { kind: 'quiet mklucky', title: 'A combination you have not seen' }), h('button', { type: 'button', class: 'mklook', 'aria-expanded': String(!!m.look), on: { click: () => { m.look = !m.look; again(); } } }, 'Save or share', n ? h('span', { class: 'count' }, String(n)) : null, ico(m.look ? 'close' : 'more', 14)))); }
     m.tools.hidden = !kids.length; U.setChildren(m.tools, U.kids(kids));
   }
   function galleryNote(ctx, { h, btn }, m) {
     const g = m.shared || {}; if (g.state === 'failed') return h('div', { class: 'mknone' }, h('b', {}, 'The gallery could not be opened.'), h('p', {}, g.error), btn('Try again', () => g.again()));
-    return h('p', { class: 'mknone', role: 'status' }, g.state !== 'ready' ? 'Looking…' : m.q ? 'Nothing by that name.' : 'No themes here yet. Make one, save it, and publish it from Save or share.');
+    return h('p', { class: 'mknone', role: 'status' }, g.state !== 'ready' ? 'Looking…' : m.q || g.tag || m.chip.themes ? 'Nothing like that yet.' : 'No themes here yet. Make one, save it, and publish it from Save or share.');
   }
   function cards(ctx, k, m) {
     const { h, ico } = k, all = list(ctx), W0 = ctx.doc.defaultView; m.shown = []; if (m.io) m.io.disconnect(); if (m.more) m.more.disconnect();
     m.io = W0.IntersectionObserver ? new W0.IntersectionObserver((es) => { let any = false; for (const e of es) if (e.isIntersecting) { m.io.unobserve(e.target); fillCard(m, e.target); any = true; } if (any && root.NexusStage) root.NexusStage.adopt(m.cards); }, { root: m.cards, rootMargin: '260px' }) : null;
     const card = (o) => {
-      const b = h('button', { type: 'button', class: 'mkpick', 'aria-pressed': String(!!o.on(ctx)), 'aria-label': o.name, on: { click: () => { const c = C(m); if (!o.do) return; step(c); o.do(c); c.act.rerender(); } } }), heart = o.theme || o.fav ? h('button', { type: 'button', class: 'mkfav', 'aria-pressed': String(loved(ctx, o)), 'aria-label': (loved(ctx, o) ? 'Remove from favorites: ' : 'Add to favorites: ') + o.name, on: { click: (e) => love(C(m), o, e.currentTarget) } }, ico('heart', 16)) : null;
+      const b = h('button', { type: 'button', class: 'mkpick', 'aria-pressed': String(!!o.on(ctx)), 'aria-label': o.name, on: { click: () => { const c = C(m); if (!o.do) return; if (!o.quiet) step(c); o.do(c); if (!o.quiet) c.act.rerender(); } } }), heart = o.theme || o.fav ? h('button', { type: 'button', class: 'mkfav', 'aria-pressed': String(loved(ctx, o)), 'aria-label': (loved(ctx, o) ? 'Remove from favorites: ' : 'Add to favorites: ') + o.name, on: { click: (e) => love(C(m), o, e.currentTarget) } }, ico('heart', 16)) : null;
       const el = h('div', { class: 'mkcard', on: { pointerenter: (e) => { if (e.pointerType !== 'touch') play(el, true); }, pointerleave: () => play(el, false), focusin: () => play(el, true), focusout: () => play(el, false) } }, b, h('p', {}, h('b', {}, o.name), o.sub ? h('span', {}, o.sub) : null), heart, o.bin ? k.btn('×', () => o.bin(C(m)), { kind: 'quiet mkbin', aria: 'Delete ' + o.name }) : null);
       el.__fill = () => { const p = o.pic(C(m)); if (p) b.append(p); }; m.shown.push([o, b]); if (m.io) m.io.observe(el); else fillCard(m, el); return el;
     };

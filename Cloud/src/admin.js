@@ -1,6 +1,6 @@
 // The owner's dashboard. It reads what students sent on purpose and the daily sums. There is no way from here into an account: this Worker has no binding to them.
 import { Refuse, answer, fault, json, id, oneOf, quick, readJSON, unb64, words, DAY } from './lib.js';
-import { IDLE, gate, session, sure } from './passkeys.js'; import { check } from './community.js'; import { PRODUCTS } from './feedback.js'; import { CHANNELS, UPDATED, closed } from './updates.js';
+import { IDLE, gate, session, sure } from './passkeys.js'; import * as board from './moderation.js'; import { PRODUCTS } from './feedback.js'; import { CHANNELS, UPDATED, closed } from './updates.js';
 import { access } from './access.js'; import * as inbox from './inbox.js'; import * as betas from './betas.js'; import { overview, service } from './usage.js'; import { analytics, byHand, collect } from './analytics.js';
 const all = async (q) => (await q.all()).results;
 const gone = () => new Refuse(404, 'not-there', 'That is not here any more.');
@@ -37,17 +37,17 @@ async function act(request, env, path, url, me) {
     case 'GET analytics': return { body: await analytics(env, Number(q('days'))) };
     case 'POST analytics': { const v = await readJSON(request, 2000); return { body: { done: true }, did: ['entered store numbers', await byHand(env, v)] }; }
     case 'GET service': return { body: await service(env) };
-    case 'GET review': return { body: { items: (await all(db.prepare("SELECT i.id, i.kind, i.title, i.live, r.rev, r.data, r.note, r.made, (SELECT o.data FROM revisions o WHERE o.item = i.id AND o.rev = i.live) before, (SELECT count(*) FROM items x WHERE x.owner = i.owner AND x.live IS NOT NULL) others FROM revisions r JOIN items i ON i.id = r.item WHERE r.status = 'waiting' AND i.state = 'open' ORDER BY r.made LIMIT 50"))).map((x) => ({ ...x, data: JSON.parse(x.data), before: x.before ? JSON.parse(x.before) : null })) } };
-    case 'POST review/x/x': {
-      const v = await readJSON(request, 4000), rev = Number(c), yes = oneOf(v.decision, ['approve', 'refuse'], 'The decision') === 'approve', reason = words(v.reason, 300); if (!yes && !reason) throw new Refuse(400, 'invalid', 'Say why, so that the student knows.');
-      const r = await db.prepare("SELECT r.data, i.kind FROM revisions r JOIN items i ON i.id = r.item WHERE r.item = ? AND r.rev = ? AND r.status = 'waiting' AND i.state = 'open'").bind(b, rev).first(); if (!r) throw gone();
-      if (yes) { const x = JSON.parse(r.data), e = check(r.kind, r.kind === 'theme' ? { ...x, own: true } : x); await db.batch([db.prepare("UPDATE revisions SET status = 'approved', reason = '' WHERE item = ? AND rev = ?").bind(b, rev), db.prepare('UPDATE items SET live = ?, title = ?, sort = ?, find = ?, changed = ? WHERE id = ?').bind(rev, e.title, e.sort, e.find, now, b)]); }
-      else await db.prepare("UPDATE revisions SET status = 'refused', reason = ? WHERE item = ? AND rev = ?").bind(reason, b, rev).run(); return { body: { done: true }, did: [yes ? 'approved' : 'refused', `${r.kind} ${b} revision ${rev}`, reason] };
-    }
-    case 'GET items': return { body: { items: await all(db.prepare("SELECT i.id, i.kind, i.title, i.state, i.live, i.latest, i.changed, (SELECT count(*) FROM reports p WHERE p.item = i.id AND p.status = 'new') reports FROM items i WHERE instr(i.find, lower(?1)) > 0 OR i.find = '' ORDER BY i.changed DESC LIMIT 100").bind(q('query'))) } };
-    case 'POST items/x': { const v = await readJSON(request, 2000), s = oneOf(v.state, ['open', 'removed'], 'The state'), r = await db.prepare("UPDATE items SET state = ?, changed = ? WHERE id = ? AND state != 'withdrawn' RETURNING title").bind(s, now, b).first(); if (!r) throw gone(); if (s === 'removed') await db.prepare("UPDATE reports SET status = 'done' WHERE item = ?").bind(b).run(); return { body: { done: true }, did: [s === 'removed' ? 'took away' : 'put back', b, words(v.reason, 300)] }; }
-    case 'GET reports': return { body: { items: await all(db.prepare("SELECT p.id, p.item, p.rev, p.reason, p.text, p.made, i.title, i.kind, i.state FROM reports p JOIN items i ON i.id = p.item WHERE p.status = 'new' ORDER BY p.made LIMIT 100")) } };
-    case 'POST reports/x': { const r = await db.prepare("UPDATE reports SET status = 'done' WHERE id = ? RETURNING item").bind(b).first(); if (!r) throw gone(); return { body: { done: true }, did: ['closed a report', r.item] }; }
+    case 'GET community': return { body: await board.overview(env) };
+    case 'GET review': return { body: { items: await board.waiting(env) } };
+    case 'POST review/x/x': { const r = await board.decide(env, b, Number(c), await readJSON(request, 4000)); return { body: { done: true }, did: r }; }
+    case 'GET items': return { body: { items: await board.items(env, q) } };
+    case 'GET items/x': return { body: await board.item(env, b) };
+    case 'POST items/x': return { body: { done: true }, did: await board.move(env, b, await readJSON(request, 2000)) };
+    case 'PATCH items/x': return { body: { done: true }, did: await board.pick(env, b, await readJSON(request, 2000)) };
+    case 'GET reports': return { body: { items: await board.reports(env) } };
+    case 'POST reports/x': return { body: { done: true }, did: await board.leave(env, b) };
+    case 'GET creators': return { body: { items: await board.creators(env, q) } };
+    case 'PATCH creators/x': return { body: { done: true }, did: await board.change(env, b, await readJSON(request, 4000)) };
     case 'GET releases': return { body: { items: (await all(db.prepare('SELECT product, channel, build, version, manifest, rollout, status, made FROM releases ORDER BY product, channel, build DESC LIMIT 200'))).map((r) => ({ ...r, manifest: JSON.parse(r.manifest) })), ready: !!env.RELEASE_KEY } };
     case 'POST releases': { const v = await readJSON(request, 40_000), x = await manifest(env, String(v.manifest), String(v.signature)); const r = await db.prepare("INSERT INTO releases VALUES (?, ?, ?, ?, ?, ?, 0, 'draft', ?) ON CONFLICT DO NOTHING RETURNING build").bind(x.product, x.channel, x.build, x.version, v.manifest, v.signature, now).first(); if (!r) throw new Refuse(409, 'exists', 'This build is here already. A build is never replaced; make another.'); return { body: { done: true }, did: ['added a release', `${x.product} ${x.channel} ${x.build}`, x.version] }; }
     case 'PATCH releases/x/x': { const v = await readJSON(request, 2000), roll = v.rollout === undefined ? null : v.rollout, s = v.status === undefined ? null : oneOf(v.status, ['draft', 'live', 'pulled'], 'The state'); if (roll !== null && !(Number.isInteger(roll) && roll >= 0 && roll <= 100)) throw new Refuse(400, 'invalid', 'The share is a number from 0 to 100.'); const r = await db.prepare('UPDATE releases SET rollout = coalesce(?, rollout), status = coalesce(?, status) WHERE product = ? AND channel = ? AND build = ? RETURNING version').bind(roll, s, b, c, Number(d)).first(); if (!r) throw gone(); return { body: { done: true }, did: ['changed a release', `${b} ${c} ${d}`, [s, roll === null ? '' : roll + '%'].filter(Boolean).join(', ')] }; }

@@ -69,6 +69,8 @@ extension MobileModel {
             sync.folderName = name; sync.usesServer = SyncState.server(id) != nil; sync.problem = nil; watchJoining(); return true
         } catch { sync.problem = "The folder could not be kept. \(error.localizedDescription)"; return false }
     }
+    /// What changes the themes and schedules published from here.
+    var creator: CreatorKeep { let id = book.currentID; return CreatorKeep { id.flatMap { Secrets.read(.creator, $0) }.flatMap(CreatorPass.init(code:)) } write: { guard let id else { return }; try Secrets.write($0?.code, .creator, id) } }
     var nexusAccount: NexusAccount? { book.currentID.flatMap(SyncState.account) }
     /// Shares through the account from now on. What the devices used before is left; nothing here is lost.
     func enter(_ a: NexusAccount) async throws {

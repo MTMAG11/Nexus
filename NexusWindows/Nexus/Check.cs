@@ -116,6 +116,8 @@ static class Pictures
         if (Environment.GetEnvironmentVariable("NEXUS_SERVICE") != null)      // a service to look at: its screens too, from an account just made to one closed again
         {
             await On("account-none", Pages.Account); await On("feedback", Pages.Report); await On("schools", Pages.Schools); await Engine.Ask("nexus.make", ("name", "Test computer")); await On("account", Pages.Account); await Engine.Ask("nexus.erase"); await Shell.Refresh();
+            Pages.ToOthers(); await On("community", Pages.Appearance); var l = (await Engine.Ask("community.themes")).List("themes"); if (l.Length > 0) { _ = Editors.Try(new Look(l[0]), l[0]); await One("community-theme", 900); Shell.Close_(); await Shell.Act("community.take", ("id", l[0].Text("id"))); _ = Editors.Publish(new Look((await Engine.Ask("themes")).List("own")[0])); await One("community-publish", 900); Shell.Close_(); await Shell.Act("wear", ("theme", "system")); }
+            if ((await Engine.Ask("community.schools")).List("schools") is { Length: > 0 } sc) { await On("community-schools", Pages.Schools); _ = Editors.UseSchool(sc[0]); await One("community-school", 900); Shell.Close_(); } await On("community-mine", Pages.Published);
             await Pages.LookForUpdate(); await On("updates", Pages.Settings); try { await Engine.Ask("updates.load", ("build", 5)); Console.WriteLine("an update was loaded"); } catch (Refused e) { Console.WriteLine("update: " + e.Message); }
         }
         if (Environment.GetEnvironmentVariable("NEXUS_GOOGLE") != null) { await On("sharing", Pages.Devices); await On("drive", Pages.Drive); await On("google-calendar", Pages.GoogleDays); }      // with the stand-in for Google (Cloud/test/google.mjs)

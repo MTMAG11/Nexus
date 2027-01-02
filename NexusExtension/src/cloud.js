@@ -318,6 +318,8 @@ async function feedbackOf(as, sender) {
   const open = await currentScope(); if (whoAsks(sender) === 'own') return typeof as === 'string' ? standOf(sender) : open ? null : '';
   const f = await admitted(sender); if (!f || !f.userId) return null; const s = await standing(sender, f.userId); return s && s === open ? s : null;
 }
+/** What everybody is shown is the same for some minutes, so going back and forth in Studio asks once. */
+const CREATOR = 'nx:creator', answers = new Map(); async function seenLately(base, path) { const key = base + path, was = answers.get(key); if (was && Date.now() - was.at < 300000) return was.v; const v = await NexusService.call(base, path); if (answers.size > 40) answers.delete(answers.keys().next().value); answers.set(key, { at: Date.now(), v }); return v; }
 const draftOf = (v) => (v && typeof v === 'object' ? { kind: words(v.kind, 20), area: words(v.area, 20), text: words(v.text, 5000, true), contact: words(v.contact, 120), more: v.more === true, id: /^[a-f0-9]{32}$/.test(v.id) ? v.id : '', receipt: /^[A-Za-z0-9_-]{43}$/.test(v.receipt) ? v.receipt : '', same: words(v.same, 12000) } : null);
 Object.assign(handlers, {
   /** Sends what the student wrote, and what they saw listed under it, nothing else. Sent twice (a lost answer), it is still one. */
@@ -361,15 +363,34 @@ Object.assign(handlers, {
     } catch (e) { return { ok: false, error: e.message, code: e.code }; }
     return { ok: false, error: 'Unknown request.' };
   },
-  async nxCommunity({ action, what, query, base: kind, cursor, item, id, rev }) {
-    const base = await NexusService.base(area); if (!base) return { ok: true, open: false, items: [], next: null }; const of = what === 'schedules' ? 'schedules' : 'themes';
+  /** Community: looking asks for nothing. Publishing makes a creator's pass, a number and a secret of this student's own, kept where the receipts of feedback are and in no backup. It has nothing to do with an account. */
+  async nxCommunity({ action, what, query, tag, sort, base: kind, cursor, item, id, rev, as }, sender) {
+    const base = await NexusService.base(area); if (!base) return { ok: true, open: false, items: [], next: null }; const of = what === 'schedules' ? 'schedules' : 'themes', list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
     try {
-      if (action === 'find') { const q = new URLSearchParams(); if (query) q.set('query', words(query, 60)); if (kind === 'light' || kind === 'dark') q.set('base', kind); if (cursor) q.set('cursor', words(cursor, 200)); const r = await NexusService.call(base, `/v1/${of}?${q}`); return { ok: true, open: true, items: Array.isArray(r.items) ? r.items.slice(0, 60) : [], next: r.next || null }; }
-      if (action === 'report') { await NexusService.call(base, '/v1/reports', { method: 'POST', body: { id, rev, reason: item.reason, text: words(item.text, 500) } }); return { ok: true }; }
-      const a = await heldAccount(); if (!a || a.drive) return { ok: false, code: 'account', error: 'Publishing needs a Nexus account, so that you can change or withdraw it later. Make one under Settings, Devices.' };
-      if (action === 'publish') { const r = await NexusAccount.call(a, `/v1/${of}${id ? '/' + words(id, 12) : ''}`, { method: id ? 'PUT' : 'POST', body: item }); return { ok: true, id: r.id, rev: r.rev }; }
-      if (action === 'mine') { const r = await NexusAccount.call(a, '/v1/account/published'); return { ok: true, items: r.items || [] }; }
-      if (action === 'withdraw') { await NexusAccount.call(a, `/v1/${of}/${words(id, 12)}`, { method: 'DELETE' }); return { ok: true }; }
+      if (action === 'shelf') { const r = await seenLately(base, '/v1/shelf'); return { ok: true, open: true, picked: list(r.picked, 12), new: list(r.new, 24), used: list(r.used, 12) }; }
+      if (action === 'find') { const q = new URLSearchParams(); if (query) q.set('query', words(query, 60)); if (kind === 'light' || kind === 'dark') q.set('base', kind); if (/^[a-z]{3,12}$/.test(tag || '')) q.set('tag', tag); if (['new', 'used', 'name'].includes(sort)) q.set('sort', sort); if (cursor) q.set('cursor', words(cursor, 200)); const r = await seenLately(base, `/v1/${of}?${q}`); return { ok: true, open: true, items: list(r.items, 60), next: r.next || null }; }
+      if (action === 'used') { await NexusService.call(base, '/v1/uses', { method: 'POST', body: { id: words(id, 12) } }); return { ok: true }; }
+      if (action === 'report') { await NexusService.call(base, '/v1/reports', { method: 'POST', body: { id, rev, reason: item.reason, text: words(item.text, 500), contact: words(item.contact, 120) } }); return { ok: true }; }
+      const scope = await feedbackOf(as, sender); if (scope === null) return { ok: false, error: 'Nexus isn’t sure who is signed in to Schoology right now. Reload this page and try again.' };
+      const held = ((await NexusVault.get(CREATOR)) || []).find((x) => x.scope === scope), by = (p) => ({ authorization: `Creator ${p.id}.${p.secret}` }), code = (p) => `nxc1.${p.id}.${p.secret}`;
+      const gone = () => NexusVault.update(CREATOR, (l) => (l || []).filter((x) => x.scope !== scope));
+      if (action === 'me') { if (!held) return { ok: true, open: true, me: null }; try { return { ok: true, open: true, me: await NexusService.call(base, '/v1/creators/me', { headers: by(held) }), code: code(held) }; } catch (e) { if (e.status === 401) return { ok: true, open: true, me: null }; throw e; } }
+      if (action === 'restore') {
+        const m = /^\s*nxc1\.([a-f0-9]{24})\.([A-Za-z0-9_-]{43})\s*$/.exec(String(item || '')); if (!m) return { ok: false, error: 'That isn’t a creator code.' }; const p = { scope, id: m[1], secret: m[2] };
+        const me = await NexusService.call(base, '/v1/creators/me', { headers: by(p) }); await NexusVault.update(CREATOR, (l) => [...(l || []).filter((x) => x.scope !== scope), p]); return { ok: true, me, code: code(p) };
+      }
+      if (action === 'publish') {
+        // The pass is kept before it is told to the service: a lost answer then costs nothing, the same pass is simply sent again.
+        let p = held; if (!p) { const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join(''), made = { scope, id: hex(12), secret: NexusSealed.b64(crypto.getRandomValues(new Uint8Array(32))) }; p = (await NexusVault.update(CREATOR, (l) => ((l || []).some((x) => x.scope === scope) ? l : [...(l || []), made]))).find((x) => x.scope === scope); }
+        const name = words(item.name, 40), { name: _, ...entry } = item, me = await NexusService.call(base, '/v1/creators', { method: 'POST', headers: by(p), body: { name } });
+        if (typeof item.name === 'string' && name !== (me.waiting || me.name)) await NexusService.call(base, '/v1/creators/me', { method: 'PATCH', headers: by(p), body: { name } });
+        const r = await NexusService.call(base, `/v1/${of}${id ? '/' + words(id, 12) : ''}`, { method: id ? 'PUT' : 'POST', headers: by(p), body: entry }); return { ok: true, id: r.id, rev: r.rev };
+      }
+      if (!held) return { ok: false, error: 'You have not published anything from here.' };
+      if (action === 'name') return { ok: true, me: await NexusService.call(base, '/v1/creators/me', { method: 'PATCH', headers: by(held), body: { ...(typeof item.name === 'string' ? { name: words(item.name, 40) } : {}), ...(typeof item.quiet === 'boolean' ? { quiet: item.quiet } : {}) } }) };
+      if (action === 'withdraw') { await NexusService.call(base, `/v1/${of}/${words(id, 12)}`, { method: 'DELETE', headers: by(held) }); return { ok: true }; }
+      if (action === 'appeal') { await NexusService.call(base, `/v1/${of}/${words(id, 12)}/appeal`, { method: 'POST', headers: by(held), body: { text: words(item, 500, true) } }); return { ok: true }; }
+      if (action === 'leave') { await NexusService.call(base, '/v1/creators/me', { method: 'DELETE', headers: { ...by(held), 'x-nexus-confirm': 'delete' } }).catch((e) => { if (e.status !== 401) throw e; }); await gone(); return { ok: true }; }
     } catch (e) { return { ok: false, error: e.message, code: e.code }; }
     return { ok: false, error: 'Unknown request.' };
   },

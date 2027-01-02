@@ -1362,3 +1362,14 @@ Prompt: the direction is good, refine it. Finish the course pages, the differenc
 - **Found while looking:** the Mac drew a long dash where a grade has no letter, and "All courses" in black on a dark cover. An iPad stretched Mark done over the whole page.
 - **Not done:** no Windows package, as agreed. No physical device and no real school was used.
 - **Checked:** Shared 710 (10 skipped), none failed. iPhone simulator: appearance, courses, work, tour, focus, calendar, projects, states, school and accessibility; the last found that the grade on the cover said only a number to a screen reader, corrected and run again. iPad simulator, now with a folder, a wide assignment and Studio. Android emulator: 28 tests, 26 passed and 2 skipped, phone and tablet looked at. Desk: its tests and the invented school. Windows: its own check, and the invented school, on a Mac. Not run: the tests of two phones, GitHub's Windows.
+
+## 2027-01-02: Nexus Community, the foundation (private)
+
+Asked for by the owner, who was away. Built on what was there (gallery, service, dashboard, `SchoolPlan`); nothing deployed, production stays `CLOSED`, 1.5.0 untouched. What it is: `community.md`.
+
+**Decided without the owner, all of it can be changed:** publishing without an account, by a creator pass; everything is looked at before it shows; no uploaded pictures; 13 fixed styles instead of free words; schedules never name who sent them; uses are shown on schedules only, rounded; badges in words, never numbers; four reports (two for something private) hide an entry; three strikes pause a creator; 5,000 entries and 300 a day at most.
+
+- **Replaced:** publishing through the Nexus account, in the service and in every app. It was never open, so nobody has anything to move.
+- **Found by testing:** a parenthesis too many kept the whole dashboard blank, and no test read its scripts (one does now); a search for a sign alone returned everything; on the iPhone, Publish sat in a menu that another menu covered, so it could not be reached. It is on the theme's large view now.
+- **Checked:** service 166; extension suites all; `service.py` 45 and `community.py` 25 (student and dashboard through a browser); Shared 712 (10 skipped) and the seven against the real service with a browser on the other side; iPhone simulator 2; Android emulator 2; Windows' screens drawn on a Mac; the Mac app built, its views drawn beside it.
+- **Not done:** no real device, no load test, no outside review, no rules or removal page. Changing an entry that is already out works in the service and has no button yet. A schedule cannot be put over one's own existing times in the Windows and Android apps, it is added.

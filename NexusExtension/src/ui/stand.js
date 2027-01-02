@@ -6,6 +6,8 @@
   'use strict';
   const HELD = 'data-held', SAID = 'nx:said', AGAIN = 10000, EARLY = 60000;
   /** What writes for the account that is open. Refused for want of the school's word, it waits here and is sent again for the same student. */
+  /** Looking around in Community is nobody's in particular; what somebody published belongs to one student. */
+  const LOOKS = new Set(['shelf', 'find', 'report', 'used']);
   const WRITES = new Set(['nxOp', 'nxCal', 'nxCover', 'nxPicture', 'nxCoverArt', 'nxAdoptLegacy', 'nxRestore', 'nxShare', 'nxClearCollected']), CLAIMS = new Set([...WRITES, 'nxBackup', 'nxSnapshot', 'nxFacts', 'nxSweepImages', 'nxFeedback']);
   /**
    * type: what the worker is asked ('nxWho' for a page of its own, 'nxStand' for a frame). start: { scope, left } when the worker has just said it.
@@ -46,7 +48,7 @@
       if (proven && Date.now() >= until) { unsure = true; hold(); } plan(AGAIN);
     }
     async function write(m, tries = 0) {
-      const r = await send(CLAIMS.has(m.type) && own && proven ? { ...m, as: proven } : m); if (!r || r.code !== 'unproven' || !WRITES.has(m.type) || gone || !proven || tries > 3) return r;
+      const r = await send((CLAIMS.has(m.type) || (m.type === 'nxCommunity' && !LOOKS.has(m.action))) && own && proven ? { ...m, as: proven } : m); if (!r || r.code !== 'unproven' || !WRITES.has(m.type) || gone || !proven || tries > 3) return r;
       return new Promise((done) => { waiting.push({ m, done, tries }); root.addEventListener('beforeunload', leaving); until = 0; hold(); look(); });
     }
     const seen = () => { if (proven && Date.now() >= until) hold(); if (!doc.hidden) look(); };

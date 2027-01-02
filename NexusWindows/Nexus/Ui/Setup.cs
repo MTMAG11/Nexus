@@ -16,18 +16,22 @@ static partial class Pages
         void Again() => _ = Shell.Here!.Render(); var themes = part == "themes"; var open = (await Shell.Ask("service")).Flag("open"); if (!open && part == "others") part = "themes"; themes |= part == "others"; var a = await Shell.Ask(themes ? "themes" : "art", ("text", wanted), ("collection", group == "" ? null : group));
         var q = Field(wanted, themes ? "Search themes" : "Search artwork"); q.Width = 220; q.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { wanted = q.Text ?? ""; Again(); } }; q.LostFocus += (_, _) => { if (wanted != (q.Text ?? "")) { wanted = q.Text ?? ""; Again(); } };
         var all = Down(0, Title("Appearance", null, q, themes ? null : Button("Add a picture", () => _ = AddPicture(), icon: Ic.Plus), Button("Adjust", () => _ = Editors.Tune(), icon: Ic.Settings)), Cols("Auto,24,*", Tabs([("themes", "Themes"), .. open ? new[] { ("others", "From the community") } : [], ("art", "Artwork")], part, p => { part = p; group = ""; Again(); })), part == "others" ? null : Chips([("", "All"), .. a.List("collections").Select(c => (c.Text("id"), c.Text("name")))], group, g => { group = g; Again(); }).At(0, 2, 0, 8));
-        var n = Math.Max(2, (int)((Room + 14) / 214)); var tiles = new List<Control>();
-        if (part == "others") await Others(tiles, all);
-        else if (themes)
+        var tiles = new List<Control>();
+        if (part == "others") { all.Children.Add(await Others()); return all; }
+        if (themes)
         {
             if (wanted == "" && group == "") { var two = Cols("*,*", new Border { Background = Look.Brush("#f2f2ef"), Height = 122 }, new Border { Background = Look.Brush("#161719"), Height = 122 }); tiles.Add(Choice("Automatic", L.Chosen == "system", two, () => _ = Shell.Act("wear", ("theme", "system")))); }
             foreach (var t in a.List("own").Concat(a.List("themes"))) { var k = new Look(t); tiles.Add(Choice(k.Name, L.Chosen == k.Id, new Border { Height = 122, Child = Miniature(k) }, () => _ = Editors.Try(k))); }
         }
         else foreach (var p in a.List("art")) tiles.Add(Choice(p.Text("title"), false, new Border { Height = 96, Child = new Art(p, width: 420) }, () => _ = Editors.Place(p)));
-        if (tiles.Count == 0 && part == "others" && all.Children.OfType<Border>().Any()) return all; if (tiles.Count == 0) { all.Children.Add(Nothing("Nothing by that name")); return all; }
-        var g2 = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", n))), RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (tiles.Count + n - 1) / n))), ColumnSpacing = 14, RowSpacing = 12 }; for (var i = 0; i < tiles.Count; i++) { Grid.SetColumn(tiles[i], i % n); Grid.SetRow(tiles[i], i / n); g2.Children.Add(tiles[i]); } all.Children.Add(g2); return all;
+        if (tiles.Count == 0) { all.Children.Add(Nothing("Nothing by that name")); return all; }
+        all.Children.Add(Tiles(tiles)); return all;
     }
-    static Control Choice(string name, bool on, Control picture, Action go) => new Tap(L, Down(5, new Border { CornerRadius = L.Corner, ClipToBounds = true, BorderBrush = on ? L.Accent : L.Line, BorderThickness = new Thickness(on ? 3 : 1), Child = picture }, Text(name, 13, on ? L.Accent : null, on ? FontWeight.SemiBold : null).At(4, 0, 0, 2)), go, on ? name + ", in use" : name) { CornerRadius = L.Corner };
+    static Control Tiles(List<Control> tiles)
+    {
+        var n = Math.Max(2, (int)((Room + 14) / 214)); var g2 = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", n))), RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (tiles.Count + n - 1) / n))), ColumnSpacing = 14, RowSpacing = 12 }; for (var i = 0; i < tiles.Count; i++) { Grid.SetColumn(tiles[i], i % n); Grid.SetRow(tiles[i], i / n); g2.Children.Add(tiles[i]); } return g2;
+    }
+    static Control Choice(string name, bool on, Control picture, Action go, string? by = null) => new Tap(L, Down(5, new Border { CornerRadius = L.Corner, ClipToBounds = true, BorderBrush = on ? L.Accent : L.Line, BorderThickness = new Thickness(on ? 3 : 1), Child = picture }, Text(name, 13, on ? L.Accent : null, on ? FontWeight.SemiBold : null).At(4, 0, 0, by == null ? 2 : -4), by == null ? null : Small(by).At(4, 0, 0, 2)), go, on ? name + ", in use" : name) { CornerRadius = L.Corner };
     /// <summary>A theme as it is: its ground, its picture, a panel with a title, a course and a button.</summary>
     static Control Miniature(Look t)
     {

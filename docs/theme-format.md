@@ -1,7 +1,7 @@
 # The theme file, and what a community needs from it
 
-Status: the file format and the checks are in extension 1.6.0. The community itself is **not built**: no server, no account, no network
-request. This page fixes the interfaces so that it can be added later without changing files students already have. The larger idea of packs
+Status: the file format and the checks are in extension 1.6.0. The community is **built and closed**:
+[community.md](community.md). This page holds what a file is, so that nothing students already have needs changing. The larger idea of packs
 that carry their own artwork is in [theme-packs.md](theme-packs.md).
 
 ## The file
@@ -22,7 +22,7 @@ Rules that must keep holding:
 - **Whole or not at all.** A wrong value refuses the file with a sentence saying which. An unknown `version` or `needs` says that Nexus must be
   updated. A field that is merely unknown is ignored, so a new optional field needs no new version.
 - **A new id on every import**, so a file can never replace a theme that is already here.
-- **Origin travels.** `about` survives saving, duplicating and exporting again. A theme with a named maker keeps that name when it is copied.
+- **Origin travels.** A theme taken from the community has `source` `nexus:<id>`. `about` survives saving, duplicating and exporting again. A theme with a named maker keeps that name when it is copied.
   Nexus never fills in `by`: a student's name leaves only if they write it themselves.
 - `about` stays with the browser's copy; it is not part of what is synced with Nexus Desk, which does not know it.
 
@@ -37,13 +37,13 @@ The covers id `garden` means the painted gardens; `nocturne` the living night ga
 ## What the service adds, and must not change
 | Matter | Intended interface |
 | --- | --- |
-| Listing | `GET /themes?query=&base=&tag=&cursor=` gives `{ items, next }` as above. Reading needs no account and sends nothing about the student. |
-| One theme | `GET /themes/{id}/{rev}`: a revision never changes, so it can be cached for good, in the browser and at the edge. |
+| Listing | `GET /v1/themes?query=&base=&tag=&sort=&cursor=` gives `{ items, next }` as above. Reading needs no account and sends nothing about the student. |
+| One theme | `GET /v1/themes/{id}/{rev}`: a revision never changes, so it can be cached for good, in the browser and at the edge. |
 | Small pictures | Drawn by Nexus from the theme's values. The service stores none. |
 | Artwork bundles | A separate, optional file named by its content hash, checked for type and size before use (theme-packs.md). A theme must look right without it. |
 | Publishing | A deliberate act with a preview of exactly what is sent. Requires `license` and a statement that the work is the student's own. |
 | Moderation | A new entry is `waiting` until a person has seen it. Names and tags are shown to others only after that. |
-| Reporting | `POST /reports {id, rev, reason}` from a list of reasons. A removed revision answers 410; copies already saved stay with their owners. |
+| Reporting | `POST /v1/reports {id, rev, reason}` from a list of reasons. A removed revision answers 410; copies already saved stay with their owners. |
 | Network permission | The extension has none for this. Adding one is the owner's decision, with a privacy-policy change and a new agreement (`TERMS`). |
 
 Not planned: feeds, messages, followers or public profiles.

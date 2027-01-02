@@ -37,6 +37,15 @@ final class CommunityTests: XCTestCase {
         if let t = Community.theme(x) { XCTAssertEqual(t.by, "Ana b"); XCTAssertEqual(t.license, ""); XCTAssertNil(t.value["script"]); XCTAssertFalse("\(t.value)".contains("https://x")) }
         XCTAssertNil(Community.theme(.object(["id": .string("abc")])))
     }
+    func testACodeIsACodeAndNothingElse() {
+        let p = CreatorPass(); XCTAssertEqual(CreatorPass(code: p.code), p); XCTAssertNotEqual(CreatorPass(), p)
+        for t in ["", "nxc1", p.code + "x", p.code.uppercased(), "nxc2" + p.code.dropFirst(4), p.code.replacingOccurrences(of: p.secret, with: String(repeating: "/", count: 43))] { XCTAssertNil(CreatorPass(code: t), t) }
+    }
+    func testWhereAThemeCameFromStaysWithIt() throws {
+        let x: JSONValue = .object(["id": .string("0123456789ab"), "by": .string("Ana"), "license": .string("CC BY-SA"), "badges": .array([.string("maker"), .string("boss")]), "theme": try XCTUnwrap(PresetTools.themeValue(Themes.builtin.first { $0.id == "midnight" }!))])
+        let t = try XCTUnwrap(Community.theme(x)); XCTAssertEqual(t.badges, ["Theme maker"]); var d = AppData(); let id = try d.take(t); XCTAssertEqual(try d.take(t), id); XCTAssertEqual(d.presets.count, 1)
+        let o = try XCTUnwrap(Community.origin(d.presets[0])); XCTAssertEqual(o.id, "0123456789ab"); XCTAssertEqual(o.license, "CC BY-SA"); XCTAssertTrue(o.words.contains("by Ana")); XCTAssertNotNil(Themes.resolve(look: d.preferences.look ?? LookState(), presets: d.presets, systemIsDark: false))
+    }
     func testTheWholeWay() async throws {
         guard let s = NexusService(ProcessInfo.processInfo.environment["NEXUS_SERVICE"]) else { throw XCTSkip("no service here") }
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("nx-\(UUID().uuidString)", isDirectory: true); try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: home) }
@@ -44,10 +53,15 @@ final class CommunityTests: XCTestCase {
         try await f.send(to: s, facts: true, home: home); try await f.send(to: s, facts: true, home: home); XCTAssertEqual(Feedback.sent(home).count, 1); let l = try await Feedback.check(at: s, home: home); XCTAssertEqual(l.first?.state, "Sent")
         try await Feedback.takeBack(l[0], at: s, home: home); XCTAssertTrue(Feedback.sent(home).isEmpty)
         let before = try await Community.schools(at: s, "invented").count + Community.themes(at: s, "harbor & more?").items.count
-        let a = try await NexusAccount.make(at: s, name: "Test Mac", kind: "mac").account, p = try SchoolPlan.read(vectors().good[1].plan)
-        try await Community.publish(p, as: a); let spec = Themes.builtin.first { $0.id == "midnight" }!; try await Community.publish(ThemePreset(presetID: "p1", name: "Harbor", theme: XCTUnwrap(PresetTools.themeValue(spec))), by: "", tags: "calm", license: "CC0", as: a)
-        let mine = try await Community.mine(a); XCTAssertEqual(Set(mine.map(\.title)), ["Invented High School", "Harbor"]); XCTAssertEqual(Set(mine.map(\.state)), ["Being looked at"])
-        let seen = try await Community.schools(at: s, "invented"), themes = try await Community.themes(at: s, "harbor & more?"); XCTAssertEqual(seen.count + themes.items.count, before, "nobody sees it before it was looked at")
-        for m in mine { try await Community.withdraw(m, as: a) }; let gone = try await Community.mine(a); XCTAssertTrue(gone.isEmpty); try await a.erase()
+        // One's own: no account, only the pass. What was made from somebody else's theme says so.
+        var kept: CreatorPass?; let keep = CreatorKeep { kept } write: { kept = $0 }; let none = try await Community.me(at: s, as: CreatorPass()); XCTAssertNil(none)
+        let plan = try SchoolPlan.read(vectors().good[1].plan); try await Community.publish(plan, at: s, as: keep.own()); let p = try XCTUnwrap(kept); XCTAssertEqual(CreatorPass(code: " \(p.code)\n"), p)
+        let spec = Themes.builtin.first { $0.id == "midnight" }!, mark = UUID().uuidString.prefix(6); try await Community.publish(ThemePreset(presetID: "p1", name: "Harbor \(mark)", theme: XCTUnwrap(PresetTools.themeValue(spec))), name: "Test \(mark)", tags: ["calm"], license: "CC BY", at: s, as: keep.own()); XCTAssertEqual(kept, p)
+        let first = try await Community.me(at: s, as: p), me = try XCTUnwrap(first); XCTAssertEqual(Set(me.items.map(\.title)), ["Invented High School", "Harbor \(mark)"]); XCTAssertEqual(Set(me.items.map(\.state)), ["Waiting for me to look at it"]); XCTAssertEqual(me.waiting, "Test \(mark)"); XCTAssertEqual(me.name, "")
+        let seen = try await Community.schools(at: s, "invented"), themes = try await Community.themes(at: s, "harbor & more?"), rows = try await Community.shelves(at: s); XCTAssertEqual(seen.count + themes.items.count, before, "nobody sees it before it was looked at"); XCTAssertFalse(rows.flatMap(\.items).contains { $0.name.contains(mark) })
+        let quiet = try await Community.quiet(true, at: s, as: p); XCTAssertTrue(quiet.isQuiet)
+        do { try await Community.withdraw(me.items[0], at: s, as: CreatorPass()); XCTFail("somebody else's") } catch {}
+        for m in me.items { try await Community.withdraw(m, at: s, as: p) }; let gone = try await Community.me(at: s, as: p); XCTAssertEqual(gone?.items, [])
+        try await Community.leave(at: s, as: p); let over = try await Community.me(at: s, as: p); XCTAssertNil(over)
     }
 }

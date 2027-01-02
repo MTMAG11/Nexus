@@ -208,7 +208,7 @@ private struct FromOthers: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     var body: some View {
-        CommunityThemes(picture: { ThemeCell.Small(spec: $0) }) { t in
+        CommunityThemes(creator: model.creator, picture: { ThemeCell.Small(spec: $0) }) { t in
             do { var d = model.data; try d.take(t); model.change("Wearing \(t.name)") { _ = try? $0.take(t) } } catch { model.notice = .init(text: (error as? StoreError)?.message ?? "") }
         }.screen(look).navigationTitle("From the community").navigationBarTitleDisplayMode(.inline)
     }
@@ -272,6 +272,7 @@ struct ThemeStage: View {
     @Environment(\.dismiss) private var dismiss
     var list: [String]
     @State private var at: String?
+    @State private var publishing: ThemePreset?
     init(list: [String], first: String) { self.list = list; _at = State(initialValue: first) }
     var body: some View {
         let id = at ?? list.first ?? "system", spec = model.theme(id, dark: systemIsDark), t = Look(spec)
@@ -282,12 +283,13 @@ struct ThemeStage: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
-                HStack { Text(model.themeName(id)).font(t.title(.title3)).fontDesign(nil).accessibilityIdentifier("stage-name"); Spacer() }.frame(minHeight: 34)
+                HStack { Text(model.themeName(id)).font(t.title(.title3)).fontDesign(nil).accessibilityIdentifier("stage-name"); Spacer(); if ServicePlace.service != nil, let p = model.data.presets.first(where: { $0.presetID == id && $0.deletedAt == nil }) { Button("Publish…") { publishing = p }.accessibilityIdentifier("publish") } }.frame(minHeight: 34)
                 Button { let old = model.data.preferences.look?.theme ?? "system"; model.change(old == id ? nil : "Wearing \(model.themeName(id))") { $0.wear(id == "system" ? nil : spec) }; dismiss(); if UserDefaults.standard.bool(forKey: "iconMatches") { Task { try? await Task.sleep(for: .seconds(0.6)); try? await HomeIcon.wear(AppIcons.matching(spec)) } } } label: { Text("Apply").font(.headline).foregroundStyle(t.onAccent).frame(maxWidth: .infinity, minHeight: 50).background(t.accent, in: RoundedRectangle(cornerRadius: max(8, t.corner), style: .continuous)) }
                     .buttonStyle(.plain).accessibilityIdentifier("apply")
             }
             .padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 6).foregroundStyle(t.ink).tint(t.accent).background { t.panel.overlay(alignment: .top) { t.line.frame(height: 1) }.ignoresSafeArea() }
         }
+        .sheet(item: $publishing) { ShareThemeForm($0, creator: model.creator) }
         .preferredColorScheme(t.dark ? .dark : .light).animation(.easeInOut(duration: 0.2), value: id)
         .accessibilityAdjustableAction { d in if let i = list.firstIndex(of: id) { let n = d == .increment ? i + 1 : i - 1; if list.indices.contains(n) { at = list[n] } } }
     }
@@ -450,7 +452,6 @@ private struct MyLibrary: View {
     @Binding var stage: Piece?
     @State private var photos: [PhotosPickerItem] = []
     @State private var removing: OwnPicture?
-    @State private var publishing: ThemePreset?
     private let columns = [GridItem(.adaptive(minimum: 154), spacing: 12)]
     var body: some View {
         let stars = model.data.preferences.look?.starred ?? []
@@ -467,11 +468,10 @@ private struct MyLibrary: View {
                     ForEach(model.data.preferences.pictures ?? []) { p in ArtCell(piece: .own(p)) { stage = .own(p) }.contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { removing = p } } }
                 }
             }
-            if !themes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My themes"); LazyVGrid(columns: columns, spacing: 16) { ForEach(themes, id: \.self) { id in ThemeCell(id: id) { trying = .init(list: themes, first: id) }.contextMenu { if let p = model.data.presets.first(where: { $0.presetID == id }), ServicePlace.service != nil { Button("Publish…", systemImage: "square.and.arrow.up") { publishing = p } } } } } } }
+            if !themes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My themes"); LazyVGrid(columns: columns, spacing: 16) { ForEach(themes, id: \.self) { id in ThemeCell(id: id) { trying = .init(list: themes, first: id) } } } } }
             if !art.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Starred artwork"); LazyVGrid(columns: columns, spacing: 14) { ForEach(art) { p in ArtCell(piece: p) { stage = p } } } } }
         }
         .padding(.horizontal, 16)
-        .sheet(item: $publishing) { ShareThemeForm($0, account: model.nexusAccount) }
         .onChange(of: photos) { let list = photos; guard !list.isEmpty else { return }; photos = []; Task { for p in list { _ = await model.keep(p) } } }
         .confirmationDialog("Remove this picture?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { p in
             Button("Remove", role: .destructive) { model.change("Picture removed") { $0.preferences.pictures?.removeAll { $0.id == p.id } } }

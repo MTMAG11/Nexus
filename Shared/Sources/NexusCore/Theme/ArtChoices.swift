@@ -73,8 +73,11 @@ public extension AppData {
     /// A theme somebody published, now one of the student's own, and worn. The same one taken twice is still one. Its id.
     @discardableResult mutating func take(_ t: Community.Theme) throws -> String {
         let own = presets.filter { $0.deletedAt == nil }, id: String
-        if let there = own.first(where: { $0.theme == t.value }) { id = there.presetID }
-        else { guard own.count < PresetTools.maxPresets else { throw StoreError("No more themes can be saved.") }; id = PresetTools.newID(); presets.append(ThemePreset(presetID: id, name: PresetTools.uniqueName(t.name, among: own.map(\.name)), theme: t.value)) }
+        func bare(_ v: JSONValue) -> JSONValue { guard case .object(var o) = v else { return v }; o["about"] = nil; return .object(o) }
+        // Where it came from goes along, as the extension writes it: made into something new, its maker is still named.
+        var kept = t.value; if case .object(var o) = kept { o["about"] = .object(["by": .string(t.by), "from": .string(t.name), "source": .string("nexus:" + t.id), "license": .string(t.license)].filter { $0.value.text?.isEmpty == false }); kept = .object(o) }
+        if let there = own.first(where: { bare($0.theme) == bare(t.value) }) { id = there.presetID }
+        else { guard own.count < PresetTools.maxPresets else { throw StoreError("No more themes can be saved.") }; id = PresetTools.newID(); presets.append(ThemePreset(presetID: id, name: PresetTools.uniqueName(t.name, among: own.map(\.name)), theme: kept)) }
         var s = t.spec; s.id = id; wear(s); preferences.look?.accent = nil; return id
     }
     /// The picture the extension's dashboard gives a course nobody chose one for, when it has told (stamped 0, see docs/sync.md).

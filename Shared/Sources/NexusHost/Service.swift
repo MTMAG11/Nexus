@@ -42,7 +42,6 @@ extension Engine {
         case "nexus.keys": try await newKeys(q.text("recovery") ?? "")
         case "nexus.leave": let a = try mine(); try? await a.leave(); try await stopSharing()
         case "nexus.erase": return try await sure(q) { try await $0.erase(); try await self.stopSharing(); return [:] }
-        case "nexus.withdraw": if let id = q.text("id") { try await Community.withdraw(.init(id: id, isTheme: q.flag("theme") == true), as: mine()) }
 
         // Feedback
         case "feedback":
@@ -66,33 +65,56 @@ extension Engine {
 
         // From others
         case "community.themes":
-            let r = try await Community.themes(at: open(), q.text("text") ?? "", after: q.text("after") ?? ""); shown = (q.has("after") ? shown : []) + r.items
-            return answer(["themes": r.items.map { t -> Answer in var o = lookView(t.spec); o["id"] = t.id; o["name"] = t.name; o["by"] = t.by; o["license"] = t.license; o["rev"] = t.rev; return o }, "next": r.next])
+            func seen(_ t: Community.Theme, _ head: String? = nil) -> Answer { var o = lookView(t.spec); o["id"] = t.id; o["name"] = t.name; o["by"] = t.by; o["license"] = t.license; o["rev"] = t.rev; o["badges"] = t.badges; o["from"] = t.from; if let head { o["head"] = head }; return o }
+            let text = q.text("text") ?? "", tag = q.text("tag") ?? "", base = q.text("base") ?? ""
+            // Asked for nothing in particular, it opens with a few rows, each with its name on the first of it.
+            if text.isEmpty, tag.isEmpty, base.isEmpty, !q.has("after") { let l = try await Community.shelves(at: open()); shown = l.flatMap(\.items); return ["themes": l.flatMap { s in s.items.enumerated().map { seen($1, $0 == 0 ? s.title : nil) } }, "tags": Community.tags] }
+            let r = try await Community.themes(at: open(), text, dark: base.isEmpty ? nil : base == "dark", tag: tag, after: q.text("after") ?? ""); shown = (q.has("after") ? shown : []) + r.items
+            return answer(["themes": r.items.map { seen($0) }, "next": r.next, "tags": Community.tags])
         case "community.take":
-            guard let t = shown.first(where: { $0.id == q.text("id") }) else { throw StoreError("That theme is not here any more.") }; var d = data; try d.take(t); try change("Theme: \(t.name)") { _ = try? $0.take(t) }
+            guard let t = shown.first(where: { $0.id == q.text("id") }) else { throw StoreError("That theme is not here any more.") }; var d = data; try d.take(t); try change("Theme: \(t.name)") { _ = try? $0.take(t) }; if let s = service { Task { await Community.used(t.id, at: s) } }
         case "community.schools":
             schools = try await Community.schools(at: open(), q.text("text") ?? "")
-            return ["schools": schools.map { s in answer(["id": s.id, "rev": s.rev, "name": s.plan.title, "place": "\(s.plan.school.city), \(s.plan.school.region)", "year": s.plan.year, "days": s.plan.days.count == 1 ? "Same every day" : "\(s.plan.days.count) day types"]) }]
+            return ["schools": schools.map { s in answer(["id": s.id, "rev": s.rev, "name": s.plan.title, "place": "\(s.plan.school.city), \(s.plan.school.region)", "year": s.plan.year, "days": s.plan.days.count == 1 ? "Same every day" : "\(s.plan.days.count) day types", "used": s.used, "over": s.isOver,
+                "plan": s.plan.lines(locale).map { ["day": $0.day, "blocks": $0.blocks.map { ["name": $0.name, "time": $0.time] }] as Answer }, "off": s.plan.closed.map { "\($0.name) (\(span($0.start, $0.end)))" }.joined(separator: ", ")]) }]
         case "community.school":
             guard let s = schools.first(where: { $0.id == q.text("id") }) else { throw StoreError("That school is not here any more.") }
-            var t = s.plan.timetable(today: today); t.name = "Class times"; t.createdAt = now; t.modifiedAt = now; let made = t; try change("Class times added") { $0.timetables.append(made) }
-        case "community.report": if let id = q.text("id") { try await Community.report(id, rev: q.int("rev") ?? 1, reason: q.text("reason") ?? "other", text: "", at: open()) }
-        case "community.words": return ["reasons": Community.reasons.map { ["id": $0.id, "name": $0.text] }, "licenses": Community.licenses.map { ["id": $0.id, "name": $0.text] }, "account": nexusAccount != nil]
+            var t = s.plan.timetable(today: today); t.name = "Class times"; t.createdAt = now; t.modifiedAt = now; let made = t; try change("Class times added") { $0.timetables.append(made) }; if let at = service { Task { await Community.used(s.id, at: at) } }
+        case "community.report": if let id = q.text("id") { try await Community.report(id, rev: q.int("rev") ?? 1, reason: q.text("reason") ?? "other", contact: q.text("contact") ?? "", at: open()) }
+        case "community.words":
+            let from = q.text("id").flatMap { id in data.presets.first { $0.presetID == id && $0.deletedAt == nil } }.flatMap(Community.origin), m = q.has("id") ? try? await me() : nil
+            return answer(["reasons": Community.reasons.map { ["id": $0.id, "name": $0.text] }, "licenses": Community.licenses.map { ["id": $0.id, "name": $0.text] }, "tags": Community.tags, "name": m.map { $0.waiting.isEmpty ? $0.name : $0.waiting }, "from": from?.words, "license": from.map { $0.license == "CC0" ? "" : $0.license }])
         case "community.offer":
             guard let t = timetable else { throw StoreError("There are no class times yet.") }
-            return ["account": nexusAccount != nil, "off": t.exceptions.filter { $0.kind == .closed }.map { answer(["id": $0.id.uuidString, "name": $0.name.isEmpty ? "No school" : $0.name, "when": span($0.start, $0.end), "on": SchoolPlan.looksShared($0)]) }]
+            return ["off": t.exceptions.filter { $0.kind == .closed }.map { answer(["id": $0.id.uuidString, "name": $0.name.isEmpty ? "No school" : $0.name, "when": span($0.start, $0.end), "on": SchoolPlan.looksShared($0)]) }]
         case "community.share":
             guard let t = timetable else { throw StoreError("There are no class times yet.") }
             var s = SchoolPlan.School(); s.name = q.text("name") ?? ""; s.part = q.text("part") ?? ""; s.city = q.text("city") ?? ""; s.region = q.text("region") ?? ""; s.source = q.text("source") ?? ""
-            guard let p = SchoolPlan(t, school: s, closed: Set(q.texts("off").compactMap(UUID.init(uuidString:)))) else { throw StoreError(t.end == nil ? "Set the last day of school first." : "A schedule of two different weeks cannot be shared yet.") }; try await Community.publish(p, as: mine())
+            guard let p = try SchoolPlan(t, school: s, closed: Set(q.texts("off").compactMap(UUID.init(uuidString:))))?.checked() else { throw StoreError(t.end == nil ? "Set the last day of school first." : "A schedule with two different weeks can’t be shared yet.") }; try await Community.publish(p, at: open(), as: creator.own())
         case "community.publish":
             guard let p = data.presets.first(where: { $0.presetID == q.text("id") && $0.deletedAt == nil }) else { throw StoreError("Only a theme of your own can be published.") }
-            try await Community.publish(p, by: q.text("by") ?? "", tags: q.text("tags") ?? "", license: q.text("license") ?? "CC0", as: mine())
+            guard q.flag("own") == true else { throw StoreError("Check the box that says it’s yours first.") }
+            try await Community.publish(p, name: q.text("by") ?? "", tags: q.texts("tags"), license: q.text("license") ?? "CC BY", at: open(), as: creator.own())
+
+        // What was published from here
+        case "community.me":
+            guard let p = creator.read(), let m = try await me() else { return ["has": false] }
+            return answer(["has": true, "code": p.code, "name": m.waiting.isEmpty ? m.name : m.waiting, "waits": !m.waiting.isEmpty, "badges": m.badges, "quiet": m.isQuiet, "problem": m.problem, "items": m.items.map { ["id": $0.id, "theme": $0.isTheme, "name": $0.title, "state": $0.state, "why": $0.why, "down": $0.isDown, "asked": $0.asked] }])
+        case "community.name": _ = try await Community.rename(q.text("name") ?? "", at: open(), as: published())
+        case "community.quiet": _ = try await Community.quiet(q.flag("on") == true, at: open(), as: published())
+        case "community.back": if let id = q.text("id") { try await Community.withdraw(.init(id: id, isTheme: q.flag("theme") == true), at: open(), as: published()) }
+        case "community.again": if let id = q.text("id") { try await Community.askAgain(.init(id: id, isTheme: q.flag("theme") == true), q.text("text") ?? "", at: open(), as: published()) }
+        case "community.restore":
+            guard let p = CreatorPass(code: q.text("code") ?? "") else { throw StoreError("That isn’t a creator code.") }; guard try await Community.me(at: open(), as: p) != nil else { throw StoreError("Nobody published with that code.") }; try creator.write(p)
+        case "community.leave": try await Community.leave(at: open(), as: published()); try creator.write(nil)
         default: return nil
         }
         return [:]
     }
 
+    private var creator: CreatorKeep { let id = book.currentID; return CreatorKeep { self.secret(.creator, id).flatMap(CreatorPass.init(code:)) } write: { guard let id else { throw StoreError("Sign in first.") }; try self.keep($0?.code, .creator, id) } }
+    private func me() async throws -> Community.Me? { guard let p = creator.read() else { return nil }; return try await Community.me(at: open(), as: p) }
+    private func published() throws -> CreatorPass { guard let p = creator.read() else { throw StoreError("Nothing was published from here.") }; return p }
     private func note(_ q: Ask) -> Feedback {
         var f = Feedback(product: kind, version: q.text("version") ?? ""); f.platform = q.text("system") ?? ""; f.about = ["theme": lookKind, "language": locale.identifier(.bcp47)]; return f
     }
@@ -120,9 +142,8 @@ extension Engine {
     private func accountView() async throws -> Answer {
         guard let a = nexusAccount else { return answer(["open": service != nil, "on": false, "first": data.syncLink == nil || (book.current?.kind == .sample && ProcessInfo.processInfo.environment["NEXUS_SERVICE"] == nil) ? "Sign in to Schoology first, so Nexus knows whose work this is." : nil, "other": book.current?.folderName]) }
         do {
-            let r = try await a.members(), own = (try? await Community.mine(a)) ?? []
-            return answer(["open": true, "on": true, "room": "\(max(1, r.bytes * 10 / 1_000_000)) of \(r.limit * 10 / 1_000_000)", "devices": r.devices.sorted { $0.isMe && !$1.isMe }.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "seen": LocalDate($0.seen).map(shortDay) ?? "", "me": $0.isMe] },
-                           "published": own.map { ["id": $0.id, "theme": $0.isTheme, "name": $0.title, "state": [$0.state, $0.reason].filter { !$0.isEmpty }.joined(separator: ". "), "down": $0.state == "Taken down"] }])
+            let r = try await a.members()
+            return answer(["open": true, "on": true, "room": "\(max(1, r.bytes * 10 / 1_000_000)) of \(r.limit * 10 / 1_000_000)", "devices": r.devices.sorted { $0.isMe && !$1.isMe }.map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "seen": LocalDate($0.seen).map(shortDay) ?? "", "me": $0.isMe] }])
         } catch let e as NexusService.Refused where ["signed-out", "stale"].contains(e.code) { try await stopSharing(); sharingProblem = e.code == "stale" ? e.message : "This device was taken off the account on another device. Everything here stayed."; return answer(["open": true, "on": false, "problem": sharingProblem]) }
         catch { return answer(["open": true, "on": true, "problem": (error as? StoreError)?.message ?? "The Nexus service could not be reached."]) }
     }

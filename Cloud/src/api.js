@@ -49,7 +49,6 @@ async function account(request, env, path) {
     const { was } = await call('recovery', find, proof, v.wrap); if (was) await env.DB.prepare('DELETE FROM recoveries WHERE account = ? AND find = ?').bind(t.account, was).run(); return json({ done: true });
   }
   if (k === 'DELETE account') { if (request.headers.get('x-nexus-confirm') !== 'delete') throw new Refuse(400, 'confirm', 'Deleting an account has to be confirmed.'); await call('maySure'); await leave(env, t.account); await call('erase'); await count(env, 'accounts deleted'); return json({ gone: true }); }
-  if (k === 'GET account/published') { await call('whoami'); return community.mine(env, t.account); }
   if (path[1] === 'devices' && SMALL.test(path[2] || '') && path.length === 3) { if (m === 'DELETE') { await call('drop', path[2]); return json({ gone: true }); } if (m === 'PATCH') { await call('rename', path[2], (await readJSON(request, 1000)).name); return json({ done: true }); } }
   if (path[1] === 'spaces' && /^[a-f0-9]{16,32}$/.test(path[2] || '') && path.length === 3 && m === 'DELETE') { await call('emptySpace', path[2]); return json({ gone: true }); }
   throw new Refuse(404, 'not-there', 'There is nothing here.');
@@ -68,7 +67,7 @@ async function route(request, env) {
   // Before anything is looked up: what one connection may ask for in a minute, whatever it asks for and whoever it says it is.
   await quick(env, 'SOURCE', await source(request, env));
   // What this copy does not have at all is not looked at any further: accounts and sealed files, and what others published.
-  if (closed(env).includes('sync') && /^\/(dav|v1\/(live|accounts?|recover|links))(\/|$)/.test(p) || closed(env).includes('publishing') && /^\/v1\/(themes|schedules|reports)(\/|$)/.test(p)) throw new Refuse(404, 'not-there', 'There is nothing here.');
+  if (closed(env).includes('sync') && /^\/(dav|v1\/(live|accounts?|recover|links))(\/|$)/.test(p) || closed(env).includes('publishing') && /^\/v1\/(themes|schedules|reports|shelf|uses|creators)(\/|$)/.test(p)) throw new Refuse(404, 'not-there', 'There is nothing here.');
   if (p.startsWith('/dav/')) return files(request, env, p.slice(5));
   if (!p.startsWith('/v1/')) throw new Refuse(404, 'not-there', 'There is nothing here.'); const path = p.slice(4).split('/').filter(Boolean), m = request.method, [a, b, c] = path;
   if (p === '/v1/health') return json({ ok: true });
@@ -78,9 +77,13 @@ async function route(request, env) {
   if (a === 'updates' && m === 'GET' && path.length === 3) return updates(env, b, c);
   if (a === 'feedback') { if (m === 'POST' && !b) { await open(env, 'feedback'); return feedback.send(request, env); } if (HEX32.test(b || '') && !c) { if (m === 'GET') return feedback.status(request, env, b); if (m === 'DELETE') return feedback.takeBack(request, env, b); } }
   if (a === 'themes' || a === 'schedules') {
-    if (m === 'GET' && !b) { if (url.searchParams.get('query')) await quick(env, 'QUICK', 'q' + (await source(request, env))); return community.list(url, env, a); } if (m === 'GET' && SMALL.test(b) && path.length <= 3) return community.one(env, a, b, c === undefined ? 0 : /^[1-9]\d{0,5}$/.test(c) ? Number(c) : -1);
-    if ((m === 'POST' && !b) || ((m === 'PUT' || m === 'DELETE') && SMALL.test(b || '') && !c)) { const t = token(request); await quick(env, 'QUICK', 't' + (await source(request, env)) + t.account); await ask(env, t.account, 'whoami', t.device, t.secret); if (m === 'DELETE') return community.withdraw(env, a, t.account, b); await open(env, 'publishing'); return community.publish(request, env, a, t.account, b); }
+    if (m === 'GET' && !b) { if (url.searchParams.get('query')) await quick(env, 'QUICK', 'q' + (await source(request, env))); return community.list(url, env, a); } if (m === 'GET' && SMALL.test(b) && path.length <= 3) return community.single(env, a, b, c === undefined ? 0 : /^[1-9]\d{0,5}$/.test(c) ? Number(c) : -1);
+    if ((m === 'POST' && !b) || ((m === 'PUT' || m === 'DELETE') && SMALL.test(b || '') && !c)) { await quick(env, 'QUICK', 'm' + (await source(request, env))); if (m === 'DELETE') return community.withdraw(request, env, a, b); await open(env, 'publishing'); return community.publish(request, env, a, b); }
+    if (m === 'POST' && SMALL.test(b || '') && c === 'appeal' && path.length === 3) { await quick(env, 'QUICK', 'm' + (await source(request, env))); return community.appeal(request, env, b); }
   }
+  if (p === '/v1/shelf' && m === 'GET') return community.shelf(env);
+  if (p === '/v1/uses' && m === 'POST') { await quick(env, 'QUICK', 'u' + (await source(request, env))); return community.used(request, env); }
+  if (a === 'creators') { await quick(env, 'QUICK', 'm' + (await source(request, env))); if (m === 'POST' || m === 'PATCH') await open(env, 'publishing'); return community.creators(request, env, path.slice(1)); }
   if (p === '/v1/reports' && m === 'POST') { await quick(env, 'QUICK', 'p' + (await source(request, env))); return community.report(request, env); }
   if (['accounts', 'account', 'recover', 'links'].includes(a)) return account(request, env, path);
   throw new Refuse(404, 'not-there', 'There is nothing here.');

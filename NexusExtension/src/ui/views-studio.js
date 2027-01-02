@@ -203,7 +203,7 @@
     const stored = () => { const t = copy(theme); delete t.builtin; delete t.motion; return t; };
     const add = async (id, title) => {
       if (s.customThemes.length >= NexusThemes.MAX_CUSTOM) return say('You already have ' + NexusThemes.MAX_CUSTOM + ' saved themes. Delete one first.');
-      const made = theme.about && theme.about.by ? theme.about : { from: theme.builtin ? theme.name : (theme.about || {}).from || theme.name }, v = T().validate({ ...stored(), id, name: title, about: made });
+      const made = theme.about && (theme.about.by || theme.about.source) ? theme.about : { from: theme.builtin ? theme.name : (theme.about || {}).from || theme.name }, v = T().validate({ ...stored(), id, name: title, about: made });
       if (!v.ok) return say(v.errors.join(' '));
       const patch = state(ctx).patch || {}; ctx.ui.studio = null; ctx.ui.studioMsg = 'Saved “' + v.theme.name + '”.';
       await ctx.act.settings({ ...patch, customThemes: [...s.customThemes, v.theme], themeId: v.theme.id, looks: earlier(ctx) });

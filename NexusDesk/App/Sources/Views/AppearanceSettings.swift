@@ -58,7 +58,7 @@ struct AppearanceSettings: View {
                             }
                     }
                 }
-                .padding(.vertical, 4).sheet(item: $publishing) { ShareThemeForm($0, account: model.devices.account) }
+                .padding(.vertical, 4).sheet(item: $publishing) { ShareThemeForm($0, creator: DeviceSync.creator) }
                 HStack {
                     Button("Save Current Look as Theme…") { nameText = ""; naming = .save }
                     Button("Import Theme…") { model.importPreset() }

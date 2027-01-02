@@ -114,7 +114,7 @@ struct AcademicPeriodsSheet: View {
                     HStack {
                         Button("Edit \(s.name)…") { model.timetableSheet = .edit(s.id) }
                             .help("Change its name, dates, classes by period, days and rotation")
-                        if ServicePlace.service != nil { Button("Share Your School’s Schedule…") { sharing = true }.sheet(isPresented: $sharing) { ShareSchoolForm(resolved, account: model.devices.account) } }
+                        if ServicePlace.service != nil { Button("Share Your School’s Schedule…") { sharing = true }.sheet(isPresented: $sharing) { ShareSchoolForm(resolved, creator: DeviceSync.creator) } }
                         Button("Remove…", role: .destructive) { confirmRemove = true }
                     }
                 }

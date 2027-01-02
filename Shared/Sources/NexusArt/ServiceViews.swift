@@ -161,7 +161,6 @@ public struct AccountSections: View {
             Button("Leave on this device") { asks = .leave }.accessibilityIdentifier("account-leave")
             Button("Delete the account", role: .destructive) { asks = .erase }.accessibilityIdentifier("account-erase")
         }
-        PublishedSection(a)
         .confirmationDialog(title, isPresented: Binding { asks != nil } set: { if !$0 { asks = nil } }, titleVisibility: .visible, presenting: asks) { q in
             switch q {
             case .remove(let m): Button("Remove", role: .destructive) { sure(a) { try await a.remove(m.id); await look(a) } }
@@ -311,51 +310,94 @@ public struct FeedbackForm: View {
 
 /// Themes that others published. One is seen large before it is taken; then it is one of the student's own.
 public struct CommunityThemes<Picture: View>: View {
-    var picture: (ThemeSpec) -> Picture, use: (Community.Theme) -> Void
+    var creator: CreatorKeep, picture: (ThemeSpec) -> Picture, use: (Community.Theme) -> Void
     @State private var query = ""
-    @State private var items: [Community.Theme] = []
+    @State private var tag = ""
+    @State private var order = ""
+    @State private var dark: Bool?
+    @State private var shelves: [Community.Shelf] = []
     @State private var next: String?
     @State private var said: String? = "Looking…"
     @State private var seen: Community.Theme?
-    public init(@ViewBuilder picture: @escaping (ThemeSpec) -> Picture, use: @escaping (Community.Theme) -> Void) { self.picture = picture; self.use = use }
+    @State private var mine = false
+    @State private var turn = 0
+    public init(creator: CreatorKeep, @ViewBuilder picture: @escaping (ThemeSpec) -> Picture, use: @escaping (Community.Theme) -> Void) { self.creator = creator; self.picture = picture; self.use = use }
+    private var asks: [String] { [query, tag, order, dark.map { "\($0)" } ?? "", "\(turn)"] }
+    private var isPlain: Bool { query.isEmpty && tag.isEmpty && order.isEmpty && dark == nil }
     public var body: some View {
         ScrollView {
-            TextField("Search", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled().accessibilityIdentifier("community-search").padding(.bottom, 12)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 14, alignment: .top)], spacing: 16) {
-                ForEach(items) { t in
-                    Button { seen = t } label: { VStack(alignment: .leading, spacing: 6) { small(t.spec, 10); Text(t.name).font(.callout.weight(.medium)).lineLimit(1); if !t.by.isEmpty { Text("By \(t.by)").font(.footnote).foregroundStyle(.secondary).lineLimit(1) } } }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
-                        .onAppear { if t.id == items.last?.id, next != nil { Task { await load(more: true) } } }
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Search themes", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled().accessibilityIdentifier("community-search")
+                ViewThatFits(in: .horizontal) { HStack(spacing: 10) { filters; Spacer(minLength: 0); own }; VStack(alignment: .leading, spacing: 8) { HStack(spacing: 6) { filters }; own } }
+            }.padding(.bottom, 14)
+            ForEach(shelves) { s in
+                if !s.title.isEmpty { Text(s.title).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6).accessibilityAddTraits(.isHeader) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 14, alignment: .top)], spacing: 16) {
+                    ForEach(s.items) { t in
+                        Button { seen = t } label: { VStack(alignment: .leading, spacing: 6) { small(t.spec, 10); Text(t.name).font(.callout.weight(.medium)).lineLimit(1); Text(t.by.isEmpty ? "By a student" : "By \(t.by)").font(.footnote).foregroundStyle(.secondary).lineLimit(1) } }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+                            .onAppear { if t.id == shelves.last?.items.last?.id, next != nil { Task { await load(more: true) } } }
+                    }
+                }.padding(.bottom, 14)
             }
-            if let said { Text(said).foregroundStyle(.secondary).padding(.vertical, 30) }
+            if let said { VStack(spacing: 10) { Text(said).foregroundStyle(.secondary); if said != "Looking…", shelves.isEmpty, isPlain { Button("Try again") { turn += 1 } } }.padding(.vertical, 30) }
         }
         .contentMargins(16, for: .scrollContent)
-        .task(id: query) { if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }; if !Task.isCancelled { await load(more: false) } }
+        .task(id: asks) { if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }; if !Task.isCancelled { await load(more: false) } }
+        .sheet(isPresented: $mine) { PublishedView(creator) }
         .sheet(item: $seen) { t in
             VStack(alignment: .leading, spacing: 14) {
                 Text(t.name).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader); small(t.spec, 12)
-                Text([t.by.isEmpty ? nil : "By \(t.by)", t.license.isEmpty || t.license == "All rights reserved" ? nil : t.license].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
-                MainButton("Use this theme") { use(t); seen = nil }.keyboardShortcut(.defaultAction).accessibilityIdentifier("community-use"); HStack { ReportButton(id: t.id, rev: t.rev); Spacer(); Button("Close") { seen = nil } }
+                VStack(alignment: .leading, spacing: 4) { HStack { Text(t.by.isEmpty ? "By a student" : "By \(t.by)").fontWeight(.medium); Badges(t.badges) }; ForEach([t.from, may(t.license)].filter { !$0.isEmpty }, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) } }
+                MainButton("Use this theme") { use(t); seen = nil; if let s = ServicePlace.service { Task { await Community.used(t.id, at: s) } } }.keyboardShortcut(.defaultAction).accessibilityIdentifier("community-use"); HStack { ReportButton(id: t.id, rev: t.rev); Spacer(); Button("Close") { seen = nil } }
             }.padding(24).presentationDetents([.medium, .large])
             #if os(macOS)
             .frame(width: 460)
             #endif
         }
     }
+    @ViewBuilder private var filters: some View {
+        Picker("Style", selection: $tag) { Text("Any style").tag(""); ForEach(Community.tags, id: \.self) { Text($0.capitalized).tag($0) } }.accessibilityIdentifier("community-tag").labelsHidden().fixedSize()
+        Picker("Light or dark", selection: $dark) { Text("All").tag(Bool?.none); Text("Light").tag(Bool?.some(false)); Text("Dark").tag(Bool?.some(true)) }.labelsHidden().fixedSize()
+        Picker("Order", selection: $order) { ForEach(Community.orders, id: \.id) { Text($0.text).tag($0.id) } }.labelsHidden().fixedSize()
+    }
+    private var own: some View { Button("What you published") { mine = true }.buttonStyle(.borderless).accessibilityIdentifier("community-mine") }
+    private func may(_ l: String) -> String { ["CC0": "You can do anything with it.", "CC BY": "You can change it and share yours, and it’ll name them.", "CC BY-SA": "You can change it and share yours on the same terms.", "CC BY-NC": "You can change it and share yours, just not for money.", "All rights reserved": "You can use it, but not publish it again."][l] ?? "" }
     /// Every one the same shape, whatever the app draws in it.
     private func small(_ t: ThemeSpec, _ corner: CGFloat) -> some View { Color.clear.aspectRatio(16 / 10, contentMode: .fit).overlay { picture(t) }.clipShape(RoundedRectangle(cornerRadius: corner)).accessibilityHidden(true) }
     private func load(more: Bool) async {
-        guard let s = ServicePlace.service else { said = "The gallery is not open yet."; return }; if !more { said = items.isEmpty ? "Looking…" : nil }
-        do { let r = try await Community.themes(at: s, query, after: more ? next ?? "" : ""); if Task.isCancelled { return }; items = more ? items + r.items.filter { n in !items.contains { $0.id == n.id } } : r.items; next = r.next; said = items.isEmpty ? (query.isEmpty ? "No themes here yet." : "Nothing by that name.") : nil } catch { if !Task.isCancelled { said = ServicePlace.say(error) } }
+        guard let s = ServicePlace.service else { said = "The gallery is not open yet."; return }; if !more { said = shelves.isEmpty ? "Looking…" : nil }
+        do {
+            if isPlain { let l = try await Community.shelves(at: s); if Task.isCancelled { return }; shelves = l; next = nil }
+            else { let r = try await Community.themes(at: s, query, dark: dark, tag: tag, order: order, after: more ? next ?? "" : ""); if Task.isCancelled { return }; let had = more ? shelves.first?.items ?? [] : []; let all = had + r.items.filter { n in !had.contains { $0.id == n.id } }; shelves = all.isEmpty ? [] : [.init(title: "", items: all)]; next = r.next }
+            said = shelves.isEmpty ? (isPlain ? "No themes here yet." : "Nothing like that here yet.") : nil
+        } catch { if !Task.isCancelled { if !more { shelves = [] }; said = ServicePlace.say(error) } }
     }
+}
+struct Badges: View {
+    var all: [String]
+    init(_ a: [String]) { all = a }
+    var body: some View { ForEach(all, id: \.self) { Text($0).font(.caption.weight(.medium)).padding(.horizontal, 8).padding(.vertical, 3).background(.quaternary, in: Capsule()) } }
 }
 struct ReportButton: View {
     var id: String, rev: Int
     @State private var asking = false
+    @State private var whose = false
+    @State private var contact = ""
     @State private var said: String?
     var body: some View {
         if let said { Text(said).font(.footnote).foregroundStyle(.secondary) } else {
-            Button("Report") { asking = true }.buttonStyle(.borderless).confirmationDialog("What is wrong with it?", isPresented: $asking, titleVisibility: .visible) { ForEach(Community.reasons, id: \.id) { r in Button(r.text) { guard let s = ServicePlace.service else { return }; Task { do { try await Community.report(id, rev: rev, reason: r.id, text: "", at: s); said = "Thank you. It will be looked at." } catch { said = ServicePlace.say(error) } } } } }
+            Button("Report") { asking = true }.buttonStyle(.borderless).confirmationDialog("What is wrong with it?", isPresented: $asking, titleVisibility: .visible) { ForEach(Community.reasons, id: \.id) { r in Button(r.text) { if r.id == "copied" { whose = true } else { send(r.id) } } } }
+                .alert("Is it your work?", isPresented: $whose) { TextField("Email (optional)", text: $contact).autocorrectionDisabled(); Button("Cancel", role: .cancel) {}; Button("Report") { send("copied") } } message: { Text("If it’s yours, leave a way to reach you. I only use it for this.") }
+        }
+    }
+    private func send(_ why: String) { guard let s = ServicePlace.service else { return }; Task { do { try await Community.report(id, rev: rev, reason: why, contact: contact, at: s); said = "Thanks, I’ll look at it." } catch { said = ServicePlace.say(error) } } }
+}
+/// The days of a school, to be looked at before they are taken or sent.
+struct PlanDays: View {
+    var plan: SchoolPlan
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 20, alignment: .top)], alignment: .leading, spacing: 14) {
+            ForEach(plan.lines(), id: \.day) { d in VStack(alignment: .leading, spacing: 3) { Text(d.day).fontWeight(.semibold); ForEach(Array(d.blocks.enumerated()), id: \.offset) { _, b in HStack { Text(b.name); Spacer(); Text(b.time).foregroundStyle(.secondary).monospacedDigit() }.font(.footnote).accessibilityElement(children: .combine) } } }
         }
     }
 }
@@ -365,80 +407,145 @@ public struct SchoolFinder: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var found: [Community.School] = []
+    @State private var one: Community.School?
     @State private var said: String?
     public init(use: @escaping (SchoolPlan) -> Void) { self.use = use }
+    private func day(_ d: LocalDate) -> String { d.instant(minute: 720, in: .gmt).formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()) }
+    private func place(_ p: SchoolPlan) -> String { "\(p.school.city), \(p.school.region)" }
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Text("Find your school").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader); Spacer(); Button("Close") { dismiss() } }
-            TextField("School or city", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled().accessibilityIdentifier("school-search")
-            List(found) { s in HStack { VStack(alignment: .leading, spacing: 2) { Text(s.plan.title); Text("\(s.plan.school.city), \(s.plan.school.region) · \(s.plan.year) · \(s.plan.days.count == 1 ? "same every day" : "\(s.plan.days.count) day types")").font(.footnote).foregroundStyle(.secondary); ReportButton(id: s.id, rev: s.rev).font(.footnote) }; Spacer(); MainButton("Use") { dismiss(); use(s.plan) }.fixedSize() } }.listStyle(.plain)
-                .overlay { if let said { Text(said).foregroundStyle(.secondary).multilineTextAlignment(.center).padding() } }
+            if let s = one {
+                ScrollView { VStack(alignment: .leading, spacing: 12) {
+                    Text(s.plan.title).font(.headline); Text([place(s.plan), s.plan.year, s.used > 0 ? "used by \(s.used) or more" : nil].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
+                    if s.isOver { Text("This is from last school year. You get the days and bell times, but check the dates.").font(.callout) }
+                    PlanDays(plan: s.plan)
+                    if !s.plan.closed.isEmpty { Text("Days off: " + s.plan.closed.map { "\($0.name) (\(day($0.start))\($0.end == $0.start ? "" : " – " + day($0.end)))" }.joined(separator: ", ")).font(.footnote) }
+                    Text("Another student typed this in, so compare it with what your school says.").font(.footnote).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading) }
+                MainButton("Use this schedule") { dismiss(); use(s.plan); if let at = ServicePlace.service { Task { await Community.used(s.id, at: at) } } }.accessibilityIdentifier("school-use"); HStack { Button("Back") { one = nil }; Spacer(); ReportButton(id: s.id, rev: s.rev) }
+            } else {
+                TextField("School or city", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled().accessibilityIdentifier("school-search")
+                List(found) { s in Button { one = s } label: { HStack { VStack(alignment: .leading, spacing: 2) { Text(s.plan.title); Text("\(place(s.plan)) · \(s.plan.year) · \(s.plan.days.count == 1 ? "same every day" : "\(s.plan.days.count) day types")").font(.footnote).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary) }.contentShape(Rectangle()) }.buttonStyle(.plain) }.listStyle(.plain)
+                    .overlay { if let said { Text(said).foregroundStyle(.secondary).multilineTextAlignment(.center).padding() } }
+            }
         }
         .padding(20)
         .task(id: query) {
             let q = query.trimmingCharacters(in: .whitespaces); guard q.count > 1 else { found = []; said = nil; return }; try? await Task.sleep(for: .milliseconds(300)); guard !Task.isCancelled, let s = ServicePlace.service else { return }
-            do { let r = try await Community.schools(at: s, q); if !Task.isCancelled { found = r; said = r.isEmpty ? "No school by that name yet. Set yours up, then share it for others." : nil } } catch { if !Task.isCancelled { said = ServicePlace.say(error) } }
+            do { let r = try await Community.schools(at: s, q); if !Task.isCancelled { found = r; said = r.isEmpty ? "Nobody added that school yet. Set yours up, then you can share it so others don’t have to." : nil } } catch { if !Task.isCancelled { said = ServicePlace.say(error) } }
         }
         #if os(macOS)
-        .frame(width: 480, height: 420)
+        .frame(width: 540, height: 520)
         #endif
     }
 }
+private let freely = "I look at everything first. You don’t need an account, and you can take it back whenever."
 /// Passing on one's school's days: what goes, ticked by the student, and nothing of their own.
 public struct ShareSchoolForm: View {
-    var timetable: Timetable, account: NexusAccount?
+    var timetable: Timetable, creator: CreatorKeep
     @Environment(\.dismiss) private var dismiss
     @State private var school = SchoolPlan.School()
     @State private var closed: Set<UUID>
     @State private var said: String?
     @State private var busy = false
-    public init(_ t: Timetable, account: NexusAccount?) { timetable = t; self.account = account; _closed = State(initialValue: Set(t.exceptions.filter(SchoolPlan.looksShared).map(\.id))) }
+    @State private var sent = false
+    public init(_ t: Timetable, creator: CreatorKeep) { timetable = t; self.creator = creator; _closed = State(initialValue: Set(t.exceptions.filter(SchoolPlan.looksShared).map(\.id))) }
     public var body: some View {
         Form {
-            Section { TextField("School", text: $school.name); TextField("City", text: $school.city); TextField("State", text: $school.region); TextField("Part of the school (optional)", text: $school.part); TextField("Page where the school shows its bells (optional)", text: $school.source).autocorrectionDisabled() } header: { Text("Share your school’s schedule") } footer: { Text("Day types, bell times and the first and last day are shared. Your classes, rooms and teachers are left out.") }
+            Section { TextField("School", text: $school.name); TextField("City", text: $school.city); TextField("State", text: $school.region); TextField("Part of the school (optional)", text: $school.part); TextField("Page with your school’s bell times (optional)", text: $school.source).autocorrectionDisabled() } header: { Text("Share your school’s schedule") } footer: { Text("Only the day types, bell times and dates get shared. Your classes, rooms and teachers stay here, and nobody sees who sent it.") }
             let off = timetable.exceptions.filter { $0.kind == .closed }
             if !off.isEmpty { Section("Days the whole school is off") { ForEach(off) { e in Toggle(isOn: Binding { closed.contains(e.id) } set: { if $0 { closed.insert(e.id) } else { closed.remove(e.id) } }) { Text(e.name.isEmpty ? "No school" : e.name); Text(e.start == e.end ? e.start.description : e.start.description + " – " + e.end.description).font(.footnote).foregroundStyle(.secondary) } } } }
-            if let p = SchoolPlan(timetable, school: school, closed: closed) { Section { DisclosureGroup("Days and times that are sent") { ForEach(p.days, id: \.name) { d in VStack(alignment: .leading) { Text(d.name).font(.callout); Text(d.blocks.map(\.label).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary) } } } } }
-            Section { Button("Send for review") { send() }.disabled(busy || account == nil).accessibilityIdentifier("school-send"); Button("Cancel") { dismiss() }; if let said { Text(said) } } footer: { Text(account == nil ? "Publishing needs a Nexus account, so that you can change or withdraw it later." : "It is looked at before anyone else sees it. You can withdraw it at any time.") }
+            if let p = SchoolPlan(timetable, school: school, closed: closed) { Section { DisclosureGroup("What gets sent") { PlanDays(plan: p) } } }
+            Section { Button("Send it in") { send() }.disabled(busy || sent).accessibilityIdentifier("school-send"); Button(sent ? "Done" : "Cancel") { dismiss() }; if let said { Text(said) } } footer: { Text(freely) }
         }.formStyle(.grouped)
         #if os(macOS)
         .frame(width: 460, height: 560)
         #endif
     }
     private func send() {
-        guard let account else { return }; busy = true
-        Task { do { guard let p = SchoolPlan(timetable, school: school, closed: closed) else { throw StoreError("A schedule of two different weeks cannot be shared yet.") }; try await Community.publish(p.checked(), as: account); said = "Sent. It appears once it has been looked at." } catch { said = ServicePlace.say(error) }; busy = false }
+        guard let s = ServicePlace.service else { return }; busy = true
+        Task { do { guard let p = SchoolPlan(timetable, school: school, closed: closed) else { throw StoreError("A schedule with two different weeks can’t be shared yet.") }; let c = try p.checked(); try await Community.publish(c, at: s, as: creator.own()); sent = true; said = "Sent! I look at it first, then it shows up for others." } catch { said = ServicePlace.say(error) }; busy = false }
     }
 }
 public struct ShareThemeForm: View {
-    var preset: ThemePreset, account: NexusAccount?
+    var preset: ThemePreset, creator: CreatorKeep
     @Environment(\.dismiss) private var dismiss
     @State private var by = ""
-    @State private var tags = ""
-    @State private var license = "CC0"
+    @State private var tags: Set<String> = []
+    @State private var license: String
     @State private var own = false
     @State private var said: String?
     @State private var busy = false
-    public init(_ p: ThemePreset, account: NexusAccount?) { preset = p; self.account = account }
+    @State private var sent = false
+    public init(_ p: ThemePreset, creator: CreatorKeep) { preset = p; self.creator = creator; let l = Community.origin(p)?.license ?? ""; _license = State(initialValue: l.isEmpty || l == "CC0" ? "CC BY" : l) }
     public var body: some View {
         Form {
-            Section("Publish “\(preset.name)”") { TextField("Made by (optional)", text: $by); TextField("Words to find it by", text: $tags); Picker("Others may", selection: $license) { ForEach(Community.licenses, id: \.id) { Text($0.text).tag($0.id) } }; Toggle("I made this, and what it shows is mine or free to use", isOn: $own) }
-            Section { Button("Send for review") { guard let account else { return }; busy = true; Task { do { try await Community.publish(preset, by: by, tags: tags, license: license, as: account); said = "Sent. It appears once it has been looked at." } catch { said = ServicePlace.say(error) }; busy = false } }.disabled(busy || !own || account == nil); Button("Cancel") { dismiss() }; if let said { Text(said) } } footer: { Text(account == nil ? "Publishing needs a Nexus account, so that you can change or withdraw it later." : "It is looked at before anyone else sees it. You can withdraw it at any time.") }
+            Section("Publish “\(preset.name)”") {
+                if let o = Community.origin(preset) { Text(o.words).font(.footnote) }
+                DisclosureGroup(tags.isEmpty ? "Pick up to 4 styles that fit" : tags.sorted().map(\.capitalized).joined(separator: ", ")) { ForEach(Community.tags, id: \.self) { t in Toggle(t.capitalized, isOn: Binding { tags.contains(t) } set: { if $0 { tags.insert(t) } else { tags.remove(t) } }).disabled(tags.count >= 4 && !tags.contains(t)) } }
+                TextField("Your creator name (optional)", text: $by); Text("Others see it, so make one up and don’t use your real name.").font(.footnote).foregroundStyle(.secondary)
+                Picker("Others can", selection: $license) { ForEach(Community.licenses, id: \.id) { Text($0.text).tag($0.id) } }; Toggle("I made this myself, or I’m allowed to share it", isOn: $own)
+            }
+            Section { Button("Send it in") { send() }.disabled(busy || !own || sent).accessibilityIdentifier("theme-send"); Button(sent ? "Done" : "Cancel") { dismiss() }; if let said { Text(said) } } footer: { Text(freely) }
         }.formStyle(.grouped)
+        .task { if let s = ServicePlace.service, let p = creator.read(), let m = try? await Community.me(at: s, as: p), by.isEmpty { by = m.waiting.isEmpty ? m.name : m.waiting } }
         #if os(macOS)
-        .frame(width: 460, height: 400)
+        .frame(width: 460, height: 480)
         #endif
     }
-}
-public struct PublishedSection: View {
-    var account: NexusAccount
-    @State private var items: [Community.Mine] = []
-    @State private var going: Community.Mine?
-    public init(_ a: NexusAccount) { account = a }
-    public var body: some View {
-        Section(items.isEmpty ? "" : "What you published") { ForEach(items) { m in HStack { VStack(alignment: .leading, spacing: 2) { Text(m.title); Text([m.state, m.reason].filter { !$0.isEmpty }.joined(separator: ". ")).font(.footnote).foregroundStyle(.secondary) }; Spacer(); if m.state != "Taken down" { Button("Withdraw") { going = m }.buttonStyle(.borderless) } } } }
-            .confirmationDialog("Withdraw “\(going?.title ?? "")”?", isPresented: Binding { going != nil } set: { if !$0 { going = nil } }, titleVisibility: .visible, presenting: going) { m in Button("Withdraw", role: .destructive) { Task { try? await Community.withdraw(m, as: account); await load() } } } message: { _ in Text("Nobody finds it any more. Those who have it keep it.") }
-            .task(id: account.id) { await load() }
+    private func send() {
+        guard let s = ServicePlace.service else { return }; busy = true
+        Task { do { try await Community.publish(preset, name: by, tags: tags.sorted(), license: license, at: s, as: creator.own()); sent = true; said = "Sent! I look at it first, then it shows up for others." } catch { said = ServicePlace.say(error) }; busy = false }
     }
-    private func load() async { items = (try? await Community.mine(account)) ?? items }
+}
+/// What somebody published and what became of it, the name on it, and the code that lets them back in on another device.
+public struct PublishedView: View {
+    var creator: CreatorKeep
+    @Environment(\.dismiss) private var dismiss
+    @State private var me: Community.Me?
+    @State private var code = ""
+    @State private var said: String? = "Looking…"
+    @State private var name = ""
+    @State private var other = ""
+    @State private var going: Community.Mine?
+    @State private var asking: Community.Mine?
+    @State private var why = ""
+    @State private var erasing = false
+    public init(_ c: CreatorKeep) { creator = c }
+    public var body: some View {
+        Form {
+            Section { HStack { Text("What you published").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader); Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }.buttonStyle(.borderless)
+                if let said { Text(said).accessibilityIdentifier("creator-said") }; if let p = me?.problem { Text(p) }
+                if let me, me.items.isEmpty { Text("Nothing published at the moment.").foregroundStyle(.secondary) }
+                ForEach(me?.items ?? []) { m in VStack(alignment: .leading, spacing: 4) {
+                    HStack { VStack(alignment: .leading, spacing: 2) { Text(m.title); Text(m.state).font(.footnote).foregroundStyle(.secondary) }; Spacer(); if !m.isDown { Button("Take back") { going = m } } else if !m.asked { Button("That’s a mistake") { why = ""; asking = m } } }.buttonStyle(.borderless)
+                    if !m.why.isEmpty { Text(m.why).font(.footnote) }; if m.asked { Text("You asked me to look again.").font(.footnote).foregroundStyle(.secondary) }
+                } }
+            }
+            .confirmationDialog("Take “\(going?.title ?? "")” back?", isPresented: Binding { going != nil } set: { if !$0 { going = nil } }, titleVisibility: .visible, presenting: going) { m in Button("Take back", role: .destructive) { run { try await Community.withdraw(m, at: $0, as: $1); return nil } } } message: { _ in Text("Nobody can find it anymore, but people who already have it keep it.") }
+            .alert("Why should it come back?", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, presenting: asking) { m in TextField("A few words", text: $why); Button("Cancel", role: .cancel) {}; Button("Send") { let t = why; run { try await Community.askAgain(m, t, at: $0, as: $1); return nil } } }
+            if let me {
+                Section { TextField("Your creator name", text: $name); Button("Save name") { let n = name; run { let m = try await Community.rename(n, at: $0, as: $1); return !n.isEmpty && !m.waiting.isEmpty ? "Saved. It shows up after the next thing of yours I let through." : "Saved." } }
+                    if !me.badges.isEmpty { HStack { Badges(me.badges) }; Toggle("Show these on my themes", isOn: Binding { !me.isQuiet } set: { on in run { _ = try await Community.quiet(!on, at: $0, as: $1); return nil } }) }
+                } footer: { Text(me.waiting.isEmpty ? "Empty means no name. Don’t use your real one." : "I still have to look at this one.") }
+                Section { DisclosureGroup("Your creator code") { Text(code).font(.system(.footnote, design: .monospaced)).textSelection(.enabled); Button("Copy") { ServicePlace.copy(code, until: Date().addingTimeInterval(300)) } } } footer: { Text("There’s no account, so this code is the only way to change your stuff from another device. Save it somewhere and don’t show anyone.") }
+            }
+            Section { DisclosureGroup(me == nil ? "I published from another device" : "Use another creator code") { TextField("Creator code", text: $other, axis: .vertical).lineLimit(1...3).autocorrectionDisabled().font(.system(.footnote, design: .monospaced)); Button("Use it") { restore() }.disabled(other.isEmpty) } } footer: { if me?.items.isEmpty == false { Text("Save your own code first, or you can’t change what you published here anymore.") } }
+            if me != nil { Section { Button("Delete all of it", role: .destructive) { erasing = true } }
+                .confirmationDialog("Delete everything you published, and your creator name?", isPresented: $erasing, titleVisibility: .visible) { Button("Delete all of it", role: .destructive) { run { try await Community.leave(at: $0, as: $1); try creator.write(nil); return nil } } } message: { Text("This can’t be undone. People who already use a theme of yours keep it.") } }
+        }.formStyle(.grouped).task { await load() }
+        #if os(macOS)
+        .frame(width: 500, height: 560)
+        #endif
+    }
+    private func run(_ work: @escaping (NexusService, CreatorPass) async throws -> String?) { guard let s = ServicePlace.service, let p = creator.read() else { return }; Task { do { let t = try await work(s, p); await load(); if let t { said = t } } catch { said = ServicePlace.say(error) } } }
+    private func load() async {
+        guard let s = ServicePlace.service else { return }; guard let p = creator.read() else { me = nil; said = "Nothing yet. Publish one of your own themes, or your school’s schedule."; return }
+        do { me = try await Community.me(at: s, as: p); code = p.code; name = me.map { $0.waiting.isEmpty ? $0.name : $0.waiting } ?? ""; said = me == nil ? "Nothing yet. Publish one of your own themes, or your school’s schedule." : nil } catch { said = ServicePlace.say(error) }
+    }
+    private func restore() {
+        guard let s = ServicePlace.service else { return }; guard let p = CreatorPass(code: other) else { said = "That isn’t a creator code."; return }
+        Task { do { guard try await Community.me(at: s, as: p) != nil else { throw StoreError("Nobody published with that code.") }; try creator.write(p); other = ""; await load() } catch { said = ServicePlace.say(error) } }
+    }
 }
