@@ -26,7 +26,8 @@ A hidden folder that Google gives each app (`appDataFolder`). Nexus cannot see o
 | `ring-<id>` | which keys count now: their number (epoch), the master key boxed for the recovery code, a seal only the master key makes |
 | `m-<tag>-<device>` | a device, sealed: its name and its public key |
 | `k-<id>-<epoch>-<to>-<from>` | new keys for one device, boxed by another |
-| `l-<tag>` | which Schoology accounts there are, sealed |
+| `c-<id>-<epoch>-<device>` | a device says that it is making this epoch, before it does |
+| `l-<tag>-<space>` | one Schoology account there is, sealed: a file each, so that two devices adding one at the same moment overwrite nothing. Before 2027-01-02 it was one list, `l-<tag>`, which is still read |
 | `s-<space>-…` | the sealed files of one Schoology account |
 | `j-<number>-ask, offer, open, give, no` | a device that is joining; gone after ten minutes |
 | `gone-<id>` | everything here was deleted on purpose |
@@ -47,7 +48,7 @@ A new device asks up to three times at once (`group` in the ask), so that severa
 
 ## When things go wrong
 - **A lost device:** Remove on any other. A new epoch is made, the others get the new keys boxed to them and go on by themselves, and the lost one gets nothing from then on. What it already had stays on it, which the button says; its Google sign-in is ended in the Google account, and Nexus says to do that. Nothing written after the change can be opened with what the lost device holds: old keys, old files or an old recovery code (`ring.test.mjs`, `testARemovedDeviceOpensNothingNew`).
-- **Two devices change the keys at once:** one of the two counts for everybody, by a fixed rule, and a removal the other one made is done again.
+- **Two devices change the keys at once:** each says so first (`c-…`), and the same one of the two counts for everybody, by a fixed rule. The other goes over to the keys that count, and a removal it made is done again with them. A recovery code that did not come to count is not shown as if it did: the device says that it has to be made again. Broken off in the middle, the next device that looks finishes it or starts it over. Tried in every order of reading and writing (`RingRaceTests`, `race.test.mjs`).
 - **Everything deleted in Google's settings, or the folder emptied:** the devices stop, keep everything, and say so. "Put it back" writes it again from what a device has.
 - **Deleted on purpose by the student** ("Delete it from Google Drive"): a note stays behind, so the others stop instead of putting it back.
 - **To another Google account** (leaving a school, a new address): "Use another Google account" on any one device. Everything is written in the new place first and the old one emptied last, so breaking off in between loses nothing and it can be done again. A sealed note in the old place tells the other devices, which ask the student to sign in to the new account once. Nobody compares digits again. If the old account is closed already, the new place is filled from the device itself, and the others come in with the digits or the code. An account that holds other Nexus devices is refused.

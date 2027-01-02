@@ -319,7 +319,9 @@ async function feedbackOf(as, sender) {
   const f = await admitted(sender); if (!f || !f.userId) return null; const s = await standing(sender, f.userId); return s && s === open ? s : null;
 }
 /** What everybody is shown is the same for some minutes, so going back and forth in Studio asks once. */
-const CREATOR = 'nx:creator', answers = new Map(); async function seenLately(base, path) { const key = base + path, was = answers.get(key); if (was && Date.now() - was.at < 300000) return was.v; const v = await NexusService.call(base, path); if (answers.size > 40) answers.delete(answers.keys().next().value); answers.set(key, { at: Date.now(), v }); return v; }
+const CREATOR = 'nx:creator', answers = new Map(); let resting = null;
+/** What others made, as it was up to five minutes ago. When the service says it needs a rest, it is not asked again before that is over. */
+async function seenLately(base, path) { const key = base + path, was = answers.get(key); if (was && Date.now() - was.at < 300000) return was.v; if (resting && Date.now() < resting.until) throw resting.e; let v; try { v = await NexusService.call(base, path); resting = null; } catch (e) { if (e.code === 'resting' || e.status === 429) resting = { e, until: Date.now() + Math.min(Math.max(e.wait || 60, 30), 3600) * 1000 }; throw e; } if (answers.size > 40) answers.delete(answers.keys().next().value); answers.set(key, { at: Date.now(), v }); return v; }
 const draftOf = (v) => (v && typeof v === 'object' ? { kind: words(v.kind, 20), area: words(v.area, 20), text: words(v.text, 5000, true), contact: words(v.contact, 120), more: v.more === true, id: /^[a-f0-9]{32}$/.test(v.id) ? v.id : '', receipt: /^[A-Za-z0-9_-]{43}$/.test(v.receipt) ? v.receipt : '', same: words(v.same, 12000) } : null);
 Object.assign(handlers, {
   /** Sends what the student wrote, and what they saw listed under it, nothing else. Sent twice (a lost answer), it is still one. */
@@ -387,6 +389,7 @@ Object.assign(handlers, {
         const r = await NexusService.call(base, `/v1/${of}${id ? '/' + words(id, 12) : ''}`, { method: id ? 'PUT' : 'POST', headers: by(p), body: entry }); return { ok: true, id: r.id, rev: r.rev };
       }
       if (!held) return { ok: false, error: 'You have not published anything from here.' };
+      if (action === 'entry') return { ok: true, entry: await NexusService.call(base, '/v1/creators/me/' + words(id, 12), { headers: by(held) }) };
       if (action === 'name') return { ok: true, me: await NexusService.call(base, '/v1/creators/me', { method: 'PATCH', headers: by(held), body: { ...(typeof item.name === 'string' ? { name: words(item.name, 40) } : {}), ...(typeof item.quiet === 'boolean' ? { quiet: item.quiet } : {}) } }) };
       if (action === 'withdraw') { await NexusService.call(base, `/v1/${of}/${words(id, 12)}`, { method: 'DELETE', headers: by(held) }); return { ok: true }; }
       if (action === 'appeal') { await NexusService.call(base, `/v1/${of}/${words(id, 12)}/appeal`, { method: 'POST', headers: by(held), body: { text: words(item, 500, true) } }); return { ok: true }; }

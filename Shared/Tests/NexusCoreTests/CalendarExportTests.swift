@@ -2,7 +2,7 @@ import XCTest
 @testable import NexusCore
 
 /// A calendar in memory: the student's own events, and what Nexus adds.
-@MainActor final class PaperShelf: CalendarShelf {
+@CoreActor final class PaperShelf: CalendarShelf {
     struct Line { var title: String, start: Date, end: Date, day: LocalDate?, notes: String }
     var lines: [String: Line] = [:], n = 0, writes = 0, fails = false, gone = false
     func found(from: Date, to: Date, space: Set<String>) async throws -> [CalendarExport.Found] { if gone { throw ShelfTrouble.gone }; if fails { throw DriveTrouble.away }; return lines.compactMap { id, l in ExportMark.read(l.notes).flatMap { space.contains($0.mark.space) ? .init(id: id, mark: $0.mark, isPast: l.end < CalendarExportTests.now.addingTimeInterval(-86_400), tail: $0.tail) : nil } } }
@@ -13,7 +13,7 @@ import XCTest
     var titles: [String] { lines.values.map(\.title).sorted() }
 }
 
-@MainActor final class CalendarExportTests: XCTestCase {
+@CoreActor final class CalendarExportTests: XCTestCase {
     nonisolated static let now = Date(timeIntervalSince1970: 1_798_900_000)
     let now = CalendarExportTests.now
     var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles")!; return c }
@@ -38,7 +38,7 @@ import XCTest
         d.events = [EventItem(title: "Piano", start: now.addingTimeInterval(86_400), end: now.addingTimeInterval(90_000))]
         return d
     }
-    private func exporter(_ shelf: PaperShelf, _ d: @escaping @MainActor () -> AppData, file: URL? = nil) -> CalendarExporter { CalendarExporter(file: file, here: { (d(), self.now, self.cal) }, shelf: { _ in shelf }) }
+    private func exporter(_ shelf: PaperShelf, _ d: @escaping @CoreActor () -> AppData, file: URL? = nil) -> CalendarExporter { CalendarExporter(file: file, here: { (d(), self.now, self.cal) }, shelf: { _ in shelf }) }
 
     func testWhatGoesIn() throws {
         var s = CalendarExportSettings(); let d = school(); func titles() -> Set<String> { Set(CalendarExport.entries(d, s, now: now, calendar: cal).map(\.title)) }

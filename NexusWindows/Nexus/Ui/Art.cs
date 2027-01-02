@@ -19,7 +19,7 @@ sealed class Art : Control
     }
     public static bool Still => !Prefs.Flag("moving", true) || (OperatingSystem.IsWindows() && !Motion.Wanted);
 
-    readonly J j; readonly bool moves, wide; readonly int width; readonly IBrush under; Bitmap? image; CancellationTokenSource? playing; static int films;
+    readonly J j; readonly bool moves, wide; readonly int width; readonly IBrush under; Bitmap? image; CancellationTokenSource? playing; static int films; static event Action? Freed; bool near;
     public Art(J j, bool moves = false, bool wide = false, int width = 0)
     {
         this.j = j; this.moves = moves; this.wide = wide; this.width = width; under = Look.Brush(j.Text("color"), "#30323a"); ClipToBounds = true; var pixel = j.Flag("pixel");
@@ -34,12 +34,14 @@ sealed class Art : Control
         var s = image.Size; var k = Math.Max(to.Width / s.Width, to.Height / s.Height) * Math.Max(1, j.Num("zoom", 1)); double w = to.Width / k, h = to.Height / k;
         c.DrawImage(image, new Rect((s.Width - w) * Math.Clamp(j.Num("x", .5), 0, 1), (s.Height - h) * Math.Clamp(j.Num("y", .5), 0, 1), w, h), to);
     }
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); if (!moves) return; Shell.Awake += Turn; Turn(); }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); if (!moves) return; Shell.Awake -= Turn; Stop(); }
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); if (!moves) return; Shell.Awake += Turn; Freed += Turn; EffectiveViewportChanged += Scrolled; Turn(); }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); if (!moves) return; Shell.Awake -= Turn; Freed -= Turn; EffectiveViewportChanged -= Scrolled; near = false; Stop(); }
+    /// <summary>A picture that is scrolled out of sight stands still: each film costs a thread and its pictures.</summary>
+    void Scrolled(object? s, Avalonia.Layout.EffectiveViewportChangedEventArgs e) { var on = e.EffectiveViewport.Intersects(new Rect(Bounds.Size)); if (on == near) return; near = on; Turn(); }
     void Stop() { playing?.Cancel(); playing = null; }
     void Turn()
     {
-        if (!Shell.IsAwake || Still) { Stop(); return; }
+        if (!Shell.IsAwake || Still || !near) { Stop(); return; }
         if (playing != null) return; if (j.Text("kind") == "art" && films >= 4) return; playing = new(); var t = playing.Token; var f = j.Text("file");
         if (j.Text("kind") == "scene") _ = Scene(Place(f + ".gif"), t); else if (j.Text("kind") == "art" && OperatingSystem.IsWindows() && File.Exists(Place(f + ".mp4"))) new Thread(() => Play(Place(f + ".mp4"), t)) { IsBackground = true, Name = "film", Priority = ThreadPriority.BelowNormal }.Start();
     }
@@ -76,7 +78,7 @@ sealed class Art : Control
             }
         }
         catch (Exception e) { System.Diagnostics.Trace.WriteLine("film: " + e.Message); if (Prefs.Text("log") is { } at) try { File.AppendAllText(at, $"film {e.Message}\n"); } catch (IOException) { } }        // an edition of Windows without its media parts: the still picture stays
-        finally { Interlocked.Decrement(ref films); }
+        finally { Interlocked.Decrement(ref films); Dispatcher.UIThread.Post(() => Freed?.Invoke()); }
     }
 }
 /// <summary>Windows' own setting "Animation effects".</summary>

@@ -40,7 +40,7 @@
     }
     const entries = async (name) => (known || await load()).get(name) || [], sent = async (r) => { if (r.status === 404) return null; const v = r.ok ? await r.json().catch(() => null) : null; if (!v || !v.id) throw say('busy'); return v; }, tag = (f) => f.md5Checksum || f.modifiedTime || '';
     const at = {
-      go,
+      go, second: api.unit,
       async names() { return [...(await load()).keys()]; },
       async read(name) {
         const f = (await entries(name))[0] || (await load()).get(name)?.[0]; if (!f) return null; if (Number(f.size) > MAX) throw say('large'); const k = f.md5Checksum && `${a.drive} ${f.id} ${f.md5Checksum}`; if (k && held.has(k)) return held.get(k);

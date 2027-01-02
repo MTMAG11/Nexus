@@ -32,7 +32,7 @@ import NexusCore
     var isChanging = false
     let exchange = ExchangeRunner(), introductions = Introductions(), watch = ExchangeWatch()
     /// What the service last showed, so that taking one asks nothing again, and feedback that is not sent yet.
-    var shown: [Community.Theme] = [], schools: [Community.School] = [], draft: Feedback?
+    var shown: [Community.Theme] = [], schools: [Community.School] = [], entry: Community.Entry?, draft: Feedback?
     /// The student's devices through their Google Drive, by the name they are kept under here; the program's own numbers at Google; a sign-in that is open in the browser.
     var driveBook: [UUID: DriveDevices] = [:], googleApp: GoogleApp?, googleBySystem = false, signingIn: GoogleSignIn?
     /// Google Calendar of the account that is open.

@@ -76,6 +76,11 @@ public struct SchoolPlan: Equatable, Sendable {
         days = weekly ? weekdays.enumerated().map { i, w in let d = t.template(t.weeklyTemplates["0-\(w)"]); return day(d?.name ?? "Day \(i + 1)", d) } : t.rotationDays.map { day($0.label, t.template($0.templateID)) }
         anchors = weekly ? [] : t.anchors.filter { $0.position == 0 }.map(\.date); closed = t.exceptions.filter { $0.kind == .closed && ids.contains($0.id) }.map { Break(name: $0.name, start: $0.start, end: $0.end) }
     }
+    /// The class times this schedule would change: those of the same school year. Nil when there are none, or when it is for another year; then it goes beside what is there, and nothing is replaced.
+    public func target(in all: [Timetable], today: LocalDate) -> Timetable? {
+        let same = all.filter { t in t.archivedAt == nil && t.parentID == nil && (today > end ? t.contains(today) : t.start <= end && (t.end ?? t.start.adding(days: 300)) >= start && abs(t.start.days(until: start)) < 200) }
+        return same.first { $0.contains(today) } ?? same.max { ($0.start, $0.createdAt) < ($1.start, $1.createdAt) }
+    }
     init(start: LocalDate, end: LocalDate) { self.start = start; self.end = end }
     /// Read back by the rules a published one has to pass, so what is wrong is said before anything is sent.
     public func checked() throws -> SchoolPlan { try Self.read(json) }

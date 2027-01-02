@@ -46,7 +46,7 @@
   }
   const doing = (f) => (ctx, ...a) => { step(ctx); f(ctx, ...a); ctx.act.rerender(); };
   const patch = doing(setPatch), tweak = doing(setTweak), world = doing(setWorld);
-  async function save(ctx) { const st = ctx.ui.studio || {}, tried = ((st.patch || {}).customThemes || []).find((t) => t.id === st.themeId), from = tried && /^nexus:([a-f0-9]{12})$/.exec((tried.about || {}).source || ''); if (touched(ctx)) { await S().apply(ctx); if (from) ctx.act.service('nxCommunity', { action: 'used', id: from[1] }); ctx.act.toast('Saved.'); } close(ctx); }
+  async function save(ctx) { const st = ctx.ui.studio || {}, tried = ((st.patch || {}).customThemes || []).find((t) => t.id === st.themeId), from = tried && root.NexusGallery.origin(tried); if (touched(ctx)) { await S().apply(ctx); if (from) ctx.act.service('nxCommunity', { action: 'used', id: from.slice(0, 12) }); ctx.act.toast('Saved.'); } close(ctx); }
   /** Studio fades off the page it was opened from: another of Nexus's screens, scrolled as it was, or one of Schoology's own. */
   function close(ctx) {
     const m = ctx.ui.make, back = m && m.back; ctx.ui.make = null; if (!m) return;
@@ -146,7 +146,7 @@
       const s = ctx.settings, own = s.customThemes, wear = (id) => ({ on: (c) => S().chosen(c) === id, do: (c) => setWorld(c, id) });
       const one = (t) => { const set = W().familyOf(t), l = L().THEMES.find((x) => x[0] === t.id); return { key: t.id, theme: t.id, name: t.name, sub: l ? l[2] : t.own ? 'Only on this computer' : families()[set].name, tags: `${l ? l[3] : ''} ${t.base} ${families()[set].name}`, dark: t.base === 'dark', group: set, pic: (c) => posterOf(c, t.id), ...wear(t.id) }; };
       if (ctx.ui.make.from === 'community') return shared(ctx).map((x) => {
-        const seen = (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {}, themeTweaks: {} }, c.prefersDark)), mine = { ...x.theme, about: { ...x.theme.about, by: x.by, from: x.theme.name, source: 'nexus:' + x.id, license: x.license } };
+        const seen = (c) => poster(c, T().resolve({ ...c.settings, themeId: x.theme.id, customThemes: [x.theme], overrides: {}, themeTweaks: {} }, c.prefersDark)), mine = { ...x.theme, about: { ...x.theme.about, by: x.by, from: x.theme.name, source: `nexus:${x.id}.${x.rev}`, license: x.license } };
         return { key: `c:${x.at || ''}${x.id}`, head: x.head, name: x.theme.name, sub: x.by ? 'By ' + x.by : 'By a student', tags: `${x.tags} ${ctx.ui.make.q || ''}`, dark: x.theme.base === 'dark', pic: seen, on: () => false, quiet: true, do: (c) => root.NexusViewsService.theme(c, root.NexusKit.make(c.doc), x, seen(c), () => S().adopt(c, mine), c.settings.customThemes.length < T().MAX_CUSTOM ? () => tryOn(c, mine) : null) };
       });
       if (ctx.ui.make.from === 'mine') return own.map((t) => ({ ...one(t), sub: !t.about ? '' : t.about.by ? 'By ' + t.about.by : t.about.from ? 'From ' + t.about.from : '' }));

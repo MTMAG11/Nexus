@@ -254,7 +254,10 @@ struct TimetableSetupSheet: View {
         return VStack(alignment: .leading, spacing: 14) {
             if !Self.offers.isEmpty || ServicePlace.service != nil {
                 EditorSection(title: "Is your school here?") {
-                    HStack { if ServicePlace.service != nil { Button("Find Your School…") { finding = true }.sheet(isPresented: $finding) { SchoolFinder { p in model.setupFound = p; take("found") } } }; ForEach(Self.offers, id: \.id) { s in Button(s.name) { take(s.id) } } }
+                    HStack { if ServicePlace.service != nil { Button("Find Your School…") { finding = true }.sheet(isPresented: $finding) { SchoolFinder(model.data.timetables, today: model.schoolToday) { p, into in
+                        // Into class times that are there already: nothing is left to say, and it can be undone.
+                        if let into { let today = model.schoolToday; model.perform("Use School Schedule", announce: "Class times changed") { $0.take(p, into: into, today: today, now: Date()) }; model.setupPlan = nil; model.setupStep = 0; model.setupSchool = nil; model.section = .schedule; dismiss() } else { model.setupFound = p; take("found") }
+                    } } }; ForEach(Self.offers, id: \.id) { s in Button(s.name) { take(s.id) } } }
                 }
             }
             EditorSection(title: "How do your school's days work?") {

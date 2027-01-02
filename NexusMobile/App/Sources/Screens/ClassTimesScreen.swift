@@ -20,6 +20,7 @@ private func span(_ b: TimetableBlock) -> String { func t(_ m: Int) -> String { 
 struct ClassTimesScreen: View {
     @Environment(MobileModel.self) private var model
     @State private var sharing = false
+    @State private var finding = false
     @Environment(\.look) private var look
     var body: some View {
         if let t = model.timetable {
@@ -34,11 +35,17 @@ struct ClassTimesScreen: View {
                 }
                 Section("Classes") { ForEach(t.classes) { c in NavigationLink { ClassEditor(table: t.id, base: c) } label: { HStack { Circle().fill(look.course(c.colorHex)).frame(width: 9, height: 9); Text(c.name); Spacer(); Text(c.room).foregroundStyle(look.quiet) } }.accessibilityIdentifier("class-row-\(c.name)") }
                     NavigationLink("Add a class") { ClassEditor(table: t.id, base: SchoolClass(name: "", colorHex: Palette.colors[t.classes.count % Palette.colors.count])) }.foregroundStyle(look.accent).accessibilityIdentifier("add-class") }
-                Section { NavigationLink("Days off and special days") { SchoolDaysScreen() }.accessibilityIdentifier("days-off"); if ServicePlace.service != nil { Button("Share your school’s schedule") { sharing = true }.accessibilityIdentifier("share-school") } }
+                Section { NavigationLink("Days off and special days") { SchoolDaysScreen() }.accessibilityIdentifier("days-off"); if ServicePlace.service != nil { Button("Find your school") { finding = true }.accessibilityIdentifier("find-school"); Button("Share your school’s schedule") { sharing = true }.accessibilityIdentifier("share-school") } }
             }
-            .formScreen(look).navigationTitle("Class times").sheet(isPresented: $sharing) { ShareSchoolForm(t, creator: model.creator).formScreen(look) }
+            .formScreen(look).navigationTitle("Class times").sheet(isPresented: $finding) { FindSchool() }.sheet(isPresented: $sharing) { ShareSchoolForm(t, creator: model.creator).formScreen(look) }
         } else { NewTimes() }
     }
+}
+
+private struct FindSchool: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var body: some View { SchoolFinder(model.data.timetables, today: model.today) { p, into in let today = model.today, now = model.now; model.change(into == nil ? "Class times added" : "Class times changed") { $0.take(p, into: into, today: today, now: now) } }.formScreen(look) }
 }
 
 /// Enough to begin: how days repeat, how many classes, when they start. Everything can be corrected afterwards.
@@ -68,7 +75,7 @@ private struct NewTimes: View {
             Section { Button("Continue") { make() }.accessibilityIdentifier("make-times") } footer: { Text("Is your timetable on your Mac already? It comes with Other Devices, in Settings.") }
         }
         .formScreen(look).navigationTitle("Class times").onAppear { offers = schools.all }
-        .sheet(isPresented: $finding) { SchoolFinder { p in var t = p.timetable(today: model.today); t.name = "Class times"; t.createdAt = model.now; model.save(t, "Class times added") }.formScreen(look) }
+        .sheet(isPresented: $finding) { FindSchool() }
     }
     private func make() {
         var t = Timetable.starter(kind, name: "Class times", start: model.today, rotationLength: cycle, periods: count, firstStartMinute: first, periodMinutes: length, gapMinutes: gap)

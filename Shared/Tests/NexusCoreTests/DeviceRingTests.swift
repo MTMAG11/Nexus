@@ -15,7 +15,7 @@ import XCTest
     func testTheExtensionsVectors() throws {
         struct V: Decodable { struct K: Decodable { var secret: String, `public`: String }; struct R: Decodable { var code: String, secret: String, lock: String }; struct B: Decodable { var to: Int, from: Int?, what: String, plain: String, box: String }
             struct M: Decodable { var n: String, ask: RingMeeting.Ask, offer: RingMeeting.Offer, open: RingMeeting.Open, talk: String, digits: String, once: String, give: String }; struct F: Decodable { var master: String, tag: String, file: DeviceRing.File }; var keys: [K], recovery: R, boxes: [B], meeting: M, ring: F }
-        let v = try JSONDecoder().decode(V.self, from: Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Contracts/ring-vectors.json"))), b = { (t: String) in NexusAccount.unb64(t)! }
+        let v = try JSONDecoder().decode(V.self, from: Data(contentsOf: URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().appendingPathComponent("../../../Contracts/ring-vectors.json"))), b = { (t: String) in NexusAccount.unb64(t)! }
         for k in v.keys { XCTAssertEqual(RingBox.pub(b(k.secret)), k.public) }
         let c = try XCTUnwrap(PairingKey(text: v.recovery.code)); XCTAssertEqual(RingBox.recovery(c), b(v.recovery.secret)); XCTAssertEqual(RingBox.pub(b(v.recovery.secret)), v.recovery.lock)
         for x in v.boxes { let s = b(v.keys[x.to].secret), f = x.from.map { v.keys[$0].public }; XCTAssertEqual(RingBox.open(b(x.box), with: s, from: f, what: x.what), Data(x.plain.utf8)); XCTAssertNil(RingBox.open(b(x.box), with: s, from: f, what: x.what + "1")); XCTAssertNil(RingBox.open(b(x.box), with: s, from: f == nil ? v.keys[0].public : nil, what: x.what)) }

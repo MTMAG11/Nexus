@@ -7,10 +7,10 @@
   "env": {
     "dev": { "name": "nexus-admin-dev", "workers_dev": true, "vars": { "STAGE": "dev", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "", "RP_ID": "" },
       "ratelimits": [{ "name": "QUICK", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }],
-      "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000" }] },
+      "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000" }, { "binding": "COMMUNITY", "database_name": "nexus-community-dev", "database_id": "00000000-0000-0000-0000-000000000001" }] },
     // The passkeys belong to this address: at another one they do not work and are added anew. API is asked for its health only.
     // ACCESS_TEAM and ACCESS_AUD: Cloudflare Access in front of it, if the owner wants that (docs/launch.md, step 8). Both or neither.
-    "production": { "name": "nexus-admin", "workers_dev": true, "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "https://nexus-admin.nexusdesk-dev.workers.dev", "RP_ID": "nexus-admin.nexusdesk-dev.workers.dev", "ACCESS_TEAM": "", "ACCESS_AUD": "", "SITE_HOST": "nexus-for-school.pages.dev", "STORE_ITEM": "cphfmoobaampjomiiijookdnjihgghif" },
+    "production": { "name": "nexus-admin", "workers_dev": true, "vars": { "STAGE": "production", "CLOSED": "accounts sync community publishing newcomers", "GITHUB": "", "RELEASE_KEY": "", "ADMIN_ORIGIN": "https://nexus-admin.nexusdesk-dev.workers.dev", "RP_ID": "nexus-admin.nexusdesk-dev.workers.dev", "ACCESS_TEAM": "", "ACCESS_AUD": "", "SITE_HOST": "nexus-for-school.pages.dev", "STORE_ITEM": "cphfmoobaampjomiiijookdnjihgghif" },
       // STATS reads this account's own statistics at Cloudflare, without a token. Once a day the sums go into the database: Cloudflare forgets them after 32 days.
       // The Chrome Web Store's numbers: the listing here, STORE_PUBLISHER and STORE_KEY as secrets (docs/launch.md). Without them: typed in by hand.
       "analytics": { "binding": "STATS" }, "triggers": { "crons": ["41 9 * * *"] },

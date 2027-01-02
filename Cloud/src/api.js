@@ -1,6 +1,6 @@
 // The public side of the service: /v1/… and /dav/…. No cookies anywhere, so no page can act in somebody's name.
 import { Refuse, alike, answer, shaHex, count, empty, fault, id, json, limit, quick, readJSON, source, today } from './lib.js';
-import * as feedback from './feedback.js'; import * as community from './community.js'; import { latest } from './betas.js'; import { closed, open, status, tidy, updates } from './updates.js';
+import * as feedback from './feedback.js'; import * as community from './community.js'; import { latest } from './betas.js'; import { closed, off, open, status, switches, tidy, updates } from './updates.js'; import { apart } from './budget.js';
 import { leave } from './account.js'; export { Account } from './account.js';
 
 const HEX32 = /^[a-f0-9]{32}$/, KEY = /^[A-Za-z0-9_-]{43}$/, TOKEN = /^nx1\.([a-f0-9]{32})\.([a-f0-9]{12})\.([A-Za-z0-9_-]{43})$/, SMALL = /^[a-f0-9]{12}$/;
@@ -58,7 +58,22 @@ async function files(request, env, path) {
   const h = new Headers(request.headers); h.delete('authorization'); h.set('x-dev', t.device); h.set('x-sec', t.secret);
   return at(env, t.account).fetch(new Request('https://account/' + path, { method: request.method, headers: h, body: request.body, ...(request.body ? { duplex: 'half' } : {}) }));
 }
-async function route(request, env) {
+const GALLERY = /^\/v1\/(themes|schedules|reports|shelf|uses|creators)(\/|$)/;
+/** Community: its own database, its own part of the day (budget.js) and three switches: looking, sending in, and beginning to. Taking one's own things back and reporting always work, also while it is switched off. */
+async function gallery(request, env, ctx, url, path) {
+  const m = request.method, [a, b, c] = path, own = m === 'DELETE' || a === 'reports' || (a === 'creators' && m === 'GET'), on = await switches(env), who = await source(request, env);
+  if ((!on.community && !own) || (!on.publishing && ['POST', 'PUT', 'PATCH'].includes(m) && !['uses', 'reports'].includes(a) && c !== 'appeal')) throw off(); if (m !== 'GET' || a === 'creators' || url.searchParams.get('query')) await quick(env, 'QUICK', 'c' + who);
+  return apart({ ...env, NEWCOMERS: !!on.newcomers }, ctx, own, async (env) => {
+    if (a === 'themes' || a === 'schedules') {
+      if (m === 'GET' && !b) return community.list(url, env, a); if (m === 'GET' && SMALL.test(b) && path.length <= 3) return community.single(env, a, b, c === undefined ? 0 : /^[1-9]\d{0,5}$/.test(c) ? Number(c) : -1);
+      if (m === 'DELETE' && SMALL.test(b || '') && !c) return community.withdraw(request, env, a, b); if ((m === 'POST' && !b) || (m === 'PUT' && SMALL.test(b || '') && !c)) return community.publish(request, env, a, b);
+      if (m === 'POST' && SMALL.test(b || '') && c === 'appeal' && path.length === 3) return community.appeal(request, env, b);
+    }
+    if (a === 'shelf' && !b && m === 'GET') return community.shelf(env); if (a === 'uses' && !b && m === 'POST') return community.used(request, env); if (a === 'reports' && !b && m === 'POST') return community.report(request, env); if (a === 'creators') return community.creators(request, env, path.slice(1));
+    throw new Refuse(404, 'not-there', 'There is nothing here.');
+  });
+}
+async function route(request, env, ctx) {
   const url = new URL(request.url); let p = url.pathname;
   // While it is being built the whole service stands behind a key, in front of the path because the folder of the apps has no place for another header.
   // Without that key it stays shut, so forgetting to set it opens nothing.
@@ -67,7 +82,7 @@ async function route(request, env) {
   // Before anything is looked up: what one connection may ask for in a minute, whatever it asks for and whoever it says it is.
   await quick(env, 'SOURCE', await source(request, env));
   // What this copy does not have at all is not looked at any further: accounts and sealed files, and what others published.
-  if (closed(env).includes('sync') && /^\/(dav|v1\/(live|accounts?|recover|links))(\/|$)/.test(p) || closed(env).includes('publishing') && /^\/v1\/(themes|schedules|reports|shelf|uses|creators)(\/|$)/.test(p)) throw new Refuse(404, 'not-there', 'There is nothing here.');
+  if (closed(env).includes('sync') && /^\/(dav|v1\/(live|accounts?|recover|links))(\/|$)/.test(p) || (closed(env).includes('community') || !env.COMMUNITY) && GALLERY.test(p)) throw new Refuse(404, 'not-there', 'There is nothing here.');
   if (p.startsWith('/dav/')) return files(request, env, p.slice(5));
   if (!p.startsWith('/v1/')) throw new Refuse(404, 'not-there', 'There is nothing here.'); const path = p.slice(4).split('/').filter(Boolean), m = request.method, [a, b, c] = path;
   if (p === '/v1/health') return json({ ok: true });
@@ -76,15 +91,7 @@ async function route(request, env) {
   if (p === '/v1/live') { if (request.headers.get('upgrade') !== 'websocket') throw new Refuse(426, 'invalid', 'There is nothing to see here.'); return files(request, env, 'live'); }
   if (a === 'updates' && m === 'GET' && path.length === 3) return updates(env, b, c);
   if (a === 'feedback') { if (m === 'POST' && !b) { await open(env, 'feedback'); return feedback.send(request, env); } if (HEX32.test(b || '') && !c) { if (m === 'GET') return feedback.status(request, env, b); if (m === 'DELETE') return feedback.takeBack(request, env, b); } }
-  if (a === 'themes' || a === 'schedules') {
-    if (m === 'GET' && !b) { if (url.searchParams.get('query')) await quick(env, 'QUICK', 'q' + (await source(request, env))); return community.list(url, env, a); } if (m === 'GET' && SMALL.test(b) && path.length <= 3) return community.single(env, a, b, c === undefined ? 0 : /^[1-9]\d{0,5}$/.test(c) ? Number(c) : -1);
-    if ((m === 'POST' && !b) || ((m === 'PUT' || m === 'DELETE') && SMALL.test(b || '') && !c)) { await quick(env, 'QUICK', 'm' + (await source(request, env))); if (m === 'DELETE') return community.withdraw(request, env, a, b); await open(env, 'publishing'); return community.publish(request, env, a, b); }
-    if (m === 'POST' && SMALL.test(b || '') && c === 'appeal' && path.length === 3) { await quick(env, 'QUICK', 'm' + (await source(request, env))); return community.appeal(request, env, b); }
-  }
-  if (p === '/v1/shelf' && m === 'GET') return community.shelf(env);
-  if (p === '/v1/uses' && m === 'POST') { await quick(env, 'QUICK', 'u' + (await source(request, env))); return community.used(request, env); }
-  if (a === 'creators') { await quick(env, 'QUICK', 'm' + (await source(request, env))); if (m === 'POST' || m === 'PATCH') await open(env, 'publishing'); return community.creators(request, env, path.slice(1)); }
-  if (p === '/v1/reports' && m === 'POST') { await quick(env, 'QUICK', 'p' + (await source(request, env))); return community.report(request, env); }
+  if (GALLERY.test(p)) return gallery(request, env, ctx, url, path);
   if (['accounts', 'account', 'recover', 'links'].includes(a)) return account(request, env, path);
   throw new Refuse(404, 'not-there', 'There is nothing here.');
 }
@@ -95,9 +102,9 @@ export default {
   async fetch(request, env, ctx) {
     const origin = allowed(request, env), cors = origin ? { 'access-control-allow-origin': origin, vary: 'origin', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match, x-nexus-confirm', 'access-control-expose-headers': 'etag, retry-after', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, PROPFIND', 'access-control-max-age': '86400' } : null;
     if (request.method === 'OPTIONS' && request.headers.get('access-control-request-method')) return empty(204, cors || {});
-    let r; try { r = await route(request, env); } catch (e) { r = answer(e); if (!r) { const p = new URL(request.url).pathname.replace(/^\/~[^/]*/, '').replace(/[a-f0-9]{12,}/g, '…').slice(0, 60); ctx.waitUntil(fault(env, `${request.method} ${p}`, e)); r = json({ error: { code: 'ours', message: 'Something went wrong on our side. Nothing was lost; please try again later.' } }, 500); } }
+    let r; try { r = await route(request, env, ctx); } catch (e) { r = answer(e); if (!r) { const p = new URL(request.url).pathname.replace(/^\/~[^/]*/, '').replace(/[a-f0-9]{12,}/g, '…').slice(0, 60); ctx.waitUntil(fault(env, `${request.method} ${p}`, e)); r = json({ error: { code: 'ours', message: 'Something went wrong on our side. Nothing was lost; please try again later.' } }, 500); } }
     ctx.waitUntil(count(env, 'requests', 1, 20)); if (r.status >= 500) ctx.waitUntil(count(env, 'failed'));
     if (cors && r.status !== 101) { r = new Response(r.body, r); for (const [k, v] of Object.entries(cors)) r.headers.set(k, v); } return r;
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(tidy(env).catch((e) => fault(env, 'daily', e))); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(tidy(env).catch((e) => fault(env, 'daily', e))); if (env.COMMUNITY) ctx.waitUntil(community.tidy({ ...env, DB: env.COMMUNITY }).catch((e) => fault(env, 'daily community', e))); },
 };

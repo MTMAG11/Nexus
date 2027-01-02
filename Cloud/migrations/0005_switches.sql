@@ -1,0 +1,2 @@
+-- Community has a database of its own (migrations-community), so that nothing it does can fill or slow down the one feedback is kept in. Here are only its switches, all off.
+INSERT INTO flags (name, value, about, changed) VALUES ('community', 0, 'Looking at themes and school schedules others shared', 0), ('newcomers', 0, 'People who never sent anything in may begin to', 0) ON CONFLICT DO NOTHING;

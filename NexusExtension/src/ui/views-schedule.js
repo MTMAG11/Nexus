@@ -53,7 +53,7 @@
         roots.length > 1 ? h('select', { 'aria-label': 'Schedule', on: { change: (e) => { ui.id = e.target.value; ctx.act.redraw(); } } }, roots.map((t) => h('option', { value: t.id, selected: t.id === sel.id }, t.name)))
           : h('span', { class: 'small muted' }, 'Shown on Home and in Calendar.', k.help('You only have to set up your periods, times and days off once. It stays on this device and doesn’t get sent to Schoology.')),
         btn('Add another schedule', () => { ui.creating = true; ctx.act.redraw(); }, { kind: 'quiet' })));
-      out.append(overview(ctx, k, sel, live, change), periodsCard(ctx, k, sel, change), timesCard(ctx, k, sel, change), offCard(ctx, k, sel, change), termsCard(ctx, k, sel, live, save, change), removeCard(ctx, k, sel));
+      out.append(overview(ctx, k, sel, live, change, save), periodsCard(ctx, k, sel, change), timesCard(ctx, k, sel, change), offCard(ctx, k, sel, change), termsCard(ctx, k, sel, live, save, change), removeCard(ctx, k, sel));
     }
     const imported = importedNote(ctx, k); if (imported) out.append(imported);
     if (ctx.ui.schedNote) out.append(h('p', { class: 'small', role: 'status' }, ctx.ui.schedNote));
@@ -94,7 +94,7 @@
   }
 
   // ---------- what the schedule is
-  function overview(ctx, k, t, live, change) {
+  function overview(ctx, k, t, live, change, save) {
     const { h, btn, field } = k;
     const edit = (fn) => change(t, fn);
     const resolved = T.resolved(t, live);
@@ -109,7 +109,11 @@
       h('option', { value: 'pause', selected: t.defaultClosure !== 'keep' }, 'Waits: next school day keeps same type'), h('option', { value: 'keep', selected: t.defaultClosure === 'keep' }, 'Counts: rotation moves on')), 'Default for new days off') : null;
     const fill = field('Fill in from a school', h('select', { on: { change: async ({ target }) => { const p = T.PRESETS.find((x) => x.id === target.value); if (!p) return;
       if (await ctx.act.confirm(`Use the timetable of ${p.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) { ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPreset(p.id, today, c)); }); } else target.value = ''; } } }, h('option', { value: '' }, 'Choose…'), T.PRESETS.map((x) => h('option', { value: x.id }, x.name))));
-    const others = ctx.service ? h('div', { class: 'row' }, btn('Find your school', () => root.NexusViewsService.schools(ctx, k, async (plan) => { if (!await ctx.act.confirm(`Use the timetable of ${plan.school.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) return; ctx.ui.sched.tpl = null; edit((c) => { Object.assign(c, T.fromPlan(plan, today, c)); }); })),
+    const others = ctx.service ? h('div', { class: 'row' }, btn('Find your school', () => root.NexusViewsService.schools(ctx, k, async (plan) => {
+      if (!T.sameYear(t, plan, today)) { const year = root.NexusSchoolPlan.year(plan); if (!await ctx.act.confirm(`That one is for ${year}, so it goes next to this one. Nothing here changes.`)) return; const r = await save({ ...T.fromPlan(plan, today), name: 'School year ' + year }); if (r && r.ok) { ctx.ui.sched.id = r.id; ctx.act.redraw(); } return; }
+      if (!await ctx.act.confirm(`Use the timetable of ${plan.school.name}? It replaces the days, periods, times and dates here. Your classes and days off stay.`)) return; ctx.ui.sched.tpl = null; let was = null;
+      const r = await edit((c) => { was = clone(c); Object.assign(c, T.fromPlan(plan, today, c)); }); if (r && r.ok) ctx.act.toast('Your schedule changed.', ['Undo', () => edit((c) => { for (const n of Object.keys(c)) delete c[n]; Object.assign(c, was); })]);
+    })),
       btn('Share this one with your school', () => (ctx.env === 'page' ? ctx.act.openPage('app/app.html#settings?' + encodeURIComponent(JSON.stringify({ tab: 'schedule' }))) : root.NexusViewsService.publish(ctx, k, 'schedules', t)), { kind: 'quiet' })) : null;
     return h('div', { class: 'card stack' }, h('h2', {}, 'This schedule'), fill, others,
       closureField ? h('div', { class: 'grid2' }, nameField, closureField) : nameField,

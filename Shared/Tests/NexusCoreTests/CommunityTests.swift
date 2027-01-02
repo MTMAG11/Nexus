@@ -44,7 +44,21 @@ final class CommunityTests: XCTestCase {
     func testWhereAThemeCameFromStaysWithIt() throws {
         let x: JSONValue = .object(["id": .string("0123456789ab"), "by": .string("Ana"), "license": .string("CC BY-SA"), "badges": .array([.string("maker"), .string("boss")]), "theme": try XCTUnwrap(PresetTools.themeValue(Themes.builtin.first { $0.id == "midnight" }!))])
         let t = try XCTUnwrap(Community.theme(x)); XCTAssertEqual(t.badges, ["Theme maker"]); var d = AppData(); let id = try d.take(t); XCTAssertEqual(try d.take(t), id); XCTAssertEqual(d.presets.count, 1)
-        let o = try XCTUnwrap(Community.origin(d.presets[0])); XCTAssertEqual(o.id, "0123456789ab"); XCTAssertEqual(o.license, "CC BY-SA"); XCTAssertTrue(o.words.contains("by Ana")); XCTAssertNotNil(Themes.resolve(look: d.preferences.look ?? LookState(), presets: d.presets, systemIsDark: false))
+        let o = try XCTUnwrap(Community.origin(d.presets[0])); XCTAssertEqual(o.id, "0123456789ab.1"); XCTAssertEqual(o.license, "CC BY-SA"); XCTAssertTrue(o.words.contains("by Ana")); XCTAssertNotNil(Themes.resolve(look: d.preferences.look ?? LookState(), presets: d.presets, systemIsDark: false))
+    }
+    func testASchoolFromOthersChangesTheSameYearAndNothingElse() throws {
+        var p = try SchoolPlan.read(vectors().good[0].plan); let today = LocalDate("2026-09-10")!, now = Date(timeIntervalSince1970: 1_788_000_000); var d = AppData(); XCTAssertNil(p.target(in: [], today: today))
+        d.take(p, into: nil, today: today, now: now); XCTAssertEqual(d.timetables.map(\.name), ["Class times"]); let c = SchoolClass(name: "Mine", colorHex: "#aa5500"); d.timetables[0].classes = [c]; d.timetables[0].periods[0].classID = c.id; d.timetables[0].exceptions.append(ScheduleException(start: LocalDate("2027-02-03")!, name: "Dentist", kind: .closed))
+        let id = d.timetables[0].id; XCTAssertEqual(p.target(in: d.timetables, today: today)?.id, id); d.take(p, into: id, today: today, now: now); d.take(p, into: id, today: today, now: now)
+        XCTAssertEqual(d.timetables.count, 1, "twice is still one"); XCTAssertEqual(d.timetables[0].periods[0].classID, c.id); XCTAssertTrue(d.timetables[0].exceptions.contains { $0.name == "Dentist" })
+        // The next year's goes beside it, in the spring and in the summer between, and this year's stays as it is.
+        let was = d.timetables[0]; p.start = LocalDate("2027-09-01")!; p.end = LocalDate("2028-06-10")!; for t in ["2027-05-20", "2027-07-20"] { XCTAssertNil(p.target(in: d.timetables, today: LocalDate(t)!), t) }
+        d.take(p, into: nil, today: LocalDate("2027-05-20")!, now: now); XCTAssertEqual(d.timetables.count, 2); XCTAssertEqual(d.timetables[0], was); XCTAssertEqual(d.timetables[1].name, "Class times 2027-28"); XCTAssertEqual(TimetableEngine.active(on: LocalDate("2027-05-21")!, in: d.timetables)?.id, id)
+        d.timetables[0].end = nil; XCTAssertNotEqual(p.target(in: d.timetables, today: today)?.id, id, "without a last day it is still one year"); d.timetables[0].archivedAt = now; d.timetables.removeLast(); XCTAssertNil(p.target(in: d.timetables, today: today), "one that was put away is left alone")
+    }
+    func testWhereItCameFromIsReadStrictly() {
+        func o(_ s: String) -> String? { Community.origin(ThemePreset(presetID: "a", name: "A", theme: .object(["about": .object(["source": .string(s)])])))?.id }
+        XCTAssertEqual(o("nexus:0123456789ab"), "0123456789ab"); XCTAssertEqual(o("nexus:0123456789ab.12"), "0123456789ab.12"); for t in ["", "nexus:", "nexus:0123456789ab.", "nexus:0123456789ab.0", "nexus:0123456789ab.x", "nexus:0123456789ab.1.2", "nexus:0123456789aB", "https://0123456789ab"] { XCTAssertNil(o(t), t) }
     }
     func testTheWholeWay() async throws {
         guard let s = NexusService(ProcessInfo.processInfo.environment["NEXUS_SERVICE"]) else { throw XCTSkip("no service here") }
@@ -61,6 +75,10 @@ final class CommunityTests: XCTestCase {
         let seen = try await Community.schools(at: s, "invented"), themes = try await Community.themes(at: s, "harbor & more?"), rows = try await Community.shelves(at: s); XCTAssertEqual(seen.count + themes.items.count, before, "nobody sees it before it was looked at"); XCTAssertFalse(rows.flatMap(\.items).contains { $0.name.contains(mark) })
         let quiet = try await Community.quiet(true, at: s, as: p); XCTAssertTrue(quiet.isQuiet)
         do { try await Community.withdraw(me.items[0], at: s, as: CreatorPass()); XCTFail("somebody else's") } catch {}
+        // Changed: the same one, and two devices that do it at once do not overwrite each other.
+        let mine = try XCTUnwrap(me.items.first { $0.isTheme }), e = try await Community.entry(mine.id, at: s, as: p); XCTAssertEqual([e.tags, [e.license], ["\(e.rev)"]], [["calm"], ["CC BY"], ["1"]]); XCTAssertTrue(mine.canChange); let other = ThemePreset(presetID: "p1", name: "Harbor two \(mark)", theme: try XCTUnwrap(PresetTools.themeValue(spec)))
+        try await Community.publish(other, name: "Test \(mark)", tags: ["ocean"], license: "CC BY", again: e, at: s, as: p); do { try await Community.publish(other, name: "Test \(mark)", tags: [], license: "CC0", again: e, at: s, as: p); XCTFail("changed in between") } catch let x as NexusService.Refused { XCTAssertEqual(x.code, "changed") }
+        let sch = try XCTUnwrap(me.items.first { !$0.isTheme }), se = try await Community.entry(sch.id, at: s, as: p); XCTAssertEqual(se.school, plan.school); try await Community.publish(plan, again: se, at: s, as: p); let now = try await Community.me(at: s, as: p); XCTAssertEqual(now?.items.count, 2)
         for m in me.items { try await Community.withdraw(m, at: s, as: p) }; let gone = try await Community.me(at: s, as: p); XCTAssertEqual(gone?.items, [])
         try await Community.leave(at: s, as: p); let over = try await Community.me(at: s, as: p); XCTAssertNil(over)
     }

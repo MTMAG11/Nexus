@@ -301,6 +301,9 @@
     return t;
   }
 
+  /** Whether a school's schedule is for the year this one is about, so that it can fill it in. One for another year goes beside it. Last year's only brings days and bells, so it fits any. */
+  function sameYear(t, p, today) { const s = parse(t.start), e = t.end ? parse(t.end) : s + 300, a = parse(p.start), b = parse(p.end); return today > p.end || (s <= b && e >= a && Math.abs(a - s) < 200); }
+
   /**
    * What a school publishes, out of a student's schedule, for others at that school: days, bells and dates. Classes, rooms and teachers have no place in
    * it. `closed`: the ids of the days off that are the school's; the others are the student's own and stay here. Null for a schedule of two different weeks.
@@ -322,5 +325,5 @@
     }).filter((b) => b[2] >= now).sort((a, b) => a[1] - b[1]).filter((b) => !seen.has(b[0]) && seen.add(b[0])).map(([name, s, e]) => ({ name, start: iso(s), end: iso(e) }));
   }
 
-  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, everydayPeriods, overlaps, copyTimes, PRESETS, fromPreset, fromPlan, toPlan, STARTERS, dayPlan };
+  root.NexusTimetable = { usualBreaks, parse, iso, weekdayOf, active, resolved, resolve, day, effective, rotationPosition, withException, closing, special, removingException, problems, uuid, starter, periodsOf, setPeriod, everydayPeriods, overlaps, copyTimes, PRESETS, fromPreset, fromPlan, sameYear, toPlan, STARTERS, dayPlan };
 })(globalThis);

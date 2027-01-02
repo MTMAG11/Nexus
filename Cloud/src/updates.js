@@ -4,7 +4,7 @@ export const CHANNELS = ['stable', 'beta'], UPDATED = ['desk', 'windows', 'andro
 /** Parts that this copy of the service does not have at all (CLOSED in wrangler.jsonc). No switch in the dashboard opens them. */
 export const closed = (env) => (env.CLOSED || '').split(' ').filter(Boolean);
 export const switches = async (env) => Object.fromEntries((await env.DB.prepare('SELECT name, value FROM flags').all()).results.map((f) => [f.name, !!f.value && !closed(env).includes(f.name)]));
-const off = () => new Refuse(503, 'closed', 'This part of the Nexus service is switched off at the moment. Nexus itself keeps working.');
+export const off = () => new Refuse(503, 'closed', 'This part of the Nexus service is switched off at the moment. Nexus itself keeps working.');
 export async function open(env, name) { if (closed(env).includes(name)) throw off(); const f = await env.DB.prepare('SELECT value FROM flags WHERE name = ?').bind(name).first(); if (!f || !f.value) throw off(); }
 export async function status(env) {
   const now = Date.now(), n = (await env.DB.prepare("SELECT id, level, title, text, products, ends FROM notices WHERE status = 'live' AND starts <= ? AND ends > ? ORDER BY starts DESC LIMIT 5").bind(now, now).all()).results;
@@ -25,11 +25,8 @@ export async function tidy(env, now = Date.now()) {
     // The way to reach somebody goes before ninety days are over, whatever became of the report. This runs once a day, so a day early. Ninety days after it was dealt with, feedback loses its pictures. Where it came from (a code, to stop abuse) is forgotten after thirty days, and spam goes after thirty.
     env.DB.prepare("DELETE FROM feedback_files WHERE feedback IN (SELECT id FROM feedback WHERE status IN ('done', 'declined', 'spam') AND changed < ?)").bind(old(90)), env.DB.prepare("UPDATE feedback SET contact = '' WHERE made < ? AND contact != ''").bind(old(89)), env.DB.prepare("UPDATE feedback SET source = '' WHERE made < ? AND source != ''").bind(old(30)),
     // Whatever became of it: pictures stay half a year at most, words a year after they were dealt with and two years in all.
-    env.DB.prepare('DELETE FROM feedback_files WHERE feedback IN (SELECT id FROM feedback WHERE made < ?)').bind(old(180)), env.DB.prepare("DELETE FROM feedback WHERE (status IN ('done', 'declined') AND changed < ?) OR made < ?").bind(old(365), old(730)), env.DB.prepare("DELETE FROM reports WHERE status = 'done' AND made < ?").bind(old(365)),
-    env.DB.prepare("DELETE FROM feedback WHERE status = 'spam' AND changed < ?").bind(old(30)), env.DB.prepare("DELETE FROM items WHERE state = 'withdrawn' AND changed < ?").bind(old(30)), env.DB.prepare('UPDATE reports SET source = id WHERE made < ? AND source != id').bind(old(90)), env.DB.prepare("UPDATE reports SET contact = '' WHERE made < ? AND contact != ''").bind(old(89)),
-    // Of an entry only what others see and what is being looked at is needed; what was refused or replaced goes after ninety days, and a pass nobody ever published anything with after half a year, so that its name is free again.
-    env.DB.prepare("DELETE FROM revisions WHERE made < ? AND status IN ('replaced', 'refused', 'approved') AND rev != (SELECT latest FROM items WHERE id = item) AND rev IS NOT (SELECT live FROM items WHERE id = item)").bind(old(90)), env.DB.prepare("DELETE FROM items WHERE live IS NULL AND changed < ? AND NOT EXISTS (SELECT 1 FROM revisions WHERE item = items.id AND status = 'waiting')").bind(old(180)),
-    env.DB.prepare("DELETE FROM items WHERE kind = 'schedule' AND until != '' AND until < ?").bind(day(400)), env.DB.prepare("DELETE FROM creators WHERE changed < ? AND state = 'open' AND NOT EXISTS (SELECT 1 FROM items WHERE owner = creators.id)").bind(old(180)),
+    env.DB.prepare('DELETE FROM feedback_files WHERE feedback IN (SELECT id FROM feedback WHERE made < ?)').bind(old(180)), env.DB.prepare("DELETE FROM feedback WHERE (status IN ('done', 'declined') AND changed < ?) OR made < ?").bind(old(365), old(730)),
+    env.DB.prepare("DELETE FROM feedback WHERE status = 'spam' AND changed < ?").bind(old(30)), 
     // What stood behind a report that is gone stands alone, and no note or picture stays without its report.
     env.DB.prepare("UPDATE feedback SET lead = '' WHERE lead != '' AND lead NOT IN (SELECT id FROM feedback)"), env.DB.prepare('DELETE FROM feedback_files WHERE feedback NOT IN (SELECT id FROM feedback)'), env.DB.prepare('DELETE FROM notes WHERE feedback NOT IN (SELECT id FROM feedback)')]);
   await count(env, 'daily cleaning');

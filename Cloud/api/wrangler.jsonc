@@ -7,16 +7,17 @@
     "dev": {
       "name": "nexus-api-dev", "workers_dev": true,
       "vars": { "STAGE": "dev", "SITE_ORIGINS": "chrome-extension://dnbacdgjknkfkiokddeebkfkaeeblbdd http://localhost:8787 http://127.0.0.1:8090", "FEEDBACK_A_DAY": "100", "ACCOUNTS_A_DAY": "20", "ACCOUNTS_MAX": "50", "SYNC_MB_A_DAY": "1000" },
-      "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "nexus-dev", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../migrations" }, { "binding": "COMMUNITY", "database_name": "nexus-community-dev", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "../migrations-community" }],
       "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] }, "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }, { "name": "FILES", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } }, { "name": "SOURCE", "namespace_id": "1003", "simple": { "limit": 1200, "period": 60 } }],
       "triggers": { "crons": ["17 9 * * *"] }
     },
     // The first public release: feedback only (CLOSED: the rest does not exist here, whatever the dashboard's switches say). Its address, nexus-api.nexusdesk-dev.workers.dev, is built into the
     // extension (src/core/service.js) and the website (site.json). STORE_ID is the 32 letters the store gave the listing: with it, feedback from the store's copy is marked as such. SITE_ORIGINS gets the website's address once it has one. `npm run ready` says what is missing.
+    // Community has a database of its own (COMMUNITY, migrations-community). It is not named here until there is one: without it none of its addresses exist, whatever else is set. docs/community.md has the order.
     "production": {
       "name": "nexus-api", "workers_dev": true,
-      "vars": { "STAGE": "production", "CLOSED": "accounts sync publishing", "SITE_ORIGINS": "https://nexus-for-school.pages.dev", "STORE_ID": "cphfmoobaampjomiiijookdnjihgghif", "PICTURES": "off", "FEEDBACK_A_DAY": "1000", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
+      "vars": { "STAGE": "production", "CLOSED": "accounts sync community publishing newcomers", "SITE_ORIGINS": "https://nexus-for-school.pages.dev", "STORE_ID": "cphfmoobaampjomiiijookdnjihgghif", "PICTURES": "off", "FEEDBACK_A_DAY": "1000", "ACCOUNTS_A_DAY": "300", "ACCOUNTS_MAX": "2000", "SYNC_MB_A_DAY": "20000" },
       "d1_databases": [{ "binding": "DB", "database_name": "nexus", "database_id": "fc9dd3dd-1e04-4859-adaf-c7c18f6a46c5", "migrations_dir": "../migrations" }],
       "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] }, "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
       "ratelimits": [{ "name": "QUICK", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } }, { "name": "FILES", "namespace_id": "2002", "simple": { "limit": 300, "period": 60 } }, { "name": "SOURCE", "namespace_id": "2003", "simple": { "limit": 1200, "period": 60 } }],

@@ -3,7 +3,7 @@ import XCTest
 
 /// Notes on schoolwork, bookmarks, GPA setup and preferences between devices, and a deleted project that finds its tasks again.
 @CoreActor final class KeptValuesTests: XCTestCase {
-    private let kit = DeviceExchangeTests()
+    nonisolated(unsafe) private let kit = DeviceExchangeTests.kit()
     override func tearDown() { kit.tearDown() }
 
     func testSharedVectors() throws {

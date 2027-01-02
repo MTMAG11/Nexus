@@ -75,10 +75,15 @@ public extension AppData {
         let own = presets.filter { $0.deletedAt == nil }, id: String
         func bare(_ v: JSONValue) -> JSONValue { guard case .object(var o) = v else { return v }; o["about"] = nil; return .object(o) }
         // Where it came from goes along, as the extension writes it: made into something new, its maker is still named.
-        var kept = t.value; if case .object(var o) = kept { o["about"] = .object(["by": .string(t.by), "from": .string(t.name), "source": .string("nexus:" + t.id), "license": .string(t.license)].filter { $0.value.text?.isEmpty == false }); kept = .object(o) }
+        var kept = t.value; if case .object(var o) = kept { o["about"] = .object(["by": .string(t.by), "from": .string(t.name), "source": .string("nexus:\(t.id).\(t.rev)"), "license": .string(t.license)].filter { $0.value.text?.isEmpty == false }); kept = .object(o) }
         if let there = own.first(where: { bare($0.theme) == bare(t.value) }) { id = there.presetID }
         else { guard own.count < PresetTools.maxPresets else { throw StoreError("No more themes can be saved.") }; id = PresetTools.newID(); presets.append(ThemePreset(presetID: id, name: PresetTools.uniqueName(t.name, among: own.map(\.name)), theme: kept)) }
         var s = t.spec; s.id = id; wear(s); preferences.look?.accent = nil; return id
+    }
+    /// A school's schedule from others. `into`: the class times it changes (`SchoolPlan.target`): their classes, rooms and days off stay, and each period keeps its class. Without, it is added beside them.
+    mutating func take(_ p: SchoolPlan, into id: UUID?, today: LocalDate, now: Date) {
+        if let id, let i = timetables.firstIndex(where: { $0.id == id }) { var t = p.timetable(today: today, over: timetables[i]); t.modifiedAt = now; timetables[i] = t; return }
+        var t = p.timetable(today: today); t.name = timetables.contains { $0.archivedAt == nil } ? "Class times \(p.year)" : "Class times"; t.createdAt = now; t.modifiedAt = now; timetables.append(t)
     }
     /// The picture the extension's dashboard gives a course nobody chose one for, when it has told (stamped 0, see docs/sync.md).
     func usualCover(of c: Course) -> String? {

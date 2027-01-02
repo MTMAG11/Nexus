@@ -17,6 +17,8 @@
     return { id: words(entry.id, 40), rev: Number.isInteger(entry.rev) && entry.rev > 0 ? entry.rev : 1, theme: r.theme, by: words(entry.by, 40) || (origin || {}).by || '', license: (origin || {}).license || '', tags: words(entry.tags, 160).toLowerCase().split(/\s+/).filter((t, i, l) => TAGS.includes(t) && l.indexOf(t) === i).slice(0, 4).join(' '),
       picked: entry.picked === true, maker: /^[a-f0-9]{12}$/.test(entry.maker) ? entry.maker : '', badges: (Array.isArray(entry.badges) ? entry.badges : []).filter((b) => Object.hasOwn(BADGES, b)).slice(0, 5), from: entry.from && typeof entry.from === 'object' ? { name: words(entry.from.name, 60), by: words(entry.from.by, 40) } : null };
   }
+  /** The published theme one was made from, as the service wants it: its number and the revision that was taken, whose terms count. Themes taken before revisions were noted have only the number. */
+  const origin = (theme) => { const m = /^nexus:([a-f0-9]{12}(?:\.[1-9]\d{0,5})?)$/.exec(((theme || {}).about || {}).source || ''); return m ? m[1] : ''; };
   /** A source over a list that is already here. `find({ query, base, cursor })` answers { items, next }. */
   function listed(list) {
     const items = list.map(check).filter(Boolean);
@@ -25,5 +27,5 @@
       return { items: all.slice(cursor, cursor + PAGE), next: cursor + PAGE < all.length ? cursor + PAGE : null };
     } };
   }
-  root.NexusGallery = { PAGE, TAGS, BADGES, check, listed, community: listed([]) };
+  root.NexusGallery = { PAGE, TAGS, BADGES, check, origin, listed, community: listed([]) };
 })(globalThis);

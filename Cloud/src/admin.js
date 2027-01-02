@@ -18,7 +18,7 @@ const GRAVE = new Set(['POST releases', 'PATCH releases/x/x', 'PATCH notices/x',
 /** { body, did } for a request of somebody who is signed in. `did`: what goes into the record. */
 async function act(request, env, path, url, me) {
   const db = env.DB, m = request.method, [a, b, c, d] = path, now = Date.now(), q = (k, n = 80) => words(url.searchParams.get(k), n), k = `${m} ${a}` + (b ? '/x' : '') + (c ? '/' + (a === 'feedback' || a === 'keys' ? c : 'x') : '');
-  if (GRAVE.has(k)) sure(me);
+  if (GRAVE.has(k)) sure(me); const BOARD = ['community', 'review', 'items', 'reports', 'creators', 'names'].includes(a); if (BOARD && !env.COMMUNITY) throw new Refuse(404, 'not-there', 'Community is not in this version of the service.'); const own = BOARD ? { ...env, DB: env.COMMUNITY } : env;
   switch (k) {
     case 'GET overview': return { body: await overview(env) };
     case 'GET feedback': return { body: await inbox.list(env, q) };
@@ -37,17 +37,20 @@ async function act(request, env, path, url, me) {
     case 'GET analytics': return { body: await analytics(env, Number(q('days'))) };
     case 'POST analytics': { const v = await readJSON(request, 2000); return { body: { done: true }, did: ['entered store numbers', await byHand(env, v)] }; }
     case 'GET service': return { body: await service(env) };
-    case 'GET community': return { body: await board.overview(env) };
-    case 'GET review': return { body: { items: await board.waiting(env) } };
-    case 'POST review/x/x': { const r = await board.decide(env, b, Number(c), await readJSON(request, 4000)); return { body: { done: true }, did: r }; }
-    case 'GET items': return { body: { items: await board.items(env, q) } };
-    case 'GET items/x': return { body: await board.item(env, b) };
-    case 'POST items/x': return { body: { done: true }, did: await board.move(env, b, await readJSON(request, 2000)) };
-    case 'PATCH items/x': return { body: { done: true }, did: await board.pick(env, b, await readJSON(request, 2000)) };
-    case 'GET reports': return { body: { items: await board.reports(env) } };
-    case 'POST reports/x': return { body: { done: true }, did: await board.leave(env, b) };
-    case 'GET creators': return { body: { items: await board.creators(env, q) } };
-    case 'PATCH creators/x': return { body: { done: true }, did: await board.change(env, b, await readJSON(request, 4000)) };
+    case 'GET community': return { body: await board.overview(own) };
+    case 'GET review': return { body: { items: await board.waiting(own) } };
+    case 'POST review/x/x': { const r = await board.decide(own, b, Number(c), await readJSON(request, 4000)); return { body: { done: true }, did: r }; }
+    case 'GET items': return { body: { items: await board.items(own, q) } };
+    case 'GET items/x': return { body: await board.item(own, b) };
+    case 'POST items/x': return { body: { done: true }, did: await board.move(own, b, await readJSON(request, 2000)) };
+    case 'PATCH items/x': return { body: { done: true }, did: await board.pick(own, b, await readJSON(request, 2000)) };
+    case 'GET reports': return { body: { items: await board.reports(own) } };
+    case 'POST reports/x': return { body: { done: true }, did: await board.leave(own, b) };
+    case 'GET reports/x': { const r = await board.contact(own, b); return { body: { contact: r.contact }, did: ['read a contact', r.item, 'report ' + b] }; }
+    case 'GET names': return { body: { items: await board.names(own) } };
+    case 'POST names/x': return { body: { done: true }, did: await board.name(own, b, await readJSON(request, 2000)) };
+    case 'GET creators': return { body: { items: await board.creators(own, q) } };
+    case 'PATCH creators/x': return { body: { done: true }, did: await board.change(own, b, await readJSON(request, 4000)) };
     case 'GET releases': return { body: { items: (await all(db.prepare('SELECT product, channel, build, version, manifest, rollout, status, made FROM releases ORDER BY product, channel, build DESC LIMIT 200'))).map((r) => ({ ...r, manifest: JSON.parse(r.manifest) })), ready: !!env.RELEASE_KEY } };
     case 'POST releases': { const v = await readJSON(request, 40_000), x = await manifest(env, String(v.manifest), String(v.signature)); const r = await db.prepare("INSERT INTO releases VALUES (?, ?, ?, ?, ?, ?, 0, 'draft', ?) ON CONFLICT DO NOTHING RETURNING build").bind(x.product, x.channel, x.build, x.version, v.manifest, v.signature, now).first(); if (!r) throw new Refuse(409, 'exists', 'This build is here already. A build is never replaced; make another.'); return { body: { done: true }, did: ['added a release', `${x.product} ${x.channel} ${x.build}`, x.version] }; }
     case 'PATCH releases/x/x': { const v = await readJSON(request, 2000), roll = v.rollout === undefined ? null : v.rollout, s = v.status === undefined ? null : oneOf(v.status, ['draft', 'live', 'pulled'], 'The state'); if (roll !== null && !(Number.isInteger(roll) && roll >= 0 && roll <= 100)) throw new Refuse(400, 'invalid', 'The share is a number from 0 to 100.'); const r = await db.prepare('UPDATE releases SET rollout = coalesce(?, rollout), status = coalesce(?, status) WHERE product = ? AND channel = ? AND build = ? RETURNING version').bind(roll, s, b, c, Number(d)).first(); if (!r) throw gone(); return { body: { done: true }, did: ['changed a release', `${b} ${c} ${d}`, [s, roll === null ? '' : roll + '%'].filter(Boolean).join(', ')] }; }

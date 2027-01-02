@@ -13,6 +13,14 @@ import XCTest
         func remove(_ n: String) async throws { try await during?("remove " + n); if offline { throw Offline() }; files[n] = nil }
     }
     struct Device { let store: Store, home: URL }
+    /// For other tests that need its devices. Off Apple's systems a test case is made with a name.
+    nonisolated static func kit() -> DeviceExchangeTests {
+        #if canImport(ObjectiveC)
+        MainActor.assumeIsolated { DeviceExchangeTests() }
+        #else
+        DeviceExchangeTests(name: "kit", testClosure: { _ in })
+        #endif
+    }
     private let account = SyncAccount(host: "demo.schoology.com", userId: "4242"), key = PairingKey()
     nonisolated(unsafe) private var homes: [URL] = []
     private let zone = TimeZone(identifier: "America/Los_Angeles")!

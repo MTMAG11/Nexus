@@ -79,7 +79,9 @@ public struct RingGuest: Sendable {
         let raw = try await t.read(RingMeeting.name(n, "give"))
         guard raw.count < DeviceRing.most, let k = RingMeeting.lock(once, o.key, talk), let b = try? AES.GCM.SealedBox(combined: raw), let d = try? AES.GCM.open(b, using: k, authenticating: talk), let g = try? JSONDecoder().decode(RingMeeting.Give.self, from: d), g.id == o.ring, let m = NexusAccount.unb64(g.master), m.count == 32 else { await stop(t); return (.refused, nil) }
         let r = DeviceRing(id: g.id, device: device, epoch: g.epoch, name: name, kind: kind, made: g.made, master: m, lock: g.lock, wrap: g.wrap, peers: g.peers, secret: still)
-        try await r.sayHello(t, now: now); await RingMeeting.clear(n, t); return (.agreed(digits, with: who), r)
+        try await r.sayHello(t, now: now); await RingMeeting.clear(n, t)
+        guard try await r.counts(t) else { try? await r.leave(t); return (.over, nil) }        // the keys changed while the student compared: these open nothing any more, so it is asked again
+        return (.agreed(digits, with: who), r)
     }
     /// The numbers differ, or the student gave up.
     public func stop(_ t: SyncTransport) async { if hasAsked { if offer != nil { try? await t.write(RingMeeting.name(n, "no"), Data("{}".utf8)) }; for w in ["ask", "offer", "open", "give"] { try? await t.remove(RingMeeting.name(n, w)) } } }

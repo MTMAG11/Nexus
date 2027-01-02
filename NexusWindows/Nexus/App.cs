@@ -26,7 +26,7 @@ sealed class App : Application
         var i = link.IndexOf("ref=", StringComparison.Ordinal); var id = i < 0 ? null : Uri.UnescapeDataString(link[(i + 4)..].Split('&')[0]); var what = link["nexus:".Length..].TrimStart('/').Split('?', '/')[0];
         if (what == "done" && id != null) { await Shell.Act("done", ("ref", id), ("done", true)); return; }
         if (what == "later") { string? Part(string k) => link.Split('?', '&').FirstOrDefault(x => x.StartsWith(k + "=")) is { } p ? Uri.UnescapeDataString(p[(k.Length + 1)..]) : null; if (Part("id") is { } r && int.TryParse(Part("in"), out var m) && m is >= 0 and <= 1440) await Reminders.Later(r, id, m); return; }
-        Open(); if (what == "open" && id != null) { Shell.Go(Pages.Today); if (Shell.Shown != id) Shell.Show(id); } else if (what == "add") _ = Editors.Add(); else if (what == "focus") Shell.Go(Pages.Focus); else if (what == "today") Shell.Go(Pages.Today);
+        Open(); if (what == "open" && id != null) { Shell.Go(Pages.Today); if (Shell.Shown != id) Shell.Show(id); } else if (what == "add") _ = Editors.Add(); else if (what == "focus") Shell.Go(Pages.Focus); else if (what == "today") Shell.Go(Pages.Today); else if (what == "course" && (id ?? Shell.Courses.FirstOrDefault()?.Text("id")) is { } c && Shell.Courses.Any(x => x.Text("id") == c)) Shell.Go(Pages.Course(c));
     }
     public static void Open() { if (Shell.Here is not { } w) return; w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); }
     public static void Quit() { Shell.Quitting = true; Tray.Hide(); (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(); }

@@ -5,8 +5,9 @@ const api = live('api/wrangler.jsonc'), admin = live('admin/wrangler.jsonc'), si
 const ask = (ok, what) => { if (!ok) open.push(what); }, id = api.d1_databases[0].database_id;
 ask(/^[0-9a-f-]{36}$/.test(id) && !/^0{8}/.test(id), 'the number of the database, in api/wrangler.jsonc and admin/wrangler.jsonc');
 ask(admin.d1_databases[0].database_id === id, 'the same database for the dashboard as for the service');
-ask(api.vars.CLOSED === 'accounts sync publishing' && admin.vars.CLOSED === api.vars.CLOSED, 'accounts, sync and publishing closed in both');
+ask(api.vars.CLOSED === 'accounts sync community publishing newcomers' && admin.vars.CLOSED === api.vars.CLOSED, 'accounts, sync and Community closed in both');
 ask(api.vars.PICTURES !== 'on', 'pictures off in api/wrangler.jsonc: the first release takes words only');
+ask(!/"COMMUNITY"/.test(JSON.stringify([api, admin])) || (api.d1_databases[1].database_id === admin.d1_databases[1].database_id && !/^0{8}/.test(api.d1_databases[1].database_id)), 'one number for the database of Community in both, or none in either');
 ask(!admin.vars.ACCESS_TEAM === !admin.vars.ACCESS_AUD, 'ACCESS_TEAM and ACCESS_AUD, both or neither, in admin/wrangler.jsonc');
 ask(home && new URL(home).hostname.startsWith(api.name + '.') && store.includes(home) && site.feedback === home, 'one address for feedback in core/service.js, store/manifest.json and site.json');
 ask(admin.vars.ADMIN_ORIGIN === 'https://' + admin.vars.RP_ID && admin.vars.RP_ID.startsWith(admin.name + '.'), 'the address of the dashboard (ADMIN_ORIGIN, RP_ID)');

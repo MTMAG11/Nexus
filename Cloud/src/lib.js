@@ -8,7 +8,7 @@ export class Refuse extends Error { constructor(status, code, message, extra) { 
 const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 export const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SAFE, ...headers } });
 export const empty = (status = 204, headers = {}) => new Response(null, { status, headers: { 'cache-control': 'no-store', ...SAFE, ...headers } });
-export const answer = (e) => (e instanceof Refuse ? json({ error: { code: e.code, message: e.message, ...e.extra } }, e.status, e.status === 429 ? { 'retry-after': '60' } : {}) : null);
+export const answer = (e) => (e instanceof Refuse ? json({ error: { code: e.code, message: e.message, ...e.extra } }, e.status, e.status === 429 || e.wait ? { 'retry-after': String(e.wait || 60) } : {}) : null);
 
 export const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 export const b64 = (b) => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
