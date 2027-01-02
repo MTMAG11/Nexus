@@ -129,6 +129,7 @@ class CDP:
         if 'exceptionDetails' in r: raise RuntimeError(json.dumps(r['exceptionDetails'])[:400])
         return r['result'].get('value')
     def shot(self, session, path):
+        if os.path.realpath(os.path.dirname(path) or '.') == os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')): return      # never into the folder Chrome loads
         d = self.send('Page.captureScreenshot', {'format': 'png'}, session)['data']
         open(path, 'wb').write(base64.b64decode(d))
     def _kill(self):
