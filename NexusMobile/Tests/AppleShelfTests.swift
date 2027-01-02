@@ -4,13 +4,13 @@ import NexusCore
 import NexusArt
 @testable import NexusMobile
 
-/// Schoolwork in a real Apple calendar of the simulator: in, moved, taken out by hand, and out again, with the student's own event in the same calendar. Needs `simctl privacy <device> grant calendar <app>`.
+/// Schoolwork in a real Apple calendar of the simulator: in, moved, taken out by hand, and out again, with the student's own event in the same calendar. `sim-test.sh` and GitHub allow it beforehand (`scripts/sim-calendar.sh`). The test itself never asks: the question would wait for ever where nobody can answer it.
 @MainActor final class AppleShelfTests: XCTestCase {
     func testSchoolworkInAppleCalendar() async throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Only in the simulator's own calendar.")
         #else
-        let store = EKEventStore(); if !AppleShelf.isAllowed { _ = try? await store.requestFullAccessToEvents() }; guard AppleShelf.isAllowed else { throw XCTSkip("The simulator does not give its calendar.") }
+        let store = EKEventStore(); guard AppleShelf.isAllowed else { if ProcessInfo.processInfo.environment["NEXUS_CALENDAR"] == "1" { return XCTFail("The calendar should have been allowed.") }; throw XCTSkip("Run scripts/sim-calendar.sh first.") }
         let c = EKCalendar(for: .event, eventStore: store); c.title = "Nexus test"; c.source = try XCTUnwrap(store.defaultCalendarForNewEvents?.source ?? store.sources.first { $0.sourceType == .local }); try store.saveCalendar(c, commit: true); defer { try? store.removeCalendar(c, commit: true) }
         let now = Date(), own = EKEvent(eventStore: store); own.calendar = c; own.title = "Dentist"; own.notes = "Bring the card"; own.startDate = now.addingTimeInterval(7200); own.endDate = now.addingTimeInterval(9000); try store.save(own, span: .thisEvent)
         var stores: [EKEventStore] = []      // an event is empty once its store is gone

@@ -15,6 +15,8 @@ Beta packages are built locally, kept in `beta-builds/` (not in Git) and not pub
 - **Your schoolwork in Google Calendar, built and hidden:** into a calendar of its own, which Nexus makes, with another sign-in. You choose the courses and kinds. Nothing else in your calendars is touched (`docs/calendar.md`).
 - **Grade history on your other devices:** while you share grades, the whole history goes to them, so it's still there if this computer is gone. What they have comes here too. Still hidden with Google Drive.
 - **Community, built and hidden:** themes from other students in Studio (search, styles, seen large and on your own page before you take one), publishing yours without an account, and school schedules others already typed in. Nothing of it shows without a service, and never in the store's copy (`docs/community.md`).
+- **Using a school's schedule again** replaces the one you have only if it's for the same school year, and says so first. Your classes, rooms and your own days off stay. Another year goes beside it. Still hidden with Community.
+- **Safer in rare moments, still hidden:** two devices that change the keys or add a school at the same time lose nothing, and turning the Google calendar off in the middle of writing puts nothing back.
 - The grade line in Nexus Desk no longer mixes the course's total with a single period.
 
 ## 1.5.0, seventh release candidate, 2027-01-01 (not published)

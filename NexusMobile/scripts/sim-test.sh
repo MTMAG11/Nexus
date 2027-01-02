@@ -34,6 +34,7 @@ dav() { nc -z 127.0.0.1 "$1" 2>/dev/null && return; python3 -I ../Shared/Tests/w
 run() { # label, device, tests...
   local l=$1 d=$2 s=$SECONDS only=() rc; shift 2; for t in "$@"; do only+=("-only-testing:$UI/$t"); done
   case "$l" in unit) only=("-only-testing:NexusMobileTests");; unit-*) only=(); for t in "$@"; do only+=("-only-testing:NexusMobileTests/$t"); done;; esac
+  case "$SCHEME $l" in "NexusMobile unit"*) ./scripts/sim-calendar.sh "$(udid "$d")" && export TEST_RUNNER_NEXUS_CALENDAR=1;; esac
   school "$LABPORT"; dav $((LABPORT + 1))
   # The prototype starts from nothing: what its extension kept goes with the app.
   case "$SCHEME" in EnhancedSchoology|NexusOne) for i in schoology one mobile; do xcrun simctl uninstall "$(udid "$d")" com.nexusdesk.$i; done;; esac 2>/dev/null      # each brings an extension to Safari, and a test must not meet the other one, nor what Nexus left for it

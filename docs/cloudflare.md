@@ -93,6 +93,8 @@ the merge and the encryption stay.
 | Builds | 3,000 minutes a month, one at a time | Enough |
 | Email | Only to addresses confirmed in the account | Notes to the owner work; mail to students needs the paid plan |
 
+Community has a database of its own and a fixed part of each day's numbers, so that it cannot use up what feedback needs (`community.md`, `Cloud/src/budget.js`). The day's numbers still count for the whole account: requests that are turned away count too.
+
 The first paid step would be Workers Paid (from $5 a month), when a normal day passes roughly half of 100,000 requests. Nothing before that needs it.
 
 **A payment method:** R2 and Access both go through a checkout even when free. R2 then charges for use above the free amount, without a stop. So neither is needed to begin: the website, D1 and
