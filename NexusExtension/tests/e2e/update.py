@@ -36,8 +36,13 @@ results = []
 def check(name, ok, detail=''):
     results.append((name, bool(ok), detail)); print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ' -> ' + str(detail)), flush=True)
 
+def unpack(package, to):
+    # The store's package carries no key, since the store adds its own. Only for this test it gets the betas', so that both have one identity, as they have in the store.
+    zipfile.ZipFile(package).extractall(to); f = os.path.join(to, 'manifest.json'); m = json.load(open(f))
+    if 'key' not in m: m['key'] = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'manifest.json')))['key']; json.dump(m, open(f, 'w'))
+
 folder = tempfile.mkdtemp(prefix='nexus-installed-')
-zipfile.ZipFile(OLD).extractall(folder)
+unpack(OLD, folder)
 c = CDP(tempfile.mkdtemp()); c.vouch = True
 try:
     ext = c.send('Extensions.loadUnpacked', {'path': folder})['id']
@@ -103,7 +108,7 @@ try:
     # the tester replaces the files in the SAME folder, then reloads the extension
     for name in os.listdir(folder):
         p = os.path.join(folder, name); shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-    zipfile.ZipFile(NEW).extractall(folder)
+    unpack(NEW, folder)
     # "Reload" on chrome://extensions: the extension is unloaded and loaded again from the same folder, same profile
     ext2 = c.send('Extensions.loadUnpacked', {'path': folder})['id']
     check('reloading from the same folder gives the same extension id', ext2 == ext, ext2)
@@ -199,7 +204,7 @@ try:
     saved = json.loads(c.ev(s2, "chrome.runtime.sendMessage({type:'nxBackup', everyAccount:true}).then(r=>JSON.stringify(r))"))
     check('the upgraded install exports a complete backup', saved.get('ok') is True, saved.get('error'))
     mine = json.loads(c.ev(s2, "chrome.storage.local.get(null).then(r=>JSON.stringify(r))"))
-    other = tempfile.mkdtemp(prefix='nexus-clean-'); zipfile.ZipFile(NEW).extractall(other)
+    other = tempfile.mkdtemp(prefix='nexus-clean-'); unpack(NEW, other)
     c2 = CDP(tempfile.mkdtemp())
     try:
         c2.send('Extensions.loadUnpacked', {'path': other}); time.sleep(2)

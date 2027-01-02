@@ -26,13 +26,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.nexus.student.core.J
 
+/** The student reads with large letters: what usually stands side by side goes one under the other. */
+@Composable fun large() = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f
+/** For the bar at the bottom, which cannot grow: letters grow with the system's up to what fits there. */
+@Composable fun Capped(content: @Composable () -> Unit) { val d = androidx.compose.ui.platform.LocalDensity.current; CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(1.2f)), content = content) }
 /** How every page begins: the one fact that matters, small, over its name, and the page's own tools at the right. */
 @Composable fun Title(text: String, facts: String = "", modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit = {}) {
     val l = LocalLook.current
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
-            if (facts.isNotEmpty()) Text(facts, color = l.accent, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(l.title(text), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (facts.isNotEmpty()) Text(facts, color = l.accent, style = MaterialTheme.typography.labelLarge, maxLines = if (large()) 3 else 1, overflow = TextOverflow.Ellipsis)
+            Text(l.title(text), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() }, maxLines = if (large()) 2 else 1, overflow = TextOverflow.Ellipsis)
         }
         end()
     }
@@ -51,7 +55,7 @@ val LocalSide = staticCompositionLocalOf { false }
 }
 /** One of a few, in a trough with the chosen one lifted. */
 @Composable fun Tabs(all: List<Pair<String, String>>, on: String, modifier: Modifier = Modifier, set: (String) -> Unit) {
-    val l = LocalLook.current
+    val l = LocalLook.current; if (large()) { Chips(all, on, set = set); return }      // whole words that scroll, instead of cut ones
     Row(modifier.clip(l.pill).background(l.raised).padding(3.dp)) { for ((id, name) in all) { val s = id == on
         Box(Modifier.weight(1f).heightIn(min = 36.dp).then(if (s && !l.dark) Modifier.shadow(1.dp, l.pill) else Modifier).clip(l.pill).background(if (!s) Color.Transparent else if (l.dark) lerp(l.raised, l.ink, .18f) else l.panel).selectable(s, role = Role.Tab) { set(id) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { Text(name, color = if (s) l.ink else l.quiet, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) } } }
 }
@@ -80,20 +84,22 @@ val LocalSide = staticCompositionLocalOf { false }
 }
 private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit) = clickable(role = Role.Checkbox, onClickLabel = label, onClick = onClick).semantics { contentDescription = label; toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }
 
+@Composable private fun Due(w: J, modifier: Modifier = Modifier) { val l = LocalLook.current; Text(w.text("due"), modifier, color = if (w.flag("late")) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun WorkRow(w: J, n: Nexus, showsCourse: Boolean = true, card: Boolean = false) {
     val l = LocalLook.current; val done = w.flag("done"); val ref = w.text("ref"); val color = if (w.has("color")) hex(w.text("color")) else l.accent; var menu by remember { mutableStateOf(false) }
     Row((if (card) Modifier.panel(l).clip(l.shape).drawBehind { drawRect(color.copy(alpha = if (done) .4f else 1f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), size.height)) } else Modifier).fillMaxWidth().combinedClickable(onClick = { n.open(Place.Work(ref)) }, onLongClick = { menu = true }, onLongClickLabel = "More").padding(start = if (card) 8.dp else 4.dp, end = 16.dp).heightIn(min = 58.dp * l.space), verticalAlignment = Alignment.CenterVertically) {
         Tick(done, color, (if (done) "Mark not done: " else "Mark done: ") + w.text("title")) { n.act("done", "ref" to ref, "done" to !done) }
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(w.text("title"), style = MaterialTheme.typography.bodyLarge, color = if (done) l.quiet else l.ink, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(w.text("title"), style = MaterialTheme.typography.bodyLarge, color = if (done) l.quiet else l.ink, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = if (large()) 6 else 2, overflow = TextOverflow.Ellipsis)
+            if (w.has("due") && large()) Due(w)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (w.flag("starred")) Ico(Ic.Starred, "Prioritized", Modifier.size(13.dp), l.warning)
                 if (w.flag("missing")) Small("Missing", l.danger, true); if (w.flag("test")) Small("Test", l.ink, true); if (w.flag("high")) Small("High", l.danger, true)
                 if (showsCourse && w.has("course")) Small(w.text("course"), if (w.has("inkText") && !done) hex(w.text("inkText")) else l.quiet, true) else if (showsCourse && w.flag("mine")) Small("My task")
             }
         }
-        if (w.has("due")) Text(w.text("due"), Modifier.padding(start = 10.dp), color = if (w.flag("late")) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        if (w.has("due") && !large()) Due(w, Modifier.padding(start = 10.dp))
         Box { WorkMenu(w, n, menu) { menu = false } }
     }
 }

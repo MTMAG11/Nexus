@@ -25,11 +25,12 @@ beta)      # the same, signed with the one key every beta has: only so an update
   echo "$apk signed by $is";;
 install) core; g assembleDebug; adb install -r -g NexusAndroid/app/build/outputs/apk/debug/app-debug.apk | tail -1;;
 test) core   # with the invented school and the stand-in for Google beside it, which only this run starts and stops
+  for p in 8765 8899; do ! nc -z 127.0.0.1 $p 2>/dev/null || { echo "Something still uses port $p, perhaps the stand-in of an earlier run with what it holds. Stop it first: lsof -iTCP:$p"; exit 1; }; done
   python3 -I -B NexusMobile/lab/server.py 8765 > "${TMPDIR:-/tmp}/nexus-lab.log" 2>&1 & lab=$!; node Cloud/test/google.mjs 8899 > /dev/null & stand=$!; trap 'kill $lab $stand 2>/dev/null || true' EXIT; adb reverse tcp:8765 tcp:8765 > /dev/null; adb reverse tcp:8899 tcp:8899 > /dev/null
   # The engine starts once in a process, and Google is read around the real day: its tests run on their own, or the stopped clock of the others would be lost.
   # CommunityFlowTests need the service on this computer (make community) and NEXUS_SERVICE=http://127.0.0.1:8787; without it they are skipped.
   [ -z "${NEXUS_SERVICE:-}" ] || adb reverse "tcp:${NEXUS_SERVICE##*:}" "tcp:${NEXUS_SERVICE##*:}" > /dev/null
-  one() { g connectedDebugAndroidTest ${NEXUS_SERVICE:+-Pandroid.testInstrumentationRunnerArguments.service=$NEXUS_SERVICE} -Pandroid.testInstrumentationRunnerArguments.google=1 "-Pandroid.testInstrumentationRunnerArguments.$1" || bad=1; }; bad=""; to=class=app.nexus.student.
+  one() { g connectedDebugAndroidTest ${NEXUS_SERVICE:+-Pandroid.testInstrumentationRunnerArguments.service=$NEXUS_SERVICE} -Pandroid.testInstrumentationRunnerArguments.google=1 "-Pandroid.testInstrumentationRunnerArguments.$1" || { bad=1; python3 -I -B scripts/android-failures.py; }; }; bad=""; to=class=app.nexus.student.
   if [ -n "${2:-}" ]; then one "$to$2"; else one "$to"FlowTests,app.nexus.student.SchoolFlowTests,app.nexus.student.ToolFlowTests; r=NexusAndroid/app/build/outputs/androidTest-results/connected; rm -rf "$r-first"; cp -R "$r" "$r-first"; one "$to"DriveFlowTests; fi; [ -z "$bad" ];;
 *) echo "core, debug, release, beta, install or test"; exit 1;;
 esac
