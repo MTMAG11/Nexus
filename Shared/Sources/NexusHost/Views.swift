@@ -52,18 +52,24 @@ extension Engine {
         let sections = WorkList.groups(work, now: now, calendar: calendar), by = Dictionary(uniqueKeysWithValues: sections.map { ($0.kind, $0) })
         let soon = (by[.week]?.items ?? []) + (by[.later]?.items ?? []), dueToday = (by[.today]?.items.count ?? 0) + (by[.starred]?.items ?? []).filter { $0.day == today }.count
         var lists: [Answer] = []
-        if let s = by[.starred] { lists.append(section(s)) }
-        if let s = by[.overdue] { lists.append(section(s)) }
-        if let s = by[.today] { lists.append(section(s, title: "Due today")) }
-        if let s = by[.tomorrow] { lists.append(section(s)) }
-        let nothing: String? = work.isEmpty ? "Nothing here yet" : lists.isEmpty ? (soon.isEmpty ? "No open work" : "Nothing due today or tomorrow") : nil
-        if !soon.isEmpty { lists.append(answer(["kind": "soon", "title": "Coming up", "count": soon.count, "items": soon.prefix(4).map { row($0) }])) }
+        let shows = Set(TodoPart.allCases.filter { $0.isShown(worn) })
+        if let s = by[.starred], shows.contains(.starred) { lists.append(section(s)) }
+        if let s = by[.overdue], shows.contains(.overdue) { lists.append(section(s)) }
+        if let s = by[.today], shows.contains(.near) { lists.append(section(s, title: "Today")) }
+        if let s = by[.tomorrow], shows.contains(.near) { lists.append(section(s)) }
+        let hasNear = [WorkSection.Kind.starred, .overdue, .today, .tomorrow].contains { by[$0] != nil }
+        let nothing: String? = work.isEmpty ? "Nothing here yet" : !hasNear ? (soon.isEmpty ? "No open work" : "Nothing due today or tomorrow") : nil
+        if !soon.isEmpty, shows.contains(.soon) { lists.append(answer(["kind": "soon", "title": "Coming up", "count": soon.count, "items": soon.prefix(4).map { row($0) }])) }
         let from = now.timeIntervalSince1970 * 1000 - 3 * 86_400_000
         let new = courses.flatMap { c in (grade(c)?.changes ?? []).filter { $0.at > from && $0.at <= now.timeIntervalSince1970 * 1000 }.map { (c, $0) } }.sorted { $0.1.at > $1.1.at }
         let away = DashboardLayout.hidden(worn)
-        if away.contains(.comingUp) { lists.removeAll { $0["kind"] as? String == "soon" } }
+        let shown = HomeBlock.shown(worn), midnight = today.instant(minute: 0, in: zone)
+        // The next eight days, without what is over.
+        let events: [Answer] = !shown.contains(.events) ? [] : HomeAhead.events(data, external: otherEvents(from: midnight, to: today.adding(days: 8).instant(minute: 0, in: zone)), today: today, now: now, calendar: calendar).prefix(5).map { i in
+            let d = LocalDate(i.start, zone: zone); return answer(["title": i.title, "sub": i.subtitle, "color": itemInk(i), "day": max(d, today).description, "when": dayName(max(d, today)) + (i.allDay ? "" : " " + clock(i.start))])
+        }
         return answer(["sentence": DayVoice.headline(DayVoice.Facts(work, today: today)), "date": [weekday(today) + ", " + text(today, .dateTime.month(.wide).day()), day.day.label].compactMap { $0 }.joined(separator: " · "),
-                       "courses": away.contains(.courses) ? [] : courses.map(courseCard), "parts": partsView(), "blocks": blocksView(), "arranged": worn.homeBlocks != nil, "progressKinds": ProgressLook.allCases.map { ["id": $0.rawValue, "name": $0.title, "on": ProgressLook.of(worn) == $0] }, "title": weekday(today), "facts": [text(today, .dateTime.month(.wide).day()), day.day.label, dueToday > 0 ? "\(dueToday) due today" : nil].compactMap { $0 }.joined(separator: " · "),
+                       "courses": away.contains(.courses) ? [] : courses.map(courseCard), "parts": partsView(), "blocks": blocksView(), "oneColumn": worn.dashboardOneColumn == true, "events": events, "projects": !shown.contains(.projects) ? [] : HomeAhead.projects(data).prefix(5).map(projectCard), "arranged": worn.homeBlocks != nil, "progressKinds": ProgressLook.allCases.map { ["id": $0.rawValue, "name": $0.title, "on": ProgressLook.of(worn) == $0] }, "title": weekday(today), "facts": [text(today, .dateTime.month(.wide).day()), day.day.label, dueToday > 0 ? "\(dueToday) due today" : nil].compactMap { $0 }.joined(separator: " · "),
                        "line": away.contains(.classes) ? [:] : line(), "progress": progress(), "lists": lists, "nothing": nothing, "empty": work.isEmpty,
                        "grades": new.prefix(4).map { c, g in answer(["course": c.id.uuidString, "name": name(c), "color": ink(c.colorHex), "title": g.n, "from": g.from.isEmpty ? nil : g.from, "to": g.to]) }])
     }
@@ -187,6 +193,10 @@ extension Engine {
     func courseView(_ q: Ask) throws -> Answer {
         guard let c = course(q.id("id")) else { throw StoreError("This course is no longer here.") }
         var o = courseCard(c); o["hidden"] = c.hidden == true
+        if let b = CourseMeets.next(c.id, data, today: today, now: now, zone: zone) {
+            o["meets"] = (b.start <= now ? "Now, until \(clock(b.end))" : "\(dayName(b.date)) at \(clock(b.start))") + (b.room.isEmpty ? "" : " · " + b.room)
+        }
+        o["soon"] = WorkList.groups(work, courseID: c.id, now: now, calendar: calendar).filter { [.starred, .overdue, .today, .tomorrow, .week, .later].contains($0.kind) }.flatMap(\.items).prefix(4).map { row($0) }
         if let g = grade(c) {
             o["period"] = g.period; o["series"] = g.series
             o["changes"] = g.changes.sorted { $0.at > $1.at }.prefix(60).map { x in answer(["title": x.n, "from": x.from.isEmpty ? nil : x.from, "to": x.to, "on": dayName(LocalDate(Date(timeIntervalSince1970: x.at / 1000), zone: zone))]) }

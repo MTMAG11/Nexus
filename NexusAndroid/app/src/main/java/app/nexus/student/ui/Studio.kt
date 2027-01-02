@@ -118,7 +118,9 @@ private data class Dp2(val w: androidx.compose.ui.unit.Dp, val h: androidx.compo
             } }
         HorizontalDivider(color = l.line)
         Row(Modifier.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("Progress as", Modifier.weight(1f)); Tabs(kinds.map { it.text("id") to it.text("name") }, kinds.firstOrNull { it.flag("on") }?.text("id") ?: "rings", Modifier.width(226.dp)) { n.tryOut("progress.kind", "kind" to it) } }
-        t.list("parts").firstOrNull { it.text("id") == "comingUp" }?.let { x -> SwitchLine("Coming up, in To do", x.flag("on")) { n.tryOut("part", "part" to "comingUp", "on" to it) } }
+Box(Modifier.padding(start = 16.dp, top = 12.dp)) { Small("In the to-do list") }; for (x in t.list("parts")) SwitchLine(x.text("name"), x.flag("on")) { n.tryOut("part", "part" to x.text("id"), "on" to it) }
+        if (LocalSide.current || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720) { HorizontalDivider(color = l.line); SwitchLine("Everything in one column", t.flag("oneColumn")) { n.tryOut("column", "on" to it) } }
+        TextButton({ n.tryOut("home.reset") }, Modifier.padding(start = 4.dp)) { Text("Back to the usual layout") }
         Spacer(Modifier.height(16.dp))
     }
 }

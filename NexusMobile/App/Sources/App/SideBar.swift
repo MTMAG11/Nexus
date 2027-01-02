@@ -22,7 +22,7 @@ struct SideBar: View {
             Button { model.open(.add(nil)) } label: {
                 HStack(spacing: 10) { Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 24); if whole { Text("New task").font(.body.weight(.semibold)); Spacer(minLength: 0) } }
                     .foregroundStyle(look.onAccent).padding(.horizontal, whole ? 11 : 0).frame(maxWidth: .infinity, minHeight: 44).background(look.accent, in: RoundedRectangle(cornerRadius: look.corner == 0 ? 0 : 22, style: .continuous)).contentShape(Rectangle())
-            }.buttonStyle(Press()).accessibilityLabel("Add a task").accessibilityIdentifier("add-task").padding(.vertical, 8)
+            }.buttonStyle(Press()).accessibilityLabel("New task").accessibilityIdentifier("add-task").padding(.vertical, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     place("Today", "sun.max", .today); place("Calendar", "calendar", .calendar)

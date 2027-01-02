@@ -15,6 +15,7 @@ struct CourseScreen: View {
     /// iOS draws the bar solid then, and would hide the upper half of the picture (found on a phone, 2026-12-28).
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var front = PageOnScreen<MaterialPage>()
+    @State private var width: CGFloat = 0
     var id: UUID
 
     var body: some View {
@@ -25,22 +26,28 @@ struct CourseScreen: View {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                     header(c)
                     Section {
-                        VStack(alignment: .leading, spacing: 16) {
-                            switch shown {
-                            case "grades": CourseGrades(course: c, open: visit)
-                            case "work": CourseWork(courseID: id)
-                            case "updates": CourseUpdates(school: schoolID(c), url: known["updates"]?.url, open: visit)
-                            case "members": CourseMembers(school: schoolID(c), url: known["members"]?.url, open: visit)
-                            default: CourseMaterials(place: FolderPlace(course: id, school: schoolID(c), folder: nil, path: [], color: nil), live: front, open: visit) { withAnimation(.snappy) { shown = "work" } }
-                            }
+                        let wide = width >= 760, beside = wide ? CourseBeside(course: c, shown: shown) : nil
+                        HStack(alignment: .top, spacing: 28) {
+                            VStack(alignment: .leading, spacing: 16) {
+                                switch shown {
+                                case "grades": CourseGrades(course: c, open: visit)
+                                case "work": CourseWork(courseID: id)
+                                case "updates": CourseUpdates(school: schoolID(c), url: known["updates"]?.url, open: visit)
+                                case "members": CourseMembers(school: schoolID(c), url: known["members"]?.url, open: visit)
+                                default: CourseMaterials(place: FolderPlace(course: id, school: schoolID(c), folder: nil, path: [], color: nil), live: front, showsDue: !wide, open: visit) { withAnimation(.snappy) { shown = "work" } }
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            // What the chosen section does not say stands beside it, where there is room.
+                            if let beside, !beside.isEmpty(model) { beside.frame(width: 320) }
                         }
-                        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
+                        .padding(.horizontal, wide ? 28 : 16).padding(.top, 14).padding(.bottom, 24)
                     } header: { bar(Array(all.prefix(2)) + pinned, more) }
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, now in above = solid ? 0 : now }
             .toolbarBackgroundVisibility(isPast ? .automatic : .hidden, for: .navigationBar)
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 140 } action: { _, now in withAnimation(.easeOut(duration: 0.15)) { isPast = now } }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 112 } action: { _, now in withAnimation(.easeOut(duration: 0.15)) { isPast = now } }
             .screen(look).navigationTitle(c.nickname ?? c.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { Text(isPast ? c.nickname ?? c.name : "").font(.headline).lineLimit(1).accessibilityHidden(true) }
@@ -68,7 +75,7 @@ struct CourseScreen: View {
     private func sections(_ c: Course) -> [CourseSection] {
         let menu = front.page?.sections ?? []
         var out = [CourseSection(key: "materials", title: "Materials", symbol: "folder", url: nil), CourseSection(key: "grades", title: "Grades", symbol: "chart.bar", url: nil), CourseSection(key: "work", title: "Assignments", symbol: "checklist", url: nil)]
-        for s in menu where !["materials", "student_grades", "profile"].contains(s.key) { out.append(CourseSection(key: s.key, title: s.title, symbol: CourseSection.symbol(s.key, tool: s.tool == true), url: s.url, count: s.count)) }
+        for s in menu where !["materials", "student_grades", "profile"].contains(s.key) { out.append(CourseSection(key: s.key, title: s.key == "members" ? "People" : s.title, symbol: CourseSection.symbol(s.key, tool: s.tool == true), url: s.url, count: s.count)) }
         return out
     }
     private func choose(_ s: CourseSection) {
@@ -78,23 +85,13 @@ struct CourseScreen: View {
 
     // MARK: The top
     private func header(_ c: Course) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Up behind the buttons, where there was only an empty strip, so more of the picture shows.
-            CourseArt(course: c, mayMove: true).frame(height: solid ? 124 : 96 + above).clipped()
-                .overlay(alignment: .top) { LinearGradient(colors: [look.ground.opacity(0.85), look.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: above * 0.8) }
-                .padding(.top, -above)
-            Rectangle().fill(look.course(c.colorHex)).frame(height: 3)
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text([c.icon, c.nickname ?? c.name].compactMap { $0 }.joined(separator: " ")).font(.title2.weight(look.heading)).accessibilityAddTraits(.isHeader)
-                    if let n = nextClass { Text(n).font(.subheadline).foregroundStyle(look.quiet) }
-                }
-                Spacer(minLength: 0)
-                if shown != "grades", !model.gradesHidden, let g = model.grade(c) {
-                    Button { withAnimation(.snappy(duration: 0.2)) { shown = "grades" } } label: { Text(g.letter.isEmpty ? g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" } ?? "" : g.letter).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(look.ink).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.buttonStyle(.plain).accessibilityHint("Shows grades")
-                }
+        let open = model.work.filter { $0.courseID == id && !$0.isDone && !$0.isSettled }.count
+        return CoverHead(course: c, title: [c.icon, c.nickname ?? c.name].compactMap { $0 }.joined(separator: " "), under: [nextClass, open == 0 ? nil : "\(open) open"].compactMap { $0 }.joined(separator: " · "), above: above, height: 128, moves: true) {
+            if shown != "grades", !model.gradesHidden, let g = model.grade(c) {
+                Button { withAnimation(.snappy(duration: 0.2)) { shown = "grades" } } label: {
+                    Text(g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" } ?? g.letter).font(.headline).monospacedDigit().foregroundStyle(.black).padding(.horizontal, 13).frame(minHeight: 34).background(.white.opacity(0.93), in: Capsule()).frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Grade " + (g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + " percent" } ?? g.letter)).accessibilityHint("Shows grades")
             }
-            .frame(minHeight: 44).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 2)      // as high without the grade as with it: the sections stay where they are
         }
     }
     private func bar(_ first: [CourseSection], _ more: [CourseSection]) -> some View {
@@ -145,6 +142,69 @@ struct CourseScreen: View {
             }
         }
         return nil
+    }
+}
+
+/// How a page that belongs to a course begins: its picture, with the page's name on it, and a line in the course's color. It reaches up behind the clock and the buttons.
+struct CoverHead<End: View>: View {
+    @Environment(\.look) private var look
+    /// iOS draws the bar solid then, and would hide the upper half of the picture (found on a phone, 2026-12-28).
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    var course: Course, over: String? = nil, title: String, under = "", above: CGFloat, height: CGFloat, moves = false
+    @ViewBuilder var end: End
+    var body: some View {
+        let up = solid ? 0 : above
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let over { Text(over).font(.subheadline.weight(.medium)) }
+                    Text(title).font(look.title(.title1)).fontDesign(nil).lineLimit(3).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    if !under.isEmpty { Text(under).font(.subheadline).lineLimit(2) }
+                }.foregroundStyle(.white).shadow(color: .black.opacity(0.35), radius: 5, y: 1)
+                Spacer(minLength: 0)
+                end
+            }
+            .padding(.horizontal, 20).padding(.top, 24 + up).padding(.bottom, 12).frame(maxWidth: .infinity, minHeight: height + up, alignment: .bottomLeading)
+            .background {
+                CourseArt(course: course, mayMove: moves).overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .black.opacity(0.12), location: 0.35), .init(color: .black.opacity(0.74), location: 1)], startPoint: .top, endPoint: .bottom) }.clipped().allowsHitTesting(false)
+            }
+            Rectangle().fill(look.course(course.colorHex)).frame(height: 3)
+        }.padding(.top, -up)
+    }
+}
+/// The bar over a cover: clear while the picture is under it, with the page's name once it has gone.
+struct OverCover: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Binding var above: CGFloat
+    @State private var isPast = false
+    var name: String, height: CGFloat, on: Bool
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, now in above = solid || !on ? 0 : now }
+            .toolbarBackgroundVisibility(isPast || !on ? .automatic : .hidden, for: .navigationBar)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > height - 16 } action: { _, now in withAnimation(.easeOut(duration: 0.15)) { isPast = now } }
+            .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .principal) { Text(isPast ? name : "").font(.headline).lineLimit(1).accessibilityHidden(true) } }
+    }
+}
+/// What is still to do in the course and how its grade moved, beside whatever is read of it.
+struct CourseBeside: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var course: Course, shown: String
+    private func open(_ m: MobileModel) -> [WorkEntry] { shown == "work" ? [] : WorkList.groups(m.work, courseID: course.id, now: m.now, calendar: m.calendar).filter { ![.settled, .past, .undated, .done].contains($0.kind) }.flatMap(\.items) }
+    private func moved(_ m: MobileModel) -> [CourseGrade.Change] { shown == "grades" || m.gradesHidden ? [] : Array((m.grade(course)?.changes ?? []).sorted { $0.at > $1.at }.prefix(4)) }
+    func isEmpty(_ m: MobileModel) -> Bool { open(m).isEmpty && moved(m).isEmpty }
+    var body: some View {
+        let work = open(model), marks = moved(model)
+        VStack(alignment: .leading, spacing: 22) {
+            if !work.isEmpty { WorkPanel(title: "To do", entries: Array(work.prefix(4)), showsCourse: false) }
+            if !marks.isEmpty { VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Grade changes").padding(.horizontal, 4)
+                Panel(padding: 0) { VStack(spacing: 0) { ForEach(Array(marks.enumerated()), id: \.offset) { _, g in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) { Text(g.n).lineLimit(2); Spacer(minLength: 6); Text(g.from.isEmpty ? g.to : "\(g.from) → \(g.to)").font(.subheadline.weight(.semibold)).monospacedDigit() }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 46).accessibilityElement(children: .combine)
+                } } }
+            } }
+        }
     }
 }
 
@@ -210,11 +270,20 @@ struct FolderScreen: View {
     @Environment(\.look) private var look
     @State private var live = PageOnScreen<MaterialPage>()
     @State private var page: SchoolLink?
+    @State private var above: CGFloat = 0
+    @State private var width: CGFloat = 0
     var place: FolderPlace
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) { CourseMaterials(place: place, live: live, open: visit) {} }.padding(16) }
-            .screen(look).navigationTitle(place.path.last ?? "Materials").navigationBarTitleDisplayMode(.inline)
-            .toolbar { if place.path.count > 1 { ToolbarItem(placement: .principal) { VStack(spacing: 0) { Text(place.path.last!).font(.headline).lineLimit(1); Text(place.path.dropLast().joined(separator: " › ")).font(.caption2).foregroundStyle(look.quiet).lineLimit(1).truncationMode(.head) }.accessibilityElement(children: .combine) } } }
+        let c = model.course(place.course), title = place.path.last ?? "Materials"
+        ScrollView { VStack(alignment: .leading, spacing: 0) {
+            if let c { CoverHead(course: c, over: ([c.nickname ?? c.name] + place.path.dropLast()).joined(separator: " › "), title: title, above: above, height: 92) {} }
+            HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 16) { CourseMaterials(place: place, live: live, open: visit) {} }.frame(maxWidth: .infinity, alignment: .leading)
+                if width >= 760, let c { let side = CourseBeside(course: c, shown: "folder"); if !side.isEmpty(model) { side.frame(width: 320) } }
+            }.padding(.horizontal, width >= 760 ? 28 : 16).padding(.vertical, 16)
+        } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .screen(look).modifier(OverCover(above: $above, name: title, height: 92, on: c != nil))
             .sheet(item: $page) { SchoolPage(link: $0) }
             .refreshable { await load(true) }.task(id: model.pagesVersion) { await load(false) }
     }
@@ -226,10 +295,10 @@ struct FolderScreen: View {
 struct CourseMaterials: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    var place: FolderPlace, live: PageOnScreen<MaterialPage>, open: (URL, String) -> Void, seeWork: () -> Void
+    var place: FolderPlace, live: PageOnScreen<MaterialPage>, showsDue = true, open: (URL, String) -> Void, seeWork: () -> Void
     @State private var finding: String?
     var body: some View {
-        let page = live.page ?? fromWork, due = place.path.isEmpty ? WorkList.groups(model.work, courseID: place.course, now: model.now, calendar: model.calendar).filter { ![.settled, .past, .undated].contains($0.kind) }.flatMap(\.items) : []
+        let page = live.page ?? fromWork, due = showsDue && place.path.isEmpty ? WorkList.groups(model.work, courseID: place.course, now: model.now, calendar: model.calendar).filter { ![.settled, .past, .undated].contains($0.kind) }.flatMap(\.items) : []
         if !due.isEmpty {
             Panel(padding: 0) { VStack(spacing: 0) {
                 ForEach(due.prefix(3)) { WorkRow(entry: $0, showsCourse: false) }
@@ -253,7 +322,7 @@ struct CourseMaterials: View {
         } else if let work {
             NavigationLink(value: WorkEntry.Ref.assignment(work.id)) { label(i, entry) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
         } else if i.kind == "discussion" {
-            NavigationLink(value: DiscussionPlace(url: i.url, title: i.title)) { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
+            NavigationLink(value: DiscussionPlace(url: i.url, title: i.title, course: place.course)) { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
         } else {
             Button { go(i) } label: { label(i, nil) }.buttonStyle(.plain).accessibilityIdentifier("material-\(i.title)")
             ForEach(i.files ?? [], id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { if let u = URL(string: f.url) { open(u, f.title) } }.padding(.leading, 36) }

@@ -10,31 +10,24 @@ struct DashboardView: View {
     @Environment(\.desk) private var desk
     @State private var width: CGFloat = 1000
 
-    /// What stands beside the courses, when there is room for two columns.
-    private static let beside: Set<DashboardSection> = [.progress, .priorities, .overdue, .todos, .assignments]
-
     var body: some View {
-        let prefs = model.homePreferences, hidden = DashboardLayout.hidden(prefs)
-        let order = DashboardLayout.order(prefs).filter { !hidden.contains($0) && $0 != .classes }
-        let todo = order.filter { [.priorities, .overdue, .todos, .assignments].contains($0) }
-        let wide = width >= 780 && prefs.dashboardOneColumn != true
+        let prefs = model.homePreferences, shown = HomeBlock.deskOrder(prefs).filter { $0.isShown(prefs) }, todo = TodoPart.allCases.filter { $0.isShown(prefs, desk: true) }
+        let order = shown.filter { $0 != .day && ($0 != .todo || !todo.isEmpty) }, wide = width >= 780 && prefs.dashboardOneColumn != true
+        // Beside the courses the rings stand on top, as on every device, until the student arranges it.
+        let kept = order.filter(\.isBeside), beside = prefs.homeBlocks == nil && prefs.dashboardOrder == nil ? kept.reversed() : kept
         let snap = DaySnapshot.make(model.data, now: model.now, calendar: model.schoolCalendar)
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 HomeHead()
-                if model.hasTimetable, !hidden.contains(.classes) { DayRibbon(snap: snap).homeMenu(.classes) }
+                if model.hasTimetable, shown.contains(.day) { DayRibbon(snap: snap).homeMenu(.day) }
                 HomeNotices()
                 if wide {
                     HStack(alignment: .top, spacing: 40) {
-                        main(order.filter { !Self.beside.contains($0) }).frame(maxWidth: .infinity, alignment: .topLeading)
-                        side(order.contains(.progress), todo).frame(width: min(340, width * 0.33))
+                        column(order.filter { !$0.isBeside }, todo).frame(maxWidth: .infinity, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: 30) { column(beside, todo); ActivityLine(now: model.now) }.frame(width: min(340, width * 0.33))
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 30) {
-                        side(false, todo); main(order.filter { !Self.beside.contains($0) }); if order.contains(.progress) { ProgressGlance().homeMenu(.progress) }
-                    }
-                }
-                if order.isEmpty, hidden.contains(.classes) { Text("You’ve hidden every part of Home. Studio brings them back.").font(desk.font(14)).foregroundStyle(desk.muted) }
+                } else { column(order, todo); ActivityLine(now: model.now) }
+                if order.isEmpty, !shown.contains(.day) { Text("You’ve hidden every part of Today. Studio brings them back.").font(desk.font(14)).foregroundStyle(desk.muted) }
             }
             .pageInset().padding(.top, 20).padding(.bottom, 44)
             .frame(maxWidth: 1320 * DeskFonts.boost).frame(maxWidth: .infinity)
@@ -47,15 +40,16 @@ struct DashboardView: View {
         }
     }
 
-    private func main(_ parts: [DashboardSection]) -> some View {
-        VStack(alignment: .leading, spacing: 30) { ForEach(parts) { HomePart(part: $0).homeMenu($0) } }
-    }
-    private func side(_ progress: Bool, _ todo: [DashboardSection]) -> some View {
-        VStack(alignment: .leading, spacing: 30) {
-            if progress { ProgressGlance().homeMenu(.progress) }
-            if !todo.isEmpty { TodoColumn(parts: Set(todo)) }
-            ActivityLine(now: model.now)
-        }
+    private func column(_ blocks: [HomeBlock], _ todo: [TodoPart]) -> some View {
+        let away = DashboardLayout.hidden(model.homePreferences)
+        return VStack(alignment: .leading, spacing: 30) { ForEach(blocks) { b in
+            switch b {
+            case .todo: TodoColumn(parts: Set(todo.map(\.section)))
+            case .progress: ProgressGlance().homeMenu(b)
+            // What was put away of a part by itself stays away.
+            default: ForEach(b.sections.filter { !away.contains($0) }) { HomePart(part: $0).homeMenu(b) }
+            }
+        } }
     }
 }
 
@@ -113,7 +107,7 @@ struct HomeTitle<Trailing: View>: View {
 private struct HomeMenu: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
-    var part: DashboardSection
+    var part: HomeBlock
     @State private var hover = false
     func body(content: Content) -> some View {
         content.overlay(alignment: .topTrailing) {
@@ -124,12 +118,12 @@ private struct HomeMenu: ViewModifier {
     }
     @ViewBuilder private var items: some View {
         Button("Move Up") { move(-1) }; Button("Move Down") { move(1) }
-        Button("Hide “\(part.title)”") { model.home(announce: "“\(part.title)” is hidden. Studio brings it back.") { DashboardLayout.setHidden(&$0, part, true) } }
-        Divider(); Button("Customize Home…") { model.openStudio(.home) }
+        Button("Hide “\(part.title)”") { model.home(announce: "“\(part.title)” is hidden. Studio brings it back.") { part.show(false, in: &$0) } }
+        Divider(); Button("Customize Today…") { model.openStudio(.home) }
     }
-    private func move(_ n: Int) { model.home { DashboardLayout.moving(&$0, part, by: n) } }
+    private func move(_ n: Int) { model.home { p in let at = HomeBlock.deskOrder(p).firstIndex(of: part) ?? 0; HomeBlock.move(part, to: at + n, in: &p, desk: true) } }
 }
-extension View { func homeMenu(_ p: DashboardSection) -> some View { modifier(HomeMenu(part: p)) } }
+extension View { func homeMenu(_ p: HomeBlock) -> some View { modifier(HomeMenu(part: p)) } }
 
 // MARK: The school day
 
@@ -282,7 +276,7 @@ struct TodoColumn: View {
     var body: some View {
         let sections = WorkList.groups(model.workItems, filter: done ? .done : .all, now: model.now, calendar: model.schoolCalendar).filter { s in done ? true : part(s.kind).map(parts.contains) == true && !s.items.isEmpty }
         VStack(alignment: .leading, spacing: 12) {
-            HomeTitle("To-do list") { Button("All tasks") { model.section = .tasks } }
+            HomeTitle("To do") { Button("All tasks") { model.section = .tasks } }
             Divider().overlay(desk.border)
             HStack(spacing: 4) { tab("checklist", "To do", !done) { done = false }; tab("checkmark", "Done", done) { done = true } }
                 .padding(4).background(desk.surface2, in: RoundedRectangle(cornerRadius: min(12, desk.style.controlCorner + 3), style: .continuous))

@@ -192,6 +192,7 @@ struct WelcomeScreen: View {
             if let a = ArtLibrary.find(ArtItem.id(Self.art[r * columns + c])) { Color.clear.overlay { ArtPicture(a, plays: !signingIn && !model.wantsSetup) }.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)) }
         } } } }.accessibilityHidden(true)
     }
+    @State private var asksWhere = false
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
             NexusMark(size: 46).padding(.bottom, 14)
@@ -199,8 +200,11 @@ struct WelcomeScreen: View {
             Text("All your school stuff in one place, and it looks the way you want.").foregroundStyle(look.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
             VStack(spacing: 10) {
                 way("Sign in to Schoology", "graduationcap", main: true) { signingIn = true }
-                way("I have Nexus on my Mac", "laptopcomputer.and.iphone") { model.wantsSetup = true }.accessibilityIdentifier("from-mac")
-                if SyncWay.offered.contains(.drive) { way("I have Nexus in Google Drive", "externaldrive") { model.startLocal(); model.wantsDrive = true }.accessibilityIdentifier("from-drive") }
+                way("I have Nexus on another device", "laptopcomputer.and.iphone") { if SyncWay.offered.contains(.drive) { asksWhere = true } else { model.wantsSetup = true } }.accessibilityIdentifier(SyncWay.offered.contains(.drive) ? "from-another" : "from-mac")
+                    .confirmationDialog("How does it sync there?", isPresented: $asksWhere, titleVisibility: .visible) {
+                        Button("Through Google Drive") { model.startLocal(); model.wantsDrive = true }.accessibilityIdentifier("from-drive")
+                        Button("With a code from my Mac") { model.wantsSetup = true }.accessibilityIdentifier("from-mac")
+                    }
             }.padding(.top, 22)
             HStack { Button("Start without Schoology") { model.startLocal() }.accessibilityIdentifier("start-local"); Spacer(); Button("See a sample") { model.startSample() }.accessibilityIdentifier("start-sample") }.font(.subheadline).foregroundStyle(look.accent).frame(minHeight: 44).padding(.top, 8)
             Text("Your Schoology password only ever goes to your school’s own page.").font(.footnote).foregroundStyle(look.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 4)

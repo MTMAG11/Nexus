@@ -266,22 +266,25 @@ private struct StudioHome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     var body: some View {
-        let p = model.homePreferences, hidden = DashboardLayout.hidden(p), order = DashboardLayout.order(p)
+        let p = model.homePreferences, order = HomeBlock.deskOrder(p)
         StudioPage(title: "Today") {
             StudioLabel("Switch parts on and off, and drag them where you want them.")
             List {
                 ForEach(order) { s in
                     HStack {
                         Image(systemName: "line.3.horizontal").font(.system(size: 11)).foregroundStyle(desk.muted)
-                        Text(s.title).font(.system(size: 13)).foregroundStyle(hidden.contains(s) ? desk.muted : desk.text); Spacer()
-                        Toggle(s.title, isOn: Binding(get: { !hidden.contains(s) }, set: { on in model.home { DashboardLayout.setHidden(&$0, s, !on) } })).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                        Text(s.title).font(.system(size: 13)).foregroundStyle(s.isShown(p) ? desk.text : desk.muted); Spacer()
+                        if s.section != nil { Toggle(s.title, isOn: Binding(get: { s.isShown(p) }, set: { on in model.home { s.show(on, in: &$0) } })).labelsHidden().toggleStyle(.switch).controlSize(.mini) }
                     }.padding(.vertical, 3).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                    .accessibilityAction(named: "Move up") { model.home { DashboardLayout.moving(&$0, s, by: -1) } }.accessibilityAction(named: "Move down") { model.home { DashboardLayout.moving(&$0, s, by: 1) } }
-                }.onMove { from, to in var l = order; l.move(fromOffsets: from, toOffset: to); model.home { $0.dashboardOrder = l.map(\.rawValue) } }
+                    .accessibilityAction(named: "Move up") { move(s, -1) }.accessibilityAction(named: "Move down") { move(s, 1) }
+                }.onMove { from, to in var l = order; l.move(fromOffsets: from, toOffset: to); model.home { HomeBlock.arrange(l, in: &$0) } }
             }.listStyle(.plain).scrollContentBackground(.hidden).scrollDisabled(true).frame(height: CGFloat(order.count) * 34 + 8).padding(.horizontal, -8)
+            StudioLabel("In the to-do list")
+            ForEach(TodoPart.allCases) { t in HStack { Text(t.title).font(.system(size: 13)); Spacer(); Toggle(t.title, isOn: Binding(get: { t.isShown(p, desk: true) }, set: { on in model.home { t.show(on, in: &$0) } })).labelsHidden().toggleStyle(.switch).controlSize(.mini) } }
             Toggle("Everything in one column", isOn: Binding(get: { p.dashboardOneColumn ?? false }, set: { on in model.home { $0.dashboardOneColumn = on ? true : nil } })).toggleStyle(.switch)
             HStack { StudioLabel("Progress"); Spacer(); DeskTabs(Binding(get: { ProgressLook.of(p) }, set: { k in model.home { $0.progressKind = k == .rings ? nil : k.rawValue } }), ProgressLook.allCases.map { ($0, $0.title) }) }
-            Button("Back to the usual layout") { model.home { DashboardLayout.reset(&$0) } }
+            Button("Back to the usual layout") { model.home { DashboardLayout.reset(&$0); $0.progressKind = nil } }
         }
     }
+    private func move(_ b: HomeBlock, _ n: Int) { model.home { p in let at = HomeBlock.deskOrder(p).firstIndex(of: b) ?? 0; HomeBlock.move(b, to: at + n, in: &p, desk: true) } }
 }

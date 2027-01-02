@@ -161,7 +161,7 @@ extension Engine {
     // MARK: Projects and notes
 
     private func noteView(_ n: Note) -> Answer { answer(["id": n.id.uuidString, "title": n.title, "body": n.body, "project": n.projectID?.uuidString, "projectName": data.projects.first { $0.id == n.projectID }?.name, "on": dayName(LocalDate(n.modifiedAt, zone: zone))]) }
-    private func projectCard(_ p: Project) -> Answer {
+    func projectCard(_ p: Project) -> Answer {
         let t = data.tasks.filter { $0.projectID == p.id && $0.deletedAt == nil }, all = t.count + p.milestones.count, done = t.filter(\.isCompleted).count + p.milestones.filter { $0.completedAt != nil }.count
         let due = p.deadline.map { DueDate.day($0, hasTime: false, calendar: calendar) }
         return answer(["id": p.id.uuidString, "name": p.name, "color": ink(p.colorHex), "hex": p.colorHex, "notes": p.notes, "archived": p.archived, "day": due?.description, "due": due.map(dayName), "late": due.map { $0 < today && done < all } ?? false, "all": all, "done": done])

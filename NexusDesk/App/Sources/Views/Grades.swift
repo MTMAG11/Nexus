@@ -71,8 +71,8 @@ struct CourseGradePanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Grade").font(desk.font(11.5, .semibold)).tracking(0.8).textCase(.uppercase).foregroundStyle(desk.muted)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(grade.letter.isEmpty ? "—" : grade.letter).font(desk.figure(46)).foregroundStyle(desk.text)
-                    if let p = grade.pct { Text(String(format: "%.1f%%", p)).font(desk.font(18, .medium)).monospacedDigit().foregroundStyle(desk.muted) }
+                    Text(!grade.letter.isEmpty ? grade.letter : grade.pct.map { String(format: "%.1f%%", $0) } ?? "—").font(desk.figure(46)).foregroundStyle(desk.text)
+                    if let p = grade.pct, !grade.letter.isEmpty { Text(String(format: "%.1f%%", p)).font(desk.font(18, .medium)).monospacedDigit().foregroundStyle(desk.muted) }
                 }
                 HStack(spacing: 6) {
                     if let s = grade.trendSymbol { Image(systemName: s).deskFont(size: 11, weight: .bold) }

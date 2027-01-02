@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 // A course as Schoology has it: materials and folders, work, grades, updates and people, read from the school's pages and kept for when one is offline.
 // What changes something at the school (handing in, tests, posting) opens the school's own page.
@@ -10,7 +11,7 @@ struct CourseTabs: View {
     @Environment(\.desk) private var desk
     var course: Course
     var body: some View {
-        let s = model.school, _ = s.version, menu = course.sections.first.flatMap { s.pages.shelf?.read(PageShelf.materials($0, nil), MaterialPage.self)?.page.sections } ?? [], own = [("materials", "Materials"), ("work", "Assignments"), ("grades", "Grades"), ("updates", "Updates"), ("members", "Members")]
+        let s = model.school, _ = s.version, menu = course.sections.first.flatMap { s.pages.shelf?.read(PageShelf.materials($0, nil), MaterialPage.self)?.page.sections } ?? [], own = [("materials", "Materials"), ("work", "Assignments"), ("grades", "Grades"), ("updates", "Updates"), ("members", "People")]
         HStack(spacing: 2) {
             ForEach(own, id: \.0) { key, title in
                 let on = s.tab == key
@@ -35,6 +36,7 @@ struct CourseWorkspace: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     @State private var front = PageOnScreen<MaterialPage>()
+    @State private var width: CGFloat = 0
     var course: Course
     var edit: () -> Void
     var body: some View {
@@ -44,28 +46,37 @@ struct CourseWorkspace: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch s.path.last {
-                    case .folder(let f): FolderPane(place: f).id(f)
-                    case .work(let id): WorkPane(id: id).id(id)
-                    case .talk(let d): DiscussionPane(place: d).id(d)
+                    case .folder(let f): CourseBanner(course: course, title: f.path.last ?? "Materials"); split("folder") { FolderPane(place: f).id(f) }
+                    case .work(let id): WorkPane(id: id, wide: width >= 760).id(id)
+                    case .talk(let d): VStack(alignment: .leading, spacing: 16) { DiscussionPane(place: d, course: course).id(d) }.frame(maxWidth: 900, alignment: .leading)
                     case nil:
-                        CourseHeader(course: course, edit: edit)
+                        CourseHeader(course: course, showsPanel: s.tab == "grades", edit: edit)
                         CourseTabs(course: course)
                         if number.isEmpty { Text("This course isn't on Schoology.").foregroundStyle(desk.muted).padding(.vertical, 20) }
-                        else {
+                        else { split(s.tab) {
                             switch s.tab {
                             case "grades": GradesPane(course: course, number: number)
                             case "updates": UpdatesPane(name: "updates-\(number)", url: "https://\(s.host)/course/\(number)/feed?page=0", page: s.address(course, "updates"), saysPlace: false)
                             case "members": MembersPane(number: number, url: s.address(course, "members"))
                             default: MaterialsPane(place: FolderPlace(course: course.id, school: number, folder: nil, path: [], color: nil), live: front)
                             }
-                        }
+                        } }
                     }
                 }
                 .padding(.horizontal, 28).padding(.top, s.path.isEmpty ? 18 : 4).padding(.bottom, 32).frame(maxWidth: .infinity, alignment: .leading)
             }
             .id("\(course.id) \(s.path.count) \(s.tab)")
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
         .task(id: "\(number) \(s.version) \(s.isIn)") { if !number.isEmpty { await front.show(PageShelf.materials(number, nil), "materials", s.address(course, "materials"), s.pages) { $0.found } } }
+    }
+    /// What was chosen, and beside it, where there is room, what it does not say.
+    private func split<V: View>(_ shown: String, @ViewBuilder _ main: () -> V) -> some View {
+        let side = CourseBeside(course: course, shown: shown)
+        return HStack(alignment: .top, spacing: 32) {
+            VStack(alignment: .leading, spacing: 16, content: main).frame(maxWidth: .infinity, alignment: .topLeading)
+            if width >= 760, !side.isEmpty(model) { side.frame(width: min(320, width * 0.34)) }
+        }
     }
     /// The way back, and every folder on it.
     private var trail: some View {
@@ -191,7 +202,7 @@ struct MaterialsPane: View {
         let s = model.school
         if i.kind == "folder" { s.path.append(.folder(FolderPlace(course: place.course, school: place.school, folder: i.folder, path: place.path + [i.title], color: i.color))) }
         else if let work { s.path.append(.work(work.id)) }
-        else if i.kind == "discussion" { s.path.append(.talk(DiscussionPlace(url: i.url, title: i.title))) }
+        else if i.kind == "discussion" { s.path.append(.talk(DiscussionPlace(url: i.url, title: i.title, course: place.course))) }
         else if finding == nil { finding = i.id; Task { let u = await s.pages.address(of: i); finding = nil; if let u { s.open(u.absoluteString, i.title) } } }
     }
     static func symbol(_ kind: String) -> String {
@@ -207,49 +218,58 @@ struct WorkPane: View {
     @Environment(\.desk) private var desk
     @State private var live = PageOnScreen<WorkPage>()
     @State private var handed = PageOnScreen<SubmissionPage>()
-    var id: UUID
+    var id: UUID, wide = true
     var body: some View {
         if let a = model.data.assignments.first(where: { $0.id == id && $0.deletedAt == nil }) {
-            let p = live.page, talk = a.url?.contains("/discussion/") == true, s = model.school
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(a.title).font(desk.font(24, .semibold, heading: true)).textSelection(.enabled)
-                    Text(a.dueDate.map { "Due " + Format.due($0, hasTime: a.hasTime) } ?? "No due date").foregroundStyle(a.isOverdue(now: model.now, calendar: model.schoolCalendar) ? desk.danger : desk.muted)
+            let s = model.school, talk = a.url?.contains("/discussion/") == true, due = a.dueDate.map { "Due " + Format.due($0, hasTime: a.hasTime) } ?? "No due date"
+            if let c = model.course(a.courseID) { CourseBanner(course: c, title: a.title, under: due) } else { VStack(alignment: .leading, spacing: 4) { Text(a.title).font(desk.font(24, .semibold, heading: true)).textSelection(.enabled); Text(due).foregroundStyle(desk.muted) } }
+            if wide {
+                HStack(alignment: .top, spacing: 32) {
+                    VStack(alignment: .leading, spacing: 16) { top(a); text(a); talks(a, talk) }.frame(maxWidth: .infinity, alignment: .topLeading)
+                    VStack(alignment: .leading, spacing: 16) { belongings(a); notes(a) }.frame(width: 330)
                 }
-                Spacer(minLength: 8)
-                Button(a.isCompleted ? "Done ✓" : "Mark Done") { model.toggleAssignment(a.id) }.help("Your own mark. It doesn't hand anything in.")
-                Button("Edit…") { model.editor = .assignment(a, isNew: false) }
-                if let u = a.url { Button("Open in Schoology") { s.open(u, a.title, itself: true) } }
-            }
-            if let i = a.school, i.handInWords != nil || i.score != nil || comment(a) != nil { Rows {
-                if let w = i.handInWords { LabeledContent("On Schoology", value: w).hoverRow() }
-                if let g = i.score { LabeledContent("Score", value: model.gradesHidden ? "Hidden" : g).monospacedDigit().hoverRow() }
-                if !model.gradesHidden, let c = comment(a) { VStack(alignment: .leading, spacing: 2) { Text("Teacher's comment").font(desk.font(12)).foregroundStyle(desk.muted); Text(c).textSelection(.enabled) }.hoverRow() }
-            } }
-            // Schoology's lists show only the beginning of a long text; the page has the rest.
-            let whole = p?.text ?? "", words = (a.details.hasSuffix("…") || a.details.hasSuffix("...") || a.details.isEmpty) && whole.count >= a.details.count ? whole : a.details
-            if !words.isEmpty { Text(LinkedText.make(words)).font(desk.font(14)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16) }
-            let known = ResourceLink.tidy(a.resources), files = known.map { MaterialItem.PageFile(title: $0.title, url: $0.url) } + (p?.links ?? []).filter { l in !known.contains { $0.url == l.url } }
-            if !files.isEmpty || (p?.pictures ?? 0) > 0 { SectionTitle("Files and links", count: files.count); FileRows(files: files, pictures: p?.pictures ?? 0, page: a.url) }
-            PageLine(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: p == nil)
-            if let p, !p.mine.isEmpty || !p.submit.isEmpty {
-                SectionTitle(p.mine.isEmpty ? "Hand in" : "Handed in", count: p.mine.count)
-                Rows {
-                    ForEach(p.mine, id: \.self) { FileRow(title: $0.title, url: $0.url, itself: true) }
-                    if !p.submit.isEmpty { HStack(spacing: 10) { Image(systemName: "tray.and.arrow.up").frame(width: 18); Text(p.mine.isEmpty ? "Add your work on Schoology" : "Hand in again on Schoology"); Spacer() }.foregroundStyle(desk.accent).hoverRow().rowAction { s.open(p.submit, a.title, itself: true) }.accessibilityIdentifier("hand-in") }
-                }
-            }
-            if s.pages.mayReadGrades, !model.gradesHidden, let h = handed.page, !h.items.isEmpty { SectionTitle("Feedback"); TalkRows(items: h.items, page: p?.newest) }
-            if let r = p?.criteria, !r.isEmpty { SectionTitle("Rubric"); RubricRows(rows: r, page: a.url) }
-            if let t = p?.talk, !t.isEmpty { SectionTitle("Comments", count: t.count); TalkRows(items: t, page: a.url) }
-            if !a.notes.isEmpty { SectionTitle("My notes"); Text(a.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16) }
-            if talk, let u = a.url { DiscussionPane(place: DiscussionPlace(url: u, title: a.title), isPart: true) }
+            } else { top(a); text(a); belongings(a); notes(a); talks(a, talk) }
             Color.clear.frame(height: 0).task(id: "\(id) \(s.pages.mayReadGrades) \(s.isIn)") {
                 guard let n = a.schoologyID, let u = a.url, SchoolSession.isSchool(URL(string: u)), !talk else { return }
                 await live.show("work-\(n)", "assignment", u, s.pages, preview: a.details) { $0.found }
                 if let last = live.page?.newest { await handed.show("handed-\(n)", "submission", last, s.pages) { $0.found } }
             }
         } else { DeskEmpty(icon: "questionmark", title: "This is no longer here", detail: "It was removed here or on another device.") }
+    }
+    @ViewBuilder private func top(_ a: Assignment) -> some View {
+        let s = model.school, late = a.isOverdue(now: model.now, calendar: model.schoolCalendar), i = a.school
+        HStack(spacing: 8) {
+            Button { model.toggleAssignment(a.id) } label: { Label(a.isCompleted ? "Done" : "Mark Done", systemImage: a.isCompleted ? "checkmark.circle.fill" : "checkmark") }.buttonStyle(MainPill()).help("Your own mark. It doesn't hand anything in.")
+            if let u = live.page?.submit, !u.isEmpty { Button(live.page?.mine.isEmpty == true ? "Hand In" : "Hand In Again") { s.open(u, a.title, itself: true) }.accessibilityIdentifier("hand-in") }
+            if let u = a.url { Button("Open in Schoology") { s.open(u, a.title, itself: true) } }
+            Button("Edit…") { model.editor = .assignment(a, isNew: false) }
+        }
+        let facts = [late ? ("Overdue", true) : nil, i?.score.map { ("Score " + (model.gradesHidden ? "•••" : $0), false) }, i?.handInWords.map { ($0, false) }, i?.folder.flatMap { $0.isEmpty ? nil : ($0.joined(separator: " › "), false) }].compactMap { $0 }
+        if !facts.isEmpty { Flow { ForEach(Array(facts.enumerated()), id: \.offset) { _, f in Text(f.0).font(desk.font(12, .medium)).monospacedDigit().foregroundStyle(f.1 ? desk.danger : desk.text).padding(.horizontal, 11).padding(.vertical, 4).background(desk.surface2, in: Capsule()) } } }
+        if !model.gradesHidden, let c = comment(a) { Text(c).font(desk.font(14)).textSelection(.enabled).padding(.leading, 12).overlay(alignment: .leading) { Rectangle().fill(model.course(a.courseID).map { Color(hex: $0.colorHex) } ?? desk.accent).frame(width: 2) }.frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16).accessibilityLabel("Teacher's comment: \(c)") }
+    }
+    @ViewBuilder private func text(_ a: Assignment) -> some View {
+        let p = live.page
+        // Schoology's lists show only the beginning of a long text; the page has the rest.
+        let whole = p?.text ?? "", words = (a.details.hasSuffix("…") || a.details.hasSuffix("...") || a.details.isEmpty) && whole.count >= a.details.count ? whole : a.details
+        if !words.isEmpty { Text(LinkedText.make(words)).font(desk.font(14)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16) }
+        PageLine(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: p == nil)
+    }
+    @ViewBuilder private func belongings(_ a: Assignment) -> some View {
+        let p = live.page, s = model.school
+        let known = ResourceLink.tidy(a.resources), files = known.map { MaterialItem.PageFile(title: $0.title, url: $0.url) } + (p?.links ?? []).filter { l in !known.contains { $0.url == l.url } }
+        if !files.isEmpty || (p?.pictures ?? 0) > 0 { SectionTitle("Attachments", count: files.count); FileRows(files: files, pictures: p?.pictures ?? 0, page: a.url) }
+        if let p, !p.mine.isEmpty { SectionTitle("Handed in", count: p.mine.count); Rows { ForEach(p.mine, id: \.self) { FileRow(title: $0.title, url: $0.url, itself: true) } } }
+        if s.pages.mayReadGrades, !model.gradesHidden, let h = handed.page, !h.items.isEmpty { SectionTitle("Feedback"); TalkRows(items: h.items, page: p?.newest) }
+    }
+    @ViewBuilder private func notes(_ a: Assignment) -> some View {
+        if !a.notes.isEmpty { SectionTitle("My notes"); Text(a.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16) }
+    }
+    @ViewBuilder private func talks(_ a: Assignment, _ talk: Bool) -> some View {
+        let p = live.page
+        if let r = p?.criteria, !r.isEmpty { SectionTitle("Rubric"); RubricRows(rows: r, page: a.url) }
+        if let t = p?.talk, !t.isEmpty { SectionTitle("Comments", count: t.count); TalkRows(items: t, page: a.url) }
+        if talk, let u = a.url { DiscussionPane(place: DiscussionPlace(url: u, title: a.title), isPart: true) }
     }
     private func comment(_ a: Assignment) -> String? {
         guard model.school.pages.mayReadGrades, let n = a.schoologyID, !n.isEmpty, let c = model.course(a.courseID)?.sections.first, let r = model.school.pages.shelf?.read(PageShelf.grades(c), GradePage.self)?.page.course else { return nil }
@@ -279,10 +299,10 @@ struct DiscussionPane: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     @State private var live = PageOnScreen<DiscussionPage>()
-    var place: DiscussionPlace, isPart = false
+    var place: DiscussionPlace, isPart = false, course: Course? = nil
     var body: some View {
         let p = live.page
-        if !isPart { Text(p.flatMap { $0.title.isEmpty ? nil : $0.title } ?? place.title).font(desk.font(24, .semibold, heading: true)) }
+        if !isPart, let course { CourseBanner(course: course, title: p.flatMap { $0.title.isEmpty ? nil : $0.title } ?? place.title) }
         PageLine(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: p == nil)
         if let p {
             if !p.text.isEmpty { VStack(alignment: .leading, spacing: 8) { Text(LinkedText.make(p.text)).font(desk.font(14)).textSelection(.enabled); if !p.who.isEmpty { Text(p.who).font(desk.font(12)).foregroundStyle(desk.muted) } }.frame(maxWidth: .infinity, alignment: .leading).deskSurface(padding: 16) }

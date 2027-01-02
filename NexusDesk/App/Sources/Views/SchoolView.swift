@@ -47,7 +47,7 @@ struct SchoolView: View {
             if let course = model.course(model.selectedCourseID) {
                 if model.school.hasPages, !(model.school.tab == "work" && model.school.path.isEmpty) { CourseWorkspace(course: course) { editingCourse = course } }
                 else {
-                    CourseHeader(course: course) { editingCourse = course }.pageInset().padding(.top, 18).padding(.bottom, 16)
+                    CourseHeader(course: course, showsPanel: !model.school.hasPages) { editingCourse = course }.pageInset().padding(.top, 18).padding(.bottom, 16)
                     if model.school.hasPages { CourseTabs(course: course).pageInset().padding(.bottom, 12) } else { SchoolDoor().pageInset().padding(.bottom, 10) }
                 }
             }

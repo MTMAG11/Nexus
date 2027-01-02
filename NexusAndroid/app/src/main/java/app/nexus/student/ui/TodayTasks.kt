@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,23 +35,29 @@ import app.nexus.student.core.J
         for (s in t.list("lists")) { Head(s.text("title"), s.int("count"), danger = s.text("kind") == "overdue"); Works(s.list("items"), n); if (s.int("count") > s.list("items").size) TextButton({ n.go(Tab.Tasks) }, Modifier.padding(start = 12.dp)) { Text("All ${s.int("count")}") } }
         if (grades.isNotEmpty()) { Head("New grades"); Panel { for (x in grades) GradeRow(x) { n.open(Place.Course(x.text("course"))) } } }
     } }
+    val events = t.list("events"); val projects = t.list("projects")
+    val ahead: @Composable () -> Unit = { if (events.isNotEmpty()) Column { Head("Events"); Panel { for (x in events) Line(x.text("title"), listOf(x.text("when"), x.text("sub")).filter { it.isNotEmpty() }.joinToString(" · "), Ic.Calendar, { n.go(Tab.Calendar) }, tint = hex(x.text("color"))) } } }
+    val bigger: @Composable () -> Unit = { if (projects.isNotEmpty()) Column { Head("Projects"); Panel { for (x in projects) ProjectLine(x, n) } } }
     val week: @Composable () -> Unit = { t.obj("progress")?.let { p -> Column { Head("This week"); WeekProgress(p, t.list("progressKinds"), n) } } }
-    BoxWithConstraints { val room = maxWidth; if (wide && room >= 640.dp) {
+    BoxWithConstraints { val room = maxWidth; if (wide && room >= 640.dp && !t.flag("oneColumn")) {
         // The day across the page; under it the courses, and beside them what there is to do.
         val beside = blocks.filter { it == "todo" || it == "progress" }.let { if (t.flag("arranged")) it else it.sortedBy { b -> b == "todo" } }; val hasCourses = "courses" in blocks && courses.isNotEmpty(); val column = if (room >= 1000.dp) 388.dp else if (room >= 820.dp) 340.dp else 310.dp
         LazyColumn(Modifier.fillMaxSize()) { first(); if ("day" in blocks) item { DayStrip(line, n, true) }
             item { Row {
-                if (hasCourses) { Box(Modifier.weight(1f).padding(start = 16.dp, top = 18.dp)) { CourseGrid(courses, n, (((room - column - 16.dp) / 190.dp).toInt()).coerceIn(1, 4)) }; Column(Modifier.width(column)) { for (b in beside) if (b == "todo") todo() else week() } }
+                val main = blocks.filter { it == "courses" && hasCourses || it == "events" && events.isNotEmpty() || it == "projects" && projects.isNotEmpty() }
+                if (main.isNotEmpty()) { Column(Modifier.weight(1f)) { for (b in main) when (b) { "events" -> ahead(); "projects" -> bigger(); else -> Box(Modifier.padding(start = 16.dp, top = 18.dp)) { CourseGrid(courses, n, (((room - column - 16.dp) / 190.dp).toInt()).coerceIn(1, 4)) } } }; Column(Modifier.width(column)) { for (b in beside) if (b == "todo") todo() else week() } }
                 else { if ("todo" in beside) Box(Modifier.weight(1f)) { todo() }; if ("progress" in beside && t.has("progress")) Box(Modifier.width(column)) { week() } }
             } }
             item { Spacer(Modifier.height(40.dp)) } }
     } else LazyColumn(Modifier.fillMaxSize()) { first()
-        for (b in blocks) item(b) { when (b) { "day" -> DayStrip(line, n, false); "todo" -> todo(); "progress" -> week()
+        for (b in blocks) item(b) { when (b) { "day" -> DayStrip(line, n, false); "todo" -> todo(); "progress" -> week(); "events" -> ahead(); "projects" -> bigger()
             "courses" -> if (courses.isNotEmpty()) Column { Head("Courses"); LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(courses, { it.text("id") }) { CourseCard(it, n, Modifier.width(196.dp), 92.dp) } } } } }
-        item { Spacer(Modifier.height(96.dp)) } } }
+        item { Spacer(Modifier.height(32.dp)) } } }
 }
 @Composable private fun CourseGrid(all: List<J>, n: Nexus, across: Int) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { for (r in all.chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { for (c in r) CourseCard(c, n, Modifier.weight(1f), 112.dp); repeat(across - r.size) { Spacer(Modifier.weight(1f)) } } }
 
+/** What of a ring or bar is not filled yet: its own color, strong enough to be seen on white and on black. */
+private const val Track = .34f
 /** The week, drawn as the student likes it: rings, a bar for each course, or one line. Held, it offers the others. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun WeekProgress(p: J, kinds: List<J>, n: Nexus) {
@@ -58,11 +65,11 @@ import app.nexus.student.core.J
     Box { Panel(Modifier.combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClick = { menu = true }, onLongClickLabel = "Change how it looks") {}) { when (p.text("kind")) {
         "line" -> Column(Modifier.padding(16.dp, 12.dp).semantics(mergeDescendants = true) { contentDescription = said }) {
             Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.Bottom) { Text("${p.int("percent")}%", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge); Small("${p.int("done")} of ${p.int("total")} done") }
-            Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(10.dp).clip(l.pill).background(l.raised)) { val total = maxOf(1, p.int("total")); for (r in rings) if (r.int("done") > 0) Box(Modifier.weight(r.int("done").toFloat()).fillMaxHeight().background(ink(r))); val left = total - rings.sumOf { it.int("done") }; if (left > 0) Spacer(Modifier.weight(left.toFloat())) }
+            Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(10.dp).clip(l.pill).background(l.line)) { val total = maxOf(1, p.int("total")); for (r in rings) if (r.int("done") > 0) Box(Modifier.weight(r.int("done").toFloat()).fillMaxHeight().background(ink(r))); val left = total - rings.sumOf { it.int("done") }; if (left > 0) Spacer(Modifier.weight(left.toFloat())) }
         }
         "bars" -> Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { for (r in rings) Column(Modifier.fillMaxWidth().clip(l.controlShape).clickable(r.has("course")) { n.open(Place.Course(r.text("course"))) }.padding(horizontal = 4.dp, vertical = 7.dp).semantics(mergeDescendants = true) {}) {
             Row { Text(r.text("name"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Small("${r.int("done")}/${r.int("total")}") }
-            Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(7.dp).clip(l.pill).background(ink(r).copy(alpha = .2f))) { Box(Modifier.fillMaxWidth(r.num("part").toFloat().coerceIn(0f, 1f)).fillMaxHeight().clip(l.pill).background(ink(r))) }
+            Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(7.dp).clip(l.pill).background(ink(r).copy(alpha = Track))) { Box(Modifier.fillMaxWidth(r.num("part").toFloat().coerceIn(0f, 1f)).fillMaxHeight().clip(l.pill).background(ink(r))) }
         } }
         else -> WeekRings(p, n)
     } }
@@ -75,9 +82,11 @@ import app.nexus.student.core.J
     BoxWithConstraints { val narrow = maxWidth < 330.dp; Row(Modifier.fillMaxWidth().padding(if (narrow) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(if (narrow) 100.dp else 132.dp).semantics(mergeDescendants = true) { contentDescription = "${p.int("done")} of ${p.int("total")} done this week. ${p.text("words")}" }, contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val step = minOf(size.width * .062f, size.width * .235f / maxOf(1, rings.size)); val wide = minOf(size.width * .042f, step * .68f)
+                val step = minOf(size.width * .078f, size.width * .28f / maxOf(1, rings.size)); val wide = minOf(size.width * .056f, step * .72f)
                 rings.forEachIndexed { i, r -> val at = wide / 2 + i * step; val box = androidx.compose.ui.geometry.Size(size.width - 2 * at, size.height - 2 * at); val stroke = androidx.compose.ui.graphics.drawscope.Stroke(wide, cap = androidx.compose.ui.graphics.StrokeCap.Round); val o = androidx.compose.ui.geometry.Offset(at, at)
-                    drawArc(ink(r).copy(alpha = .24f), 0f, 360f, false, o, box, style = stroke); if (r.num("part") > 0) drawArc(ink(r), -90f, (r.num("part") * 360).toFloat(), false, o, box, style = stroke) }
+                    drawArc(ink(r).copy(alpha = Track), 0f, 360f, false, o, box, style = stroke)
+                    // A ring nothing is finished in yet still says whose it is: a dot where it will start.
+                    if (r.num("part") <= 0) drawCircle(ink(r), wide / 2, androidx.compose.ui.geometry.Offset(size.width / 2, at)) else drawArc(ink(r), -90f, (r.num("part") * 360).toFloat(), false, o, box, style = stroke) }
             }
             Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) { Text("${p.int("percent")}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Small("${p.int("done")}/${p.int("total")}", l.ink) }
         }
@@ -150,7 +159,7 @@ import app.nexus.student.core.J
         LazyColumn(Modifier.fillMaxSize()) {
             if (s.isEmpty()) item { Nothing(if (filter == "done") "Nothing done yet" else "Nothing to do") }
             for (x in s) { item(x.text("kind")) { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item(x.text("kind") + "-list") { Works(x.list("items"), n) } }
-            item { Spacer(Modifier.height(96.dp)) }
+            item { Spacer(Modifier.height(32.dp)) }
         }
     }
 }
@@ -163,40 +172,52 @@ import app.nexus.student.core.J
     val live = n.live("assignment", "ref" to ref, on = signed && !mine && url != null && !isTalk); val p = live.page; val talk = if (signed && isTalk) n.live("discussion", "url" to url) else null
     val mineFiles = p?.list("mine") ?: emptyList(); val newest = mineFiles.maxByOrNull { android.net.Uri.parse(it.text("url")).let { u -> if (u.isHierarchical) u.getQueryParameter("revision")?.toIntOrNull() ?: 0 else 0 } }?.text("url"); val said = if (newest != null && n.school?.flag("grades") == true) n.live("submission", "url" to newest) else null
     DisposableEffect(w.has("cover")) { n.onPicture = w.has("cover"); onDispose { n.onPicture = false } }
-    LazyColumn(Modifier.fillMaxSize().imePadding()) {
-        item {
-            Box { if (w.has("cover")) { Art(w.obj("cover"), Modifier.fillMaxWidth().height(148.dp)); Box(Modifier.fillMaxWidth().height(148.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent)))) }
-                Row(Modifier.statusBarsPadding().padding(4.dp)) { val c = if (w.has("cover")) Color.White else l.ink; IcoButton(Ic.Back, "Back", tint = c) { n.back() }; Spacer(Modifier.weight(1f)); if (!done) IcoButton(Ic.Clock, "Focus on this", tint = c) { n.open(Place.Focus(ref)) }; if (mine) IcoButton(Ic.Edit, "Edit", tint = c) { n.sheet = Sheet.Task(ref) }; Box { IcoButton(Ic.More, "More", tint = c) { menu = true }; WorkMenu(w, n, menu) { menu = false } } } }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (w.has("course")) Text(w.text("course"), if (w.has("courseID")) Modifier.clickable { n.open(Place.Course(w.text("courseID"))) } else Modifier, color = hex(w.text("color")), fontWeight = FontWeight.SemiBold)
-                Text(w.text("title"), style = MaterialTheme.typography.headlineMedium)
-                Text(w.text("dueLong"), color = if (w.flag("late") || w.flag("missing")) l.danger else l.quiet)
-                val facts = listOfNotNull(w.maybe("score")?.let { "Score $it" }, w.maybe("handIn"), w.maybe("folder"), w.maybe("project"), w.maybe("repeats")?.let { "Repeats $it" }).filter { it.isNotEmpty() }; if (facts.isNotEmpty()) Small(facts.joinToString(" · "))
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button({ n.act("done", "ref" to ref, "done" to !done) }, shape = l.pill, colors = if (done) ButtonDefaults.buttonColors(l.raised, l.ink) else ButtonDefaults.buttonColors(), modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Check, null, Modifier.padding(end = 8.dp).size(20.dp), if (done) l.ink else l.onAccent); Text(if (done) "Done" else "Mark done") }
-                    val hand = p?.maybe("submit")?.ifEmpty { null }
-                    if (hand != null) FilledTonalButton({ n.link(hand, w.text("title")) }, shape = l.pill, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text(if (mineFiles.isEmpty()) "Hand in" else "Hand in again") }
-                    else if (url != null) FilledTonalButton({ n.link(url, w.text("title")) }, shape = l.pill, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("Schoology") }
+    val hand = p?.maybe("submit")?.ifEmpty { null }; val color = hex(w.text("color"))
+    val whole = p?.text("text") ?: ""; val short = w.text("text"); val cut = w.flag("preview") || short.isBlank(); val words = if (cut && whole.length >= short.length) whole else short
+    val head: @Composable () -> Unit = { Column {
+        val over = w.has("cover"); Box(Modifier.fillMaxWidth()) { if (over) { Art(w.obj("cover"), Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .42f), .4f to Color.Black.copy(alpha = .3f), 1f to Color.Black.copy(alpha = .78f)))) }
+            Column(Modifier.statusBarsPadding()) {
+                Row(Modifier.padding(4.dp)) { val c = if (w.has("cover")) Color.White else l.ink; IcoButton(Ic.Back, "Back", tint = c) { n.back() }; Spacer(Modifier.weight(1f)); if (!done) IcoButton(Ic.Clock, "Focus on this", tint = c) { n.open(Place.Focus(ref)) }; if (mine) IcoButton(Ic.Edit, "Edit", tint = c) { n.sheet = Sheet.Task(ref) }; Box { IcoButton(Ic.More, "More", tint = c) { menu = true }; WorkMenu(w, n, menu) { menu = false } } }
+                if (over) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                    if (w.has("course")) Text(w.text("course"), if (w.has("courseID")) Modifier.clickable { n.open(Place.Course(w.text("courseID"))) } else Modifier, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    Text(w.text("title"), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineMedium, maxLines = 4, overflow = TextOverflow.Ellipsis); Text(w.text("dueLong"), color = Color.White.copy(alpha = .92f))
                 }
-            }
+            } }
+        if (w.has("cover")) Box(Modifier.fillMaxWidth().height(3.dp).background(color))
+    } }
+    val title: @Composable () -> Unit = { Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!w.has("cover")) {
+            if (w.has("course")) Text(w.text("course"), if (w.has("courseID")) Modifier.clickable { n.open(Place.Course(w.text("courseID"))) } else Modifier, color = hex(w.maybe("inkText") ?: w.text("color")), fontWeight = FontWeight.SemiBold)
+            Text(w.text("title"), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            Text(w.text("dueLong"), color = if (w.flag("late") || w.flag("missing")) l.danger else l.quiet)
         }
+        val facts = listOfNotNull(w.maybe("score")?.let { "Score $it" }, w.maybe("handIn"), w.maybe("folder"), w.maybe("project"), w.maybe("repeats")?.let { "Repeats $it" }).filter { it.isNotEmpty() }
+        if (facts.isNotEmpty()) FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (f in facts) Box(Modifier.clip(l.pill).background(l.raised).padding(horizontal = 11.dp, vertical = 4.dp)) { Small(f, l.ink) } }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button({ n.act("done", "ref" to ref, "done" to !done) }, shape = l.pill, colors = if (done) ButtonDefaults.buttonColors(l.raised, l.ink) else ButtonDefaults.buttonColors(), modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Check, null, Modifier.padding(end = 8.dp).size(20.dp), if (done) l.ink else l.onAccent); Text(if (done) "Done" else "Mark done") }
+            if (hand != null) FilledTonalButton({ n.link(hand, w.text("title")) }, shape = l.pill, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text(if (mineFiles.isEmpty()) "Hand in" else "Hand in again") }
+            else if (url != null) FilledTonalButton({ n.link(url, w.text("title")) }, shape = l.pill, modifier = Modifier.heightIn(min = 48.dp)) { Ico(Ic.Open, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("Schoology") }
+        }
+    } }
+    // What there is to read, and what belongs to it. A phone has them in one column, in this order; a tablet beside each other.
+    val parts = buildList<Pair<Boolean, (@Composable () -> Unit)>> {
+        fun read(c: @Composable () -> Unit) { add(Pair(false, c)) }
+        fun beside(c: @Composable () -> Unit) { add(Pair(true, c)) }
         // Lists show only the beginning of a long text; the page itself has the rest.
-        val whole = p?.text("text") ?: ""; val short = w.text("text"); val cut = w.flag("preview") || short.isBlank(); val words = if (cut && whole.length >= short.length) whole else short
-        if (words.isNotBlank()) item { Panel { androidx.compose.foundation.text.selection.SelectionContainer { Text(linked(words, l), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.bodyLarge) }
+        if (words.isNotBlank()) read { Panel { androidx.compose.foundation.text.selection.SelectionContainer { Text(linked(words, l), Modifier.padding(16.dp, 10.dp), style = MaterialTheme.typography.bodyLarge) }
             val pics = p?.int("pictures") ?: 0; if (words == short && w.flag("preview") && url != null) TextButton({ n.link(url, w.text("title")) }, Modifier.padding(start = 4.dp)) { Text("Read all on Schoology") } else if (pics > 0 && url != null) TextButton({ n.link(url, w.text("title")) }, Modifier.padding(start = 4.dp)) { Text(if (pics == 1) "1 picture on Schoology" else "$pics pictures on Schoology") } } }
-        val files = (w.list("files") + (p?.list("links") ?: emptyList())).distinctBy { it.text("url") }; if (files.isNotEmpty()) { item { Head("Attachments", files.size) }; item { Panel { for (f in files) FileLine(f, n) } } }
-        if (mineFiles.isNotEmpty()) { item { Head("Handed in", mineFiles.size) }; item { Panel { for (f in mineFiles) FileLine(f, n) } } }
-        val feedback = said?.items ?: emptyList(); if (feedback.isNotEmpty()) { item { Head("Feedback") }; item { TalkList(feedback, n) } }
-        val rubric = p?.list("criteria") ?: emptyList(); if (rubric.isNotEmpty()) { item { Head("Rubric") }; item { Panel { for (r in rubric) Column(Modifier.padding(16.dp, 8.dp)) { Text(r.text("title"), fontWeight = FontWeight.SemiBold); if (r.text("about").isNotEmpty()) Small(r.text("about")); for (x in r.list("levels")) Text(listOf(x.text("title"), x.text("about")).filter { it.isNotEmpty() }.joinToString(": "), Modifier.padding(top = 4.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium) } } } }
-        val talked = p?.list("talk") ?: emptyList(); if (talked.isNotEmpty()) { item { Head("Comments", talked.size) }; item { TalkList(talked, n) } }
-        talk?.page?.let { d -> item { TalkBody(d, url!!, w.text("title"), n) } }
-        if (live.a?.has("problem") == true || talk != null) item { LiveState(talk ?: live, n) }
-        val plans = w.list("plans"); if (plans.isNotEmpty() || !done) item { Head("Time set aside") }
-        if (plans.isNotEmpty() || !done) item { Panel { for (x in plans) Line(x.text("words"), icon = if (x.flag("done")) Ic.Check else Ic.Clock) { Row { if (!x.flag("done")) IcoButton(Ic.Check, "Done: ${x.text("words")}", tint = l.quiet) { n.act("plan.done", "id" to x.text("id")) }; IcoButton(Ic.Close, "Delete ${x.text("words")}", tint = l.quiet) { n.act("plan.delete", "id" to x.text("id")) } } }; if (!done) Line("Set time aside", icon = Ic.Plus, onClick = { n.sheet = Sheet.Plan(ref) }) } }
-        item { Head(if (mine) "Notes" else "My notes") }
-        item { Notes(w.text("notes")) { v -> if (mine) n.act("task.save", "id" to w.text("id"), "notes" to v) else n.act("work.save", "ref" to ref, "notes" to v) } }
-        item { if (w.has("checked")) Small("      " + w.text("checked")); Spacer(Modifier.height(48.dp)) }
+        val files = (w.list("files") + (p?.list("links") ?: emptyList())).distinctBy { it.text("url") }; if (files.isNotEmpty()) beside { Head("Attachments", files.size); Panel { for (f in files) FileLine(f, n) } }
+        if (mineFiles.isNotEmpty()) beside { Head("Handed in", mineFiles.size); Panel { for (f in mineFiles) FileLine(f, n) } }
+        val feedback = said?.items ?: emptyList(); if (feedback.isNotEmpty()) beside { Head("Feedback"); TalkList(feedback, n) }
+        val rubric = p?.list("criteria") ?: emptyList(); if (rubric.isNotEmpty()) read { Head("Rubric"); Panel { for (r in rubric) Column(Modifier.padding(16.dp, 8.dp)) { Text(r.text("title"), fontWeight = FontWeight.SemiBold); if (r.text("about").isNotEmpty()) Small(r.text("about")); for (x in r.list("levels")) Text(listOf(x.text("title"), x.text("about")).filter { it.isNotEmpty() }.joinToString(": "), Modifier.padding(top = 4.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium) } } }
+        val talked = p?.list("talk") ?: emptyList(); if (talked.isNotEmpty()) read { Head("Comments", talked.size); TalkList(talked, n) }
+        talk?.page?.let { d -> read { TalkBody(d, url!!, w.text("title"), n) } }
+        if (live.a?.has("problem") == true || talk != null) read { LiveState(talk ?: live, n) }
+        val plans = w.list("plans"); if (plans.isNotEmpty() || !done) beside { Head("Time set aside"); Panel { for (x in plans) Line(x.text("words"), icon = if (x.flag("done")) Ic.Check else Ic.Clock) { Row { if (!x.flag("done")) IcoButton(Ic.Check, "Done: ${x.text("words")}", tint = l.quiet) { n.act("plan.done", "id" to x.text("id")) }; IcoButton(Ic.Close, "Delete ${x.text("words")}", tint = l.quiet) { n.act("plan.delete", "id" to x.text("id")) } } }; if (!done) Line("Set time aside", icon = Ic.Plus, onClick = { n.sheet = Sheet.Plan(ref) }) } }
+        beside { Head(if (mine) "Notes" else "My notes"); Notes(w.text("notes")) { v -> if (mine) n.act("task.save", "id" to w.text("id"), "notes" to v) else n.act("work.save", "ref" to ref, "notes" to v) }; if (w.has("checked")) Box(Modifier.padding(start = 20.dp, top = 8.dp)) { Small(w.text("checked")) } }
     }
+    BoxWithConstraints { if (maxWidth >= 720.dp) Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) { head(); Row(Modifier.navigationBarsPadding().padding(bottom = 48.dp)) { Column(Modifier.weight(1f)) { title(); for ((side, c) in parts) if (!side) c() }; Column(Modifier.width(360.dp).padding(end = 8.dp)) { for ((side, c) in parts) if (side) c() } } }
+        else LazyColumn(Modifier.fillMaxSize().imePadding()) { item { head(); title() }; for ((_, c) in parts) item { Column { c() } }; item { Spacer(Modifier.height(48.dp).navigationBarsPadding()) } } }
 }
 @Composable fun FileLine(f: J, n: Nexus) = Line(f.text("title"), f.maybe("of"), if (f.text("title").contains('.')) Ic.File else Ic.Link, { n.link(f.text("url"), f.text("title")) }) { Ico(Ic.Open, null, Modifier.size(18.dp), LocalLook.current.quiet) }
 @Composable private fun Notes(now: String, save: (String) -> Unit) {

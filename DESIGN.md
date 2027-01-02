@@ -107,8 +107,8 @@ The owner reviewed the first pass: the Mac is the direction, and the rest felt l
 - **The course card** is the same on every page and platform: the cover, the grade on it in a light pill, the name in the course's color, what comes next. Courses can be large covers, small ones or a list.
 - **Work** is a card with its course's edge: tick, title, course, when.
 - **The day is one strip:** what is on with its picture and the minutes left, the rest beside it or under it, the whole day behind one touch. It never takes more than a fifth of a phone: what is due has to be seen without scrolling.
-- **Progress** is rings, a bar for each course, or one line. The student picks it; held or in Customize.
-- **Today belongs to the student:** Today's schedule, To do, Courses and Progress are shown or not, in the order they are dragged to (`HomeBlock`, `ProgressLook`; `Preferences.homeBlocks`, `progressKind`; the Mac keeps its finer parts). It travels with the look. Nobody's order is changed by an update.
+- **Progress** is rings, a bar for each course, or one line. The student picks it; held or in Customize. What is not filled is the course's own color at .34, a ring with nothing done yet has a full dot where it will start, and rings are .056 of the figure wide (`ProgressRings.swift` and its copies), so they read on white and on black.
+- **Today belongs to the student:** six parts on every device, To do first after the day: Today's schedule, To do, Courses, Progress, Events, Projects (`HomeBlock`), shown or not and in the order they are dragged to. In the to-do list Prioritized, Overdue, Today and tomorrow, Coming up can be put away one by one (`TodoPart`). Where there is room for two columns the student can still have one. "Back to the usual layout" undoes all of it. It travels with the look. Nobody's order is changed by an update.
 - **Side bar** (Mac, Windows, iPad, Android tablets), always in this order: New task; Today, Calendar; To do: Tasks, Projects, Focus; School: Inbox, Grades, Courses with each course under it; Customize and Settings at the bottom. Whole or only its symbols, as the student left it.
 - **Customize is Studio beside the real page:** Themes, Today, Covers, Colors, Background, Text, Motion. Undo, redo, hold to compare, Surprise me. Cancel gives everything back; only Done keeps it.
 - **The first screen** is six moving pictures and the same words on every device.
@@ -121,11 +121,16 @@ What stays each platform's own:
 |---|---|---|---|
 | Mac | Side bar, menus, keys | Button, key, a line in the to-do list | Beside a scaled-down window |
 | Windows | Side bar, thin in a small window, Ctrl keys | Button in the side bar | Panel at the right |
-| iPhone | Tab bar | Button over the page that shrinks when it is scrolled | Low sheet, page live above it |
+| iPhone | Tab bar | Plus in the page's bar | Low sheet, page live above it |
 | iPad | Side bar by the window's width; tabs when it shares the screen with another app and is narrow | In the side bar | Panel at the right, the side bar becomes symbols |
-| Android | Bottom bar; side bar on a tablet | Floating button that shrinks | Low panel; at the right on a tablet |
+| Android | Bottom bar; side bar on a tablet | Plus in the middle of the bottom bar | Low panel; at the right on a tablet |
 
-Still uneven: the Mac arranges Today in twelve parts, the others in four, so an order made on one is not the order on the other. Windows, Android and iPad draw a course's own pages in one narrow column. The iPhone still says "Add a task" and "I have Nexus on my Mac" where the others say "New task" and "I have Nexus on another device".
+- **A course's page:** its cover with the name, when it meets next and how much is open, the grade as a white pill that leads to Grades, and a 3-point line in the course's color. Parts: Materials, Assignments, Grades, Updates, People. From about 760 points on, two columns: the chosen part, and beside it To do and Grade changes, unless the part says that itself.
+- **Pages inside a course** (folder, discussion, assignment) begin with the same cover, lower, with the course's name over the title. An assignment: due date on the cover, what is known as small pills, one filled button (Mark done), what there is to read on the left; attachments, what was handed in, feedback and notes on the right. A phone has it in one column in that order.
+- **Nothing floats over content.** What is new begins in a bar: iPhone in the page's own bar, Android in the middle of the bottom bar, Mac, Windows and tablets in the side bar or the list itself.
+- **Words:** buttons say New task, New event. Only the line one types into says Add a task, like “essay Friday”. I have Nexus on another device; See a sample; People, never Members.
+
+Still uneven: a phone keeps Grades beside Materials until the student pins other parts, as its bar has room for two. Each platform keeps its own capitals (Mark Done on a Mac).
 
 ## Worlds: the direction of 2026-12-29 (the approved design above wins where they differ)
 The owner: Nexus had function and no personality, felt generic, and seemed made for people who like settings. Simple is not the same as having character, and easy is not the

@@ -36,11 +36,21 @@ final class DayVoiceAndStudioTests: XCTestCase {
         XCTAssertEqual(d.courses[0].cover, "lib:art-lily-pond"); XCTAssertNil(d.courses[1].cover)
     }
     func testTodayIsArrangedByTheStudent() {
-        var p = Preferences(); XCTAssertEqual(HomeBlock.order(p), [.day, .todo, .courses, .progress], "work comes before pictures")
-        HomeBlock.move(.progress, to: 0, in: &p); XCTAssertEqual(HomeBlock.order(p), [.progress, .day, .todo, .courses]); HomeBlock.move(.progress, to: 99, in: &p); XCTAssertNil(p.homeBlocks, "the usual order is not kept as a choice")
-        p.homeBlocks = ["todo", "gone", "todo"]; XCTAssertEqual(HomeBlock.order(p), [.todo, .day, .courses, .progress]); DashboardLayout.setHidden(&p, .courses, true); XCTAssertEqual(HomeBlock.shown(p), [.todo, .day, .progress])
+        var p = Preferences(); XCTAssertEqual(HomeBlock.order(p), [.day, .todo, .courses, .progress, .events, .projects], "work comes before pictures")
+        HomeBlock.move(.progress, to: 0, in: &p); XCTAssertEqual(HomeBlock.order(p), [.progress, .day, .todo, .courses, .events, .projects]); HomeBlock.move(.progress, to: 3, in: &p); XCTAssertNil(p.homeBlocks, "the usual order is not kept as a choice")
+        p.homeBlocks = ["todo", "gone", "todo"]; XCTAssertEqual(HomeBlock.order(p), [.todo, .day, .courses, .progress, .events, .projects]); DashboardLayout.setHidden(&p, .courses, true); XCTAssertEqual(HomeBlock.shown(p), [.todo, .day, .progress, .events, .projects])
         var d = AppData(); var run = StudioRun(d.preferences); run.adjust { var h = $0.home(d.preferences); HomeBlock.move(.courses, to: 0, in: &h); h.progressKind = "bars"; $0.setHome(h) }; XCTAssertEqual(ProgressLook.of(d.preferences), .rings)
         run.draft.keep(since: run.start, in: &d); XCTAssertEqual(HomeBlock.order(d.preferences).first, .courses); XCTAssertEqual(ProgressLook.of(d.preferences), .bars)
+    }
+    func testTheMacsSmallerPartsGoWithTheWholeOnes() {
+        // Arranged part by part on an older Mac: that order stays there until whole parts are moved, and other devices are not rearranged by it.
+        var p = Preferences(); p.dashboardOrder = ["projects", "courses", "events"]
+        XCTAssertEqual(HomeBlock.deskOrder(p).prefix(3), [.projects, .courses, .events]); XCTAssertEqual(HomeBlock.order(p), HomeBlock.allCases)
+        HomeBlock.move(.courses, to: 0, in: &p, desk: true); XCTAssertEqual(HomeBlock.order(p).prefix(2), [.courses, .projects]); XCTAssertEqual(HomeBlock.deskOrder(p), HomeBlock.order(p)); XCTAssertEqual(p.dashboardOrder, ["projects", "courses", "events"])
+        // One small part put away does not put away the whole.
+        DashboardLayout.setHidden(&p, .events, true); XCTAssertTrue(HomeBlock.events.isShown(p)); HomeBlock.events.show(false, in: &p); XCTAssertFalse(HomeBlock.events.isShown(p)); HomeBlock.events.show(true, in: &p); XCTAssertNil(p.dashboardHidden)
+        // "Coming up" put away on a phone stays away there, and never was the Mac's.
+        DashboardLayout.setHidden(&p, .comingUp, true); XCTAssertFalse(TodoPart.soon.isShown(p)); XCTAssertTrue(TodoPart.soon.isShown(p, desk: true)); TodoPart.soon.show(true, in: &p); XCTAssertTrue(TodoPart.soon.isShown(p)); XCTAssertNil(p.dashboardHidden)
     }
     func testASliderIsOneStep() {
         var run = StudioRun(Preferences()); let t = Date()

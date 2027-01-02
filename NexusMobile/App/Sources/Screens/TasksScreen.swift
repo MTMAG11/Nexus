@@ -68,8 +68,7 @@ private struct TaskList: View {
             .environment(\.chosenWork, chosen == nil ? nil : Binding { chosen ?? [] } set: { chosen = $0 })
             .named(chosen.map { $0.isEmpty ? "Choose" : "\($0.count) chosen" } ?? "Tasks", showsInBar: scrolled || chosen != nil)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 60 } action: { _, now in scrolled = now }
-            .overlay(alignment: .bottomTrailing) { if chosen == nil, !model.hasSide { AddButton(small: scrolled, id: "add") { adding = true } } }
-            .contentMargins(.bottom, model.hasSide ? 20 : 78, for: .scrollContent)
+            .contentMargins(.bottom, 20, for: .scrollContent)
             .safeAreaInset(edge: .bottom) { if let c = chosen { actions(c) } }
             .toolbar {
                 if chosen != nil {
@@ -83,7 +82,7 @@ private struct TaskList: View {
                     } label: { Image(systemName: course == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
                         .accessibilityLabel(course == nil ? "Filter by course" : "Showing \(model.course(course)?.name ?? "one course")")
                 }
-                if !model.hasSide { ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: PlanPlace.all) { Image(systemName: "folder") }.accessibilityLabel("Projects and notes").accessibilityIdentifier("projects") } }
+                if !model.hasSide { ToolbarItem(placement: .topBarTrailing) { NavigationLink(value: PlanPlace.all) { Image(systemName: "folder") }.accessibilityLabel("Projects and notes").accessibilityIdentifier("projects") }; ToolbarItem(placement: .topBarTrailing) { AddButton(id: "add") { adding = true } } }
                 }
             }
         }
@@ -122,7 +121,7 @@ private struct TaskList: View {
         else {
             switch filter {
             case .done: EmptyNote(symbol: "checkmark", title: "Nothing marked done yet", text: "What you finish is kept here, and can be taken back.")
-            case .tasks: EmptyNote(symbol: "square.and.pencil", title: "No tasks of your own", text: "Add anything school does not know about.", action: ("Add a task", { adding = true }))
+            case .tasks: EmptyNote(symbol: "square.and.pencil", title: "No tasks of your own", text: "Add anything school does not know about.", action: ("New task", { adding = true }))
             default: EmptyNote(symbol: "checkmark", title: course == nil ? "Nothing left to do" : "Nothing left in this course", text: model.school.lastRead == nil && model.book.current?.kind == .local ? "Schoology is not connected. You can do that in Settings." : "New work appears here when it is read.")
             }
         }

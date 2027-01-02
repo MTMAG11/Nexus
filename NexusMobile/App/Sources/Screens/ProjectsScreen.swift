@@ -82,7 +82,7 @@ struct ProjectScreen: View {
                 }
                 Section {
                     ForEach(tasks) { t in if let e = model.entry(.task(t.id)) { WorkRow(entry: e, showsCourse: t.courseID != nil).listRowInsets(EdgeInsets()) } }
-                    Button("Add a task", systemImage: "plus") { adding = true }.foregroundStyle(look.accent).accessibilityIdentifier("project-task")
+                    Button("New task", systemImage: "plus") { adding = true }.foregroundStyle(look.accent).accessibilityIdentifier("project-task")
                 } header: { SectionTitle(text: "Tasks") }.textCase(nil).listRowBackground(look.panel).listRowSeparatorTint(look.line)
                 Section {
                     ForEach(p.milestones.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }) { m in

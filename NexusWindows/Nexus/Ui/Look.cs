@@ -10,6 +10,8 @@ sealed class Look(J j)
     public string Id => J.Text("id"); public string Name => J.Text("name"); public string Chosen => J.Text("chosen"); public bool Dark => J.Flag("dark");
     public static Color Hex(string? s, string d = "#808080") => Color.TryParse(string.IsNullOrEmpty(s) ? d : s, out var c) ? c : Color.Parse(d);
     public static IBrush Brush(string? s, string d = "#808080") => new SolidColorBrush(Hex(s, d));
+    /// <summary>What of a ring or bar is not filled yet: its own color, strong enough to be seen on white and on black.</summary>
+    public const double Track = .34;
     public static IBrush Fade(IBrush b, double a) => new SolidColorBrush(((ISolidColorBrush)b).Color, a);
     public static Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
     public readonly IBrush Ground = Brush(j.Text("ground"), "#f2f2ef"), Panel = Brush(j.Text("panel"), "#ffffff"), Raised = Brush(j.Text("raised"), "#ecebe7"), Ink = Brush(j.Text("ink"), "#191a1d"), Quiet = Brush(j.Text("quiet"), "#5c5f66"), Line = Brush(j.Text("line"), "#e0dfda"),

@@ -20,7 +20,7 @@ import java.time.LocalDate
 
 sealed interface Place {
     data class Work(val ref: String) : Place; data class Course(val id: String) : Place; data object Search : Place; data object Settings : Place; data object Appearance : Place; data object Sharing : Place; data class ArtPiece(val ref: String) : Place
-    data class SignIn(val again: Boolean) : Place; data object OtherWays : Place; data class Web(val url: String, val title: String) : Place; data object Inbox : Place; data object Grades : Place; data class Folder(val course: String, val folder: String, val title: String) : Place; data class Talk(val url: String, val title: String) : Place
+    data class SignIn(val again: Boolean) : Place; data object OtherWays : Place; data class Web(val url: String, val title: String) : Place; data object Inbox : Place; data object Grades : Place; data class Folder(val course: String, val folder: String, val title: String) : Place; data class Talk(val url: String, val title: String, val course: String? = null) : Place
     data class Focus(val ref: String? = null) : Place; data object Projects : Place; data class Project(val id: String) : Place; data class Note(val id: String?, val project: String? = null) : Place; data object Times : Place; data object DaysOff : Place; data object Report : Place
     data object Account : Place; data object Drive : Place; data object GoogleDays : Place; data object Deleted : Place; data object Schools : Place; data object ShareSchool : Place
 }
@@ -103,7 +103,7 @@ class Nexus(private val app: Application) : AndroidViewModel(app) {
     fun outside(url: String) { val u = Uri.parse(url); if (u.scheme == "https" || u.scheme == "http") try { val c = androidx.browser.customtabs.CustomTabColorSchemeParams.Builder().setToolbarColor(look.panel.toArgb()).build(); androidx.browser.customtabs.CustomTabsIntent.Builder().setDefaultColorSchemeParams(c).setShowTitle(true).build().apply { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }.launchUrl(app, u); return } catch (_: Exception) { }; web(url) }
     /** Where a material leads: a folder or a discussion is shown here; a kept link goes to its place, everything else to its own page. */
     fun material(m: J, course: String) { val url = m.text("url"); val title = m.text("title"); when {
-        m.text("kind") == "folder" && m.has("folder") -> open(Place.Folder(course, m.text("folder"), title)); m.text("kind") == "discussion" && school?.flag("signedIn") == true -> open(Place.Talk(url, title))
+        m.text("kind") == "folder" && m.has("folder") -> open(Place.Folder(course, m.text("folder"), title)); m.text("kind") == "discussion" && school?.flag("signedIn") == true -> open(Place.Talk(url, title, course.ifEmpty { null }))
         url.contains("/materials/link/view/") && school?.flag("signedIn") == true -> viewModelScope.launch { val to = try { ask("school.page", "kind" to "target", "url" to url).obj("page")?.maybe("url") } catch (_: Refused) { null }; link(to?.takeIf { it.startsWith("http") } ?: url, title) }
         else -> link(url, title) } }
     fun page(kind: String, url: String, scope: CoroutineScope, then: (J) -> Unit) = scope.launch { try { val r = ask("school.page", "kind" to kind, "url" to url); r.obj("page")?.let(then) ?: say(r.maybe("problem") ?: "Schoology did not answer.", bad = true) } catch (e: Refused) { say(e.message ?: "", bad = true) } }

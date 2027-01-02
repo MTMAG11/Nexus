@@ -19,7 +19,7 @@ struct CourseSection: Hashable, Identifiable {
 }
 
 /// A discussion of a course.
-struct DiscussionPlace: Hashable { var url: String, title: String }
+struct DiscussionPlace: Hashable { var url: String, title: String, course: UUID? = nil }
 
 /// Which of the school's pages Nexus has a screen of its own for.
 @MainActor enum SchoolAddress {

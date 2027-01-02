@@ -31,9 +31,9 @@ Only when the owner takes the laptop out again, with one package. Smart App Cont
 
 ## Nexus Desk signed in to Schoology
 1. `make desk-dev`, then a course, Sign In. **This is the first time a real school is opened there.** A school that signs in with Google may be refused inside the app; then Chrome's extension stays the way.
-2. Materials, a folder inside a folder, a file, an assignment with a comment, grades, updates, members, Inbox.
+2. Materials, a folder inside a folder, a file, an assignment with a comment, grades, updates, people, Inbox.
 3. Compare one course's grades with Schoology's page.
-4. "Hand in on Schoology" opens the school's own page. Look at it and close it. Hand something in there only when it isn't urgent, and check afterwards on Schoology that it arrived.
+4. "Hand In" opens the school's own page. Look at it and close it. Hand something in there only when it isn't urgent, and check afterwards on Schoology that it arrived.
 5. Quit, switch off Wi-Fi yourself, open again: everything that was read is still there.
 
 ## The new look (2027-01-02)
@@ -43,3 +43,20 @@ On each device, with the sample (no account needed):
 3. Tick something. A little paper, once, and the row leaves.
 4. Leave Today open for ten minutes on battery. Does the phone or laptop get warm?
 5. With Reduce Motion on, nothing moves.
+
+## Course pages and assignments (2027-01-02, third pass)
+On the device you'd really do homework on, signed in to Schoology or with the sample:
+1. Open a course. The picture, the next class, the grade. Press the grade: it leads to Grades.
+2. Go into a folder and back, then open an assignment. Is what you need first also what you see first?
+3. Compare one assignment with Schoology's page: due date, text, every attachment, what was handed in, comments, rubric.
+4. Scroll to the end of Today, Tasks and an assignment. Nothing may lie over the last row.
+5. Customize, Today: hide Events, drag To do, switch off Overdue. Look on a second device that syncs: it's the same there.
+6. On a tablet or computer make the window narrow and wide again. Nothing is cut off and nothing disappears.
+
+## A normal school day
+The last thing before anybody else gets it. Use only Nexus for one day, and write down every time you open Schoology anyway and why.
+1. Morning: does Today say the right first class and what's due?
+2. Between classes: how many touches until you know where to go?
+3. New homework: does it come by itself, and how long after the teacher put it up?
+4. Evening: finish two things, hand one in on Schoology's page, tick both.
+5. Next morning: does everything stand where you left it, on every device?

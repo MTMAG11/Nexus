@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 extension View {
     /// Where a row leads, the same from every tab.
@@ -42,61 +43,25 @@ struct AssignmentScreen: View {
     @State private var live = PageOnScreen<WorkPage>()
     @State private var handed = PageOnScreen<SubmissionPage>()
     @State private var talk = PageOnScreen<DiscussionPage>()
+    @State private var above: CGFloat = 0
+    @State private var width: CGFloat = 0
     var id: UUID
 
     var body: some View {
         if let a = model.data.assignments.first(where: { $0.id == id && $0.deletedAt == nil }), let e = model.entry(.assignment(id)) {
-            let course = model.course(a.courseID)
+            let course = model.course(a.courseID), wide = width >= 760
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let course { HStack(spacing: 6) { Circle().fill(look.course(course.colorHex)).frame(width: 9, height: 9); Text(course.nickname ?? course.name) }.font(.subheadline).foregroundStyle(look.quiet).accessibilityElement(children: .combine) }
-                        Text(a.title).font(.title2.weight(look.heading)).accessibilityAddTraits(.isHeader)
-                        Text(dueLine(a, e)).font(.subheadline).foregroundStyle(e.isOverdue ? look.danger : look.quiet)
-                    }
-                    .padding(.horizontal, 4)
-                    let standing = standing(a)
-                    if let s = a.school, s.handInWords != nil || s.score != nil || [.missing, .unknown].contains(standing) {
-                        Panel { VStack(alignment: .leading, spacing: 4) {
-                            if standing == .missing { LabeledContent("Grade report", value: "Missing") } else if standing == .unknown, s.submission == nil { Text("The due date has passed. Nexus has not seen whether it was handed in.").font(.subheadline) }
-                            if let words = s.handInWords { LabeledContent("On Schoology", value: words) }
-                            if let g = s.score { LabeledContent("Score", value: model.gradesHidden ? "•••" : g).monospacedDigit() }
-                            if !model.gradesHidden, let said = comment(a) { Text(said).font(.subheadline).foregroundStyle(look.quiet).textSelection(.enabled).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course?.colorHex ?? "")).frame(width: 2) }.padding(.vertical, 4).accessibilityLabel("Teacher’s comment: \(said)").accessibilityIdentifier("grade-comment") }
-                            if let at = s.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet) }
-                        } }
-                    }
-                    // Schoology's lists show only the beginning of a long text. The page itself has the rest; until it is here, it says so.
-                    let isCut = a.details.hasSuffix("…") || a.details.hasSuffix("..."), whole = live.page?.text ?? "", words = (isCut || a.details.isEmpty) && whole.count >= a.details.count ? whole : a.details
-                    if !words.isEmpty { Panel { VStack(alignment: .leading, spacing: 10) {
-                        Text(LinkedText.make(words)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                        if words == a.details, isCut, whole != a.details { if live.isLoading { ProgressView() } else if let u = a.url { Button("Read all on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32).accessibilityIdentifier("read-all") } }
-                        else if let n = live.page?.pictures, n > 0, let u = a.url { Button(n == 1 ? "1 picture on Schoology" : "\(n) pictures on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32) }
-                    } } }
-                    let known = ResourceLink.tidy(a.resources), files = known + (live.page?.links ?? []).filter { l in !known.contains { $0.url == l.url } }.map { ResourceLink(title: $0.title, url: $0.url) }      // work read before 2026-12-25 still has the double names
-                    if !files.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            SectionTitle(text: "Attachments and links", count: files.count).padding(.horizontal, 4)
-                            Panel(padding: 0) { VStack(spacing: 0) { ForEach(files, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
-                        }
-                    }
-                    // Until the page is here, nothing below says that there is nothing.
-                    PageState(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: live.page == nil)
-                    if let p = live.page, !p.mine.isEmpty || !p.submit.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) { SectionTitle(text: p.mine.isEmpty ? "Hand in" : "Handed in", count: p.mine.isEmpty ? nil : p.mine.count).padding(.horizontal, 4); Panel(padding: 0) { VStack(spacing: 0) {
-                            ForEach(p.mine, id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { open(f.url, title: a.title) } }
-                            if !p.submit.isEmpty { Button { open(p.submit, title: a.title) } label: { Label(p.mine.isEmpty ? "Add your work" : "Hand in again", systemImage: "tray.and.arrow.up").foregroundStyle(look.accent).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("hand-in") }
-                        } } }
-                    }
-                    // What the teacher wrote on what was handed in, then what was written under the assignment itself.
-                    if model.pages.mayReadGrades, !model.gradesHidden, let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
-                    if let r = live.page?.criteria, !r.isEmpty { RubricPanel(rows: r) { if let u = a.url { open(u, title: a.title) } } }
-                    if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
-                    if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t, fold: 6) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
-                    if let u = a.url, isTalk(a) { DiscussionBody(url: u, live: talk) { open($0.absoluteString, title: $1) } }
+                VStack(alignment: .leading, spacing: 0) {
+                    if let course { CoverHead(course: course, over: course.nickname ?? course.name, title: a.title, under: dueLine(a, e), above: above, height: 124) {} }
+                    Group {
+                        // What there is to read, and what belongs to it: beside each other on a tablet, one after the other on a phone.
+                        if wide { HStack(alignment: .top, spacing: 28) { VStack(alignment: .leading, spacing: 18) { top(a, e, course); text(a); talks(a) }.frame(maxWidth: .infinity, alignment: .leading); VStack(alignment: .leading, spacing: 18) { belongings(a); notes(a); readAt(a) }.frame(width: 340) } }
+                        else { VStack(alignment: .leading, spacing: 18) { top(a, e, course); text(a); belongings(a); notes(a); talks(a); readAt(a) } }
+                    }.padding(.horizontal, wide ? 28 : 16).padding(.vertical, 16)
                 }
-                .padding(16)
             }
-            .screen(look).navigationTitle("").navigationBarTitleDisplayMode(.inline)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .screen(look).modifier(OverCover(above: $above, name: course == nil ? "" : a.title, height: 124, on: course != nil))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { withAnimation { model.setStar(e.id, !e.isStarred) } } label: { Image(systemName: e.isStarred ? "star.fill" : "star") }.accessibilityLabel(e.isStarred ? "Remove from Prioritized" : "Prioritize")
@@ -109,7 +74,7 @@ struct AssignmentScreen: View {
                     if !e.isDone { FocusButton(target: .assignment(id)) }
                     DoneButton(done: e.isDone, isAsked: !a.isSettledBySchool && a.archivedAt == nil) { withAnimation(.snappy) { model.setDone(e.id, !e.isDone) } }.layoutPriority(1)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
+                .frame(maxWidth: 480).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 8).background(look.ground)
             }
             .sheet(isPresented: $editing) { AssignmentEditor(base: a) }
             .task(id: "\(id) \(model.pages.mayReadGrades)") {
@@ -119,6 +84,53 @@ struct AssignmentScreen: View {
             }
             .sheet(item: $page) { SchoolPage(link: $0) }
         } else { EmptyNote(symbol: "questionmark", title: "This is no longer here", text: "It was removed on another screen or device.").screen(look) }
+    }
+    @ViewBuilder private func top(_ a: Assignment, _ e: WorkEntry, _ course: Course?) -> some View {
+        if course == nil { VStack(alignment: .leading, spacing: 6) { Text(a.title).font(.title2.weight(look.heading)).accessibilityAddTraits(.isHeader); Text(dueLine(a, e)).font(.subheadline).foregroundStyle(e.isOverdue ? look.danger : look.quiet) }.padding(.horizontal, 4) }
+        let standing = standing(a), s = a.school
+        let facts = [standing == .missing ? ("Missing", true) : e.isOverdue ? ("Overdue", true) : nil, s?.score.map { ("Score " + (model.gradesHidden ? "•••" : $0), false) }, s?.handInWords.map { ($0, false) }, s?.folder.flatMap { $0.isEmpty ? nil : ($0.joined(separator: " › "), false) }].compactMap { $0 }
+        if !facts.isEmpty { ChipRow(facts.map { ($0.0, $0.1 ? look.danger : look.ink) }) }
+        if standing == .unknown, let s, s.submission == nil { Text("The due date has passed. Nexus hasn’t seen whether it was handed in.").font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4) }
+        if !model.gradesHidden, let said = comment(a) { Panel { Text(said).textSelection(.enabled).padding(.leading, 10).overlay(alignment: .leading) { Rectangle().fill(look.course(course?.colorHex ?? "")).frame(width: 2) }.frame(maxWidth: .infinity, alignment: .leading).accessibilityLabel("Teacher’s comment: \(said)").accessibilityIdentifier("grade-comment") } }
+    }
+    @ViewBuilder private func text(_ a: Assignment) -> some View {
+        // Schoology's lists show only the beginning of a long text. The page itself has the rest; until it is here, it says so.
+        let isCut = a.details.hasSuffix("…") || a.details.hasSuffix("..."), whole = live.page?.text ?? "", words = (isCut || a.details.isEmpty) && whole.count >= a.details.count ? whole : a.details
+        if !words.isEmpty { Panel { VStack(alignment: .leading, spacing: 10) {
+            Text(LinkedText.make(words)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            if words == a.details, isCut, whole != a.details { if live.isLoading { ProgressView() } else if let u = a.url { Button("Read all on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32).accessibilityIdentifier("read-all") } }
+            else if let n = live.page?.pictures, n > 0, let u = a.url { Button(n == 1 ? "1 picture on Schoology" : "\(n) pictures on Schoology") { open(u, title: a.title) }.font(.subheadline).foregroundStyle(look.accent).buttonStyle(.plain).frame(minHeight: 32) }
+        } } }
+        // Until the page is here, nothing below says that there is nothing.
+        PageState(problem: live.problem, at: live.at, isLoading: live.isLoading, isEmpty: live.page == nil)
+    }
+    @ViewBuilder private func belongings(_ a: Assignment) -> some View {
+        let known = ResourceLink.tidy(a.resources), files = known + (live.page?.links ?? []).filter { l in !known.contains { $0.url == l.url } }.map { ResourceLink(title: $0.title, url: $0.url) }      // work read before 2026-12-25 still has the double names
+        if !files.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Attachments", count: files.count).padding(.horizontal, 4)
+                Panel(padding: 0) { VStack(spacing: 0) { ForEach(files, id: \.self) { r in ResourceRow(link: r) { open(r.url, title: r.title) } } } }
+            }
+        }
+        if let p = live.page, !p.mine.isEmpty || !p.submit.isEmpty {
+            VStack(alignment: .leading, spacing: 8) { SectionTitle(text: p.mine.isEmpty ? "Hand in" : "Handed in", count: p.mine.isEmpty ? nil : p.mine.count).padding(.horizontal, 4); Panel(padding: 0) { VStack(spacing: 0) {
+                ForEach(p.mine, id: \.self) { f in ResourceRow(link: ResourceLink(title: f.title, url: f.url)) { open(f.url, title: a.title) } }
+                if !p.submit.isEmpty { Button { open(p.submit, title: a.title) } label: { Label(p.mine.isEmpty ? "Add your work" : "Hand in again", systemImage: "tray.and.arrow.up").foregroundStyle(look.accent).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("hand-in") }
+            } } }
+        }
+        // What the teacher wrote on what was handed in.
+        if model.pages.mayReadGrades, !model.gradesHidden, let h = handed.page, !h.items.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Feedback").padding(.horizontal, 4); TalkList(items: h.items) { open($0.absoluteString, title: $1) } page: { if let u = live.page?.newest { open(u, title: a.title) } } }.accessibilityElement(children: .contain).accessibilityIdentifier("feedback") }
+    }
+    @ViewBuilder private func notes(_ a: Assignment) -> some View {
+        if !a.notes.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "My notes").padding(.horizontal, 4); Panel { Text(a.notes).textSelection(.enabled) } } }
+    }
+    @ViewBuilder private func readAt(_ a: Assignment) -> some View {
+        if let at = a.school?.checkedAt { Text("Read \(at.formatted(.relative(presentation: .named)))").font(.footnote).foregroundStyle(look.quiet).padding(.horizontal, 4) }
+    }
+    @ViewBuilder private func talks(_ a: Assignment) -> some View {
+        if let r = live.page?.criteria, !r.isEmpty { RubricPanel(rows: r) { if let u = a.url { open(u, title: a.title) } } }
+        if let t = live.page?.talk, !t.isEmpty { VStack(alignment: .leading, spacing: 8) { SectionTitle(text: "Comments", count: t.count).padding(.horizontal, 4); TalkList(items: t, fold: 6) { open($0.absoluteString, title: $1) } page: { if let u = a.url { open(u, title: a.title) } } } }
+        if let u = a.url, isTalk(a) { DiscussionBody(url: u, live: talk) { open($0.absoluteString, title: $1) } }
     }
     private func standing(_ a: Assignment) -> Assignment.Standing { a.standing(now: model.now, calendar: model.calendar) }
     /// What the teacher wrote beside the score, from the grade report as it was last read.
@@ -137,6 +149,13 @@ struct AssignmentScreen: View {
         guard let u = URL(string: url) else { return }
         if model.opensHere(u) { page = model.schoolLink(u, title: title) } else { openURL(u) }
     }
+}
+/// Short facts side by side, as many lines as they need.
+struct ChipRow: View {
+    @Environment(\.look) private var look
+    var all: [(String, Color)]
+    init(_ all: [(String, Color)]) { self.all = all }
+    var body: some View { Flow { ForEach(Array(all.enumerated()), id: \.offset) { _, f in Text(f.0).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(f.1).padding(.horizontal, 11).padding(.vertical, 5).background(look.raised, in: Capsule()) } }.padding(.horizontal, 2) }
 }
 struct ResourceRow: View {
     @Environment(MobileModel.self) private var model
@@ -231,7 +250,7 @@ struct TaskScreen: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { model.change("Saved") { TaskActions.saveEdit(d, base: was, in: &$0) }; draft = nil; opened = nil }.disabled(d.title.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("save") }
                 }
             }
-            .safeAreaInset(edge: .bottom) { if draft == nil || draft == was { HStack(spacing: 10) { if !e.isDone { FocusButton(target: .task(id)) }; DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } } }.padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
+            .safeAreaInset(edge: .bottom) { if draft == nil || draft == was { HStack(spacing: 10) { if !e.isDone { FocusButton(target: .task(id)) }; DoneButton(done: e.isDone) { withAnimation(.snappy) { model.setDone(.task(id), !e.isDone) } } }.frame(maxWidth: 480).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 8).background(look.ground) } }
         } else { EmptyNote(symbol: "trash", title: "Deleted", text: "This task is gone.").screen(look) }
     }
 }

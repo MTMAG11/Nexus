@@ -190,19 +190,14 @@ extension View {
         navigationTitle(name).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .principal) { Text(name).font(.headline).lineLimit(1).opacity(showsInBar ? 1 : 0).accessibilityHidden(true) } }
     }
 }
-/// The one button that adds, under the thumb: it says what it does until the page is scrolled, then makes room.
+/// What is new begins here, in the bar of the page: always in sight, and never over a row.
 struct AddButton: View {
     @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var still
-    var small: Bool, id = "add-task", action: () -> Void
+    var name = "New task"
+    var id = "add-task"
+    var action: () -> Void
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: look.corner == 0 ? 0 : 27, style: .continuous)
-        Button(action: action) {
-            HStack(spacing: 8) { Image(systemName: "plus").font(.title3.weight(.semibold)); if !small { Text("Add a task").font(.body.weight(.semibold)).fixedSize() } }
-                .foregroundStyle(look.onAccent).padding(.horizontal, small ? 0 : 20).frame(minWidth: 54, minHeight: 54).background(look.accent, in: shape).contentShape(shape)
-                .shadow(color: .black.opacity(look.dark ? 0.45 : 0.2), radius: 10, y: 4)
-        }
-        .buttonStyle(Press()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).animation(still ? nil : .snappy(duration: 0.22), value: small)
-        .padding(.trailing, 16).padding(.bottom, 10).accessibilityLabel("Add a task").accessibilityIdentifier(id)
+        Button(action: action) { Image(systemName: "plus.circle.fill").font(.title2).symbolRenderingMode(.palette).foregroundStyle(look.onAccent, look.accent) }
+            .accessibilityLabel(name).accessibilityIdentifier(id)
     }
 }

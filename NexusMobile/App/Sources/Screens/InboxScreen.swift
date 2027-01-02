@@ -152,13 +152,18 @@ struct DiscussionScreen: View {
     @Environment(\.look) private var look
     @State private var live = PageOnScreen<DiscussionPage>()
     @State private var page: SchoolLink?
+    @State private var above: CGFloat = 0
     var place: DiscussionPlace
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 16) {
-            Text(live.page.flatMap { $0.title.isEmpty ? nil : $0.title } ?? place.title).font(.title2.weight(look.heading)).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
-            DiscussionBody(url: place.url, live: live, open: open)
-        }.padding(16) }
-        .screen(look).navigationTitle("").navigationBarTitleDisplayMode(.inline).refreshable { await DiscussionBody.load(live, place.url, model, true) }
+        let c = model.course(place.course), title = live.page.flatMap { $0.title.isEmpty ? nil : $0.title } ?? place.title
+        ScrollView { VStack(alignment: .leading, spacing: 0) {
+            if let c { CoverHead(course: c, over: c.nickname ?? c.name, title: title, above: above, height: 92) {} }
+            VStack(alignment: .leading, spacing: 16) {
+                if c == nil { Text(title).font(.title2.weight(look.heading)).padding(.horizontal, 4).accessibilityAddTraits(.isHeader) }
+                DiscussionBody(url: place.url, live: live, open: open)
+            }.padding(16).frame(maxWidth: 860, alignment: .leading)
+        } }
+        .screen(look).modifier(OverCover(above: $above, name: c == nil ? "" : title, height: 92, on: c != nil)).refreshable { await DiscussionBody.load(live, place.url, model, true) }
         .sheet(item: $page) { SchoolPage(link: $0) }
     }
     private func open(_ u: URL, _ title: String) { if model.opensHere(u) { page = model.schoolLink(u, title: title) } else { UIApplication.shared.open(u) } }

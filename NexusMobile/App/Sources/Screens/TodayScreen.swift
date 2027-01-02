@@ -9,7 +9,6 @@ struct TodayScreen: View {
     /// The page's own width, which Studio beside it takes from: the kind of device says nothing about that.
     @State private var width: CGFloat = 0
     @State private var adding = false
-    @State private var scrolled = false
     @State private var place = ScrollPosition()
 
     var body: some View {
@@ -26,11 +25,11 @@ struct TodayScreen: View {
                     }.padding(.horizontal, 4)
                     ZoneQuestion()
                     if !model.asksForZone { BreakQuestion() }
-                    if width >= 720 {
+                    if width >= 720, p.dashboardOneColumn != true {
                         // A tablet has room for both: the day across, under it the courses and, beside them, what there is to do.
                         let left = parts.filter { !$0.isBeside && $0 != .day }, kept = parts.filter(\.isBeside), right = p.homeBlocks == nil ? kept.reversed() : kept
                         if parts.contains(.day) { DayStrip(wide: true) }
-                        if left.isEmpty || model.courses.isEmpty { ForEach(right) { part($0, sections, groups, soon, wide: false) } }
+                        if left.allSatisfy({ isEmpty($0) }) { ForEach(right) { part($0, sections, groups, soon, wide: false) } }
                         else {
                             HStack(alignment: .top, spacing: 28) {
                                 VStack(alignment: .leading, spacing: gap) { ForEach(left) { part($0, sections, groups, soon, wide: true) } }.frame(maxWidth: .infinity)
@@ -39,12 +38,11 @@ struct TodayScreen: View {
                         }
                     } else { ForEach(parts) { part($0, sections, groups, soon, wide: false) } }
                 }
-                .padding(.horizontal, width >= 720 ? 28 : 16).padding(.top, 2).padding(.bottom, model.hasSide ? 28 : model.studio == nil ? 84 : 380).frame(maxWidth: 1320).frame(maxWidth: .infinity)
+                .padding(.horizontal, width >= 720 ? 28 : 16).padding(.top, 2).padding(.bottom, model.hasSide ? 28 : model.studio == nil ? 28 : 380).frame(maxWidth: 1320).frame(maxWidth: .infinity)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             // What is tried is seen from the top of the page, also where the panel has just made it narrower.
             .scrollPosition($place).onChange(of: model.studio == nil) { _, closed in if !closed { Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(.snappy) { place.scrollTo(edge: .top) } } } }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 60 } action: { _, now in scrolled = now }
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).workDestinations()
             .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide))).navigationBarTitleDisplayMode(.inline)
@@ -53,34 +51,38 @@ struct TodayScreen: View {
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
                 if !model.hasSide {
                     ToolbarItem(placement: .topBarLeading) { Button { model.openStudio() } label: { Label("Customize", systemImage: "paintbrush.pointed") }.accessibilityIdentifier("customize") }
-                    ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") }
+                    ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings"); AddButton { adding = true } }
                 }
             }
             .toolbarVisibility(model.hasSide ? .hidden : .automatic, for: .navigationBar)
-            .overlay(alignment: .bottomTrailing) { if model.studio == nil, !model.hasSide { AddButton(small: scrolled) { adding = true } } }
         }
         .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen().asksAboutDevices(model, isActive: true).onAppear { model.settingsAreUp = true }.onDisappear { model.settingsAreUp = false }.presentationSizing(.page) }      // an iPad has room for the galleries; a phone looks the same
         .sheet(isPresented: $adding) { AddTaskSheet() }
     }
+    private var events: [AgendaItem] { let from = model.today.instant(minute: 0, in: model.schoolZone); return HomeAhead.events(model.data, external: model.otherEvents(from: from, to: model.today.adding(days: 8).instant(minute: 0, in: model.schoolZone), zone: model.schoolZone), today: model.today, now: model.now, calendar: model.calendar) }
+    private func isEmpty(_ b: HomeBlock) -> Bool { switch b { case .courses: model.courses.isEmpty; case .events: events.isEmpty; case .projects: HomeAhead.projects(model.data).isEmpty; default: false } }
     @ViewBuilder private func part(_ b: HomeBlock, _ sections: [WorkSection], _ groups: [WorkSection.Kind: [WorkEntry]], _ soon: [WorkEntry], wide: Bool) -> some View {
         switch b {
         case .day: DayStrip()
         case .todo: lists(sections, groups, soon)
         case .courses: if wide { CourseWall() } else { CourseRail() }
         case .progress: WeekProgress()
+        case .events: HomeEvents(events: events)
+        case .projects: HomeProjects()
         }
     }
     @ViewBuilder private func lists(_ sections: [WorkSection], _ groups: [WorkSection.Kind: [WorkEntry]], _ soon: [WorkEntry]) -> some View {
-        if let v = groups[.starred] { WorkPanel(title: "Prioritized", entries: v) }
-        if let v = groups[.overdue] { WorkPanel(title: sections.first { $0.kind == .overdue }?.title ?? "", entries: v, color: look.danger) }
-        if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
-        if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
+        let p = model.homePreferences
+        if let v = groups[.starred], TodoPart.starred.isShown(p) { WorkPanel(title: "Prioritized", entries: v) }
+        if let v = groups[.overdue], TodoPart.overdue.isShown(p) { WorkPanel(title: sections.first { $0.kind == .overdue }?.title ?? "", entries: v, color: look.danger) }
+        if let v = groups[.today], TodoPart.near.isShown(p) { WorkPanel(title: "Today", entries: v) }
+        if let v = groups[.tomorrow], TodoPart.near.isShown(p) { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
         if model.work.isEmpty {
             Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task, or sign in to Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.openSettings() })) }
         } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
             Panel { EmptyNote(symbol: "checkmark", title: soon.isEmpty ? "No open work" : "Nothing due today or tomorrow", text: "") }
         }
-        if !soon.isEmpty, !DashboardLayout.hidden(model.homePreferences).contains(.comingUp) { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
+        if !soon.isEmpty, TodoPart.soon.isShown(p) { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
         let new = model.newGrades; if !new.isEmpty { NewGrades(all: new) }
     }
     private func subtitle() -> String {
@@ -157,6 +159,55 @@ private struct WeekProgress: View {
         }
     }
     private func color(_ r: WorkProgress.Ring) -> Color { r.course == nil ? look.accent : look.course(r.colorHex) }
+}
+
+/// The student's own events of the coming week.
+private struct HomeEvents: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var events: [AgendaItem]
+    var body: some View {
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Events").padding(.horizontal, 4)
+                Panel(padding: 0) { VStack(spacing: 0) { ForEach(events.prefix(5)) { e in
+                    Button { model.tab = .calendar } label: {
+                        HStack(spacing: 11) {
+                            Capsule().fill(e.colorHex == AgendaItem.plain ? look.accent : look.course(e.colorHex)).frame(width: 4, height: 32)
+                            VStack(alignment: .leading, spacing: 1) { Text(e.title).lineLimit(1); Text([when(e), e.subtitle].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet).lineLimit(1) }
+                            Spacer(minLength: 0)
+                        }.padding(.horizontal, 14).frame(minHeight: 50).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("home-event")
+                } } }
+            }.contextMenu { Button("Hide from Today", systemImage: "eye.slash") { model.arrange { HomeBlock.events.show(false, in: &$0) } } }
+        }
+    }
+    private func when(_ e: AgendaItem) -> String {
+        let d = max(model.today, LocalDate(e.start, zone: model.schoolZone)), n = model.today.days(until: d), day = n == 0 ? "Today" : n == 1 ? "Tomorrow" : model.clock.text(d, .dateTime.weekday(.wide))
+        return e.allDay ? day : day + " " + model.clock.time(e.start)
+    }
+}
+/// Bigger things and how far they are.
+private struct HomeProjects: View {
+    @Environment(MobileModel.self) private var model
+    @Environment(\.look) private var look
+    var body: some View {
+        let all = HomeAhead.projects(model.data)
+        if !all.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Projects").padding(.horizontal, 4)
+                Panel(padding: 0) { VStack(spacing: 0) { ForEach(all.prefix(5)) { p in
+                    let f = ProjectProgress.fraction(of: p, tasks: model.data.tasks)
+                    NavigationLink(value: PlanPlace.project(p.id)) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack { Text(p.name).lineLimit(1); Spacer(minLength: 8); Text(f.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "").font(.footnote).monospacedDigit().foregroundStyle(look.quiet) }
+                            GeometryReader { g in Capsule().fill(look.line); Capsule().fill(look.course(p.colorHex)).frame(width: g.size.width * (f ?? 0)) }.frame(height: 5)
+                        }.padding(.horizontal, 14).padding(.vertical, 11).frame(minHeight: 50).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("home-project")
+                } } }
+            }.contextMenu { Button("Hide from Today", systemImage: "eye.slash") { model.arrange { HomeBlock.projects.show(false, in: &$0) } } }
+        }
+    }
 }
 
 /// Scores that have just come in, each leading to its course's grades.

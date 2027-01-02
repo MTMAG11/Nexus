@@ -141,6 +141,8 @@ static partial class Pages
         if (v.Answer is { } r && r.Has("problem") && !v.Loading) return Panel(Row(r.Text("problem"), v.Page != null && r.Has("read") ? r.Text("read") : r.Maybe("problemText"), Ic.Repeat, end: Button(r.Flag("signedOut") ? "Sign in" : "Try again", () => { if (r.Flag("signedOut")) _ = Again(); else { Fetch(v, kind, true, a); _ = Shell.Here!.Render(); } }))).At(0, 8);
         return v.Page == null && (v.Loading || SignedIn) ? new ProgressBar { IsIndeterminate = true, Width = 160, HorizontalAlignment = HorizontalAlignment.Center }.At(0, 48) : null;
     }
+    /// <summary>Rows in two columns where there is room for both, read down the first and then down the second.</summary>
+    static Control Halves(IReadOnlyList<Control> rows, bool room) { if (!room || rows.Count < 6) return Down(0, [.. rows]); var n = (rows.Count + 1) / 2; return Cols("*,16,*", Down(0, [.. rows.Take(n)]), null, Down(0, [.. rows.Skip(n)])); }
     static Control? Unread(Live v, string title) => v.Page?.Int("unread") is > 0 and var k && v.Url is { } u ? Button($"{k} more on Schoology", () => Go(u, title), icon: Ic.Open).At(0, 12) : null;
     static Control? Earlier(Live v, string kind) => v.More == null ? null : Button("Show earlier", () => Older(v, kind)).At(0, 12);
 
@@ -150,9 +152,18 @@ static partial class Pages
         var sub = string.Join(" · ", new[] { shut ? "Locked" : "", m.Text("note"), m.Text("about") }.Where(x => !string.IsNullOrWhiteSpace(x))); var line = Row(m.Text("title"), sub, icon, shut ? null : () => Material(m, course), m.Flag("done") ? Ic.Check.Draw(16, L.Positive) : kind == "folder" ? Ic.Next.Draw(15, L.Quiet) : null, null); if (kind == "folder" && m.Has("color")) { line = Row(m.Text("title"), sub, icon, shut ? null : () => Material(m, course), Ic.Next.Draw(15, L.Quiet), null, Look.Brush(m.Text("color"))); }
         var files = m.List("files"); return files.Length == 0 || kind == "file" && files.Length == 1 ? line : Down(0, line, Down(0, files.Select(File).ToArray()).At(28, 0, 0, 0));
     }
+    /// <summary>The head of a page that belongs to a course: its picture, low, with the way back to it over the title.</summary>
+    static Control Banner(J? c, string title, Control? end)
+    {
+        if (c == null) return Title(title, null, end); var w = Brushes.White; var g = new Grid { Height = 116 }; g.Children.Add(new Art(c.Obj("cover") ?? c, moves: false)); g.Children.Add(new Border { Background = Down_(.25, .76) });
+        var line = Cols("*,Auto", Down(2, new Tap(L, Text(c.Text("name"), 13, w, FontWeight.Medium), () => Shell.Into(Course(c.Text("id"))), c.Text("name")) { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(4, 1), Margin = new Thickness(-4, 0, 0, 0) }, Text(title, 24, w, head: true, lines: 1).Role()), end).At(20, 0, 16, 14); line.VerticalAlignment = VerticalAlignment.Bottom; g.Children.Add(line);
+        return Panel(new Border { CornerRadius = L.Corner, ClipToBounds = true, Child = Down(0, g, new Border { Height = 3, Background = Look.Brush(c.Text("ink")) }) }, new Thickness(0)).At(0, 4, 0, 0);
+    }
     public static Page Folder(string course, string folder, string title) => new($"folder {course} {folder}", async () =>
     {
-        var v = await Read("materials", ("course", course), ("folder", folder)); return Short(Down(0, Title(title, null, v.Url is { } u ? Button("Schoology", () => Go(u, title), icon: Ic.Open) : null), v.Items.Length > 0 ? Panel(Down(0, v.Items.Select(m => MaterialRow(m, course)).ToArray())) : v.Page != null ? Nothing("This folder is empty") : null, State(v, "materials", ("course", course), ("folder", folder)), Unread(v, title)), 860);
+        var v = await Read("materials", ("course", course), ("folder", folder)); var c = (await Shell.Ask("course", ("id", course))).Obj("course");
+        var list = Down(0, v.Items.Length > 0 ? Panel(Down(0, v.Items.Select(m => MaterialRow(m, course)).ToArray())) : v.Page != null ? Nothing("This folder is empty") : null, State(v, "materials", ("course", course), ("folder", folder)), Unread(v, title)); var soon = c?.List("soon") ?? [];
+        return Down(0, Banner(c, title, v.Url is { } u ? Icon(Ic.Open, "Open in Schoology", () => Go(u, title), Brushes.White) : null), Room >= 760 && soon.Length > 0 ? Cols("1.78*,32,*", list.At(0, 14, 0, 0), null, Down(0, Head("To do"), Works(soon, false))) : list.At(0, 14, 0, 0));
     });
 
     // MARK: What people wrote
@@ -200,9 +211,11 @@ static partial class Pages
         var v = await Read("materials", ("course", id)); var tools = v.Page?.List("sections").Where(x => x.Flag("tool")).ToArray() ?? [];
         return Down(0, v.Items.Length > 0 ? Panel(Down(0, v.Items.Select(m => MaterialRow(m, id)).ToArray())) : v.Page != null ? Nothing("Nothing here yet") : null, State(v, "materials", ("course", id)), Unread(v, title), tools.Length > 0 ? Head("Also in this course") : null, tools.Length > 0 ? Panel(Down(0, tools.Select(x => Row(x.Text("title"), null, Ic.Link, () => Go(x.Text("url"), x.Text("title")))).ToArray())) : null);
     }
-    static async Task<Control> PeoplePart(string id)
+    static async Task<Control> PeoplePart(string id, bool narrow)
     {
-        var v = await Read("members", ("course", id)); return Down(0, State(v, "members", ("course", id)), v.Items.Length > 0 ? Panel(Down(0, v.Items.Select(p => Row(p.Text("name"), p.Flag("admin") ? "Teacher" : null, Ic.Person, p.Maybe("message") is { } m ? () => Go(m, "Message to " + p.Text("name")) : null, p.Has("message") ? Ic.Edit.Draw(15, L.Quiet) : null)).ToArray())) : null, Earlier(v, "members"));
+        var v = await Read("members", ("course", id)); Control One(J p) => Row(p.Text("name"), null, Ic.Person, p.Maybe("message") is { } m ? () => Go(m, "Message to " + p.Text("name")) : null, p.Has("message") ? Ic.Edit.Draw(15, L.Quiet) : null);
+        Control? Group(string title, bool lead) { var l = v.Items.Where(p => p.Flag("admin") == lead).Select(One).ToArray(); return l.Length == 0 ? null : Down(0, Head(title, l.Length), Panel(Halves(l, (narrow ? Room * .6 : Room) >= 560))); }
+        return Down(0, State(v, "members", ("course", id)), Group("Teachers", true), Group("Students", false), Earlier(v, "members"));
     }
     static async Task<Control> UpdatesPart(string id) => Posts(await Read("feed", ("course", id)), "feed", "No updates", ("course", id));
     /// <summary>The whole text, the files, what was handed in, what the teacher said, the rubric and the comments.</summary>

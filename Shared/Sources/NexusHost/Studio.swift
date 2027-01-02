@@ -27,20 +27,25 @@ extension Engine {
     }
     func studioView() -> Answer? { studio.map { ["undo": !$0.past.isEmpty, "redo": !$0.future.isEmpty, "changed": $0.hasChanged, "comparing": $0.comparing] } }
 
-    /// Which parts Today shows. Changed from Studio, or from anywhere else at once.
-    static let parts: [DashboardSection] = [.classes, .courses, .comingUp, .progress]
-    func partsView() -> [Answer] { let away = DashboardLayout.hidden(worn); return Self.parts.map { ["id": $0.rawValue, "name": $0.title, "on": !away.contains($0)] } }
+    /// What of the work the list on Today shows.
+    func partsView() -> [Answer] { TodoPart.allCases.map { ["id": $0.rawValue, "name": $0.title, "on": $0.isShown(worn)] } }
     /// Changes how Today is arranged: at once, or only in Studio while it is open.
     private func arrange(_ set: @escaping (inout Preferences) -> Void) throws {
         guard studio != nil else { return try change { set(&$0.preferences) } }
         let d = data.preferences; studio?.adjust { s in var x = s.home(d); set(&x); s.setHome(x) }; revision += 1
     }
+    /// A part of Today or of its list of work, by its own name; the older names of the parts still do.
     func showPart(_ q: Ask) throws {
-        guard let p = q.text("part").flatMap(DashboardSection.init(rawValue:)) else { throw StoreError("That part is not here.") }
-        try arrange { x in var h = (x.dashboardHidden ?? []).filter { $0 != p.rawValue }; if q.flag("on") == false { h.append(p.rawValue) }; x.dashboardHidden = h.isEmpty ? nil : h }
+        let w = q.text("part") ?? "", on = q.flag("on") != false
+        if let b = HomeBlock(rawValue: w), b.section != nil { try arrange { b.show(on, in: &$0) } }
+        else if let t = TodoPart(rawValue: w) { try arrange { t.show(on, in: &$0) } }
+        else if let p = DashboardSection(rawValue: w) { try arrange { DashboardLayout.setHidden(&$0, p, !on) } }
+        else { throw StoreError("That part is not here.") }
     }
+    func oneColumn(_ q: Ask) throws { let on = q.flag("on") ?? false; try arrange { $0.dashboardOneColumn = on ? true : nil } }
+    func resetHome() throws { try arrange { DashboardLayout.reset(&$0); $0.progressKind = nil } }
     /// The same parts in the student's order, and how progress is drawn.
-    func blocksView() -> [Answer] { let away = DashboardLayout.hidden(worn); return HomeBlock.order(worn).map { b in answer(["id": b.rawValue, "name": b.title, "part": b.section?.rawValue, "on": b.section.map { !away.contains($0) } ?? true, "beside": b.isBeside]) } }
+    func blocksView() -> [Answer] { HomeBlock.order(worn).map { b in answer(["id": b.rawValue, "name": b.title, "part": b.section == nil ? nil : b.rawValue, "on": b.isShown(worn), "beside": b.isBeside]) } }
     func moveBlock(_ q: Ask) throws { guard let b = q.text("block").flatMap(HomeBlock.init(rawValue:)), let to = q.int("to") else { throw StoreError("That part is not here.") }; try arrange { HomeBlock.move(b, to: to, in: &$0) } }
     func drawProgress(_ q: Ask) throws { guard let k = q.text("kind").flatMap(ProgressLook.init(rawValue:)) else { throw StoreError("Progress is not drawn that way.") }; try arrange { $0.progressKind = k == .rings ? nil : k.rawValue } }
 }

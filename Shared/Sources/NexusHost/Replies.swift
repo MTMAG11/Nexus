@@ -50,6 +50,8 @@ extension Engine {
         case "tune": try tune(q)
         case "part": try showPart(q)
         case "block": try moveBlock(q)
+        case "column": try oneColumn(q)
+        case "home.reset": try resetHome()
         case "progress.kind": try drawProgress(q)
         case "star.look": if let k = q.text("key") { try change { var l = $0.preferences.look ?? LookState(); l.star(k); $0.preferences.look = l } }
         case "picture.keep": return try keepPicture(q)

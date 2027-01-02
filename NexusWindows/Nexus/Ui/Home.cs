@@ -33,21 +33,23 @@ static partial class Pages
     static bool done_; static int week;
     static async Task<Control> TodayPage()
     {
-        var t = await Shell.Ask("today"); var line = t.Obj("line"); var stops = line?.List("stops") ?? []; var wide = Room >= 720; var studio = Shell.Studio != null;
+        var t = await Shell.Ask("today"); var line = t.Obj("line"); var stops = line?.List("stops") ?? []; var wide = Room >= 720 && !t.Flag("oneColumn"); var studio = Shell.Studio != null;
         var page = Down(0, Title(t.Text("sentence"), t.Text("date"), studio ? null : Button("Customize", () => _ = Shell.OpenStudio(), true, Ic.Look)), SchoolStrip()); if (await BreakQuestion() is { } ask) page.Children.Add(ask);
-        Control? day = null, courses = null, todo = null, progress = null;
+        Control? day = null, courses = null, todo = null, progress = null, events = null, projects = null;
         if (line != null && (stops.Length > 0 || line.Has("note") || line.List("allDay").Length > 0)) day = Part("Today’s schedule", Across(2, Open_("Calendar", () => Shell.Go(Calendar)), Open_("Class times", () => Shell.Into(Times))), false, Day_(line, stops));
         var left = wide ? Room * .64 - 20 : Room; if (t.List("courses") is { Length: > 0 } cs) courses = Wall(cs, left);
         var lists = t.List("lists"); if (done_) lists = (await Shell.Ask("tasks", ("filter", "done"))).List("sections");
         var tabs = Tabs([("open", "To do"), ("done", "Done")], done_ ? "done" : "open", x => { done_ = x == "done"; _ = Shell.Here!.Render(); }, new Dictionary<string, Ic> { ["open"] = Ic.Tasks, ["done"] = Ic.Check });
         var add = new Tap(L, new Grid { Children = { new Avalonia.Controls.Shapes.Rectangle { Stroke = L.Line, StrokeThickness = 1.5, StrokeDashArray = [4, 3], RadiusX = L.Pill.TopLeft * .6, RadiusY = L.Pill.TopLeft * .6 }, Across(9, Ic.Plus.Draw(15, L.Quiet), Text("Add a task, like “essay Friday”", 13)).At(12, 9, 12, 9) } }, () => _ = Editors.Add(), "Add a task") { CornerRadius = new CornerRadius(L.Pill.TopLeft * .6) };
-        todo = Part("To-do list", Across(8, Open_("All tasks", () => Shell.Go(Tasks)), tabs), wide, [add, .. Sections(lists), !done_ && t.Has("nothing") ? Down(4, Text(t.Flag("empty") ? "Nothing here yet" : t.Text("nothing"), 14), t.Flag("empty") ? Small("Add a task, or connect Schoology in Settings.", wrap: true) : null).At(2, 18, 0, 4) : null,
+        todo = Part("To do", Across(8, Open_("All tasks", () => Shell.Go(Tasks)), tabs), wide, [add, .. Sections(lists), !done_ && t.Has("nothing") ? Down(4, Text(t.Flag("empty") ? "Nothing here yet" : t.Text("nothing"), 14), t.Flag("empty") ? Small("Add a task, or connect Schoology in Settings.", wrap: true) : null).At(2, 18, 0, 4) : null,
             t.List("grades") is { Length: > 0 } g ? Down(0, Head("New grades"), Panel(Down(0, g.Select(Grade).ToArray()))) : null]);
         var p = week == 0 ? t.Obj("progress") : (await Shell.Ask("progress", ("week", week))).Obj("progress"); var on = t.List("blocks").Any(b => b.Text("id") == "progress" && b.Flag("on")); if (on && week != 0) p = await Shell.Ask("progress", ("week", week)); if (on && p != null) progress = Progress_(p, wide);
-        var order = t.List("blocks").Where(b => b.Flag("on")).Select(b => b.Text("id")).ToList(); Control? Of(string id) => id switch { "day" => day, "courses" => courses, "progress" => progress, "todo" => todo, _ => null };
+        if (t.List("events") is { Length: > 0 } es) events = Part("Events", Open_("Calendar", () => Shell.Go(Calendar)), false, Panel(Down(0, es.Select(x => (Control)Row(x.Text("title"), string.Join(" · ", new[] { x.Text("when"), x.Text("sub") }.Where(y => y != "")), Ic.Calendar, () => Shell.Go(Calendar), ink: Look.Brush(x.Text("color")))).ToArray())));
+        if (t.List("projects") is { Length: > 0 } ps) projects = Part("Projects", Open_("All projects", () => Shell.Into(Projects)), false, Panel(Down(0, ps.Select(ProjectRow).ToArray())));
+        var order = t.List("blocks").Where(b => b.Flag("on")).Select(b => b.Text("id")).ToList(); Control? Of(string id) => id switch { "day" => day, "courses" => courses, "progress" => progress, "todo" => todo, "events" => events, "projects" => projects, _ => null };
         if (!wide) { foreach (var id in order) if (Of(id) is { } c) page.Children.Add(c.At(0, 0, 0, 30)); return page; }
         // The day runs over the whole page; the rest stands under it in two columns, each in the student's order.
-        var beside = new StackPanel { Spacing = 30 }; var main = new StackPanel { Spacing = 30 }; foreach (var id in t.Flag("arranged") ? order.Where(x => x is "todo" or "progress") : ["progress", "todo"]) if (Of(id) is { } c) (courses == null && id == "todo" ? main : beside).Children.Add(c); if (courses != null) main.Children.Add(courses);
+        var beside = new StackPanel { Spacing = 30 }; var main = new StackPanel { Spacing = 30 }; foreach (var id in t.Flag("arranged") ? order.Where(x => x is "todo" or "progress") : ["progress", "todo"]) if (Of(id) is { } c) (courses == null && events == null && projects == null && id == "todo" ? main : beside).Children.Add(c); foreach (var id in order.Where(x => x is "courses" or "events" or "projects")) if (Of(id) is { } c) main.Children.Add(c);
         Control two = beside.Children.Count == 0 ? main : Cols("1.78*,40,*", main, null, beside); two.Margin = new Thickness(0, 0, 0, 30); if (day != null) day.Margin = new Thickness(0, 0, 0, 30);
         var last = courses != null && order.IndexOf("day") > order.IndexOf("courses"); foreach (var c in last ? new[] { two, day } : [day, two]) if (c != null) page.Children.Add(c); return page;
     }
@@ -70,7 +72,7 @@ static partial class Pages
         void To(int n) { week = Math.Clamp(n, -26, 26); _ = Shell.Here!.Render(); } var rings = p.List("rings"); var kind = p.Text("kind", "rings");
         var back = new Tap(L, Small(p.Text("span")), () => To(0), week == 0 ? "This week" : "Back to this week") { Padding = new Thickness(4, 2), CornerRadius = L.Pill }.Tip(week == 0 ? "This week" : "Back to this week"); Control body;
         if (p.Int("total") == 0) body = Text(week < 0 ? "Nothing was due that week." : week == 0 ? "Nothing is due this week." : "Nothing is due that week.", 13, L.Quiet).At(0, 20);
-        else if (kind == "bars") body = Down(9, rings.Select(r => (Control)new Tap(L, Down(4, Cols("*,Auto", Text(r.Text("name"), 13), Small($"{r.Int("done")}/{r.Int("total")}")), new Filled([(RingInk(r), 1, r.Num("part"))]) { Height = 6 }), () => Ringed(r), $"{r.Text("name")}, {r.Int("done")} of {r.Int("total")} done") { Padding = new Thickness(2) }).ToArray());
+        else if (kind == "bars") body = Down(9, rings.Select(r => (Control)new Tap(L, Down(4, Cols("*,Auto", Text(r.Text("name"), 13), Small($"{r.Int("done")}/{r.Int("total")}")), new Filled([(RingInk(r), 1, r.Num("part"))]) { Height = 7 }), () => Ringed(r), $"{r.Text("name")}, {r.Int("done")} of {r.Int("total")} done") { Padding = new Thickness(2) }).ToArray());
         else if (kind == "line") body = Down(8, Cols("*,Auto", Text($"{p.Int("done")} of {p.Int("total")} done", 13), Small($"{p.Int("percent")}%")), new Filled(rings.Select(r => (RingInk(r), (double)r.Int("total"), r.Num("part"))).ToArray()) { Height = 8 }.Tip(p.Text("words")));
         else { var names = Down(0, rings.Take(8).Select(Ring).ToArray()); var figure = new Rings(p, wide ? 168 : 132); body = wide ? Down(10, figure.Centre(), names) : Cols("Auto,*", figure, names.At(22)); }
         return Part("Progress", Across(0, Arrow(Ic.Back, "Week before", () => To(week - 1)), back, Arrow(Ic.Next, "Week after", () => To(week + 1))), wide, body);
@@ -85,7 +87,7 @@ static partial class Pages
         public override void Render(DrawingContext c)
         {
             var gap = 3.0; var all = Math.Max(1e-6, parts.Sum(p => p.Share)); var w = Bounds.Width - gap * (parts.Length - 1); double x = 0, h = Bounds.Height; using var _ = c.PushClip(new RoundedRect(new Rect(Bounds.Size), h / 2));
-            foreach (var (ink, share, part) in parts) { var n = w * share / all; c.FillRectangle(Look.Fade(ink, .24), new Rect(x, 0, n, h)); if (part > 0) c.FillRectangle(ink, new Rect(x, 0, n * Math.Min(1, part), h)); x += n + gap; }
+            foreach (var (ink, share, part) in parts) { var n = w * share / all; c.FillRectangle(Look.Fade(ink, Look.Track), new Rect(x, 0, n, h)); if (part > 0) c.FillRectangle(ink, new Rect(x, 0, n * Math.Min(1, part), h)); x += n + gap; }
         }
     }
     /// <summary>A ring for each course, one inside the other, filled as its work for the week is finished.</summary>
@@ -95,10 +97,12 @@ static partial class Pages
         public Rings(J p, double size) { rings = p.List("rings"); big = p.Int("percent") + "%"; small = $"{p.Int("done")}/{p.Int("total")}"; Width = Height = size; VerticalAlignment = VerticalAlignment.Top; AutomationProperties.SetName(this, $"{p.Int("done")} of {p.Int("total")} done. {p.Text("words")}"); ToolTip.SetTip(this, p.Text("words")); }
         public override void Render(DrawingContext c)
         {
-            double size = Width, step = Math.Min(size * .062, size * .235 / Math.Max(1, rings.Length)), wide = Math.Min(size * .042, step * .68), mid = size / 2;
+            double size = Width, step = Math.Min(size * .078, size * .28 / Math.Max(1, rings.Length)), wide = Math.Min(size * .056, step * .72), mid = size / 2;
             for (var i = 0; i < rings.Length; i++)
             {
-                var ink = RingInk(rings[i]); double r = mid - wide / 2 - i * step, part = Math.Clamp(rings[i].Num("part"), 0, 1); c.DrawEllipse(null, new Pen(Look.Fade(ink, .24), wide), new Point(mid, mid), r, r); if (part <= 0) continue;
+                var ink = RingInk(rings[i]); double r = mid - wide / 2 - i * step, part = Math.Clamp(rings[i].Num("part"), 0, 1); c.DrawEllipse(null, new Pen(Look.Fade(ink, Look.Track), wide), new Point(mid, mid), r, r);
+                // A ring nothing is finished in yet still says whose it is: a dot where it will start.
+                if (part <= 0) { c.DrawEllipse(ink, null, new Point(mid, mid - r), wide / 2, wide / 2); continue; }
                 var pen = new Pen(ink, wide, lineCap: PenLineCap.Round); if (part >= 1) { c.DrawEllipse(null, pen, new Point(mid, mid), r, r); continue; }
                 var end = part * 2 * Math.PI - Math.PI / 2; var g = new StreamGeometry(); using (var s = g.Open()) { s.BeginFigure(new Point(mid, mid - r), false); s.ArcTo(new Point(mid + r * Math.Cos(end), mid + r * Math.Sin(end)), new Size(r, r), 0, part > .5, SweepDirection.Clockwise); s.EndFigure(false); } c.DrawGeometry(null, pen, g);
             }

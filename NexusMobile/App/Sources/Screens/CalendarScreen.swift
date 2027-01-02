@@ -86,7 +86,7 @@ struct CalendarScreen: View {
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Menu { Button("New event", systemImage: "calendar.badge.plus") { draft = EventDraft(on: shown, clock: model.clock) }; Button("Break or day off", systemImage: "moon.zzz") { off = SchoolDayDraft(on: shown) }; Button("Apple Calendar", systemImage: "calendar") { choosing = true } } label: { Image(systemName: "plus") } primaryAction: { draft = EventDraft(on: shown, clock: model.clock) }
+            Menu { Button("New event", systemImage: "calendar.badge.plus") { draft = EventDraft(on: shown, clock: model.clock) }; Button("Break or day off", systemImage: "moon.zzz") { off = SchoolDayDraft(on: shown) }; Button("Apple Calendar", systemImage: "calendar") { choosing = true } } label: { Image(systemName: "plus.circle.fill").font(.title2).symbolRenderingMode(.palette).foregroundStyle(look.onAccent, look.accent) } primaryAction: { draft = EventDraft(on: shown, clock: model.clock) }
                 .accessibilityLabel("New event").accessibilityIdentifier("new-event")
         }
     }

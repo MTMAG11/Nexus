@@ -1,6 +1,9 @@
 import SwiftUI
 import NexusCore
 
+/// What of a ring or bar is not filled yet: its own color, strong enough to be seen on white and on black.
+let progressTrack = 0.34
+
 /// A ring for each course, one inside the other, filled as its work for the week is finished, with the whole in the middle. It moves once when a count changes.
 public struct ProgressRings: View {
     var progress: WorkProgress, size: Double, color: (WorkProgress.Ring) -> Color
@@ -8,12 +11,14 @@ public struct ProgressRings: View {
     public init(_ progress: WorkProgress, size: Double, color: @escaping (WorkProgress.Ring) -> Color) { self.progress = progress; self.size = size; self.color = color }
     public var body: some View {
         // However many courses there are, the numbers in the middle keep their room.
-        let n = Double(max(1, progress.rings.count)), step = min(size * 0.062, size * 0.235 / n), wide = min(size * 0.042, step * 0.68)
+        let n = Double(max(1, progress.rings.count)), step = min(size * 0.078, size * 0.28 / n), wide = min(size * 0.056, step * 0.72)
         ZStack {
             if progress.rings.isEmpty { Circle().inset(by: wide / 2).stroke(.quaternary, lineWidth: wide) }
             ForEach(Array(progress.rings.enumerated()), id: \.element.id) { i, r in
                 let c = color(r), inset = wide / 2 + Double(i) * step
-                Circle().inset(by: inset).stroke(c.opacity(0.24), lineWidth: wide)
+                Circle().inset(by: inset).stroke(c.opacity(progressTrack), lineWidth: wide)
+                // A ring nothing is finished in yet still says whose it is: a dot where it will start.
+                if r.done == 0 { Circle().fill(c).frame(width: wide, height: wide).offset(y: inset - size / 2) }
                 Circle().inset(by: inset).trim(from: 0, to: r.part).stroke(c, style: StrokeStyle(lineWidth: wide, lineCap: .round)).rotationEffect(.degrees(-90)).opacity(r.done == 0 ? 0 : 1)
             }
             VStack(spacing: 0) {
@@ -38,7 +43,7 @@ public struct ProgressFigure: View {
                 ForEach(progress.rings) { r in
                     VStack(spacing: 4) {
                         HStack { Text(r.name).lineLimit(1); Spacer(minLength: 6); Text("\(r.done)/\(r.total)").monospacedDigit().foregroundStyle(quiet) }.font(text)
-                        GeometryReader { g in Capsule().fill(color(r).opacity(0.24)); Capsule().fill(color(r)).frame(width: r.done == 0 ? 0 : max(6, g.size.width * r.part)) }.frame(height: 6)
+                        GeometryReader { g in Capsule().fill(color(r).opacity(progressTrack)); Capsule().fill(color(r)).frame(width: r.done == 0 ? 0 : max(6, g.size.width * r.part)) }.frame(height: 7)
                     }.accessibilityElement(children: .ignore).accessibilityLabel(r.name).accessibilityValue("\(r.done) of \(r.total) done")
                 }
             }
@@ -48,7 +53,7 @@ public struct ProgressFigure: View {
                 // Each course has as much of the line as it has work, filled as far as that is done.
                 GeometryReader { g in
                     let gap = 3.0, n = Double(max(1, progress.rings.count)), room = max(0, g.size.width - gap * (n - 1)), all = Double(max(1, progress.total))
-                    HStack(spacing: gap) { ForEach(progress.rings) { r in let w = room * Double(r.total) / all; ZStack(alignment: .leading) { Rectangle().fill(color(r).opacity(0.24)); Rectangle().fill(color(r)).frame(width: w * r.part) }.frame(width: w) } }.clipShape(Capsule())
+                    HStack(spacing: gap) { ForEach(progress.rings) { r in let w = room * Double(r.total) / all; ZStack(alignment: .leading) { Rectangle().fill(color(r).opacity(progressTrack)); Rectangle().fill(color(r)).frame(width: w * r.part) }.frame(width: w) } }.clipShape(Capsule())
                 }.frame(height: 8)
             }.accessibilityElement(children: .ignore).accessibilityLabel("Progress this week").accessibilityValue("\(progress.done) of \(progress.total) done")
         }

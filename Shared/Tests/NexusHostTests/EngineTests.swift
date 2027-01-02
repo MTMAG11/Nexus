@@ -156,6 +156,14 @@ final class Machine: @unchecked Sendable {
         let q6 = try await ask(e, "courses"); XCTAssertEqual((list(q6, "courses")[0]["cover"] as? [String: Any])?["file"] as? String, "aurora")
     }
 
+    func testTodayHasTheSamePartsAndSwitchesAsTheMac() async throws {
+        let e = try await sample(Machine()); try await ask(e, "project.save", ["name": "Model bridge"]); let t = try await ask(e, "today"); XCTAssertEqual(list(t, "blocks").compactMap { $0["id"] as? String }, ["day", "todo", "courses", "progress", "events", "projects"])
+        XCTAssertEqual(list(t, "parts").compactMap { $0["id"] as? String }, ["starred", "overdue", "near", "soon"]); XCTAssertFalse(list(t, "projects").isEmpty); XCTAssertFalse(list(t, "events").isEmpty)
+        try await ask(e, "part", ["part": "projects", "on": false]); try await ask(e, "part", ["part": "events", "on": false]); try await ask(e, "part", ["part": "soon", "on": false]); try await ask(e, "column", ["on": true]); try await ask(e, "block", ["block": "courses", "to": 0])
+        var n = try await ask(e, "today"); XCTAssertTrue(list(n, "projects").isEmpty); XCTAssertTrue(list(n, "events").isEmpty); XCTAssertFalse(list(n, "lists").contains { $0["kind"] as? String == "soon" }); XCTAssertEqual(n["oneColumn"] as? Bool, true); XCTAssertEqual(list(n, "blocks")[0]["id"] as? String, "courses")
+        try await ask(e, "home.reset"); n = try await ask(e, "today"); XCTAssertEqual(list(n, "blocks").compactMap { $0["on"] as? Bool }, Array(repeating: true, count: 6)); XCTAssertEqual(n["oneColumn"] as? Bool, false)
+        let c = list(try await ask(e, "courses"), "courses")[0]["id"]!, o = (try await ask(e, "course", ["id": c]))["course"] as? [String: Any] ?? [:]; XCTAssertNotNil(o["soon"]); XCTAssertNotNil(o["meets"])
+    }
     /// Studio on Windows and Android: every screen shows what is tried, nothing is kept before Done, and Cancel leaves no trace.
     func testStudioTriesAndKeepsOnlyWithDone() async throws {
         let e = try await sample(Machine()); let all = list(try await ask(e, "themes"), "themes"), t = all[3]["id"] as! String

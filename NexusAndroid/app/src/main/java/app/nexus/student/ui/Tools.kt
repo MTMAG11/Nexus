@@ -81,6 +81,10 @@ private fun Modifier.testTagOf(t: String) = this.semantics { testTag = t }
         item { Spacer(Modifier.height(48.dp)) }
     }
 }
+/** A project in few words, in a list beside others. */
+@Composable fun ProjectLine(p: J, n: Nexus) { val l = LocalLook.current; val k = p.int("all"); Column(Modifier.fillMaxWidth().clickable { n.open(Place.Project(p.text("id"))) }.semantics(mergeDescendants = true) {}.padding(16.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row { Text(p.text("name"), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); if (p.has("due")) Text(p.text("due"), color = if (p.flag("late")) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium) }
+    if (k > 0) Row(verticalAlignment = Alignment.CenterVertically) { LinearProgressIndicator({ p.int("done").toFloat() / k }, Modifier.weight(1f).height(5.dp), color = hex(p.text("color")), trackColor = l.line, drawStopIndicator = {}); Small("  ${p.int("done")} of $k") } } }
 @Composable private fun ProjectCard(p: J, n: Nexus) { val l = LocalLook.current; val c = hex(p.text("color")); Panel(Modifier.padding(bottom = 10.dp).clip(l.shape).clickable { n.open(Place.Project(p.text("id"))) }) { Column(Modifier.padding(16.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) { Text(p.text("name"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (p.has("due")) Text(p.text("due"), color = if (p.flag("late")) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium) }
     val k = p.int("all"); if (k > 0) Row(verticalAlignment = Alignment.CenterVertically) { LinearProgressIndicator({ p.int("done").toFloat() / k }, Modifier.weight(1f).height(5.dp), color = c, trackColor = l.line, drawStopIndicator = {}); Small("  ${p.int("done")} of $k") }
@@ -95,8 +99,8 @@ private fun Modifier.testTagOf(t: String) = this.semantics { testTag = t }
         item { Head("Steps") }
         item { Panel { for (s in a.list("steps")) key(s.text("id")) { Row(Modifier.padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) { Tick(s.flag("done"), color, s.text("title")) { n.act("step.done", "id" to id, "step" to s.text("id"), "done" to !s.flag("done")) }; Text(s.text("title"), Modifier.weight(1f), color = if (s.flag("done")) l.quiet else l.ink, textDecoration = if (s.flag("done")) TextDecoration.LineThrough else null); if (s.has("due")) Small(s.text("due")); IcoButton(Ic.Close, "Delete ${s.text("title")}", tint = l.quiet) { n.act("step.delete", "id" to id, "step" to s.text("id")) } } }
             TextField(step, { step = it }, Modifier.fillMaxWidth(), placeholder = { Text("Add a step, such as Draft friday") }, singleLine = true, leadingIcon = { Ico(Ic.Plus, null, Modifier.size(20.dp), l.quiet) }, colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { if (step.isNotBlank()) { n.act("step.add", "id" to id, "text" to step); step = "" } }) } }
-        item { Head("Tasks") }; item { Works(a.list("tasks"), n); Panel(Modifier.padding(top = 8.dp)) { Line("Add a task", icon = Ic.Plus, onClick = { n.sheet = Sheet.Add(project = id) }) } }
-        item { Head("Notes") }; item { Panel { for (x in a.list("notes")) NoteLine(x, n); Line("Add a note", icon = Ic.Plus, onClick = { n.open(Place.Note(null, id)) }) } }
+        item { Head("Tasks") }; item { Works(a.list("tasks"), n); Panel(Modifier.padding(top = 8.dp)) { Line("New task", icon = Ic.Plus, onClick = { n.sheet = Sheet.Add(project = id) }) } }
+        item { Head("Notes") }; item { Panel { for (x in a.list("notes")) NoteLine(x, n); Line("New note", icon = Ic.Plus, onClick = { n.open(Place.Note(null, id)) }) } }
         item { Spacer(Modifier.height(48.dp)) }
     }
     if (gone) Sure("Delete “${p.text("name")}”?", "Its steps are deleted. Its tasks and notes stay, on their own.", "Delete", { gone = false }) { n.act("project.delete", "id" to id); n.back() }

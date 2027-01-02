@@ -178,6 +178,8 @@ struct CourseHeader: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     var course: Course
+    /// The grade with its curve, where grades are what the page is about. Everywhere else the cover says it in one word.
+    var showsPanel = true
     var edit: () -> Void
 
     var body: some View {
@@ -193,21 +195,28 @@ struct CourseHeader: View {
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(model.courseLabel(course)).font(desk.font(28, heading: true)).foregroundStyle(.white).shadow(color: .black.opacity(0.35), radius: 6, y: 1)
-                        Text(facts.line + (facts.next.flatMap { n in n.dueDate.map { " · next: \(n.title), \(Format.due($0, hasTime: n.hasTime))" } } ?? ""))
+                        Text([meets, facts.line].compactMap { $0 }.joined(separator: " · "))
                             .font(desk.font(13)).foregroundStyle(.white.opacity(0.88)).lineLimit(1)
                     }
                     .padding(.horizontal, 20).padding(.bottom, 14)
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if !showsPanel, !model.gradesHidden, let grade, let said = grade.pct.map({ $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }) ?? (grade.letter.isEmpty ? nil : grade.letter) {
+                        Button { model.school.path = []; model.school.tab = "grades" } label: { Text(said).font(desk.font(15, .semibold)).monospacedDigit().foregroundStyle(.black).padding(.horizontal, 13).frame(height: 30).background(.white.opacity(0.93), in: Capsule()).contentShape(Capsule()) }
+                            .buttonStyle(.plain).padding(16).help("Grades").accessibilityLabel("Grade \(said)")
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     HStack(spacing: 8) {
                         Button { model.selectedCourseID = nil } label: { Label("All courses", systemImage: "chevron.left") }
-                            .buttonStyle(.plain).font(desk.font(12.5, .medium)).padding(.horizontal, 12).frame(height: 28).deskGlass(Capsule(), interactive: true)
+                            .buttonStyle(.plain).foregroundStyle(.white).font(desk.font(12.5, .medium)).padding(.horizontal, 12).frame(height: 28).deskGlass(Capsule(), interactive: true)
                         Button(action: edit) { Image(systemName: "ellipsis") }
-                            .buttonStyle(.plain).frame(width: 34, height: 28).deskGlass(Capsule(), interactive: true).help("Edit Course")
+                            .buttonStyle(.plain).foregroundStyle(.white).frame(width: 34, height: 28).deskGlass(Capsule(), interactive: true).help("Edit Course")
                     }
                     .padding(12)
                 }
-            if let grade {
+            Rectangle().fill(color).frame(height: 3)
+            if showsPanel, let grade {
                 Group {
                     if model.gradesHidden { HStack { Text("Grades are hidden").foregroundStyle(desk.muted); Spacer(); GradeEye() } }
                     else { CourseGradePanel(grade: grade, color: color).overlay(alignment: .bottomTrailing) { GradeEye(words: false).offset(x: 10, y: 8) } }
@@ -219,5 +228,51 @@ struct CourseHeader: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(desk.border.opacity(0.7), lineWidth: 0.75))
         .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+    }
+    private var meets: String? {
+        guard let b = CourseMeets.next(course.id, model.data, today: model.schoolToday, now: model.now, zone: model.schoolZone) else { return nil }
+        if b.start <= model.now { return "Now, until " + model.schoolTime(b.end) }
+        let day = LocalDate(b.start, zone: model.schoolZone), n = model.schoolToday.days(until: day)
+        return (n == 0 ? "Today" : n == 1 ? "Tomorrow" : n < 7 ? model.date(day).formatted(.dateTime.weekday(.wide)) : Format.day(b.start)) + " " + model.schoolTime(b.start)
+    }
+}
+
+/// How a page inside a course begins: the course's picture, low, with the page's name on it and a line in the course's color.
+struct CourseBanner: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    var course: Course, title: String, under = ""
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: desk.cardRadius + 4, style: .continuous)
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.courseLabel(course)).font(desk.font(12.5, .medium)).opacity(0.92)
+                Text(title).font(desk.font(24, .semibold, heading: true)).lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                if !under.isEmpty { Text(under).font(desk.font(13)).opacity(0.92) }
+            }
+            .foregroundStyle(.white).shadow(color: .black.opacity(0.35), radius: 5, y: 1)
+            .padding(.horizontal, 20).padding(.top, 34).padding(.bottom, 13).frame(maxWidth: .infinity, minHeight: 112, alignment: .bottomLeading)
+            .background { CoverView(course: course).overlay { LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.68)], startPoint: .top, endPoint: .bottom) }.clipped() }
+            Rectangle().fill(Color(hex: course.colorHex)).frame(height: 3)
+        }.clipShape(shape).overlay(shape.strokeBorder(desk.border.opacity(0.7), lineWidth: 0.75))
+    }
+}
+/// What is still to do in the course and how its grade moved, beside whatever is read of it.
+struct CourseBeside: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.desk) private var desk
+    var course: Course, shown: String
+    private func open(_ m: AppModel) -> [WorkEntry] { shown == "work" ? [] : WorkList.groups(m.workItems, courseID: course.id, now: m.now, calendar: m.schoolCalendar).filter { ![.settled, .past, .undated, .done].contains($0.kind) }.flatMap(\.items) }
+    private func moved(_ m: AppModel) -> [CourseGrade.Change] { shown == "grades" || m.gradesHidden ? [] : Array((m.grade(for: course)?.changes ?? []).sorted { $0.at > $1.at }.prefix(4)) }
+    func isEmpty(_ m: AppModel) -> Bool { open(m).isEmpty && moved(m).isEmpty }
+    var body: some View {
+        let work = open(model), marks = moved(model)
+        VStack(alignment: .leading, spacing: 24) {
+            if !work.isEmpty { VStack(alignment: .leading, spacing: 10) { HomeTitle("To do"); ForEach(work.prefix(4)) { TodoCard(item: $0) } } }
+            if !marks.isEmpty { VStack(alignment: .leading, spacing: 10) {
+                HomeTitle("Grade changes")
+                Rows { ForEach(Array(marks.enumerated()), id: \.offset) { _, c in VStack(alignment: .leading, spacing: 1) { Text(c.n.isEmpty ? c.t.capitalized : c.n).font(desk.font(13)).lineLimit(2); Text(c.line).font(desk.font(12)).monospacedDigit().foregroundStyle(desk.muted) }.hoverRow() } }
+            } }
+        }
     }
 }

@@ -1351,3 +1351,14 @@ The website's visits equalled its opened pages: `Referrer-Policy: no-referrer` i
 ### 2027-01-02, visits put right   (agent: Claude Code, Claude Opus 5.6)
 
 The website is live with the corrected header (10:26 UTC). A real click still said nothing: browsers keep the host's step from `/downloads.html` to `/downloads` for good, with the old header. So the released pages now point at the last address at once; a click then names the site (looked at in a browser that had been there before). The dashboard keeps the old counts under "Old visit count", dashed, without a comparison; "Visits" begins on 2027-01-03, the first whole day. 31 checks of the website, 34 of the service.
+
+### 2027-01-02, the native apps, third pass: inside a course, one set of choices   (agent: Claude Code, Claude Opus 5.6)
+
+Prompt: the direction is good, refine it. Finish the course pages, the differences in customizing, the wording, the rings, floating buttons; bring the pages inside a course up to Today and Grades; prepare for real use. The extension stays as it is.
+
+- **Inside a course:** the cover with name, next class, what is open and the grade; folders, discussions and assignments begin the same way. Two columns where there is room, with To do and Grade changes beside. Materials first and People last on every device. The Mac's grade panel with its curve stands in Grades only.
+- **Customizing:** the same six parts of Today and four of the to-do list on every device, one column, "Back to the usual layout". The Mac's twelve sections became these; an older order and what was hidden there are kept. Events and Projects are new on Today of the phone, tablet, Windows and Android.
+- **Rings** are wider, their rest is stronger, and a ring with nothing done has a dot. **Nothing floats** over a list. **Words** are the same in every app.
+- **Found while looking:** the Mac drew a long dash where a grade has no letter, and "All courses" in black on a dark cover. An iPad stretched Mark done over the whole page.
+- **Not done:** no Windows package, as agreed. No physical device and no real school was used.
+- **Checked:** Shared 710 (10 skipped), none failed. iPhone simulator: appearance, courses, work, tour, focus, calendar, projects, states, school and accessibility; the last found that the grade on the cover said only a number to a screen reader, corrected and run again. iPad simulator, now with a folder, a wide assignment and Studio. Android emulator: 28 tests, 26 passed and 2 skipped, phone and tablet looked at. Desk: its tests and the invented school. Windows: its own check, and the invented school, on a Mac. Not run: the tests of two phones, GitHub's Windows.

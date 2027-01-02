@@ -120,6 +120,6 @@ static class Pictures
         }
         if (Environment.GetEnvironmentVariable("NEXUS_GOOGLE") != null) { await On("sharing", Pages.Devices); await On("drive", Pages.Drive); await On("google-calendar", Pages.GoogleDays); }      // with the stand-in for Google (Cloud/test/google.mjs)
         await On("deleted", Pages.Deleted);
-        h.Width = 800; await On("narrow", Pages.Today); h.Width = 1010; await On("resized", Pages.Today); var w = h.Bounds.Width; Console.WriteLine($"laid out for {w}"); App.Quit();
+        h.Width = 800; await On("narrow", Pages.Today); await On("narrow-course", Pages.Course(first)); h.Width = 1010; await On("resized", Pages.Today); var w = h.Bounds.Width; Console.WriteLine($"laid out for {w}"); App.Quit();
     }
 }

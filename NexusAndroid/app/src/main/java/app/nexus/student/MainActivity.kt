@@ -9,15 +9,19 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -79,18 +83,15 @@ class MainActivity : ComponentActivity() {
     BackHandler(!trying && (place != null || n.tab != Tab.Today)) { if (place != null) n.back() else n.tab = Tab.Today }
     Row(Modifier.fillMaxSize()) {
         if (wide) { val keep = prefs(LocalView.current.context); var folded by remember { mutableIntStateOf(keep.getInt("side", 0)) }; val whole = !trying && (if (folded == 0) this@BoxWithConstraints.maxWidth >= 1000.dp else folded == 1); SideBar(n, whole, if (trying) null else ({ folded = if (whole) 2 else 1; keep.edit().putInt("side", folded).apply() })) }
-        // The button says what it does until the page is moved down, and again on the way up.
-        var small by remember(n.tab) { mutableStateOf(false) }; val watch = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection { override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset { if (available.y < -4) small = true else if (available.y > 4) small = false; return androidx.compose.ui.geometry.Offset.Zero } } }
         CompositionLocalProvider(LocalSide provides wide) {
-        Scaffold(Modifier.weight(1f).nestedScroll(watch), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
-            bottomBar = { if (!wide && !trying && place == null) Column { HorizontalDivider(color = l.line); NavigationBar(containerColor = l.panel, tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Badged(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}"), colors = NavigationBarItemDefaults.colors(selectedTextColor = l.accent, indicatorColor = l.accent.copy(alpha = .16f))) } } },
-            floatingActionButton = { val day = n.tab == Tab.Calendar; val says = if (day) "New event" else "New task"; if (!wide && !trying && place == null) ExtendedFloatingActionButton({ Text(says) }, { Ico(Ic.Plus, says, tint = l.onAccent) }, { if (day) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, expanded = !small, containerColor = l.accent, contentColor = l.onAccent, shape = l.pill) },
+        Scaffold(Modifier.weight(1f), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
+            bottomBar = { if (!wide && !trying && place == null) Column { HorizontalDivider(color = l.line); NavigationBar(containerColor = l.panel, tonalElevation = 0.dp) { for (t in Tab.entries) { if (t == Tab.entries[2]) NewButton(n); NavigationBarItem(n.tab == t, { n.go(t) }, { Badged(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}"), colors = NavigationBarItemDefaults.colors(selectedTextColor = l.accent, indicatorColor = l.accent.copy(alpha = .16f))) } } } },
             snackbarHost = { Notices(n, if (wide || place != null) Modifier.navigationBarsPadding() else Modifier) }) { p ->
             Box(Modifier.padding(p).consumeWindowInsets(p)) {
                 AnimatedContent(place to n.tab, transitionSpec = { if (targetState.first != null && initialState.first == null) (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120)) else fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "place") { (p, t) ->
                     when (p) {
-                        is Place.Work -> Narrow { WorkScreen(p.ref, n) }; is Place.Course -> Narrow { CourseScreen(p.id, n) }; Place.Search -> Narrow { SearchScreen(n) }; Place.Settings -> Narrow { SettingsScreen(n) }; Place.Sharing -> Narrow { SharingScreen(n) }; Place.Appearance -> AppearanceScreen(n); is Place.ArtPiece -> Narrow { ArtScreen(p.ref, n) }
-                        is Place.SignIn -> Narrow { SignInScreen(p.again, n) }; Place.OtherWays -> Narrow { OtherWaysScreen(n) }; is Place.Web -> WebScreen(p, n); Place.Inbox -> Narrow { InboxScreen(n) }; Place.Grades -> Narrow { GPAScreen(n) }; is Place.Folder -> Narrow { FolderScreen(p, n) }; is Place.Talk -> Narrow { TalkScreen(p, n) }
+                        is Place.Work -> WorkScreen(p.ref, n); is Place.Course -> CourseScreen(p.id, n); Place.Search -> Narrow { SearchScreen(n) }; Place.Settings -> Narrow { SettingsScreen(n) }; Place.Sharing -> Narrow { SharingScreen(n) }; Place.Appearance -> AppearanceScreen(n); is Place.ArtPiece -> Narrow { ArtScreen(p.ref, n) }
+                        is Place.SignIn -> Narrow { SignInScreen(p.again, n) }; Place.OtherWays -> Narrow { OtherWaysScreen(n) }; is Place.Web -> WebScreen(p, n); Place.Inbox -> Narrow { InboxScreen(n) }; Place.Grades -> Narrow { GPAScreen(n) }; is Place.Folder -> FolderScreen(p, n); is Place.Talk -> Narrow { TalkScreen(p, n) }
                         is Place.Focus -> Narrow { FocusScreen(p.ref, n) }; Place.Projects -> Narrow { ProjectsScreen(n) }; is Place.Project -> Narrow { ProjectScreen(p.id, n) }; is Place.Note -> Narrow { NoteScreen(p, n) }; Place.Times -> Narrow { TimesScreen(n) }; Place.DaysOff -> Narrow { DaysOffScreen(n) }; Place.Report -> Narrow { ReportScreen(n) }; Place.Account -> Narrow { AccountScreen(n) }; Place.Drive -> Narrow { DriveScreen(n) }; Place.GoogleDays -> Narrow { GoogleDaysScreen(n) }; Place.Deleted -> Narrow { DeletedScreen(n) }; Place.Schools -> Narrow { SchoolsScreen(n) }; Place.ShareSchool -> Narrow { ShareSchoolScreen(n) }
                         null -> Box(Modifier.statusBarsPadding()) { when (t) { Tab.Today -> TodayScreen(n, wide); Tab.Tasks -> Narrow { TasksScreen(n) }; Tab.Calendar -> CalendarScreen(n, wide); Tab.Courses -> CoursesScreen(n) } }
                     }
@@ -101,6 +102,9 @@ class MainActivity : ComponentActivity() {
     }
     Sheets(n)
 }
+/** What is new begins between the places, where the thumb is. It stands in the bar and not over the page, so it never hides a row. */
+@Composable private fun RowScope.NewButton(n: Nexus) { val l = LocalLook.current; val day = n.tab == Tab.Calendar; val says = if (day) "New event" else "New task"
+    Box(Modifier.weight(1f).height(80.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(52.dp, 44.dp).clip(l.pill).background(l.accent).clickable(role = androidx.compose.ui.semantics.Role.Button) { n.sheet = if (day) Sheet.Event(null, "", n.today) else Sheet.Add() }.semantics { contentDescription = says }.testTag("new"), contentAlignment = Alignment.Center) { Ico(Ic.Plus, null, Modifier.size(24.dp), l.onAccent) } } }
 /** Lines of text stay short enough to read on a tablet. */
 @Composable private fun Narrow(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 760.dp).fillMaxHeight()) { content() } }
 @Composable private fun Badged(t: Tab, n: Nexus) = BadgedBox({ if (t == Tab.Tasks && n.due > 0) Badge(containerColor = LocalLook.current.accent, contentColor = LocalLook.current.onAccent) { Text("${n.due}") } }) { Ico(t.icon, null, tint = if (n.tab == t) LocalLook.current.accent else LocalLook.current.quiet) }

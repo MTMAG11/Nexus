@@ -113,10 +113,10 @@ private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit)
 @Composable fun Choice(t: String, i: Ic?, color: Color = LocalLook.current.ink, onClick: () -> Unit) = DropdownMenuItem({ Text(t, color = color) }, onClick, leadingIcon = i?.let { { Ico(it, null, Modifier.size(20.dp), color) } })
 
 /** One line of settings: a name, what it is now, and what a touch does. */
-@Composable fun Line(title: String, sub: String? = null, icon: Ic? = null, onClick: (() -> Unit)? = null, color: Color = LocalLook.current.ink, end: @Composable () -> Unit = {}) {
+@Composable fun Line(title: String, sub: String? = null, icon: Ic? = null, onClick: (() -> Unit)? = null, color: Color = LocalLook.current.ink, tint: Color? = null, end: @Composable () -> Unit = {}) {
     val l = LocalLook.current
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Ico(icon, null, Modifier.padding(end = 16.dp).size(22.dp), if (color == l.ink) l.quiet else color)
+        if (icon != null) Ico(icon, null, Modifier.padding(end = 16.dp).size(22.dp), tint ?: if (color == l.ink) l.quiet else color)
         Column(Modifier.weight(1f)) { Text(title, color = color, style = MaterialTheme.typography.bodyLarge); if (!sub.isNullOrEmpty()) Text(sub, color = l.quiet, style = MaterialTheme.typography.bodyMedium) }
         end()
     }

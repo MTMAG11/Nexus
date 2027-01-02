@@ -26,32 +26,44 @@ import org.json.JSONObject
 
 @Composable fun CourseScreen(id: String, n: Nexus) {
     val a = n.answer("course", "id" to id) ?: return; val l = LocalLook.current; if (a.flag("gone")) { LaunchedEffect(Unit) { n.back() }; return }
-    val c = a.obj("course") ?: return; val school = n.school?.flag("signedIn") == true; var part by rememberSaveable("work"); val color = hex(c.text("ink"))
-    val folders = c.list("folders"); val read = n.live("materials", "course" to id, on = school || part == "materials"); val rows = read.items
-    val parts = listOfNotNull("work" to "Work", if (school || rows.isNotEmpty() || folders.any { it.list("files").isNotEmpty() || it.text("name") != "Not in a folder" }) "materials" to "Materials" else null, if (school) "updates" to "Updates" else null,
-        if (n.school?.flag("grades") != false || c.has("percent") || c.has("letter")) "grades" to "Grades" else null, if (school) "people" to "People" else null)
+    val c = a.obj("course") ?: return; val school = n.school?.flag("signedIn") == true; var chosen by rememberSaveable("materials"); val color = hex(c.text("ink"))
+    val folders = c.list("folders"); val read = n.live("materials", "course" to id, on = school || chosen == "materials"); val rows = read.items
+    val parts = listOfNotNull(if (school || rows.isNotEmpty() || folders.any { it.list("files").isNotEmpty() || it.text("name") != "Not in a folder" }) "materials" to "Materials" else null, "work" to "Assignments",
+        if (n.school?.flag("grades") != false || c.has("percent") || c.has("letter")) "grades" to "Grades" else null, if (school) "updates" to "Updates" else null, if (school) "people" to "People" else null)
+    val part = if (parts.any { it.first == chosen }) chosen else "work"
     val feed = if (part == "updates") n.live("feed", "course" to id) else null; val people = if (part == "people") n.live("members", "course" to id) else null
     val tried = remember { mutableStateMapOf<String, Pair<Double, Double>>() }; var trying by remember { mutableStateOf(false) }; var edits by remember { mutableStateOf<J?>(null) }; val sheet = if (part == "grades") { if (school) n.live("grades", "course" to id); n.answer("sheet", "id" to id, "entries" to JSONObject().apply { for ((k, v) in tried) put(k, JSONObject().put("score", v.first).put("max", v.second)) }.toString().let(::JSONObject).let(::J)) } else null
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            Box(Modifier.fillMaxWidth().height(210.dp)) {
-                Art(c.obj("cover"), Modifier.fillMaxSize(), moves = true); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .4f), .35f to Color.Transparent, 1f to Color.Black.copy(alpha = .75f))))
-                Row(Modifier.statusBarsPadding().padding(4.dp)) { IcoButton(Ic.Back, "Back", tint = Color.White) { n.back() }; Spacer(Modifier.weight(1f)); if (c.has("url")) IcoButton(Ic.Open, "Open in Schoology", tint = Color.White) { n.link(c.text("url"), c.text("name")) }; IcoButton(Ic.Look, "Change the picture and color", tint = Color.White) { n.sheet = Sheet.Course(c) } }
-                Row(Modifier.align(Alignment.BottomStart).padding(20.dp, 14.dp), verticalAlignment = Alignment.Bottom) { Text(c.text("name"), Modifier.weight(1f).semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineMedium); if (c.has("percent") || c.has("letter")) Text(c.maybe("percent") ?: c.text("letter"), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light) }
+    val mark = c.maybe("percent") ?: c.maybe("letter"); val facts = listOfNotNull(c.maybe("meets"), c.int("open").let { if (it > 0) "$it open" else null }).joinToString(" · "); val soon = if (part == "work") emptyList() else c.list("soon"); val moved = if (part == "grades") emptyList() else c.list("changes")
+    val head: @Composable () -> Unit = { Column {
+        Box(Modifier.fillMaxWidth().height(210.dp)) {
+            Art(c.obj("cover"), Modifier.fillMaxSize(), moves = true); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .4f), .35f to Color.Transparent, 1f to Color.Black.copy(alpha = .78f))))
+            Row(Modifier.statusBarsPadding().padding(4.dp)) { IcoButton(Ic.Back, "Back", tint = Color.White) { n.back() }; Spacer(Modifier.weight(1f)); if (c.has("url")) IcoButton(Ic.Open, "Open in Schoology", tint = Color.White) { n.link(c.text("url"), c.text("name")) }; IcoButton(Ic.Look, "Change the picture and color", tint = Color.White) { n.sheet = Sheet.Course(c) } }
+            Row(Modifier.align(Alignment.BottomStart).padding(20.dp, 14.dp), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) { Text(c.text("name"), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (facts.isNotEmpty()) Text(facts, color = Color.White.copy(alpha = .94f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (mark != null) Box(Modifier.padding(start = 12.dp).clip(l.pill).background(Color.White.copy(alpha = .93f)).clickable(onClickLabel = "Show grades") { chosen = "grades" }.semantics { contentDescription = "Grade $mark" }.heightIn(min = 36.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(mark, color = Color.Black, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
             }
         }
-        if (parts.size > 1) item { Chips(parts, part, Modifier.padding(top = 14.dp)) { part = it } }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(color))
+        if (parts.size > 1) Chips(parts, part, Modifier.padding(top = 14.dp)) { chosen = it }
+    } }
+    BoxWithConstraints { val wide = maxWidth >= 720.dp && soon.size + moved.size > 0; Column {
+    // Where there is room the head stays, and what the chosen part does not say stands beside it.
+    if (wide) head()
+    Row { LazyColumn(Modifier.weight(1f).fillMaxHeight()) {
+        if (!wide) item { head() }
         when (part) {
             "materials" -> if (rows.isNotEmpty() || school) { item { Spacer(Modifier.height(14.dp)); if (rows.isNotEmpty()) Panel { for (m in rows) MaterialRow(m, id, n) }; LiveState(read, n); if (read.page != null && rows.isEmpty()) Nothing("Nothing here yet"); Unread(read.page, read.url, "Materials", n) }
                 val more = read.page?.list("sections")?.filter { it.flag("tool") } ?: emptyList(); if (more.isNotEmpty()) { item { Head("Also in this course") }; item { Panel { for (s in more) Line(s.text("title"), icon = Ic.Link, onClick = { n.link(s.text("url"), s.text("title")) }) } } } }
             else for (f in folders) { item { Head(f.text("name")) }; item { Panel { for (x in f.list("files")) FileLine(x, n); for (w in f.list("items")) key(w.text("ref")) { WorkRow(w, n, showsCourse = false) } } } }
             "updates" -> feed?.let { posts(it, "feed", n, "No updates") }
-            "people" -> people?.let { v -> item { LiveState(v, n) }; if (v.items.isNotEmpty()) item { Panel(Modifier.padding(top = 14.dp)) { for (p in v.items) Line(p.text("name"), if (p.flag("admin")) "Teacher" else null, Ic.Person, if (p.has("message")) ({ n.link(p.text("message"), "Message to ${p.text("name")}") }) else null) { if (p.has("message")) Ico(Ic.Mail, "Write a message", Modifier.size(20.dp), l.quiet) } } }; older(v, "members", n) }
+            "people" -> people?.let { v -> item { LiveState(v, n) }; for ((title, lead) in listOf("Teachers" to true, "Students" to false)) { val l2 = v.items.filter { it.flag("admin") == lead }; if (l2.isNotEmpty()) { item { Head(title, l2.size) }; item { Panel { for (p in l2) Line(p.text("name"), null, Ic.Person, if (p.has("message")) ({ n.link(p.text("message"), "Message to ${p.text("name")}") }) else null) { if (p.has("message")) Ico(Ic.Mail, "Write a message", Modifier.size(20.dp), l.quiet) } } } } }; older(v, "members", n) }
             "grades" -> if (sheet != null) grades(sheet, trying, color, { trying = it; if (!it) tried.clear() }, { edits = it }, n)
             else -> { val s = c.list("work"); if (s.isEmpty()) item { Nothing("No open work") }; for (x in s) { item { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item { Works(x.list("items"), n, showsCourse = false) } } }
         }
         item { Spacer(Modifier.height(48.dp).navigationBarsPadding()) }
     }
+    if (wide) CourseAside(soon, moved, n) }
+    } }
     edits?.let { i -> ScoreDialog(i, tried[i.text("key")], { edits = null }) { v -> if (v == null) tried.remove(i.text("key")) else tried[i.text("key")] = v } }
 }
 /** Rows that were there and not understood are said, with the way to the page itself. */
@@ -59,12 +71,27 @@ import org.json.JSONObject
 private fun LazyListScope.older(v: Live, kind: String, n: Nexus) { if (v.more != null) item { TextButton({ n.older(v, kind) }, Modifier.fillMaxWidth().padding(top = 6.dp), enabled = !v.loading) { Text("Show earlier") } } }
 
 @Composable fun FolderScreen(p: Place.Folder, n: Nexus) {
-    val v = n.live("materials", "course" to p.course, "folder" to p.folder)
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item { Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) { IcoButton(Ic.Back, "Back") { n.back() }; Spacer(Modifier.weight(1f)); v.url?.let { u -> IcoButton(Ic.Open, "Open in Schoology") { n.link(u, p.title) } } }; Text(p.title, Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium) }
+    val v = n.live("materials", "course" to p.course, "folder" to p.folder); val c = n.answer("course", "id" to p.course)?.obj("course"); val soon = c?.list("soon") ?: emptyList()
+    BoxWithConstraints { val wide = maxWidth >= 720.dp && soon.isNotEmpty(); Column { Banner(c, p.title, v.url, n); Row { LazyColumn(Modifier.weight(1f).fillMaxHeight().padding(top = 14.dp)) {
         if (v.items.isNotEmpty()) item { Panel { for (m in v.items) MaterialRow(m, p.course, n) } }
-        item { LiveState(v, n); if (v.page != null && v.items.isEmpty()) Nothing("This folder is empty"); Unread(v.page, v.url, p.title, n); Spacer(Modifier.height(48.dp)) }
-    }
+        item { LiveState(v, n); if (v.page != null && v.items.isEmpty()) Nothing("This folder is empty"); Unread(v.page, v.url, p.title, n); Spacer(Modifier.height(48.dp).navigationBarsPadding()) }
+    }; if (wide) CourseAside(soon, emptyList(), n) } } }
+}
+/** What is still to do in the course and how its grade moved, beside whatever is read of it. */
+@Composable private fun CourseAside(soon: List<J>, moved: List<J>, n: Nexus) = Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 8.dp, bottom = 32.dp)) {
+    if (soon.isNotEmpty()) { Head("To do"); Works(soon, n, showsCourse = false) }
+    if (moved.isNotEmpty()) { Head("Grade changes"); Panel { for (x in moved.take(4)) GradeRow(x) } }
+}
+/** The head of a page that belongs to a course: its picture, low, with the way back to it over the title. */
+@Composable fun Banner(c: J?, title: String, url: String?, n: Nexus) {
+    val on = c != null; val ink = if (on) Color.White else LocalLook.current.ink; DisposableEffect(on) { n.onPicture = on; onDispose { n.onPicture = false } }
+    Column { Box(Modifier.fillMaxWidth()) {
+        if (c != null) { Art(c.obj("cover"), Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .42f), .4f to Color.Black.copy(alpha = .3f), 1f to Color.Black.copy(alpha = .78f)))) }
+        Column(Modifier.statusBarsPadding()) {
+            Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) { IcoButton(Ic.Back, "Back", tint = ink) { n.back() }; Spacer(Modifier.weight(1f)); if (url != null) IcoButton(Ic.Open, "Open in Schoology", tint = ink) { n.link(url, title) } }
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) { if (c != null) Text(c.text("name"), color = ink, style = MaterialTheme.typography.labelLarge); Text(title, Modifier.semantics { heading() }, color = ink, style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        }
+    }; if (c != null) Box(Modifier.fillMaxWidth().height(3.dp).background(hex(c.text("ink")))) }
 }
 @Composable private fun MaterialRow(m: J, course: String, n: Nexus) {
     val row = m.obj("row"); if (row != null) { WorkRow(row, n, showsCourse = false); return }
@@ -104,8 +131,9 @@ val LocalLinks = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 @Composable fun TalkScreen(p: Place.Talk, n: Nexus) {
     val v = n.live("discussion", "url" to p.url); val d = v.page; val l = LocalLook.current
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item { Row(Modifier.padding(4.dp)) { IcoButton(Ic.Back, "Back") { n.back() }; Spacer(Modifier.weight(1f)); IcoButton(Ic.Open, "Open in Schoology") { n.link(p.url, p.title) } }; Text(p.title, Modifier.padding(horizontal = 20.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium) }
+    val c = p.course?.let { n.answer("course", "id" to it)?.obj("course") }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item { Banner(c, p.title, p.url, n) }
         if (d != null) { item { TalkBody(d, p.url, p.title, n) } }
         item { LiveState(v, n); Spacer(Modifier.height(48.dp)) }
     }

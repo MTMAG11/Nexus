@@ -224,22 +224,28 @@ private struct StudioToday: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     var body: some View {
-        let p = model.homePreferences, away = DashboardLayout.hidden(p), order = HomeBlock.order(p)
+        let p = model.homePreferences, order = HomeBlock.order(p)
         List {
             Section {
                 ForEach(order) { b in
                     HStack {
                         Text(b.title)
                         Spacer()
-                        if let s = b.section { Toggle(b.title, isOn: Binding { !away.contains(s) } set: { on in withAnimation(.snappy) { model.hide(s, !on) } }).labelsHidden().accessibilityIdentifier("show-\(s.rawValue)") }
+                        if b.section != nil { Toggle(b.title, isOn: Binding { b.isShown(p) } set: { on in withAnimation(.snappy) { model.arrange { b.show(on, in: &$0) } } }).labelsHidden().accessibilityIdentifier("show-\(b.rawValue)") }
                     }
                     .accessibilityAction(named: "Move up") { move(b, -1, order) }.accessibilityAction(named: "Move down") { move(b, 1, order) }
                 }
-                .onMove { from, to in var l = order; l.move(fromOffsets: from, toOffset: to); withAnimation(.snappy) { model.arrange { $0.homeBlocks = l == HomeBlock.allCases ? nil : l.map(\.rawValue) } } }
+                .onMove { from, to in var l = order; l.move(fromOffsets: from, toOffset: to); withAnimation(.snappy) { model.arrange { HomeBlock.arrange(l, in: &$0) } } }
             }.listRowBackground(look.panel).listRowSeparatorTint(look.line)
             Section {
                 HStack { Text("Progress as"); Spacer(minLength: 16); Picker("Progress", selection: Binding { ProgressLook.of(p) } set: { k in withAnimation(.snappy) { model.arrange { $0.progressKind = k == .rings ? nil : k.rawValue } } }) { ForEach(ProgressLook.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented).frame(maxWidth: 220) }.accessibilityIdentifier("progress-kind")
-                HStack { Text("Coming up, in To do"); Spacer(); Toggle("Coming up", isOn: Binding { !away.contains(.comingUp) } set: { on in withAnimation(.snappy) { model.hide(.comingUp, !on) } }).labelsHidden().accessibilityIdentifier("show-comingUp") }
+            }.listRowBackground(look.panel).listRowSeparatorTint(look.line)
+            Section("In the to-do list") {
+                ForEach(TodoPart.allCases) { t in HStack { Text(t.title); Spacer(); Toggle(t.title, isOn: Binding { t.isShown(p) } set: { on in withAnimation(.snappy) { model.arrange { t.show(on, in: &$0) } } }).labelsHidden().accessibilityIdentifier("show-\(t.rawValue)") } }
+            }.listRowBackground(look.panel).listRowSeparatorTint(look.line)
+            Section {
+                if model.hasSide { HStack { Text("Everything in one column"); Spacer(); Toggle("Everything in one column", isOn: Binding { p.dashboardOneColumn == true } set: { on in withAnimation(.snappy) { model.arrange { $0.dashboardOneColumn = on ? true : nil } } }).labelsHidden().accessibilityIdentifier("one-column") } }
+                Button("Back to the usual layout") { withAnimation(.snappy) { model.arrange { DashboardLayout.reset(&$0); $0.progressKind = nil } } }.foregroundStyle(look.accent).accessibilityIdentifier("usual-layout")
             }.listRowBackground(look.panel).listRowSeparatorTint(look.line)
         }
         .listStyle(.plain).scrollContentBackground(.hidden).environment(\.editMode, .constant(.active)).environment(\.defaultMinListRowHeight, 46)
