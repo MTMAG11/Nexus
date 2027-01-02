@@ -16,6 +16,8 @@
 # NexusMobile/device.local holds these lines and is never committed:
 #   TEAM=XXXXXXXXXX               Xcode > Settings > Accounts, or a target's Signing tab
 #   PHONE=<identifier>            xcrun devicectl list devices
+#   GROUPS_ON=1, DRIVE=1         once the App Group is registered, and Nexus Dev is signed in to Google: keep both lines in device.local too. An update without them takes the
+#                                 widgets their data and the app its Google sign-in
 #   GOOGLE=<client ID>            optional: this copy offers sync through Google Drive (docs/device-ring.md, "Google"). "Nexus Test" only, or another copy with DRIVE=1
 # All have their own identity (made from your team), so a later real Nexus never meets their data.
 # Installing again keeps data; deleting the app erases it. With a free Apple Account an app stops opening after 7 days: run this again.
@@ -60,7 +62,7 @@ fi
 DEV="dev.nexus.$(echo "$TEAM" | tr 'A-Z' 'a-z')"; TEST="$DEV.test"
 case "$what" in sample|test) ID=$TEST; MARK=" Test"; DD=DD-device-test;; *) ID=$DEV; MARK=" Dev"; DD=DD-device; [ -n "${DRIVE:-}" ] || GOOGLE="";; esac
 SIGN=(NEXUS_GOOGLE_APPLE="${GOOGLE:-}" NEXUS_GOOGLE_CALENDAR="${GOOGLE:+YES}" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "CODE_SIGN_IDENTITY=Apple Development" NEXUS_ID="$ID" "NEXUS_MARK=$MARK")
-[ -n "${GROUPS_ON:-}" ] || SIGN+=("CODE_SIGN_ENTITLEMENTS=")
+[ -n "${GROUPS_ON:-}" ] && [ "$ID" = "$DEV" ] || SIGN+=("CODE_SIGN_ENTITLEMENTS=")
 full() { ! grep -qiE "maximum number of (installed )?apps|0xe8008021|free development profile" "$1" || note full "three apps of a free account are on the phone already. Make room with: scripts/device.sh clean"; }
 tests() { # label, seconds, tests...
   local l=$1 t=$2 only=() rc; shift 2; for x in "$@"; do only+=("-only-testing:${UI:-NexusMobileUITests}/$x"); done
