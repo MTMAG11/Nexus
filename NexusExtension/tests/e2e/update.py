@@ -165,8 +165,10 @@ try:
     # animation is set to "never" above, so the GIF is shown as one still frame
     check('the course card draws the migrated GIF, held still because animation is off', c.ev(p, "(()=>{const w=document.querySelector('article.ccard .cover .cimg');const cv=w&&w.querySelector('canvas');return !!cv && cv.width>0 && w.dataset.state==='still'})()"))
     check('a small What’s new notice is shown', 'what’s new' in body.lower())
-    c.ev(p, "(()=>{const b=[...document.querySelectorAll('[aria-label=\"What is new\"] button')].find(e=>e.textContent==='Dismiss');b.click();return true})()"); time.sleep(1.5)
-    st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
+    c.ev(p, "(()=>{const b=[...document.querySelectorAll('[aria-label=\"What is new\"] button')].find(e=>e.textContent==='Dismiss');b.click();return true})()")
+    for _ in range(20):      # up to ten seconds: on a busy Mac writing it down takes longer than on a quiet one
+        time.sleep(.5); st = json.loads(c.ev(s2, "chrome.storage.local.get('nx:settings').then(r=>JSON.stringify(r['nx:settings']))"))
+        if st['seenVersion'].startswith(VER['extension']['public']) and 'what’s new' not in c.ev(p, 'document.body.innerText').lower(): break
     check('dismissing it is remembered', re.fullmatch(re.escape(VER['extension']['public']) + r'-\d{4}-\d\d-\d\d', st['seenVersion']) and 'what’s new' not in c.ev(p, 'document.body.innerText').lower())
     c.send('Page.reload', session=p); time.sleep(3)
     check('it does not come back after a reload', 'what’s new' not in c.ev(p, 'document.body.innerText').lower() and 'Welcome' not in c.ev(p, 'document.body.innerText'))

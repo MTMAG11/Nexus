@@ -1373,3 +1373,14 @@ Asked for by the owner, who was away. Built on what was there (gallery, service,
 - **Found by testing:** a parenthesis too many kept the whole dashboard blank, and no test read its scripts (one does now); a search for a sign alone returned everything; on the iPhone, Publish sat in a menu that another menu covered, so it could not be reached. It is on the theme's large view now.
 - **Checked:** service 166; extension suites all; `service.py` 45 and `community.py` 25 (student and dashboard through a browser); Shared 712 (10 skipped) and the seven against the real service with a browser on the other side; iPhone simulator 2; Android emulator 2; Windows' screens drawn on a Mac; the Mac app built, its views drawn beside it.
 - **Not done:** no real device, no load test, no outside review, no rules or removal page. Changing an entry that is already out works in the service and has no button yet. A schedule cannot be put over one's own existing times in the Windows and Android apps, it is added.
+
+## 2027-01-02: hardening and release preparation   (agent: Claude Code)
+
+Prompt: stop adding, go after everything that could be wrong, starting from an outside review of `b7a702b`; working fixes and no roadmap. Nothing deployed, published or opened. The list of findings, fixes and open things is [hardening.md](hardening.md); this is only how it went.
+
+- **Keys and sync:** a claim before every change of keys, one file for each school account, and three devices that do random things against a folder that fails in every way, in Swift and JavaScript.
+- **Community:** a database, a budget and switches of its own; approving exactly what was read; the published extension 1.5.0 is run against the new service, before and after its tables change.
+- **Calendars:** the order in which things are stopped, and what is written down when it breaks off.
+- **Looked at with the eyes:** Windows in wide and narrow, Android with letters 1.6 times as large, the extension's screens, Studio on the iPhone. Android's large letters were the one place that was bad.
+- **Phone:** a reminder came, stored things compared with a copy from before: nothing gone.
+- **Learned:** a test that asks the system for permission waits for ever on GitHub, and because every push replaces the run before, nobody saw that the iPhone job had not finished for two days. After a series of pushes, look at every workflow on the last commit. A test that waits a fixed time says something about the Mac; wait for the thing itself.

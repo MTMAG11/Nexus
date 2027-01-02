@@ -17,6 +17,11 @@ final class CommunityTests: PhoneCase {
         text("It was made from “Harbor at dusk”"); shot("community-publish"); XCTAssertFalse(app.buttons["theme-send"].isEnabled, "only what is one's own")
         let mine = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'I made this myself'")).firstMatch; for _ in 0..<3 where !mine.isHittable { app.swipeUp() }; (mine.switches.firstMatch.exists ? mine.switches.firstMatch : mine).tap(); press("theme-send"); text("looks exactly like this one"); shot("community-twin")
     }
+    func testFeedbackTakesWordsAndSendsNoMoreThanItSays() throws {
+        try begin(); launch(); app.buttons["settings"].tap(); let open = app.descendants(matching: .any)["feedback"]; for _ in 0..<6 where !(open.exists && open.isHittable) { app.swipeUp() }; open.tap()
+        let f = see("feedback-text"); XCTAssertFalse(app.buttons["feedback-send"].isEnabled); XCTAssertEqual(app.switches["feedback-facts"].value as? String, "0", "nothing more goes along unless it is ticked"); sleep(1); shot("feedback-empty")
+        focus(f); f.typeText("The calendar jumps when I turn the phone"); still(app.buttons["feedback-send"]).tap(); see("feedback-thanks"); text("What you sent"); sleep(1); shot("feedback-sent"); app.buttons["Take back"].firstMatch.tap(); XCTAssertTrue(app.buttons["Take back"].waitForNonExistence(timeout: 10))
+    }
     func testASchoolIsLookedAtAndTaken() throws {
         try begin(); launch("empty"); app.buttons["settings"].tap(); press("class-times"); still(button("Find your school")).tap(); let f = see("school-search"); focus(f); f.typeText("lakeside"); still(button("Lakeside Example High")).tap()
         text("Day 1"); sleep(1); shot("community-school"); see("school-use").tap(); gone("school-use"); sleep(1); shot("community-times")
