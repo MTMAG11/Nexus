@@ -102,8 +102,11 @@ import Foundation
         if next.chosen == nil { next.chosen = list.filter { $0.selected == true || $0.primary == true }.map(\.id).sorted() }
         if let main = list.first(where: { $0.primary == true })?.id, login?.email != main { login?.email = main; if let l = login { try keep(l.kept) } }
         let there = Set(list.map(\.id)); next.books = next.books.filter { there.contains($0.key) }
-        for id in next.chosen ?? [] where there.contains(id) { do { next.books[id] = try await book(id, next.books[id], mine) } catch is Gone { next.books[id] = nil } }
-        next.at = Date().timeIntervalSince1970; let old = trouble; trouble = nil; let isNew = first || old != nil || next.sources != kept.sources || next.chosen != kept.chosen || next.books.mapValues(\.events) != kept.books.mapValues(\.events)
+        // One calendar Google has trouble with does not hold up the others: it stays as it was read last.
+        var read = 0, missed = 0
+        for id in next.chosen ?? [] where there.contains(id) { do { next.books[id] = try await book(id, next.books[id], mine); read += 1 } catch is Gone { next.books[id] = nil } catch DriveTrouble.busy { missed += 1 } }
+        if missed > 0, first || read == 0 { throw DriveTrouble.busy }
+        next.at = Date().timeIntervalSince1970; let old = trouble; trouble = missed > 0 ? .busy : nil; let isNew = first || old != trouble || next.sources != kept.sources || next.chosen != kept.chosen || next.books.mapValues(\.events) != kept.books.mapValues(\.events)
         kept = next; save(); if isNew { tell() }
     }
     private func book(_ id: String, _ had: Book?, _ mine: Int) async throws -> Book {

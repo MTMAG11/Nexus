@@ -24,6 +24,7 @@ python3 -I Website/build.py > /dev/null || fail "the website does not build: Web
 python3 -I scripts/version.py check || fail "version numbers"
 python3 -I scripts/gen-time-zones.py check || fail "the time zone tables differ from their script"
 python3 -I scripts/test-swift-tests.py > /dev/null || fail "scripts/swift-tests.py lets an incomplete run pass"
+python3 -I scripts/check-tests.py || fail "a list of tests that no other system can build: scripts/check-tests.py"
 python3 -I scripts/test-storage.py > /dev/null || fail "a test leaves files behind: scripts/test-storage.py"
 python3 -I scripts/test-version.py > /dev/null || fail "scripts/version.py lets a wrong number pass"
 # NexusCore is platform-neutral: no UI, no EventKit, no Chrome transport (those belong to a product). NexusArt beside it is the one shared view, and only that.

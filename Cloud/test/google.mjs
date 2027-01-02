@@ -41,7 +41,7 @@ export function google({ base = 'http://google.test', page = 1000, life = 3600 }
     }
     const days = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(p);
     if (days) {
-      const c = shelf(a.who).get(decodeURIComponent(days[1])), token = s.get('syncToken'), n = Number(s.get('pageToken') || 0); if (!c || mineOnly(c)) return err(404, 'notFound'); const tagged = (s.get('privateExtendedProperty') || '').split('='); if (token && (s.get('timeMin') || s.get('timeMax'))) return err(400, 'badRequest'); if (token && Number(token) < oldest) return err(410, 'fullSyncRequired');
+      const c = shelf(a.who).get(decodeURIComponent(days[1])), token = s.get('syncToken'), n = Number(s.get('pageToken') || 0); if (!c || mineOnly(c)) return err(404, 'notFound'); if (c.broken) return err(400, 'broken'); const tagged = (s.get('privateExtendedProperty') || '').split('='); if (token && (s.get('timeMin') || s.get('timeMax'))) return err(400, 'badRequest'); if (token && Number(token) < oldest) return err(410, 'fullSyncRequired');
       const when = (x) => Date.parse(x.dateTime || x.date), all = [...c.events.values()].filter((e) => (token ? e.at > Number(token) : e.status !== 'cancelled' && when(e.end) > Date.parse(s.get('timeMin')) && when(e.start) < Date.parse(s.get('timeMax')))).filter((e) => !tagged[0] || ((e.extendedProperties || {}).private || {})[tagged[0]] === tagged[1]), size = Math.min(g.few || 2500, Number(s.get('maxResults')) || 250);
       return say(200, { items: all.slice(n, n + size).map(({ at, ...e }) => (e.status === 'cancelled' ? { id: e.id, status: e.status } : e)), ...(n + size < all.length ? { nextPageToken: String(n + size) } : { nextSyncToken: String(clock) }) });
     }

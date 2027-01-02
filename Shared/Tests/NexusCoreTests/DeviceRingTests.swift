@@ -12,7 +12,7 @@ import XCTest
         guard case .compare(let x, _) = try await g.step(t).step, case .compare(let y, let who) = try await h.step(as: a, t) else { XCTFail("no digits"); throw Stopped() }; XCTAssertEqual(x, y); XCTAssertEqual(who, name)
         h.agree(); _ = try await h.step(as: a, t); let early = try await g.step(t); XCTAssertNil(early.ring, "not before its own student said so"); g.agree(); let r = try await g.step(t).ring; return try XCTUnwrap(r)
     }
-    func testTheExtensionsVectors() throws {
+    func testTheExtensionsVectors() async throws {
         struct V: Decodable { struct K: Decodable { var secret: String, `public`: String }; struct R: Decodable { var code: String, secret: String, lock: String }; struct B: Decodable { var to: Int, from: Int?, what: String, plain: String, box: String }
             struct M: Decodable { var n: String, ask: RingMeeting.Ask, offer: RingMeeting.Offer, open: RingMeeting.Open, talk: String, digits: String, once: String, give: String }; struct F: Decodable { var master: String, tag: String, file: DeviceRing.File }; var keys: [K], recovery: R, boxes: [B], meeting: M, ring: F }
         let v = try JSONDecoder().decode(V.self, from: Data(contentsOf: URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().appendingPathComponent("../../../Contracts/ring-vectors.json"))), b = { (t: String) in NexusAccount.unb64(t)! }

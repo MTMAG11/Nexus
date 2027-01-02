@@ -35,8 +35,10 @@
     const list = l.items.filter((c) => !c.deleted), main = list.find((c) => c.primary);
     const sources = list.map((c) => ({ id: c.id, title: text(c.summaryOverride || c.summary || 'Calendar', 200), color: /^#[0-9a-f]{6}$/i.test(c.backgroundColor || '') ? c.backgroundColor : '#8B8D98', main: !!c.primary })).sort((a, b) => b.main - a.main || a.title.localeCompare(b.title));
     // At first what Google's own page shows. Later only what the student ticked: a new calendar appears in the list and nowhere else.
-    const chosen = (kept && kept.chosen) || list.filter((c) => c.selected || c.primary).map((c) => c.id), books = {}; for (const id of chosen) if (list.some((c) => c.id === id)) { const b = await book(place, id, kept && kept.books && kept.books[id], now); if (b) books[id] = b; }
-    return { v: 1, email: (main && main.id) || (kept && kept.email) || '', sources, chosen, books, at: now };
+    // One calendar Google has trouble with does not hold up the others: it stays as it was read last.
+    let read = 0, missed = null; const chosen = (kept && kept.chosen) || list.filter((c) => c.selected || c.primary).map((c) => c.id), books = {}; for (const id of chosen) if (list.some((c) => c.id === id)) { const had = kept && kept.books && kept.books[id]; try { const b = await book(place, id, had, now); if (b) books[id] = b; read++; } catch (e) { if (e.code !== 'busy') throw e; missed = e; if (had) books[id] = had; } }
+    if (missed && (!kept || !kept.books || !read)) throw missed
+    return { v: 1, email: (main && main.id) || (kept && kept.email) || '', sources, chosen, books, at: now, ...(missed ? { trouble: 'busy' } : {}) };
   }
   /** For the calendar: on the school's clock, each event once although it lies in two calendars. `clock` is NexusAssignments.schoolClock. */
   function events(kept, clock) {

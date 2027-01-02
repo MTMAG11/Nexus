@@ -49,17 +49,18 @@ public enum ShelfTrouble: Error, Equatable { case gone, refused }
 
     /// Writes to this calendar from now on. Another calendar than before: what was in the old one is taken out first.
     public func start(_ id: String, title: String) async {
-        if let k = kept, let was = k.calendar, was != id { await stop(takeOut: true) }
+        if let k = kept, let was = k.calendar, was != id { guard await stop(takeOut: true) else { return } }      // what could not be taken out stays known, to be tried again
         var k = kept ?? Kept(.init(writer: ExportMark.short(UUID().uuidString, 6))); k.calendar = id; k.title = title; kept = k; standing = .fine; trouble = nil; sure = true; save(); await run()
     }
     public func set(_ s: CalendarExportSettings) { guard var k = kept else { return }; k.settings = s; kept = k; sure = true; save(); soon(0.6) }
     /// This device writes from now on, and the other one stops by itself. Also fills an emptied calendar again.
     public func takeOver() async { guard var k = kept else { return }; k.book.written = [:]; k.book.out = []; k.book.turn += 1; taking = true; kept = k; sure = true; save(); await run() }
-    private var taking = false
+    private var taking = false, stopping = false
     /// Stops. `takeOut`: with everything Nexus put there from today on; what is over stays.
     @discardableResult public func stop(takeOut: Bool) async -> Bool {
-        turn += 1; going?.cancel(); await going?.value; going = nil; var fine = true
-        if takeOut, let k = kept, let id = k.calendar { do { let h = here(), s = try shelf(id), w = CalendarExport.span(now: h.now, zone: h.calendar.timeZone); for f in try await s.found(from: w.from, to: w.to, space: spaces(h.data, k)) where !f.isPast && f.mark.writer == k.book.writer { try await s.remove(f.id) }; try await s.finish() } catch { fine = error as? ShelfTrouble == .gone } }
+        // Nothing may put back what is being taken out, also not a change that was waiting for its visit.
+        guard !stopping else { return false }; stopping = true; defer { stopping = false }; wait?.cancel(); turn += 1; going?.cancel(); await going?.value; going = nil; var fine = true
+        if takeOut, let k = kept, let id = k.calendar { do { let h = here(), s = try shelf(id), w = CalendarExport.span(now: h.now, zone: h.calendar.timeZone); for f in try await s.found(from: w.from, to: w.to, space: spaces(h.data, k)) where !f.isPast && f.mark.writer == k.book.writer { try await s.remove(f.id) }; try await s.finish() } catch { fine = error is ShelfTrouble } }
         if !fine { trouble = "Nexus couldn’t take everything out. Check your connection and try again."; tell(); return false }
         kept = kept.map { var k = $0; k.calendar = nil; k.title = nil; k.at = nil; k.book = .init(writer: k.book.writer); return k }; standing = .fine; trouble = nil; save(); tell(); return true
     }
@@ -71,7 +72,7 @@ public enum ShelfTrouble: Error, Equatable { case gone, refused }
     /// Something in Nexus changed. Several changes together are one visit.
     public func soon(_ seconds: Double = 8) { guard isOn else { return }; wait?.cancel(); wait = Task { [weak self] in try? await Task.sleep(for: .seconds(seconds)); guard !Task.isCancelled else { return }; await self?.run() } }
     public func run() async {
-        guard isOn else { return }; if let going { again = true; return await going.value }
+        guard isOn, !stopping else { return }; if let going { again = true; return await going.value }
         let t = Task { @CoreActor in repeat { self.again = false; await self.once() } while self.again && !Task.isCancelled }; going = t; tell(); await t.value; if going == t { going = nil }; tell()
     }
     private func spaces(_ d: AppData, _ k: Kept) -> Set<String> { [ExportMark.space(d.syncLink?.account), k.book.space] }
@@ -86,12 +87,18 @@ public enum ShelfTrouble: Error, Equatable { case gone, refused }
             if moved { for f in all where f.mark.space != space && p.change[f.id] == nil && !p.remove.contains(f.id) && by[f.mark.key] != nil { p.change[f.id] = f.mark.key } }
             func mark(_ e: CalendarEntry) -> ExportMark { ExportMark(space: space, key: e.key, writer: p.book.writer, turn: p.book.turn, print: e.print) }
             var n = 0, book = p.book; book.written = book.written.filter { !p.add.contains($0.key) }; let tails = Dictionary(all.map { ($0.id, $0.tail) }, uniquingKeysWith: { a, _ in a })
+            let before = book.written; func stay() throws { if mine != turn { throw CancellationError() } }
             func note() { guard mine == turn, var now = kept else { return }; now.book = book; kept = now; save() }
             defer { note() }
-            for id in p.remove { try await s.remove(id); guard mine == turn else { return } }
-            for (id, key) in p.change.sorted(by: { $0.key < $1.key }) where by[key] != nil { guard n < Self.most else { left = true; break }; try await s.change(id, by[key]!, mark(by[key]!), tail: tails[id] ?? ""); n += 1; guard mine == turn else { return } }
-            for key in p.add { guard n < Self.most else { left = true; break }; let e = by[key]!; try await s.add(e, mark(e)); book.written[key] = e.print; n += 1; guard mine == turn else { return } }
-            try await s.finish(); trouble = nil; if p.standing != .other { taking = false }; if !left { sure = false }
+            do {
+            for id in p.remove { try await s.remove(id); try stay() }
+            for (id, key) in p.change.sorted(by: { $0.key < $1.key }) where by[key] != nil { guard n < Self.most else { left = true; break }; try await s.change(id, by[key]!, mark(by[key]!), tail: tails[id] ?? ""); n += 1; try stay() }
+            for key in p.add { guard n < Self.most else { left = true; break }; let e = by[key]!; try await s.add(e, mark(e)); book.written[key] = e.print; n += 1; try stay() }
+            } catch {
+                // What was written so far is kept in the calendar as well, or in neither place: an event that is only in the book would look as if the student had taken it out.
+                do { try await s.finish() } catch { book.written = before }; throw error
+            }
+            do { try await s.finish() } catch { book.written = before; throw error }; trouble = nil; if p.standing != .other { taking = false }; if !left { sure = false }
             if var now = kept, mine == turn { now.at = h.now.timeIntervalSince1970; now.book = book; kept = now }
         } catch is CancellationError {} catch { guard mine == turn else { return }; trouble = Self.say(error) }
         if left { again = true }
@@ -188,7 +195,11 @@ public enum ShelfTrouble: Error, Equatable { case gone, refused }
     /// Signed in just now: finds or makes the calendar, and fills it.
     public func signedIn(_ l: GoogleLogin, zone: String) async throws {
         let before = login; login = l; place = nil
-        do { let c = try await GoogleShelf.calendar(google(), zone: zone); login?.email = c.account; try keep(login?.kept); await exporter.start(c.id, title: c.title) }
+        do {
+            let c = try await GoogleShelf.calendar(google(), zone: zone)
+            // Another Google account than before: what is in the old one goes while there is still a way to it. If Google no longer lets Nexus in there, it stays.
+            if before != nil, let was = exporter.calendarID, was != c.id { let new = login; login = before; place = nil; if !(await exporter.stop(takeOut: true)) { await exporter.stop(takeOut: false) }; login = new; place = nil }
+            login?.email = c.account; try keep(login?.kept); await exporter.start(c.id, title: c.title) }
         catch { login = before; place = nil; throw StoreError((error as? DriveTrouble) == .school ? "Your school doesn’t let Nexus add to this Google calendar. A personal one works." : (error as? DriveTrouble) == .signedOut ? "Google didn’t let Nexus make a calendar. Leave both boxes checked, and try again." : (error as? StoreError)?.message ?? "Google Calendar couldn’t be reached. Try again.") }
     }
     /// Stops here. Access is not ended at Google: with it would go the Drive folder of every device (docs/calendar.md).

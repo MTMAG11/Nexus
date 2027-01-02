@@ -6,7 +6,7 @@ import XCTest
     nonisolated(unsafe) private let kit = DeviceExchangeTests.kit()
     override func tearDown() { kit.tearDown() }
 
-    func testSharedVectors() throws {
+    func testSharedVectors() async throws {
         struct Doc: Decodable { struct Name: Decodable { var of, name: String }; struct Value: Decodable { var value: WireValue, valid: Bool }; var names: [Name], values: [Value] }
         let file = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().appendingPathComponent("../../../Contracts/keep-vectors.json").standardized
         let doc = try JSONDecoder().decode(Doc.self, from: Data(contentsOf: file)); XCTAssertGreaterThan(doc.values.count, 10)
@@ -29,7 +29,7 @@ import XCTest
         XCTAssertNil(a.store.data.preferences.bookmarks); XCTAssertEqual(a.store.data.assignments.last?.notes, "")
     }
     /// A course that is taken away here says nothing about its setup, and has it again when it is back.
-    func testAnAbsentAssignmentKeepsItsNote() throws {
+    func testAnAbsentAssignmentKeepsItsNote() async throws {
         let a = try kit.device(), host = try XCTUnwrap(a.store.data.syncLink?.account.host); var w = Assignment(title: "Lab"); w.schoologyID = "5551"; w.url = "https://\(host)/assignment/5551"; w.notes = "Mine"
         try a.store.mutate { $0.assignments.append(w) }; try a.store.mutate { $0.assignments.removeAll() }; w.id = UUID(); w.notes = ""; try a.store.mutate { $0.assignments.append(w) }; XCTAssertEqual(a.store.data.assignments.last?.notes, "Mine")
     }

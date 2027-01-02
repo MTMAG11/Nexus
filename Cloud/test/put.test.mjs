@@ -32,3 +32,8 @@ test('two browsers, one calendar; a box left unchecked; signed out; a school tha
   g.out = true; g.expire(); await c.round(); r = await c.put('state'); assert.equal(r.again, true); assert.equal(there(g).length, 3); g.out = false; r = await c.put('google'); assert.equal(r.words, '');
   g.less = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'; const d = await start(g); r = await d.put('google'); assert.equal(r.ok, false); assert.match(r.error, /both boxes/); g.less = ''; g.school = true; r = await d.put('google'); assert.match(r.error, /school/); assert.equal(d.b.kept[NAME], undefined);
 });
+test('a change that arrives while everything is taken out puts nothing back, and another Google account leaves the old one empty', async () => {
+  const g = google({ base: 'http://localhost:8899' }), { b, put, round } = await start(g); await put('google'); assert.equal(there(g).length, 3); let also = null;
+  g.fail = (m) => { if (m === 'DELETE' && !also) { b.kept.items[1].title = 'Moved'; also = round(); } return null; }; await put('leave', { on: true }); await also; g.fail = null; await round(); assert.ok(also); assert.deepEqual(there(g), []);
+  await put('google'); assert.equal(there(g).length, 3); g.picks = 'other@example.org'; const r = await put('google'); g.picks = ''; assert.equal(r.email, 'other@example.org'); assert.deepEqual(there(g), []); const c = [...g.shelf('other@example.org').values()].find((x) => x.mine); assert.equal(g.events(c.id, 'other@example.org').length, 3);
+});

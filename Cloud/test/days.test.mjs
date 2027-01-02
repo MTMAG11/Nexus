@@ -21,6 +21,10 @@ test('chosen calendars, no connection, and stopping', async () => {
   r = await days('google'); assert.deepEqual(r.calendars.filter((c) => c.on).map((c) => c.title), ['student@example.org', 'Other']);      // the same account again keeps the choice
   await days('leave'); assert.equal(b.kept[NAME], undefined); assert.equal(b.vault.has(NAME), false); assert.ok(!g.calls.some((c) => c.includes('/revoke')));
 });
+test('one calendar that Google has trouble with does not hold up the others', async () => {
+  const { g, b, days, titles } = await start(); await days('google'); g.calendar('team', { broken: true }); g.event('', { id: 'e7', summary: 'New', start: at(6), end: at(7) }); await b.run('daysTried=0'); let r = await days('look'); assert.equal(r.trouble, 'busy'); assert.deepEqual(titles(), ['Camp', 'Dentist', 'New', 'Practice']);
+  g.calendar('team', { broken: false }); g.event('team', { id: 'e2', status: 'cancelled' }); await b.run('daysTried=0'); r = await days('look'); assert.equal(r.trouble, ''); assert.deepEqual(titles(), ['Camp', 'Dentist', 'New']);
+});
 test('a permission of its own, and never for a page of the school', async () => {
   const { g, b, days } = await start(); g.less = 'https://www.googleapis.com/auth/calendar.events.readonly'; let r = await days('google'); assert.equal(r.ok, false); assert.match(r.error, /both boxes/); assert.equal(b.kept[NAME], undefined); g.less = '';
   await days('google'); assert.ok(!JSON.stringify(await b.run('NexusBackup.build(__a, { scope: "demo.schoology.com|4242", product: "t", manifest: "1", now: Date.now() })', b.kept)).includes('Dentist'));

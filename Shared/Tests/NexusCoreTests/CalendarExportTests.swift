@@ -18,7 +18,7 @@ import XCTest
     let now = CalendarExportTests.now
     var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Los_Angeles")!; return c }
 
-    func testTheSharedCases() throws {
+    func testTheSharedCases() async throws {
         let url = URL(fileURLWithPath: here(#filePath)).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Contracts/calendar-export-vectors.json")
         let cases = (try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any])["cases"] as! [[String: Any]]; XCTAssertGreaterThan(cases.count, 12)
         for c in cases {
@@ -40,7 +40,7 @@ import XCTest
     }
     private func exporter(_ shelf: PaperShelf, _ d: @escaping @CoreActor () -> AppData, file: URL? = nil) -> CalendarExporter { CalendarExporter(file: file, here: { (d(), self.now, self.cal) }, shelf: { _ in shelf }) }
 
-    func testWhatGoesIn() throws {
+    func testWhatGoesIn() async throws {
         var s = CalendarExportSettings(); let d = school(); func titles() -> Set<String> { Set(CalendarExport.entries(d, s, now: now, calendar: cal).map(\.title)) }
         XCTAssertEqual(titles(), ["Cells", "Quiz", "Poster", "Bring the atlas"]); s.kinds = [.work]; XCTAssertEqual(titles(), ["Cells", "Poster"]); s.without = [d.courses[1].id]; XCTAssertEqual(titles(), ["Cells"])
         let c = try XCTUnwrap(CalendarExport.entries(d, s, now: now, calendar: cal).first); XCTAssertEqual(c.notes, "Bio"); XCTAssertEqual(c.url, "https://demo.schoology.com/assignment/1"); XCTAssertEqual(c.start, c.end); XCTAssertTrue(c.isFree); XCTAssertNil(c.day)
@@ -75,7 +75,30 @@ import XCTest
         _ = await one.stop(takeOut: true); XCTAssertEqual(shelf.lines.count, 4)
         shelf.lines = [:]; await two.run(); XCTAssertEqual(two.standing, .emptied); XCTAssertTrue(shelf.lines.isEmpty); await two.takeOver(); XCTAssertEqual(shelf.lines.count, 4); shelf.gone = true; await two.run(); XCTAssertNotNil(two.words)
     }
-    func testAMarkIsReadAgain() {
+    /// Apple's way: nothing is in the calendar before it is all said to be done.
+    @CoreActor final class SlowShelf: CalendarShelf {
+        let paper = PaperShelf(); var waiting: [() async throws -> Void] = [], failsAt = -1, failsEnd = false, added = 0, onFound: (@CoreActor () async -> Void)?
+        func found(from: Date, to: Date, space: Set<String>) async throws -> [CalendarExport.Found] { let f = try await paper.found(from: from, to: to, space: space); await onFound?(); return f }
+        func add(_ e: CalendarEntry, _ m: ExportMark) async throws { added += 1; if added == failsAt { throw DriveTrouble.away }; waiting.append { [paper] in try await paper.add(e, m) } }
+        func change(_ id: String, _ e: CalendarEntry, _ m: ExportMark, tail: String) async throws { waiting.append { [paper] in try await paper.change(id, e, m, tail: tail) } }
+        func remove(_ id: String) async throws { waiting.append { [paper] in try await paper.remove(id) } }
+        func finish() async throws { let w = waiting; waiting = []; if failsEnd { throw DriveTrouble.away }; for x in w { try await x() } }
+    }
+    private func slow(_ s: SlowShelf, _ d: @escaping @CoreActor () -> AppData) -> CalendarExporter { CalendarExporter(file: nil, here: { (d(), self.now, self.cal) }, shelf: { _ in s }) }
+    /// Something goes wrong in the middle or at the very end: nothing counts as taken out by hand, and the next visit brings the rest.
+    func testWhatWasNeverWrittenIsNotTakenOut() async {
+        for end in [false, true] {
+            let s = SlowShelf(), d = school(), x = slow(s, { d }); s.failsAt = end ? -1 : 3; s.failsEnd = end; await x.start("c", title: "School"); XCTAssertNotNil(x.words); XCTAssertEqual(s.paper.lines.count, end ? 0 : 2)
+            s.failsEnd = false; await x.run(); XCTAssertNil(x.words); XCTAssertEqual(s.paper.lines.count, 4, "\(end)"); XCTAssertEqual(x.takenOut, 0)
+        }
+    }
+    /// A change that arrives while everything is taken out puts nothing back, and another calendar is not begun before the old one is empty.
+    func testNothingComesBackWhileItIsTakenOut() async {
+        let s = SlowShelf(), d = school(), x = slow(s, { d }); await x.start("c", title: "School"); XCTAssertEqual(s.paper.lines.count, 4)
+        s.onFound = { [weak x] in s.onFound = nil; await x?.run() }; let ok = await x.stop(takeOut: true); XCTAssertTrue(ok); XCTAssertTrue(s.paper.lines.isEmpty); XCTAssertFalse(x.isOn); XCTAssertTrue(s.waiting.isEmpty)
+        await x.start("c", title: "School"); s.failsEnd = true; await x.start("other", title: "Other"); XCTAssertEqual(x.calendarID, "c"); XCTAssertNotNil(x.words); s.failsEnd = false; await x.start("other", title: "Other"); XCTAssertEqual(x.calendarID, "other"); XCTAssertEqual(s.paper.lines.count, 4)
+    }
+    func testAMarkIsReadAgain() async {
         let m = ExportMark(space: "ab12", key: "cd", writer: "ef", turn: 3, print: "99"); XCTAssertEqual(ExportMark.read(ExportMark.foot("Bio", m, tail: " x"))?.mark, m); XCTAssertEqual(ExportMark.read(ExportMark.foot("", m, tail: " x"))?.tail, " x"); XCTAssertNil(ExportMark.read("Added by Nexus")); XCTAssertNil(ExportMark("a.b.c.0.d")); XCTAssertNil(ExportMark("a..c.1.d"))
         XCTAssertTrue(ExportMark.id("s", "k").allSatisfy { "0123456789abcdefghijklmnopqrstuv".contains($0) }); XCTAssertTrue(ExportMark.isOurs(uid: ExportMark.id("s", "k") + "@google.com", notes: nil)); XCTAssertFalse(ExportMark.isOurs(uid: "x", notes: "Bring cake"))
     }

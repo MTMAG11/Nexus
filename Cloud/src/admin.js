@@ -72,7 +72,7 @@ async function act(request, env, path, url, me) {
   throw new Refuse(404, 'not-there', 'There is nothing here.');
 }
 async function route(request, env) {
-  const url = new URL(request.url), path = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), m = request.method;
+  const url = new URL(request.url), m = request.method; let path; try { path = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent); } catch { throw new Refuse(404, 'not-there', 'There is nothing here.'); }  /* an address that is none is not a fault of ours */
   if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not here', { status: 404 });
   await access(request, env);
   // A page elsewhere can neither set this header nor send this origin.

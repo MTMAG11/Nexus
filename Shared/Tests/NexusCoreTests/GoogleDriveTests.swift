@@ -11,7 +11,7 @@ import FoundationNetworking
         let g = GoogleSignIn(app, hint: who, for: use), (_, r) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(from: g.page); return try await g.finish(XCTUnwrap(URL(string: XCTUnwrap((r as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location")))))
     }
     private func app() throws -> GoogleApp { guard let at = ProcessInfo.processInfo.environment["NEXUS_GOOGLE"] else { throw XCTSkip("no stand-in here") }; return try XCTUnwrap(GoogleApp.onThisComputer(at)) }
-    func testOnlyThisComputerIsTakenForATest() { XCTAssertNil(GoogleApp.onThisComputer("https://evil.example")); XCTAssertNil(GoogleApp.onThisComputer("http://evil.example")); XCTAssertNotNil(GoogleApp.onThisComputer("http://127.0.0.1:8899")) }
+    func testOnlyThisComputerIsTakenForATest() async { XCTAssertNil(GoogleApp.onThisComputer("https://evil.example")); XCTAssertNil(GoogleApp.onThisComputer("http://evil.example")); XCTAssertNotNil(GoogleApp.onThisComputer("http://127.0.0.1:8899")) }
     func testAnAnswerThatIsNotOursOrARefusal() async throws {
         let g = GoogleSignIn(GoogleApp(client: "1-a.apps.googleusercontent.com")); XCTAssertTrue(g.page.absoluteString.contains("code_challenge_method=S256")); XCTAssertEqual(g.redirect, "com.googleusercontent.apps.1-a:/oauth2redirect"); let state = URLComponents(url: g.page, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "state" }!.value!
         for (q, say) in [("code=x&state=other", "did not belong"), ("error=access_denied&state=" + state, "didn’t finish"), ("error=admin_policy_enforced&state=" + state, "Your school")] { do { _ = try await g.finish(URL(string: g.redirect + "?" + q)!); XCTFail(q) } catch { XCTAssertTrue((error as? StoreError)?.message.contains(say) == true, q) } }
@@ -71,6 +71,9 @@ import FoundationNetworking
         // Changed, moved away, new: only that is asked for, and a second look finds nothing to draw.
         try await say("event", ["", event("e1", "Dentist", at(6), at(7)), who]); try await say("event", ["team", ["id": "e2", "status": "cancelled"], who]); try await say("event", ["team", event("e6", "Match", at(8), at(9)), who]); await c.refresh(force: true)
         XCTAssertEqual(titles(c), ["Camp", "Dentist", "Match"]); let v = c.version; await c.refresh(force: true); XCTAssertEqual(c.version, v); try await say("forget", []); await c.refresh(force: true); XCTAssertEqual(titles(c), ["Camp", "Dentist", "Match"]); XCTAssertNil(c.trouble)
+        // One calendar that Google has trouble with does not hold up the others.
+        try await say("calendar", ["team", ["broken": true], who]); try await say("event", ["", event("e7", "New", at(10), at(11)), who]); await c.refresh(force: true); XCTAssertEqual(titles(c), ["Camp", "Dentist", "Match", "New"]); XCTAssertEqual(c.trouble, .busy)
+        try await say("calendar", ["team", ["broken": false], who]); await c.refresh(force: true); XCTAssertNil(c.trouble); XCTAssertNil(c.words)
         c.choose(["quiet"]); await c.refresh(force: true); XCTAssertEqual(titles(c), ["Not chosen"]); await c.refresh(); XCTAssertEqual(titles(c), ["Not chosen"])
         // Started again without a connection: what was there last. Then the calendar is taken away at Google.
         let d = GoogleCalendars(text, file: file) { text = $0 }; XCTAssertEqual(titles(d), ["Not chosen"]); XCTAssertEqual(d.chosen, ["quiet"]); try await say("uncalendar", ["quiet", who]); await d.refresh(force: true); XCTAssertEqual(titles(d), []); XCTAssertEqual(d.sources.count, 2)
@@ -102,7 +105,7 @@ import FoundationNetworking
         try await a.leave(takeOut: true); e = try await there(); XCTAssertEqual(e.count, 4); try await b.leave(takeOut: true); e = try await there(); XCTAssertEqual(e.count, 0); XCTAssertNil(other); XCTAssertNil(text)
     }
     /// The same event in two calendars, in Nexus itself and as a deadline is shown once; two that only look alike are two.
-    func testAnEventIsShownOnce() {
+    func testAnEventIsShownOnce() async {
         let t = Date(timeIntervalSince1970: 1_798_000_000); func e(_ id: String, _ title: String, _ h: Double = 0, uid: String? = nil, cal: String = "a") -> ExternalEvent { var x = ExternalEvent(id: id, title: title, start: t.addingTimeInterval(h * 3600), end: t.addingTimeInterval(h * 3600 + 3600), allDay: false, calendarID: cal); x.uid = uid; return x }
         let apple = [e("1", "Practice", uid: "u1"), e("2", "Dentist")], google = [e("google:1", "Practice (moved room)", uid: "u1", cal: "b"), e("google:2", "dentist", cal: "b"), e("google:3", "Dentist", 2, cal: "b"), e("google:4", "Practice", 168, uid: "u1", cal: "b")]
         XCTAssertEqual(ExternalEvent.once(apple, google).map(\.id), ["1", "2", "google:3", "google:4"])
