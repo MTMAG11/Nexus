@@ -89,7 +89,7 @@ export async function check(kind, v, name = '') {
   return { title: Plans.title(r.plan), sort: fold(`${s.name} ${s.part}`), find: fold(`${s.name} ${s.part} ${s.city} ${s.region} ${s.country} ${Plans.year(r.plan)}`), marks: [], until: r.plan.end, hints: watch.schedule(r.plan), print: '', data: { plan: r.plan } };
 }
 /** The words an entry is found by. Only what is open to everybody is in there. */
-export const findable = (env, item, kind, e) => [env.DB.prepare('DELETE FROM finds WHERE item = ?').bind(item), ...[...new Set([...e.find.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 24), ...e.marks])].map((w) => env.DB.prepare('INSERT INTO finds VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(kind, w.slice(0, 40), item))];
+export const findable = (env, item, kind, e) => [env.DB.prepare('DELETE FROM finds WHERE item = ?').bind(item), ...[...new Set([...e.find.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 24), ...e.marks])].map((w) => env.DB.prepare("INSERT INTO finds SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM items WHERE id = ?3 AND state = 'open') ON CONFLICT DO NOTHING").bind(kind, w.slice(0, 40), item))];
 
 // ---------- what everybody sees
 const COLUMNS = 'i.id, i.sort, i.uses, i.shown, i.picked, i.owner, r.rev, r.data, r.decided, c.name maker, c.badges, c.quiet', FROM = 'FROM items i JOIN revisions r ON r.item = i.id AND r.rev = i.live LEFT JOIN creators c ON c.id = i.owner';

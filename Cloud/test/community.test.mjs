@@ -57,6 +57,14 @@ test('only the name that was read is approved', async () => {
   // In the very moment between reading and writing.
   await rename('Fourth Name'); const real = env.DB, slow = { prepare: (q) => real.prepare(q), batch: async (l) => { await rename('Sneaky Name'); return real.batch(l); } }; eq((await board.name({ DB: slow }, a.key, { decision: 'approve', name: 'Fourth Name' }).catch((e) => e)).code, 'changed'); eq((await me()).name, 'Other Name');
 });
+test('a newer one, or a taking back, in the very moment of the yes', async () => {
+  // The yes reads first and writes then: what the student does falls exactly between the two.
+  const between = (go) => { let once = true; return { ...env, DB: { prepare: (q) => env.DB.prepare(q), batch: async (l) => { if (once) { once = false; await go(); } return env.DB.batch(l); } } }; };
+  const a = await creator(s, ''), r = await send(a, T({ theme: theme('In Between One') })); await board.decide(between(async () => eq((await send(a, T({ theme: theme('In Between Two') }), r.id)).rev, 2)), r.id, 1, { decision: 'approve' });
+  const now = await get('themes/' + r.id); eq([now.status, now.rev, now.theme.name], [200, 1, 'In Between One']); eq((await get('themes?query=between')).items.length, 1); await board.decide(env, r.id, 2, { decision: 'approve' }); eq((await get('themes/' + r.id)).theme.name, 'In Between Two');
+  const q = await send(a, T({ theme: theme('Gone Between') }), r.id); eq(q.rev, 3); await assert.rejects(board.decide(between(() => s.fetch('/v1/themes/' + r.id, { method: 'DELETE', headers: { ...a.auth, ...ip() } })), r.id, 3, { decision: 'approve' }), (e) => e.status === 404);
+  eq((await get('themes?query=gone')).items.length, 0); eq((await get('themes/' + r.id)).status, 410); eq(await env.DB.prepare('SELECT sort, find, state, (SELECT count(*) FROM finds WHERE item = items.id) found FROM items WHERE id = ?').bind(r.id).first(), { sort: '', find: '', state: 'withdrawn', found: 0 });
+});
 test('two who ask for one name in the same moment', async () => { for (let i = 0; i < 8; i++) { const l = await Promise.all([...Array(6)].map(() => creator(s, 'Twin Name ' + 'abcdefgh'[i]))); eq(l.map((x) => x.status).sort(), [201, 409, 409, 409, 409, 409]); } eq((await s.shared.prepare('SELECT count(*) n FROM (SELECT wants FROM creators WHERE wants LIKE \'Twin%\' GROUP BY wants HAVING count(*) > 1)').first()).n, 0); });
 test('terms are those of the revision somebody took', async () => {
   const a = await creator(s, 'Terms A'), b = await creator(s, 'Terms B'), r = await out(a, T({ license: 'CC BY' })); await yes(await send(a, T({ license: 'All rights reserved' }), r.id)); eq((await send(b, T({ from: r.id }))).error.code, 'license'); eq((await send(b, T({ from: r.id + '.2' }))).error.code, 'license'); const n = await send(b, T({ from: r.id + '.1' })); eq(n.status, 201, JSON.stringify(n)); await yes(n);
