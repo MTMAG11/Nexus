@@ -29,7 +29,7 @@ struct SchoolView: View {
                     }
                     .disabled(model.syncingFeed)
                 } else {
-                    if !model.school.isIn { Button("Connect Schoology") { model.school.isSigningIn = true } }
+                    if !model.school.isIn { Button("Sign in to Schoology") { model.school.isSigningIn = true } }
                 }
                 newAssignment
             }

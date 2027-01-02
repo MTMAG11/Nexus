@@ -37,11 +37,11 @@ class FlowTests {
 
     @Before fun clean() { for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }
 
-    @Test fun aNewStudentIsWelcomedAndCanLookAround() { open(false).use { wait("Connect Schoology"); rule.onNodeWithText("Look around with a sample student").performClick(); wait("Tuesday"); wait("Algebra 2") } }
+    @Test fun aNewStudentIsWelcomedAndCanLookAround() { open(false).use { wait("Sign in to Schoology"); rule.onNodeWithText("See a sample").performClick(); wait("Tuesday", true); wait("Algebra 2") } }
 
     @Test fun doneIsKeptAndCanBeUndone() {
         open().use {
-            wait("Tuesday"); rule.onNodeWithTag("tab-Tasks").performClick(); wait("Reflection journal")
+            wait("Tuesday", true); rule.onNodeWithTag("tab-Tasks").performClick(); wait("Reflection journal")
             rule.onNode(hasContentDescription("Reflection journal", substring = true) and isToggleable()).performClick(); wait("Undo")
             assertTrue("Reflection journal" !in titles()); assertTrue("Reflection journal" in titles("done"))
             rule.onNodeWithText("Undo").performClick(); rule.waitUntil(8000) { "Reflection journal" in titles() }
@@ -54,7 +54,17 @@ class FlowTests {
         }
     }
     @Test fun aThemeIsTriedAndWorn() {
-        open(place = "appearance").use { wait("Neon Alley"); rule.onNode(hasText("Neon Alley") and hasClickAction()).performClick(); wait("Use this theme"); rule.onNodeWithText("Use this theme").performClick(); rule.waitUntil(8000) { core("state").obj("look")!!.text("chosen") == "neon-alley" || core("state").obj("look")!!.text("name") == "Neon Alley" } }
+        open(place = "appearance").use { wait("After Hours"); rule.onNodeWithTag("library").performScrollToNode(hasText("Neon Alley")); wait("Neon Alley"); rule.onNode(hasText("Neon Alley") and hasClickAction()).performClick(); wait("Use this theme"); rule.onNodeWithText("Use this theme").performClick(); rule.waitUntil(8000) { core("state").obj("look")!!.text("chosen") == "neon-alley" || core("state").obj("look")!!.text("name") == "Neon Alley" } }
+    }
+    /** The page wears what is tried, Cancel gives it back, Done keeps it. */
+    @Test fun studioTriesAndKeepsOnlyWithDone() {
+        fun worn() = core("state").obj("look")!!.text("id")
+        open().use {
+            wait("Tuesday", true); val was = worn(); rule.waitUntilAtLeastOneExists(hasContentDescription("Customize"), 8000); rule.onNodeWithContentDescription("Customize").performClick(); rule.waitUntilAtLeastOneExists(hasTestTag("try-after-hours"), 8000); rule.onNodeWithTag("try-after-hours").performClick()
+            rule.waitUntil(8000) { worn() == "after-hours" }; rule.onNodeWithTag("studio-cancel").performClick(); rule.waitUntil(8000) { worn() == was }
+            rule.waitUntilAtLeastOneExists(hasContentDescription("Customize"), 8000); rule.onNodeWithContentDescription("Customize").performClick(); rule.waitUntilAtLeastOneExists(hasTestTag("try-after-hours"), 8000); rule.onNodeWithTag("try-after-hours").performClick(); rule.waitUntil(8000) { worn() == "after-hours" }
+            rule.onNodeWithTag("studio-done").performClick(); rule.waitUntilDoesNotExist(hasTestTag("studio-done"), 8000); assertEquals("after-hours", worn()); assertFalse(core("state").has("studio"))
+        }
     }
     @Test fun accountsKnowNothingOfEachOther() {
         core("account.sample"); val sample = core("state").obj("account")!!.text("id"); core("capture", "text" to "Only for the sample")
@@ -69,6 +79,8 @@ class FlowTests {
         core("restore", "path" to f.path, "password" to "a long one"); assertTrue("Kept in the backup" in titles()); assertEquals("Neon Alley", core("state").obj("look")!!.text("name")); f.delete()
     }
     @Test fun remindersAreSetInAndroidAndGoWithTheWork() {
+        // Without leave to notify the app rightly plans nothing, and a cleared app has lost it.
+        if (android.os.Build.VERSION.SDK_INT >= 33) androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(c.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         core("account.sample"); core("setting", "key" to "notifications", "value" to true); val n = core("reminders").list("reminders"); assertTrue(n.isNotEmpty()); app.nexus.student.system.Reminders.plan(c)
         val kept = c.getSharedPreferences("reminders", 0); assertEquals(n.size, kept.getStringSet("ids", null)!!.size); core("setting", "key" to "notifications", "value" to false); app.nexus.student.system.Reminders.plan(c); assertTrue(kept.getStringSet("ids", null)!!.isEmpty())
     }
@@ -89,7 +101,7 @@ class FlowTests {
     }
     @Test fun everyTouchTargetIsLargeEnoughAndNamed() {
         open().use {
-            wait("Tuesday"); val small = mutableListOf<String>()
+            wait("Tuesday", true); val small = mutableListOf<String>()
             for (n in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
                 val name = (n.config.getOrNull(SemanticsProperties.ContentDescription) ?: emptyList()) + (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()); assertTrue("unnamed: ${n.config}", name.isNotEmpty())
                 val d = n.layoutInfo.density.density; val b = n.touchBoundsInRoot; val whole = n.boundsInRoot.height >= n.size.height - 1 && n.boundsInRoot.width >= n.size.width - 1       // what is half scrolled away is not judged

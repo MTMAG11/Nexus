@@ -91,19 +91,21 @@ static class Ui
     {
         var done = w.Flag("done"); var c = w.Has("color") ? Look.Brush(w.Text("color")) : L.Quiet;
         var ring = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), BorderBrush = c, Background = done ? c : Brushes.Transparent, Child = done ? Ic.Check.Draw(14, L.Panel) : null };
-        var b = new Tap(L, new Border { Width = 34, Height = 34, Child = ring.Centre() }, () => _ = Shell.Act("done", ("ref", w.Text("ref")), ("done", !done)), (done ? "Not done: " : "Done: ") + w.Text("title")) { CornerRadius = new CornerRadius(17) }; ring.VerticalAlignment = VerticalAlignment.Center; return b;
+        Func<Point>? at = null; var b = new Tap(L, new Border { Width = 34, Height = 34, Child = ring.Centre() }, () => { if (!done && at is { } p) Shell.Paper.Throw(p(), c); _ = Shell.Act("done", ("ref", w.Text("ref")), ("done", !done)); }, (done ? "Not done: " : "Done: ") + w.Text("title")) { CornerRadius = new CornerRadius(17) }; ring.VerticalAlignment = VerticalAlignment.Center; at = () => Avalonia.VisualExtensions.TranslatePoint(b, new Point(17, 17), Shell.Paper) ?? default; return b;
     }
     /// <summary>One piece of work. A click opens it beside the list; the other button of the mouse offers the rest.</summary>
     public static Control Work(J w, bool course = true)
     {
         var id = w.Text("ref"); var facts = Across(6);
         if (w.Flag("missing")) facts.Children.Add(Small("Missing", L.Danger)); if (w.Flag("high")) facts.Children.Add(Text("High", 12, L.Danger, FontWeight.SemiBold)); if (w.Flag("test")) facts.Children.Add(Text("Test", 12, L.Ink, FontWeight.SemiBold));
-        if (course && w.Maybe("course") is { Length: > 0 } c) { facts.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Look.Brush(w.Text("color")), VerticalAlignment = VerticalAlignment.Center }); facts.Children.Add(Small(c)); } else if (course && w.Flag("mine")) facts.Children.Add(Small("My task"));
+        if (course && w.Maybe("course") is { Length: > 0 } c) facts.Children.Add(Text(c, 12, w.Flag("done") ? L.Quiet : Look.Brush(w.Text("inkText")), FontWeight.SemiBold)); else if (course && w.Flag("mine")) facts.Children.Add(Small("My task"));
         var title = Text(w.Text("title"), 14, w.Flag("done") ? L.Quiet : null, wrap: true, lines: 2); if (w.Flag("done")) title.TextDecorations = TextDecorations.Strikethrough;
         var row = new Tap(L, Cols("*,Auto,Auto", Middle(Down(1, title, facts.Children.Count > 0 ? facts : null)), w.Flag("starred") ? new Border { Child = Ic.Starred.Draw(14, L.Warning), Margin = new Thickness(8, 0, 0, 0) } : null, Text(w.Text("due"), 13, w.Flag("late") ? L.Danger : L.Quiet).At(12)), () => Shell.Show(id), $"{w.Text("title")}, {w.Text("course")}, {w.Text("due")}") { Padding = new Thickness(6, 7, 10, 7), MinHeight = 44 };
         if (Shell.Shown == id) row.With(Look.Fade(L.Accent, .14), Look.Fade(L.Accent, .2));
         row.ContextMenu = Menu(w); return Cols("Auto,*", Tick(w), row);
     }
+    /// <summary>Work as cards, each with the edge of its course.</summary>
+    public static Control Works(IEnumerable<J> all, bool course = true) => Down(8, all.Select(w => { var c = w.Has("color") ? Look.Brush(w.Text("color")) : L.Quiet; var p = Panel(Cols("5,*", new Border { Background = w.Flag("done") ? Look.Fade(c, .4) : c }, Work(w, course).At(4, 5, 4, 5)), new Thickness(0)); p.ClipToBounds = true; return (Control)p; }).ToArray());
     public static ContextMenu Menu(J w)
     {
         var id = w.Text("ref"); var m = new ContextMenu(); void Add(string t, Action go) { var i = new MenuItem { Header = t }; i.Click += (_, _) => go(); m.Items.Add(i); }
@@ -115,7 +117,7 @@ static class Ui
         }
         return m;
     }
-    public static IEnumerable<Control> Sections(IEnumerable<J> all, bool course = true) => all.Where(s => s.List("items").Length > 0).Select(s => (Control)Down(0, Head(s.Text("title"), s.Int("count"), s.Text("kind") is "late" or "overdue" or "missing"), Panel(Down(0, s.List("items").Select(w => Work(w, course)).ToArray()))));
+    public static IEnumerable<Control> Sections(IEnumerable<J> all, bool course = true) => all.Where(s => s.List("items").Length > 0).Select(s => (Control)Down(0, Head(s.Text("title"), s.Int("count"), s.Text("kind") is "late" or "overdue" or "missing"), Works(s.List("items"), course)));
 
     public static TextBox Field(string text, string hint, bool many = false) { var t = new TextBox { Text = text, PlaceholderText = hint, FontFamily = L.Font, FontSize = 14 * L.Scale, MinHeight = 34, VerticalContentAlignment = many ? VerticalAlignment.Top : VerticalAlignment.Center }.Named(hint); if (many) { t.AcceptsReturn = true; t.TextWrapping = TextWrapping.Wrap; t.MinHeight = 76; } return t; }
     public static ComboBox Pick<T>(string name, IReadOnlyList<(T Id, string Name)> all, T now, Action<T> set) { var c = new ComboBox { ItemsSource = all.Select(x => x.Name).ToList(), SelectedIndex = Math.Max(0, all.ToList().FindIndex(x => Equals(x.Id, now))), MinWidth = 130, MinHeight = 34, FontFamily = L.Font, FontSize = 14 * L.Scale }.Named(name); c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(all[c.SelectedIndex].Id); }; return c; }

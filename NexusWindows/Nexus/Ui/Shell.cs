@@ -14,7 +14,7 @@ sealed record Page(string Key, Func<Task<Control>> Build, bool Fixed = false);
 /// <summary>The window: places at the left, search on top, the page, and beside it the piece of work that was chosen.</summary>
 sealed class Shell : Window
 {
-    public static Shell? Here; public static Look Look = new(J.Empty); public static J? Account; public static string Today = DateTime.Now.ToString("yyyy-MM-dd"); public static int Due; public static J? Timer; public static bool Held;
+    public static Shell? Here; public static Look Look = new(J.Empty); public static J? Account; public static string Today = DateTime.Now.ToString("yyyy-MM-dd"); public static int Due; public static J? Timer; public static J? Studio; public static bool Held;
     public static string? Shown; public static bool IsAwake; public static event Action? Awake; public static bool Quitting;
     static Page page = Pages.Today; static readonly Stack<Page> before = []; static int turn; static readonly Dictionary<string, Vector> scrolls = [];
     readonly Grid root = new(), body = new(); readonly ContentControl side = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch }, main = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch }, beside = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch }, notices = new(), back = new();
@@ -42,7 +42,7 @@ sealed class Shell : Window
         Closing += (_, e) => { Prefs.Set("large", WindowState == WindowState.Maximized); if (WindowState == WindowState.Normal) { Prefs.Set("width", Bounds.Width); Prefs.Set("height", Bounds.Height); Prefs.Set("x", (double)Position.X); Prefs.Set("y", (double)Position.Y); } if (!Quitting && e.CloseReason is not (WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) && Prefs.Flag("tray", true) && System_.Here) { e.Cancel = true; Hide(); } };
         AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var minute = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) }; minute.Tick += (_, _) => _ = Live(); minute.Start();
-        knock.VerticalAlignment = VerticalAlignment.Bottom; knock.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetRowSpan(knock, 2); root.Children.Insert(root.Children.IndexOf(over), knock);
+        knock.VerticalAlignment = VerticalAlignment.Bottom; knock.HorizontalAlignment = HorizontalAlignment.Right; Grid.SetRowSpan(knock, 2); root.Children.Insert(root.Children.IndexOf(over), knock); Grid.SetRowSpan(Paper, 2); root.Children.Add(Paper);
         var door = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; door.Tick += (_, _) => _ = Tend(); door.Start();
     }
     /// <summary>Where it was, if that is still on a screen: one may have been unplugged since.</summary>
@@ -66,9 +66,14 @@ sealed class Shell : Window
     {
         try { var r = await Ask(what, more); if (what == "done" && more.Any(m => m is ("done", true)) && more.FirstOrDefault(m => m.Item1 == "ref").Item2 is string w) Reminders.Forget(w); await Refresh(); _ = Reminders.Plan(); if (!what.StartsWith("sharing")) Here?.Soon(); return r; } catch (Refused e) { Say(e.Message, bad: true); return null; }
     }
+    /// <summary>Something only tried in Studio: nothing is shared, no reminder moves.</summary>
+    public static async Task Try(string what, params (string, object?)[] more) { try { await Ask(what, more); await Refresh(); } catch (Refused e) { Say(e.Message, bad: true); } }
+    public static async Task OpenStudio() { Shown = null; if (page.Key is not ("courses" or "today")) Go(Pages.Today); await Try("studio.open"); }
+    public static Task EndStudio(bool keep) => Act("studio.close", ("keep", keep));
+    public static readonly Confetti Paper = new();
     public static async Task Refresh()
     {
-        var s = await Ask("state"); Look = new Look(s.Obj("look") ?? J.Empty); Account = s.Obj("account"); Today = s.Text("today"); Due = s.Int("due"); HomeServer.Settle(Account?.Text("id")); Timer = s.Obj("focus"); revision = s.Int("revision"); Tray.Update(); if (Here is { } h) { h.Frame(); await h.Render(); }
+        var s = await Ask("state"); Look = new Look(s.Obj("look") ?? J.Empty); Account = s.Obj("account"); Today = s.Text("today"); Due = s.Int("due"); HomeServer.Settle(Account?.Text("id")); Timer = s.Obj("focus"); Studio = s.Obj("studio"); revision = s.Int("revision"); Tray.Update(); if (Here is { } h) { h.Frame(); await h.Render(); }
     }
     void Soon() { sharing?.Cancel(); sharing = new(); var t = sharing.Token; _ = Task.Delay(3000, t).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = Share()), t, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default); }
     static async Task Share() { try { if ((await Engine.Ask("sharing")).Flag("on")) { await Engine.Ask("sharing.now"); await Refresh(); } } catch (Refused) { } }
@@ -110,12 +115,12 @@ sealed class Shell : Window
     void Keys(object? _, KeyEventArgs e)
     {
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
-        if (e.Key == Key.Escape) { if (over.IsVisible) Close_(); else if (Shown != null) Show(null); else if (before.Count > 0 && FocusManager?.GetFocusedElement() is not TextBox) Back(); else return; e.Handled = true; return; }
+        if (e.Key == Key.Escape) { if (over.IsVisible) Close_(); else if (Studio != null) _ = EndStudio(false); else if (Shown != null) Show(null); else if (before.Count > 0 && FocusManager?.GetFocusedElement() is not TextBox) Back(); else return; e.Handled = true; return; }
         if (Account == null || over.IsVisible) return;
         if (e.Key == Key.F5) { _ = Act("sharing.now"); e.Handled = true; return; }
         if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left) { Back(); e.Handled = true; return; }
         if (!ctrl) return; var typing = FocusManager?.GetFocusedElement() is TextBox; var p = e.Key switch { Key.D1 => Pages.Today, Key.D2 => Pages.Tasks, Key.D3 => Pages.Calendar, Key.D4 => Pages.Courses, Key.D5 => Pages.Projects, Key.D6 => Pages.Focus, Key.OemComma => Pages.Settings, _ => null };
-        if (p != null) Go(p); else if (e.Key == Key.N) _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Editors.Event(null, "", Today, 960) : Editors.Add(); else if (e.Key is Key.F or Key.K) find.Focus(); else if (e.Key == Key.Z && !typing) _ = Act("undo"); else return;
+        if (p != null) Go(p); else if (e.Key == Key.N) _ = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? Editors.Event(null, "", Today, 960) : Editors.Add(); else if (e.Key is Key.F or Key.K) find.Focus(); else if (e.Key == Key.Z && !typing) _ = Studio != null ? Try("studio.undo") : Act("undo"); else return;
         e.Handled = true;
     }
 
@@ -143,7 +148,8 @@ sealed class Shell : Window
         }
         var add = new Tap(l, Across(8, Ic.Plus.Draw(18, l.OnAccent), thin ? null : Text("New task", 14, l.OnAccent, FontWeight.SemiBold)), () => _ = Editors.Add(), "New task") { MinHeight = 38, Padding = new Thickness(13, 0), Margin = new Thickness(0, 0, 0, 10) }.Tip("New task (Ctrl+N)").With(l.Accent, Look.Fade(l.Accent, .85));
         var places = Down(3, add, Place(Pages.Today, Ic.Today, "Today", "Ctrl+1"), Place(Pages.Tasks, Ic.Tasks, "Tasks", "Ctrl+2", Due), Place(Pages.Calendar, Ic.Calendar, "Calendar", "Ctrl+3"), Place(Pages.Courses, Ic.Courses, "Courses", "Ctrl+4"), Place(Pages.Projects, Ic.Folder, "Projects", "Ctrl+5"), Place(Pages.Focus, Ic.Play, "Focus", "Ctrl+6"), Running());
-        var low = Down(3, Place(Pages.Appearance, Ic.Look, "Appearance", "themes and artwork"), Place(Pages.Settings, Ic.Settings, "Settings", "Ctrl+,")); var g2 = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Width = thin ? 46 : 192, Margin = new Thickness(10, 4, 10, 12) }; Grid.SetRow(low, 1); g2.Children.AddRange([places, low]); side.Content = g2; side.VerticalContentAlignment = VerticalAlignment.Stretch;
+        Control Customize() { var on = Studio != null; var b = new Tap(l, Cols("Auto,*", new Border { Width = 34, Child = Ic.Look.Draw(19, l.SideInk) }, thin ? null : Text("Customize", 14, l.SideInk, on ? FontWeight.SemiBold : null).At(4)), () => _ = on ? EndStudio(false) : OpenStudio(), "Customize") { MinHeight = 38, Padding = new Thickness(5, 0, 10, 0) }.Tip("Customize"); return on ? b.With(Look.Fade(l.SideInk, .13), Look.Fade(l.SideInk, .18)) : b; }
+        var low = Down(3, Customize(), Place(Pages.Settings, Ic.Settings, "Settings", "Ctrl+,")); var g2 = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Width = thin ? 46 : 192, Margin = new Thickness(10, 4, 10, 12) }; Grid.SetRow(low, 1); g2.Children.AddRange([places, low]); side.Content = g2; side.VerticalContentAlignment = VerticalAlignment.Stretch;
     }
     /// <summary>What is left of the focus session, wherever one is.</summary>
     static Control? Running()
@@ -167,15 +173,17 @@ sealed class Shell : Window
         try
         {
             if (Account == null) { main.Content = await Pages.Welcome(); beside.Content = null; return; }
-            var made = await p.Build(); var pane = Shown == null ? null : await Pages.Pane(Shown); if (t != turn) return; if (Shown != null && pane == null) Shown = null;
+            var made = await p.Build(); var studio = Studio != null; var pane = studio ? await Pages.StudioPanel() : Shown == null ? null : await Pages.Pane(Shown); if (t != turn) return; if (!studio && Shown != null && pane == null) Shown = null;
             if (main.Content is Control { Tag: string key } old && Find(old) is { } s) scrolls[key] = s.Offset;
             Control c = p.Fixed ? made : new ScrollViewer { Content = new Border { Child = made, Padding = new Thickness(20, 4, 24, 32) }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
             c.Tag = p.Key; main.Content = c; if (scrolls.TryGetValue(p.Key, out var at) && Find(c) is { } v) { v.Offset = at; Dispatcher.UIThread.Post(() => v.Offset = at, DispatcherPriority.Loaded); }
+            if (Studied(beside.Content as Control) is { Tag: string studied } was) scrolls[studied] = was.Offset; if (studio && Studied(pane) is { Tag: string here } shelf && scrolls.TryGetValue(here, out var then)) Dispatcher.UIThread.Post(() => shelf.Offset = then, DispatcherPriority.Loaded);
             // Beside the page where there is room, over it where there is not.
             beside.Content = pane == null ? null : new Border { Width = Narrow ? 380 : 400, Margin = new Thickness(0, 6, 12, 12), Child = pane }; Grid.SetColumn(beside, Narrow ? 1 : 2); beside.HorizontalAlignment = HorizontalAlignment.Right; beside.IsVisible = pane != null;
         }
         catch (Refused e) { if (t == turn) main.Content = Nothing("This cannot be shown", e.Message); }
     }
+    static ScrollViewer? Studied(Control? c) => c is Border { Child: Border { Child: Grid g } } ? g.Children.OfType<ScrollViewer>().FirstOrDefault(s => s.Tag is string) : null;
     static ScrollViewer? Find(Control c) => c as ScrollViewer ?? (c is Panel p ? p.Children.OfType<ScrollViewer>().FirstOrDefault() : null);
 
     // MARK: Notices and questions

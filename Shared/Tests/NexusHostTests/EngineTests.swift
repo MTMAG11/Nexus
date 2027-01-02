@@ -156,6 +156,22 @@ final class Machine: @unchecked Sendable {
         let q6 = try await ask(e, "courses"); XCTAssertEqual((list(q6, "courses")[0]["cover"] as? [String: Any])?["file"] as? String, "aurora")
     }
 
+    /// Studio on Windows and Android: every screen shows what is tried, nothing is kept before Done, and Cancel leaves no trace.
+    func testStudioTriesAndKeepsOnlyWithDone() async throws {
+        let e = try await sample(Machine()); let all = list(try await ask(e, "themes"), "themes"), t = all[3]["id"] as! String
+        func worn() async throws -> [String: Any] { let s = try await ask(e, "state"); return s["look"] as! [String: Any] }
+        func cover() async throws -> String? { let c = try await ask(e, "courses"); return (list(c, "courses")[0]["cover"] as? [String: Any])?["file"] as? String }
+        let was = try await worn()["id"] as? String, before = try await cover(), first = list(try await ask(e, "courses"), "courses")[0]["id"]!, today = try await ask(e, "today")
+        XCTAssertFalse((today["sentence"] as? String ?? "").isEmpty); XCTAssertGreaterThan(list(today, "courses").count, 3)
+        try await ask(e, "studio.open"); try await ask(e, "wear", ["theme": t]); try await ask(e, "place", ["art": "lib:px-aurora", "courses": [first]]); try await ask(e, "part", ["part": "courses", "on": false])
+        var id = try await worn()["id"] as? String, c = try await cover(), now = try await ask(e, "today")
+        XCTAssertEqual(id, t); XCTAssertEqual(c, "aurora"); XCTAssertTrue(list(now, "courses").isEmpty); XCTAssertEqual(e.data.preferences.look?.theme, nil)
+        try await ask(e, "studio.undo"); id = try await worn()["id"] as? String; XCTAssertEqual(id, was); try await ask(e, "studio.redo")
+        try await ask(e, "studio.close", ["keep": false]); id = try await worn()["id"] as? String; c = try await cover(); XCTAssertEqual(id, was); XCTAssertEqual(c, before)
+        try await ask(e, "studio.open"); try await ask(e, "wear", ["theme": t]); try await ask(e, "place", ["art": "lib:px-aurora", "courses": [first]]); try await ask(e, "studio.close", ["keep": true])
+        id = try await worn()["id"] as? String; c = try await cover(); now = try await ask(e, "state"); XCTAssertEqual(id, t); XCTAssertEqual(c, "aurora"); XCTAssertNil(now["studio"]); XCTAssertEqual(e.data.preferences.look?.theme, t)
+    }
+
     /// Zones Windows has other names for: everything that writes a date in words is asked in each.
     func testAStudentAnywhereHasTasksRemindersEventsAndABackup() async throws {
         let was = SystemZone.current; defer { SystemZone.current = was }

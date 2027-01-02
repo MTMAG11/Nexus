@@ -29,6 +29,6 @@ final class TourTests: PhoneCase {
     }
     func testTourSettings() {
         launch(args: look); app.buttons["settings"].tap(); see("account"); shot("40-settings"); press("appearance"); see("theme-neon-alley"); shot("41-appearance"); app.navigationBars.buttons.firstMatch.tap(); press("devices"); see("choose-folder"); shot("42-devices")
-        launch(nil); see("start-local"); shot("00-welcome"); app.buttons["Connect Schoology"].tap(); see("school-search"); shot("43-connect")
+        launch(nil); see("start-local"); shot("00-welcome"); app.buttons["Sign in to Schoology"].tap(); see("school-search"); shot("43-connect")
     }
 }

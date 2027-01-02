@@ -28,6 +28,9 @@ Without an account, through the student's own Google Drive, or through Nexus Clo
 ## Nexus Desk as a place for Schoology (built 2027-01-02)
 Everything a course has, read on the Mac itself: `schoology-coverage.md`. In order: a real school; what the owner finds; the look, together with the owner; then the same for Windows.
 
+## The native apps' look (first pass built 2027-01-02)
+`DESIGN.md`, "The native apps". In order: the owner's review on real devices; then the pages that only got new colors so far (a course, Grades, Calendar, Settings); dragging the parts of Today on Windows and Android; the picture wall of Desk's first screen on the others; real frame rates and battery on a Windows laptop and an Android phone.
+
 ## To the first release (order proposed 2026-12-28, for the owner to confirm)
 1. **One app on the owner's phone.** Done on 2026-12-28. What only the owner can still try there: the end of `phone-session.md`. A free account's apps stop opening after seven days (next: 2027-01-05).
 2. **Extension 1.5.0 in the Chrome Web Store.** Its look is being designed again (`HANDOFF.md`); 1.4.50 goes to no tester. What is left is the owner's: `NexusExtension/store/release-checklist.md`, the name and the licence in `licensing.md`, a public address for the privacy policy (`Website/`, built, not deployed).

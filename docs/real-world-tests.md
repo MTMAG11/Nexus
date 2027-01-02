@@ -35,3 +35,11 @@ Only when the owner takes the laptop out again, with one package. Smart App Cont
 3. Compare one course's grades with Schoology's page.
 4. "Hand in on Schoology" opens the school's own page. Look at it and close it. Hand something in there only when it isn't urgent, and check afterwards on Schoology that it arrived.
 5. Quit, switch off Wi-Fi yourself, open again: everything that was read is still there.
+
+## The new look (2027-01-02)
+On each device, with the sample (no account needed):
+1. Open Today. Does the sentence say what you'd want to know first?
+2. Customize. Try three themes, a color and a cover, press Undo, then Cancel: it has to look exactly as before. Once more with Done, close the app, open it: it's kept.
+3. Tick something. A little paper, once, and the row leaves.
+4. Leave Today open for ten minutes on battery. Does the phone or laptop get warm?
+5. With Reduce Motion on, nothing moves.

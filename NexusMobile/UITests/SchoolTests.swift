@@ -6,7 +6,7 @@ final class SchoolTests: PhoneCase {
     private func lab(_ path: String) { let e = expectation(description: path); URLSession.shared.dataTask(with: URL(string: Self.lab + path)!) { _, r, _ in if (r as? HTTPURLResponse)?.statusCode == 200 { e.fulfill() } }.resume(); wait(for: [e], timeout: 10) }
     override func setUp() { super.setUp(); lab("/lab/reset") }
     private let schools = ["-schoolsearch", PhoneCase.lab]
-    private func begin() { launch(nil, args: schools); app.buttons["Connect Schoology"].tap() }
+    private func begin() { launch(nil, args: schools); app.buttons["Sign in to Schoology"].tap() }
     private func look(_ words: String) { let f = see("school-search"); if !app.keyboards.firstMatch.exists { f.tap() }; f.typeText(words) }
     private func choose(_ words: String = "alder", _ school: String = "Alder High School") { look(words); see("school-" + school).tap() }
     private func signIn(_ who: String) { let u = app.webViews.textFields.firstMatch; XCTAssertTrue(u.waitForExistence(timeout: 15), "the school's own page"); focus(u); u.typeText(who); XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "value == %@", who), evaluatedWith: u)], timeout: 8), .completed, "typed: \(u.value ?? "")"); app.webViews.buttons["Sign in"].tap() }
@@ -18,7 +18,7 @@ final class SchoolTests: PhoneCase {
         text("an address of its own"); XCTAssertFalse(el("school-Alderwood Academy").isEnabled); shot("schools-found")
         look(" zzz"); see("no-schools"); app.buttons["Clear"].tap(); lab("/lab/set?search=off"); look("birch"); see("search-silent"); see("their-page"); shot("search-silent"); lab("/lab/reset")
         app.buttons["Clear"].tap(); look("lab.schoology.com"); see("school-lab").tap(); XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 15), "an address where the name goes works too"); app.buttons["Cancel"].tap()
-        app.buttons["Connect Schoology"].tap(); XCTAssertFalse(app.staticTexts["Used before"].waitForExistence(timeout: 1), "nobody signed in there"); press("type-address"); let f = see("school-address"); f.tap(); f.typeText("example.com"); press("continue"); text("It ends in schoology.com"); shot("address")
+        app.buttons["Sign in to Schoology"].tap(); XCTAssertFalse(app.staticTexts["Used before"].waitForExistence(timeout: 1), "nobody signed in there"); press("type-address"); let f = see("school-address"); f.tap(); f.typeText("example.com"); press("continue"); text("It ends in schoology.com"); shot("address")
     }
     /// Choosing while the next search is still going left its wheel turning behind the sign-in page for as long as the app was open (2026-12-24).
     func testChoosingWhileStillSearching() {
@@ -28,7 +28,7 @@ final class SchoolTests: PhoneCase {
     func testSignInReadExpireReturn() {
         begin(); choose(); signIn("nobody"); XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 8)); XCTAssertFalse(el("read-now").exists, "a refused sign-in is not a sign-in")
         signIn("alice"); see("read-now", 15); shot("signed-in"); press("read-now")
-        tab("Tasks"); see("row-Map quiz prep", 40); XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Handed in'")).firstMatch.waitForExistence(timeout: 30), "what Schoology says was handed in is folded away"); shot("read"); tab("Courses"); text("World History"); text("95%"); shot("courses-read")
+        tab("Tasks"); see("row-Map quiz prep", 40); XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Handed in'")).firstMatch.waitForExistence(timeout: 30), "what Schoology says was handed in is folded away"); shot("read"); tab("Courses"); text("World History"); text("95.4%"); shot("courses-read")
         tab("Tasks"); press("row-Map quiz prep"); text("Study the map"); app.buttons.matching(NSPredicate(format: "label CONTAINS 'Map handout'")).firstMatch.tap(); XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'Map'")).firstMatch.waitForExistence(timeout: 15) || app.otherElements["Map handout"].exists); sleep(2); shot("attachment")
         again(); press("zone-yes"); gone("zone-yes", "asked once"); again(); XCTAssertFalse(el("zone-yes").waitForExistence(timeout: 2), "and not again"); tab("Tasks"); see("row-Map quiz prep", 8, "kept after a relaunch")
         lab("/lab/expire?alice"); readNow(); says("account", "Signed out"); see("sign-in-again"); done(); text("Signed out of Schoology"); shot("expired"); tab("Tasks"); see("row-Map quiz prep", 6, "still readable")

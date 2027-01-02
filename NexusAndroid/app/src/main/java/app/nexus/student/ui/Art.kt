@@ -52,30 +52,36 @@ private object Pictures {
 @Composable fun Art(a: J?, modifier: Modifier = Modifier, moves: Boolean = false, wide: Boolean = false, width: Int = 800) {
     val c = LocalContext.current; val kind = a?.text("kind") ?: "drawn"; val file = a?.text("file") ?: ""; val id = a?.text("id") ?: ""; val color = hex(a?.text("color"), LocalLook.current.accent)
     val key = "$kind/$file$id/$wide/$width"
-    val still by produceState(Pictures.cache.get(key), key) {
+    // Another picture starts anew: what was here before must not stay.
+    val still by key(key) { produceState(Pictures.cache.get(key), key) {
         if (value == null) value = withContext(Dispatchers.IO) { when (kind) {
             "art" -> Pictures.asset(c, if (wide) "$file-wide.avif" else "$file-still.avif", width)
             "scene" -> Pictures.asset(c, "$file.png", width)
             "picture" -> runCatching { Pictures.data(Core.now(c, "picture", "id" to id).text("data"), width) }.getOrNull()
             else -> null
         } }?.also { Pictures.cache.put(key, it) }
-    }
+    } }
     val x = (a?.num("x", 50.0) ?: 50.0).toFloat(); val y = (a?.num("y", 50.0) ?: 50.0).toFloat(); val zoom = (a?.num("zoom", 1.0) ?: 1.0).toFloat()
     Box(modifier.clipToBounds().background(color).clearAndSetSemantics {}) {
         val b = still
         if (b == null) { if (kind == "drawn") Box(Modifier.fillMaxSize().drawBehind { for (i in 0..6) { val h = size.height * (.12f + .14f * i); val p = Path().apply { moveTo(0f, h); cubicTo(size.width * .33f, h - size.height * .28f, size.width * .66f, h + size.height * .28f, size.width, h) }; drawPath(p, Color.White.copy(alpha = .22f), style = Stroke(1.5.dp.toPx())) } }) }
         else Image(b, null, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; transformOrigin = TransformOrigin(x / 100, y / 100) }, BiasAlignment(x / 50 - 1, y / 50 - 1), ContentScale.Crop, filterQuality = if (a?.flag("pixel") == true && kind == "scene") FilterQuality.None else FilterQuality.Medium)
-        if (moves && b != null && mayMove(c)) when (kind) { "art" -> Film("$file.mp4"); "scene" -> Pixels("$file.gif") }
+        if (moves && b != null && Films.looked >= 0 && mayMove(c)) when (kind) { "art" -> Film("$file.mp4"); "scene" -> Pixels("$file.gif") }
     }
 }
-fun mayMove(c: android.content.Context) = Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0 && !c.getSystemService(PowerManager::class.java).isPowerSaveMode && prefs(c).getBoolean("moving", true)
+fun mayMove(c: android.content.Context, pictures: Boolean = true) = Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0 && !c.getSystemService(PowerManager::class.java).isPowerSaveMode && (!pictures || prefs(c).getBoolean("moving", true))
 fun prefs(c: android.content.Context): android.content.SharedPreferences = c.getSharedPreferences("look", android.content.Context.MODE_PRIVATE)
 
+/** Every film holds a decoder of the device. At most four play at a time, whichever came on the screen first; the others stand still until one leaves. */
+object Films { var looked by mutableIntStateOf(0); var playing by mutableIntStateOf(0); const val MOST = 4 }
 /** Plays a loop from the package with the device's own decoder, only while the screen is in front. */
 @Composable private fun Film(name: String) {
     var front by remember { mutableStateOf(false) }
     LifecycleResumeEffect(name) { front = true; onPauseOrDispose { front = false } }
-    if (front) AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+    var has by remember { mutableStateOf(false) }; val free = Films.playing < Films.MOST
+    DisposableEffect(front, free || has) { if (front && !has && Films.playing < Films.MOST) { Films.playing++; has = true } else if (!front && has) { Films.playing--; has = false }; onDispose {} }
+    DisposableEffect(Unit) { onDispose { if (has) { Films.playing--; has = false } } }
+    if (front && has) AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         TextureView(c).apply {
             isOpaque = false; alpha = 0f
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {

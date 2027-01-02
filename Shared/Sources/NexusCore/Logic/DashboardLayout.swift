@@ -2,20 +2,21 @@ import Foundation
 
 /// The cards on the dashboard. You choose their order and which ones show; the standard order is only a start.
 public enum DashboardSection: String, CaseIterable, Identifiable, Sendable {
-    case priorities, overdue, classes, todos, assignments, events, comingUp, assessments, deadlines, projects, progress
+    case classes, courses, priorities, overdue, todos, assignments, events, comingUp, assessments, deadlines, projects, progress
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .overdue: return "Overdue"
-        case .classes: return "Today's classes"
+        case .classes: return "Today’s schedule"
+        case .courses: return "Courses"
         case .priorities: return "Prioritized"
-        case .todos: return "To-dos due today"
-        case .assignments: return "Assignments this week"
-        case .events: return "Today's events"
+        case .todos: return "Due today and tomorrow"
+        case .assignments: return "Later this week"
+        case .events: return "Today’s events"
         case .comingUp: return "Coming up"
-        case .assessments: return "Assessments coming up"
-        case .deadlines: return "Important deadlines"
+        case .assessments: return "Assessments ahead"
+        case .deadlines: return "Deadlines"
         case .projects: return "Projects"
         case .progress: return "Progress"
         }

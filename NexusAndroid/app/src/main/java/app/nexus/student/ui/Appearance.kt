@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,7 +38,7 @@ import java.io.ByteArrayOutputStream
         val tabs = listOfNotNull("themes" to "Themes", if (open) "others" to "Community" else null, "art" to "Artwork"); PrimaryTabRow(tabs.indexOfFirst { it.first == part }.coerceAtLeast(0), containerColor = Color.Transparent) { for ((id, t) in tabs) Tab(part == id, { part = id; group = ""; prefs(c).edit().putString("part", id).apply() }, text = { Text(t) }) }
         if (part == "others") { OthersGrid(n, q); return@Column }
         Chips(listOf("" to "All") + (a?.list("collections")?.map { it.text("id") to it.text("name") } ?: emptyList()), group, Modifier.padding(vertical = 10.dp)) { group = it }
-        LazyVerticalGrid(GridCells.Adaptive(160.dp), contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.testTag("library"), contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (part == "themes") {
                 if (q.isEmpty() && group.isEmpty()) item { Choosable("Automatic", l.chosen == "system", { n.act("wear", "theme" to "system") }) { Row(Modifier.fillMaxWidth().height(116.dp)) { Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xfff2f2ef))); Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xff161719))) } } }
                 items((a?.list("own") ?: emptyList()) + (a?.list("themes") ?: emptyList()), { it.text("id") }) { t -> Choosable(t.text("name"), l.chosen == t.text("id"), { trying = t }) { Miniature(Look(t), Modifier.fillMaxWidth().height(116.dp)) } }

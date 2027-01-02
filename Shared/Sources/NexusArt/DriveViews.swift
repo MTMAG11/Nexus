@@ -235,7 +235,7 @@ public struct DriveSections: View {
 
     @ViewBuilder private var inside: some View {
         Section {
-            Text(door.school == nil && !door.isTrouble ? (schools.isEmpty ? "Connect Schoology to start syncing." : "Open your Schoology account below, or connect Schoology.") : door.status).foregroundStyle(door.isTrouble ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)).accessibilityIdentifier("drive-status")
+            Text(door.school == nil && !door.isTrouble ? (schools.isEmpty ? "Sign in to Schoology to start syncing." : "Open your Schoology account below, or sign in to Schoology.") : door.status).foregroundStyle(door.isTrouble ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary)).accessibilityIdentifier("drive-status")
             if drive.trouble == .signIn || drive.trouble == .school || drive.trouble == .moved { Button("Sign in with Google") { run { try await google() } }.accessibilityIdentifier("drive-google") }
             if drive.trouble == .emptied { Button("Put it back") { run { try await drive.restore(); await door.now(); try await look() } }.accessibilityIdentifier("drive-restore") }
             if !joined.isEmpty { HStack { Text("\(Set(joined.map(\.name)).sorted().formatted()) can now sync with your devices.").font(.footnote); Spacer(); Button("OK") { drive.seen(); joined = [] }.buttonStyle(.borderless) } }

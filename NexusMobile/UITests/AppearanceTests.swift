@@ -18,6 +18,14 @@ final class AppearanceTests: PhoneCase {
         app.segmentedControls.buttons["Mine"].tap(); see("art-event-horizon", 8, "the star keeps it"); shot("library-mine"); app.segmentedControls.buttons["Artwork"].tap(); let q = app.searchFields.firstMatch; if q.exists, let v = q.value as? String, v == "horizon" { focus(q); q.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "\n") }; press("chip-starred"); see("art-event-horizon", 8, "favorites has it"); XCTAssertFalse(el("art-neon-alley").exists, "and nothing that has no star"); shot("library-favorites"); app.segmentedControls.buttons["Mine"].tap(); again(); shot("own-back"); tab("Courses"); sleep(1); shot("own-back-courses")
         press("course-Algebra 2"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); press("choose-art"); XCTAssertTrue(see("live-popup-harbour").exists); let g = app.searchFields.firstMatch; focus(g); g.typeText("horizon"); XCTAssertTrue(still(el("art-event-horizon")).isSelected, "the course has the picture")
     }
+    /// Studio: the page wears what is tried, Cancel gives all of it back, Done keeps it.
+    func testStudioTriesAndKeeps() {
+        launch(); shot("studio-before"); app.buttons["customize"].tap(); still(el("try-system")); sleep(1); shot("studio-open"); press("studio-Today"); let s = app.switches["show-courses"].firstMatch; see("show-courses"); s.switches.firstMatch.tap(); gone("today-course-Biology 2"); shot("studio-today")
+        app.buttons["studio-cancel"].tap(); see("today-course-Biology 2", 8, "Cancel gives it back")
+        app.buttons["customize"].tap(); let dark = app.buttons["Dark"].firstMatch; XCTAssertTrue(dark.waitForExistence(timeout: 6)); dark.tap(); still(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'try-'")).firstMatch).tap(); sleep(2); shot("studio-dark")
+        press("studio-Covers"); sleep(2); shot("studio-covers"); app.buttons["studio-done"].tap(); gone("studio-done"); again(); sleep(2); shot("studio-kept")
+        XCTAssertTrue(el("headline").exists); app.buttons["settings"].tap(); XCTAssertFalse(see("appearance").label.contains("Automatic"), "the theme was kept")
+    }
     func testCourseIsMine() {
         launch(); tab("Courses"); press("course-Algebra 2"); app.buttons["course-options"].tap(); app.buttons["Customize"].tap(); let f = see("nickname"); f.tap(); f.typeText("Maths")
         f.typeText("\n"); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4), "Done puts the keyboard away")

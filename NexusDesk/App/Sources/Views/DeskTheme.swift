@@ -44,6 +44,12 @@ struct DeskTheme: Equatable {
         scale = spec.fontScale; space = spec.space
     }
 
+    /// The accent where it is small text, and what reads on it where it is a fill.
+    var accentInk: Color { ink(spec.color("accent")) }
+    var onAccent: Color { ThemeInk.contrast(spec.color("accent"), "#ffffff") >= 3.6 ? .white : Color(hex: "#15161a") }
+    /// A course's own colour, as near to itself as still reads on this theme.
+    func ink(_ hex: String) -> Color { Color(hex: ThemeInk.readable(hex, on: [spec.color("surface"), spec.color("bg")], ratio: 4.5)) }
+
     static let standard = DeskTheme(Themes.builtin.first { $0.id == "nexus-light" } ?? Themes.builtin[0], following: true)
 
     func font(_ size: CGFloat, _ weight: Font.Weight = .regular, heading: Bool = false) -> Font { make(size, weight, heading: heading) }
@@ -62,14 +68,14 @@ extension EnvironmentValues {
 extension AppModel {
     /// The theme to draw. Nothing chosen (or "system") follows the Mac's light or dark setting.
     func deskTheme(systemIsDark: Bool) -> DeskTheme {
-        var look = data.preferences.look
+        var look = wornLook
         if let t = tryingTheme { look = look ?? LookState(); look?.theme = t; look?.accent = nil }
         let spec = Themes.resolve(look: look, presets: data.presets, systemIsDark: systemIsDark)
         return DeskTheme(spec, following: look?.theme == nil || look?.theme == "system")
     }
     /// The scheme of every window. Never nil: after a light theme SwiftUI keeps the content light when it is told nil, also on a dark Mac.
     func forcedScheme(_ theme: DeskTheme) -> ColorScheme {
-        let t = tryingTheme ?? data.preferences.look?.theme
+        let t = tryingTheme ?? wornLook?.theme
         return t == nil || t == "system" ? (MacLook.shared.isDark ? .dark : .light) : (theme.isDark ? .dark : .light)
     }
 }

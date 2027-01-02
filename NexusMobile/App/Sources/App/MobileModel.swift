@@ -8,6 +8,20 @@ enum AppTab: String, CaseIterable { case today, tasks, calendar, courses, school
 /// What the screens show and what they may ask for. Rules live in NexusCore; this only holds the state and passes requests on.
 @MainActor @Observable final class MobileModel {
     private(set) var data = AppData()
+    /// Open while the student is customizing: the whole app wears the draft, and nothing of it is kept before Done.
+    var studio: StudioRun?
+    var wornLook: LookState? { studio?.shown.look ?? data.preferences.look }
+    var homePreferences: Preferences { studio?.shown.home(data.preferences) ?? data.preferences }
+    func dressed(_ c: Course) -> Course { studio?.shown.dressed(c) ?? c }
+    func openStudio() { tab = .today; studio = StudioRun(data.preferences) }
+    func closeStudio(keep: Bool) {
+        guard let s = studio else { return }; studio = nil; guard keep, s.hasChanged else { return }
+        change("Your look is saved") { s.draft.keep(since: s.start, in: &$0) }
+    }
+    /// A part of Today put away, by itself or while customizing.
+    func hide(_ part: DashboardSection, _ away: Bool = true) {
+        if studio != nil { var p = homePreferences; DashboardLayout.setHidden(&p, part, away); studio?.adjust { $0.setHome(p) } } else { change(away ? "Hidden: \(part.title)" : nil) { DashboardLayout.setHidden(&$0.preferences, part, away) } }
+    }
     /// Worked out once per change, not once per row.
     private(set) var work: [WorkEntry] = []
     /// Past work that was put away without a tick: not in the lists, still there to open.

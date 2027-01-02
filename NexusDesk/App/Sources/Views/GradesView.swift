@@ -90,9 +90,9 @@ struct GradesView: View {
                 let g = grades[c.id], s = setup(c)
                 HStack(spacing: 12) {
                     HStack(spacing: 12) {
-                        Circle().fill(Color(hex: c.colorHex)).frame(width: 9, height: 9)
+                        CoverView(course: c, still: true).frame(width: 76, height: 44).clipShape(RoundedRectangle(cornerRadius: desk.cardRadius == 0 ? 0 : 9, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.courseLabel(c)).font(desk.font(14, .medium)).lineLimit(1)
+                            Text(model.courseLabel(c)).font(desk.font(14.5, .semibold, heading: true)).foregroundStyle(desk.ink(c.colorHex)).lineLimit(1)
                             if let t = under(g, s) { Text(t).font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(1) }
                         }
                         Spacer(minLength: 8)
@@ -114,7 +114,7 @@ struct GradesView: View {
                         .popover(isPresented: Binding(get: { counting == c.id }, set: { if !$0 { counting = nil } }), arrowEdge: .trailing) { counts(c, s) }
                 }
                 .padding(.vertical, 9)
-                if c.id != courses.last?.id { Divider() }
+                if c.id != courses.last?.id { Divider().overlay(desk.border).padding(.leading, 88) }
             }
         }
         .deskSurface(padding: 14)

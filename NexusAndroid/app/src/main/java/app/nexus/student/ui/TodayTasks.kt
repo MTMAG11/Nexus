@@ -23,22 +23,27 @@ import app.nexus.student.core.J
 @Composable fun TodayScreen(n: Nexus, wide: Boolean) {
     val t = n.answer("today") ?: return; val l = LocalLook.current; val line = t.obj("line"); val stops = line?.list("stops") ?: emptyList()
     val hero = stops.firstOrNull { it.flag("now") && it.has("course") } ?: stops.firstOrNull { !it.flag("past") && it.has("course") }
+    val out = n.school?.flag("signedIn") != true; val courses = t.list("courses")
     val top: LazyListScope.() -> Unit = {
-        item { Title(t.text("title"), t.text("facts")) { if (n.school?.flag("signedIn") == true) IcoButton(Ic.Mail, "Inbox") { n.open(Place.Inbox) }; IcoButton(Ic.Search, "Search") { n.open(Place.Search) }; IcoButton(Ic.Settings, "Settings") { n.open(Place.Settings) } } }
+        item { Opening(t.text("date"), t.text("sentence")) { if (!out) IcoButton(Ic.Mail, "Inbox") { n.open(Place.Inbox) }; IcoButton(Ic.Look, "Customize") { n.openStudio() }; IcoButton(Ic.Search, "Search") { n.open(Place.Search) }; IcoButton(Ic.Settings, "Settings") { n.open(Place.Settings) } } }
         item { FocusStrip(n); SchoolStrip(n); BreakQuestion(n) }
         if (hero != null) item { Hero(hero, n) }
         if (line?.has("note") == true) item { Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { Text(line.text("note"), style = MaterialTheme.typography.titleMedium); if (line.has("noteText")) Text(line.text("noteText"), color = l.quiet) } }
         for (a in line?.list("allDay") ?: emptyList()) item { Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(8.dp).background(hex(a.text("color")), l.controlShape)); Text(a.text("title"), Modifier.padding(start = 10.dp)) } }
     }
     val lists: LazyListScope.() -> Unit = {
-        if (t.has("nothing")) item { Nothing(t.text("nothing"), if (t.flag("empty") && n.school?.flag("signedIn") != true) "Add a task, or connect Schoology." else "") { if (t.flag("empty") && n.school?.flag("signedIn") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Connect Schoology") } } }
-        for (s in t.list("lists")) { item { Head(s.text("title"), s.int("count"), danger = s.text("kind") == "overdue") }; item { Panel { for (w in s.list("items")) key(w.text("ref")) { WorkRow(w, n) }; if (s.int("count") > s.list("items").size) TextButton({ n.go(Tab.Tasks) }, Modifier.padding(start = 8.dp)) { Text("All ${s.int("count")}") } } } }
+        if (t.has("nothing")) item { Nothing(if (t.flag("empty") && out) "" else t.text("nothing"), if (t.flag("empty") && out) "Add a task, or sign in to Schoology." else "") { if (t.flag("empty") && out) Button({ n.open(Place.SignIn(false)) }) { Text("Sign in to Schoology") } } }
+        for (s in t.list("lists")) { item { Head(s.text("title"), s.int("count"), danger = s.text("kind") == "overdue") }; item { Works(s.list("items"), n); if (s.int("count") > s.list("items").size) TextButton({ n.go(Tab.Tasks) }, Modifier.padding(start = 12.dp)) { Text("All ${s.int("count")}") } } }
         t.obj("progress")?.let { p -> item { Head("This week") }; item { Panel { WeekRings(p, n) } } }
         val g = t.list("grades"); if (g.isNotEmpty()) { item { Head("New grades") }; item { Panel { for (x in g) GradeRow(x) { n.open(Place.Course(x.text("course"))) } } } }
         item { Spacer(Modifier.height(96.dp)) }
     }
-    if (wide) Row { LazyColumn(Modifier.weight(1f)) { top(); if (stops.isNotEmpty()) { item { Head("Your day") }; item { Panel { for (s in stops) StopRow(s, n) } } }; item { Spacer(Modifier.height(96.dp)) } }; LazyColumn(Modifier.weight(1.1f).padding(top = 52.dp)) { lists() } }
-    else LazyColumn(Modifier.fillMaxSize()) { top(); if (stops.isNotEmpty()) item { DayLine(stops, n) }; lists() }
+    val day: LazyListScope.() -> Unit = { if (stops.isNotEmpty()) item { DayLine(stops, n) } }
+    BoxWithConstraints { val room = maxWidth; if (wide && room >= 720.dp) Row {
+        val across = if (room >= 1000.dp) 3 else 2
+        LazyColumn(Modifier.weight(1.25f)) { top(); day(); if (courses.isNotEmpty()) { item { Head("Courses") }; items(courses.chunked(across)) { r -> Row(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { for (c in r) CourseCard(c, n, Modifier.weight(1f)); repeat(across - r.size) { Spacer(Modifier.weight(1f)) } } } }; item { Spacer(Modifier.height(96.dp)) } }
+        LazyColumn(Modifier.weight(1f).padding(top = 44.dp)) { lists() }
+    } else LazyColumn(Modifier.fillMaxSize()) { top(); day(); if (courses.isNotEmpty()) { item { Head("Courses") }; item { LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(courses, { it.text("id") }) { CourseCard(it, n, Modifier.width(212.dp)) } } } }; lists() } }
 }
 
 /** A ring for each course, one inside the other, filled as its work for the week is finished. */
@@ -114,7 +119,7 @@ private fun Color.compositeOver(b: Color) = androidx.compose.ui.graphics.lerp(b,
         val s = t?.list("sections") ?: return@Column
         LazyColumn(Modifier.fillMaxSize()) {
             if (s.isEmpty()) item { Nothing(if (filter == "done") "Nothing done yet" else "Nothing to do") }
-            for (x in s) { item(x.text("kind")) { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item(x.text("kind") + "-list") { Panel { for (w in x.list("items")) key(w.text("ref")) { WorkRow(w, n) } } } }
+            for (x in s) { item(x.text("kind")) { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item(x.text("kind") + "-list") { Works(x.list("items"), n) } }
             item { Spacer(Modifier.height(96.dp)) }
         }
     }

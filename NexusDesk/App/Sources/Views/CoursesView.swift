@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// What a course has outstanding, in one place for the cards and the header.
 @MainActor
@@ -30,70 +31,81 @@ struct CoursesOverview: View {
         let courses = model.sidebarCourses
         ScrollView {
             if courses.isEmpty {
-                DeskEmpty(icon: "graduationcap", title: "No courses yet", detail: "Courses appear when you connect Schoology through the extension or the calendar feed.")
+                DeskEmpty(icon: "graduationcap", title: "No courses yet", detail: "They show up here after you sign in to Schoology, or from Nexus in Chrome.")
                     .padding(.top, 40)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: CGFloat(desk.style.cardMin) + 10, maximum: CGFloat(desk.style.cardMin) + 130), spacing: 18)], spacing: 18) {
-                    ForEach(courses) { c in
-                        CourseCard(course: c) { model.selectedCourseID = c.id }
-                            .contextMenu { Button("Edit Course…") { edit(c) } }
-                    }
-                }
+                LazyVGrid(columns: CourseCard.columns(desk), spacing: 22) { ForEach(courses) { c in CourseCard(course: c) } }
                 .padding(.horizontal, 28).padding(.bottom, 32).padding(.top, 4)
             }
         }
     }
 }
 
+/// A course as its picture, its grade on it, and under it what comes next: tick it here, or go straight to its materials, work or grades.
 struct CourseCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.desk) private var desk
     var course: Course
-    var open: () -> Void
     @State private var hover = false
+    @State private var editing = false
+    static func columns(_ d: DeskTheme) -> [GridItem] { [GridItem(.adaptive(minimum: CGFloat(d.style.cardMin), maximum: 460), spacing: 22)] }
 
     var body: some View {
         let _ = model.gradesRevision
-        let facts = CourseFacts(course, model: model)
-        let grade = model.grade(for: course)
-        let color = Color(hex: course.colorHex)
-        let shape = RoundedRectangle(cornerRadius: desk.cardRadius + 6, style: .continuous)
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 0) {
-                CoverView(course: course, still: true).frame(height: 104)
-                    .overlay(alignment: .bottom) { LinearGradient(colors: [.clear, .black.opacity(0.28)], startPoint: .top, endPoint: .bottom).frame(height: 48) }
-                    .overlay(alignment: .topTrailing) {
-                        if course.pinned == true { Image(systemName: "pin.fill").deskFont(size: 10).foregroundStyle(.white.opacity(0.9)).padding(10) }
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        if let grade { GradeMark(grade: grade, size: 14).padding(.horizontal, 10).padding(.vertical, 4).deskGlass(Capsule()).padding(10) }
-                    }
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        Circle().fill(color).frame(width: 8, height: 8)
-                        Text(model.courseLabel(course)).font(desk.font(15, .semibold, heading: true)).lineLimit(1)
-                    }
-                    Text(facts.line).font(desk.font(12.5)).foregroundStyle(facts.overdue > 0 ? desk.danger : desk.muted)
+        let facts = CourseFacts(course, model: model), grade = model.grade(for: course), color = Color(hex: course.colorHex)
+        let shape = RoundedRectangle(cornerRadius: desk.cardRadius == 0 ? 0 : desk.cardRadius + 6, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Button { model.school.go(course.id, model.school.hasPages ? "materials" : "work") } label: {
+                CoverView(course: course, pointed: hover).frame(height: 128).frame(maxWidth: .infinity)
+                    .overlay(alignment: .topLeading) { if let grade { pill(grade).padding(10) } }
+                    .overlay(alignment: .topTrailing) { if course.pinned == true { Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.white).shadow(radius: 2).padding(12) } }
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(model.gradesHidden ? "" : grade.map { ", grade \($0.letter)" } ?? "")")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    if let i = course.icon, !i.isEmpty { Text(i).font(.system(size: 15)) }
+                    Text(model.courseLabel(course)).font(desk.font(15.5, .semibold, heading: true)).foregroundStyle(desk.ink(course.colorHex)).lineLimit(1)
+                }.accessibilityHidden(true)
+                HStack(spacing: 8) {
                     if let n = facts.next, let due = n.dueDate {
-                        Text("\(n.title), \(Format.due(due, hasTime: n.hasTime))").font(desk.font(12)).foregroundStyle(desk.muted).lineLimit(1)
-                    } else { Text(" ").font(desk.font(12)) }
-                    if !model.gradesHidden, let grade, grade.series.count > 2 {
-                        Sparkline(series: grade.series, color: color, showsEnd: false).frame(height: 22).padding(.top, 2)
-                    } else { Color.clear.frame(height: 24) }
-                }
-                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 14)
+                        CheckButton(done: false, color: color, label: n.title) { model.toggleAssignment(n.id) }.padding(-2)
+                        Text(n.title).lineLimit(1); Spacer(minLength: 6); Text(Format.dueDay(due, hasTime: n.hasTime)).foregroundStyle(desk.muted).fixedSize()
+                    } else { Text(facts.overdue > 0 ? "\(facts.overdue) overdue" : "Nothing coming up").foregroundStyle(facts.overdue > 0 ? desk.danger : desk.muted).frame(height: 20) }
+                }.font(desk.font(13)).contentShape(Rectangle()).onTapGesture { if let n = facts.next { if model.school.hasPages { model.school.show(n.id) } else { model.editor = .assignment(n, isNew: false) } } }
+                HStack(spacing: 4) {
+                    tool("folder", "Materials", 0) { model.school.go(course.id, "materials") }
+                    tool("checklist", "Work", facts.open) { model.school.go(course.id, "work") }
+                    tool("chart.bar", "Grades", 0) { if model.school.hasPages { model.school.go(course.id, "grades") } else { model.section = .grades } }
+                    Spacer()
+                    Button { editing = true } label: { Image(systemName: "ellipsis").frame(width: 30, height: 26).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(desk.muted).opacity(hover ? 1 : 0).help("Name, color and picture").accessibilityLabel("Edit \(model.courseLabel(course))")
+                }.padding(.top, 2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(desk.surface, in: shape)
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(desk.border.opacity(0.7), lineWidth: 0.75))
-            .shadow(color: .black.opacity(hover ? 0.22 : 0.10), radius: hover ? 16 : 8, y: hover ? 8 : 3)
-            .scaleEffect(hover ? 1.012 : 1)
-            .animation(.snappy(duration: 0.18), value: hover)
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
         }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(model.gradesHidden ? "" : grade.map { ", grade \($0.letter)" } ?? "")")
+        .background(desk.surface.opacity(desk.style.fillOpacity), in: shape).clipShape(shape)
+        .overlay(shape.strokeBorder(desk.border.opacity(desk.native ? 0.6 : 1), lineWidth: max(0.75, desk.style.line)))
+        .background { if desk.style.hardShadow > 0 { shape.fill(.black.opacity(desk.isDark ? 0.5 : 0.24)).offset(x: desk.style.hardShadow, y: desk.style.hardShadow) } }
+        .shadow(color: .black.opacity(desk.style.hardShadow > 0 ? 0 : hover ? 0.18 : 0.06), radius: hover ? 16 : 6, y: hover ? 8 : 2)
+        .offset(y: hover ? -2 : 0).animation(.snappy(duration: 0.2), value: hover).onHover { hover = $0 }
+        .contextMenu { Button("Open") { model.selectedCourseID = course.id; model.section = .school }; Button("Edit Course…") { editing = true }; Button("Change the Picture…") { model.openStudio(.covers) } }
+        .sheet(isPresented: $editing) { CourseEditor(course: course) }
+    }
+    private func pill(_ g: CourseGrade) -> some View {
+        let hex = ThemeInk.readable(course.colorHex, on: ["#f4f4f6"], ratio: 5)
+        return Text(model.gradesHidden ? "•••" : [g.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }, g.letter.isEmpty ? nil : g.letter].compactMap { $0 }.joined(separator: " · "))
+            .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Color(hex: hex)).padding(.horizontal, 10).frame(height: 24).background(.white.opacity(0.9), in: Capsule()).shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+    }
+    private func tool(_ icon: String, _ name: String, _ count: Int, _ go: @escaping () -> Void) -> some View { CardTool(icon: icon, name: name, count: count, color: course.colorHex, go: go) }
+}
+private struct CardTool: View {
+    @Environment(\.desk) private var desk
+    var icon: String, name: String, count: Int, color: String, go: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: go) {
+            HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 13.5)); if count > 0 { Text("\(count)").font(.system(size: 10.5, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 17, minHeight: 17).background(Color(hex: ThemeInk.readable(color, on: ["#ffffff"], ratio: 4.5)), in: Capsule()) } }
+                .foregroundStyle(hover ? desk.text : desk.muted).padding(.horizontal, 8).frame(height: 28).background(desk.surface2.opacity(hover ? 1 : 0), in: RoundedRectangle(cornerRadius: min(8, desk.style.controlCorner + 2), style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(.plain).onHover { hover = $0 }.help(name).accessibilityLabel(count > 0 ? "\(name), \(count)" : name)
     }
 }
 
@@ -143,60 +155,5 @@ struct CourseHeader: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(desk.border.opacity(0.7), lineWidth: 0.75))
         .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
-    }
-}
-
-/// Your courses on Today: each a cover with its name and grade; the way back into any course. Covers are the picture of a course,
-/// so they are shown at a size you can recognise, and move when pointed at.
-struct CoursesGlance: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.desk) private var desk
-    var body: some View {
-        let _ = model.gradesRevision
-        let courses = model.sidebarCourses
-        if !courses.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionTitle("Courses", trailing: "All", action: { model.selectedCourseID = nil; model.section = .school })
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(courses.prefix(8)) { c in CourseTile(course: c) }
-                }
-            }
-        }
-    }
-}
-
-/// One course as a small cover: art, name, grade when shared, a dot when something is overdue.
-struct CourseTile: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.desk) private var desk
-    var course: Course
-    @State private var hover = false
-    var body: some View {
-        let facts = CourseFacts(course, model: model)
-        let grade = model.grade(for: course)
-        let shape = RoundedRectangle(cornerRadius: min(14, desk.cardRadius + 2), style: .continuous)
-        Button { model.selectedCourseID = course.id; model.section = .school } label: {
-            CoverView(course: course, still: !hover)
-                .frame(height: 66)
-                .overlay { LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.62)], startPoint: .top, endPoint: .bottom) }
-                .overlay(alignment: .bottomLeading) {
-                    Text(model.courseLabel(course)).font(desk.font(12, .semibold)).foregroundStyle(.white).lineLimit(1)
-                        .shadow(color: .black.opacity(0.5), radius: 2, y: 1).padding(.horizontal, 9).padding(.bottom, 7)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if let grade { GradeMark(grade: grade, size: 11).padding(.horizontal, 7).padding(.vertical, 2).deskGlass(Capsule()).padding(6) }
-                }
-                .overlay(alignment: .topLeading) {
-                    if facts.overdue > 0 { Circle().fill(desk.danger).frame(width: 9, height: 9).overlay(Circle().strokeBorder(.white.opacity(0.8), lineWidth: 1.5)).padding(8).help("\(facts.overdue) overdue") }
-                }
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(Color(hex: course.colorHex).opacity(hover ? 0.9 : 0.35), lineWidth: hover ? 2 : 1))
-                .shadow(color: Color(hex: course.colorHex).opacity(hover ? 0.35 : 0), radius: 10, y: 4)
-                .scaleEffect(hover ? 1.03 : 1)
-                .animation(.snappy(duration: 0.18), value: hover)
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .accessibilityLabel("\(model.courseLabel(course)), \(facts.line)\(model.gradesHidden ? "" : grade.map { ", grade \($0.letter)" } ?? "")")
     }
 }

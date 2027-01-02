@@ -4,6 +4,7 @@ import NexusCore
 extension Engine {
     func reply(_ what: String, _ q: Ask) async throws -> Answer {
         if what == "school" || what.hasPrefix("school.") || what.hasPrefix("feed.") { return try await replySchool(what, q) }
+        if what.hasPrefix("studio.") { return try replyStudio(what, q) }
         if isTool(what) { return try await replyTool(what, q) }
         if isSchedule(what) { return try await replySchedule(what, q) }
         switch what {
@@ -46,6 +47,7 @@ extension Engine {
         case "wear": try wear(q)
         case "place": try place(q)
         case "tune": try tune(q)
+        case "part": try showPart(q)
         case "star.look": if let k = q.text("key") { try change { var l = $0.preferences.look ?? LookState(); l.star(k); $0.preferences.look = l } }
         case "picture.keep": return try keepPicture(q)
         case "setting": try set(q)

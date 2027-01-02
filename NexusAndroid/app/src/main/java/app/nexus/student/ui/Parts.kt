@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -32,6 +34,16 @@ import app.nexus.student.core.J
         end()
     }
 }
+/** A page that speaks first: the day small, then one honest sentence. */
+@Composable fun Opening(date: String, sentence: String, end: @Composable RowScope.() -> Unit = {}) {
+    val l = LocalLook.current
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(date, Modifier.weight(1f).semantics { heading() }, color = l.accent, style = MaterialTheme.typography.labelLarge); end() }
+        Text(l.title(sentence), Modifier.padding(end = 12.dp).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+    }
+}
+/** Work as cards, each with the edge of its course. */
+@Composable fun Works(all: List<J>, n: Nexus, showsCourse: Boolean = true) = Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (w in all) key(w.text("ref")) { WorkRow(w, n, showsCourse, card = true) } }
 @Composable fun IcoButton(i: Ic, label: String, modifier: Modifier = Modifier, tint: Color = LocalLook.current.ink, onClick: () -> Unit) = IconButton(onClick, modifier) { Box(if (tint == Color.White) Modifier.size(36.dp).background(Color.Black.copy(alpha = .38f), androidx.compose.foundation.shape.CircleShape) else Modifier, contentAlignment = Alignment.Center) { Ico(i, label, Modifier.size(22.dp), tint) } }      // white only over a picture
 
 @Composable fun Head(text: String, count: Int? = null, modifier: Modifier = Modifier, danger: Boolean = false) {
@@ -45,8 +57,8 @@ import app.nexus.student.core.J
 
 /** Ticked with a press that can be felt; the ring has the course's colour. */
 @Composable fun Tick(done: Boolean, color: Color, label: String, onClick: () -> Unit) {
-    val l = LocalLook.current; val h = LocalHapticFeedback.current; val f by animateFloatAsState(if (done) 1f else 0f, label = "tick"); val fill by animateColorAsState(if (done) l.quiet else color, label = "ring")
-    Box(Modifier.size(48.dp).clip(CircleShape).toggleable(done, label) { if (!done) h.performHapticFeedback(HapticFeedbackType.Confirm); onClick() }, contentAlignment = Alignment.Center) {
+    val l = LocalLook.current; val h = LocalHapticFeedback.current; val c = androidx.compose.ui.platform.LocalContext.current; var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }; val f by animateFloatAsState(if (done) 1f else 0f, label = "tick"); val fill by animateColorAsState(if (done) l.quiet else color, label = "ring")
+    Box(Modifier.size(48.dp).onGloballyPositioned { at = it.localToRoot(androidx.compose.ui.geometry.Offset(it.size.width / 2f, it.size.height / 2f)) }.clip(CircleShape).toggleable(done, label) { if (!done) { h.performHapticFeedback(HapticFeedbackType.Confirm); Confetti.from(c, at, color) }; onClick() }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             drawCircle(fill, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx())); if (f > 0) { drawCircle(fill, radius = size.minDimension / 2 * f)
                 val p = androidx.compose.ui.graphics.Path().apply { moveTo(size.width * .29f, size.height * .52f); lineTo(size.width * .44f, size.height * .67f); lineTo(size.width * .72f, size.height * .36f) }; drawPath(p, l.panel, alpha = f, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = StrokeCap.Round)) }
@@ -56,16 +68,16 @@ import app.nexus.student.core.J
 private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit) = clickable(role = Role.Checkbox, onClickLabel = label, onClick = onClick).semantics { contentDescription = label; toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable fun WorkRow(w: J, n: Nexus, showsCourse: Boolean = true) {
+@Composable fun WorkRow(w: J, n: Nexus, showsCourse: Boolean = true, card: Boolean = false) {
     val l = LocalLook.current; val done = w.flag("done"); val ref = w.text("ref"); val color = if (w.has("color")) hex(w.text("color")) else l.quiet; var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { n.open(Place.Work(ref)) }, onLongClick = { menu = true }, onLongClickLabel = "More").padding(start = 4.dp, end = 16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row((if (card) Modifier.panel(l).clip(l.shape).drawBehind { drawRect(color.copy(alpha = if (done) .4f else 1f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), size.height)) } else Modifier).fillMaxWidth().combinedClickable(onClick = { n.open(Place.Work(ref)) }, onLongClick = { menu = true }, onLongClickLabel = "More").padding(start = if (card) 8.dp else 4.dp, end = 16.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
         Tick(done, color, (if (done) "Mark not done: " else "Mark done: ") + w.text("title")) { n.act("done", "ref" to ref, "done" to !done) }
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(w.text("title"), style = MaterialTheme.typography.bodyLarge, color = if (done) l.quiet else l.ink, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (w.flag("starred")) Ico(Ic.Starred, "Prioritized", Modifier.size(13.dp), l.warning)
                 if (w.flag("missing")) Small("Missing", l.danger, true); if (w.flag("test")) Small("Test", l.ink, true); if (w.flag("high")) Small("High", l.danger, true)
-                if (showsCourse && w.has("course")) { Box(Modifier.size(7.dp).background(color, CircleShape)); Small(w.text("course")) } else if (showsCourse && w.flag("mine")) Small("My task")
+                if (showsCourse && w.has("course")) Small(w.text("course"), if (w.has("inkText") && !done) hex(w.text("inkText")) else l.quiet, true) else if (showsCourse && w.flag("mine")) Small("My task")
             }
         }
         if (w.has("due")) Text(w.text("due"), Modifier.padding(start = 10.dp), color = if (w.flag("late")) l.danger else l.quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
@@ -106,5 +118,5 @@ private fun Modifier.toggleable(on: Boolean, label: String, onClick: () -> Unit)
 }
 @Composable private fun Modifier.selectable(on: Boolean, role: Role, f: () -> Unit) = clickable(remember { MutableInteractionSource() }, ripple(), role = role, onClick = f).semantics { selected = on }
 @Composable fun Nothing(title: String, sub: String = "", modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) = Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(title, style = MaterialTheme.typography.titleLarge); if (sub.isNotEmpty()) Text(sub, color = LocalLook.current.quiet, textAlign = androidx.compose.ui.text.style.TextAlign.Center); action()
+    if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleLarge); if (sub.isNotEmpty()) Text(sub, color = LocalLook.current.quiet, textAlign = androidx.compose.ui.text.style.TextAlign.Center); action()
 }

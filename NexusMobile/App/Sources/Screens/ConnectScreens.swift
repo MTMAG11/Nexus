@@ -45,7 +45,7 @@ struct SignInScreen: View {
             else if expected == nil { Form { SchoolPicker(quiet: look.quiet, wrong: look.danger, elsewhere: "It uses an address of its own, which Nexus cannot open yet. Your due dates can still come from the calendar link in Settings.") { begin($0, fresh: true) } } }
             else { Color.clear }
         }
-        .formScreen(look).navigationTitle(again != nil ? "Sign in again" : "Connect Schoology").navigationBarTitleDisplayMode(.inline)
+        .formScreen(look).navigationTitle(again != nil ? "Sign in again" : "Sign in to Schoology").navigationBarTitleDisplayMode(.inline)
         .modifier(OwnBar(alone: setup == nil) { dismiss() })
         .onAppear { if going == nil, let e = expected { begin(School(host: e.host), fresh: false) } }
         .onDisappear { going?.page.close(); if !kept { discard() } }

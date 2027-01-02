@@ -14,6 +14,7 @@ sealed class Ic(string d, bool filled = false)
     public static readonly Ic Search = new("M11 11m-6.500 0a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0 -13 0M16 16l4.500 4.500");
     public static readonly Ic Plus = new("M12 5v14M5 12h14");
     public static readonly Ic Close = new("M6 6l12 12M18 6L6 18");
+    public static readonly Ic Undo = new("M5 9h9.5a4.75 4.75 0 0 1 0 9.5H9M5 9l4-4M5 9l4 4"), Redo = new("M19 9H9.5a4.75 4.75 0 0 0 0 9.5H15M19 9l-4-4M19 9l-4 4");
     public static readonly Ic Back = new("M15 5l-7 7l7 7");
     public static readonly Ic Next = new("M9 5l7 7l-7 7");
     public static readonly Ic More = new("M12 5.500h.01M12 12h.01M12 18.500h.01");

@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 /// When something is due, in the fewest words that are still exact.
 enum Due {
@@ -22,12 +23,14 @@ enum Due {
 struct Tick: View {
     @Environment(\.look) private var look
     var done: Bool, color: Color, action: () -> Void
+    @State private var place = CGPoint.zero
     var body: some View {
-        Button(action: action) {
+        Button { if !done { Celebration.shared.finished(at: place, color: color) }; action() } label: {
             Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title2.weight(.light)).foregroundStyle(done ? look.quiet : color)
                 .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle()).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .buttonStyle(.plain).sensoryFeedback(.success, trigger: done) { !$0 && $1 }
+        .onGeometryChange(for: CGPoint.self) { let f = $0.frame(in: .global); return CGPoint(x: f.midX, y: f.midY) } action: { place = $0 }
     }
 }
 
@@ -83,7 +86,7 @@ struct WorkRow: View {
                 if entry.isStarred, type.isAccessibilitySize || chosen != nil { Image(systemName: "star.fill").foregroundStyle(look.warning).accessibilityLabel("Prioritized") }
                 if entry.isMissing { Text("Missing").fontWeight(.semibold).foregroundStyle(look.danger) }
                 if entry.isAssessment { Text("Test").fontWeight(.semibold) }
-                if showsCourse, let course { Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true); Text(course.nickname ?? course.name).lineLimit(1) }
+                if showsCourse, let course { Text(course.nickname ?? course.name).fontWeight(.medium).foregroundStyle(look.text(course.colorHex)).lineLimit(1) }
                 else if case .task = entry.id, showsCourse { Text("My task") }
                 if entry.priority == .high { Text("High").foregroundStyle(look.danger) }
             }
@@ -120,24 +123,24 @@ struct WorkMenu: View {
     }
 }
 
-/// Rows in one panel with hairlines between, for screens that are not lists.
+/// Work under its heading, for screens that are not lists.
 struct WorkPanel: View {
+    @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
     var title: String, entries: [WorkEntry], color: Color? = nil, showsCourse = true, saysDay = true
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(text: title, count: entries.count, color: color).padding(.horizontal, 4)
-            Panel(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(entries) { e in
-                        WorkRow(entry: e, showsCourse: showsCourse, saysDay: saysDay)
-                        if e.id != entries.last?.id { Rectangle().fill(look.line).frame(height: 0.5).padding(.leading, 50) }
-                    }
-                }
-                .padding(.vertical, 3)
+            // A card each, with its course's colour along the edge: what the extension's to-do list looks like, in a thumb's size.
+            ForEach(entries) { e in
+                WorkRow(entry: e, showsCourse: showsCourse, saysDay: saysDay).padding(.leading, 5).frame(minHeight: 58)
+                    .background(look.panel).overlay(alignment: .leading) { (model.course(e.courseID).map { look.course($0.colorHex) } ?? look.accent).opacity(e.isDone ? 0.35 : 1).frame(width: 5) }
+                    .clipShape(shape).overlay { shape.strokeBorder(look.line, lineWidth: max(0.5, look.border)) }
+                    .background { if look.hardShadow > 0 { shape.fill(look.ink).offset(x: look.hardShadow, y: look.hardShadow) } }
             }
         }
     }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: min(14, look.corner), style: .continuous) }
 }
 
 /// What just happened, and the way back.

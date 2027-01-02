@@ -62,22 +62,27 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             Ground(l, Modifier.fillMaxSize())
             when { n.broken != null -> Nothing("Nexus could not open", n.broken!!, Modifier.align(Alignment.Center)); !n.isReady -> {}; n.account == null -> when (val p = n.path.lastOrNull()) { null -> Welcome(n); else -> { BackHandler { n.back() }; when (p) { is Place.SignIn -> Narrow { SignInScreen(p.again, n) }; Place.OtherWays -> Narrow { OtherWaysScreen(n) }; Place.Sharing -> { LaunchedEffect(Unit) { n.act("account.local") } }; else -> Welcome(n) } } } else -> Shell(n) }
-            app.nexus.student.ui.Knock(n)
+            app.nexus.student.ui.Knock(n); ConfettiLayer()
             if (n.account == null) Notices(n, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         }
     } }
 }
 
-@Composable private fun Shell(n: Nexus) = BoxWithConstraints {
+/** The app itself, and while it is being customized the panel under it or beside it. */
+@Composable private fun Shell(n: Nexus) = BoxWithConstraints { if (n.studio == null) { Pages(n); return@BoxWithConstraints }
+    BackHandler { n.endStudio(false) }
+    if (maxWidth >= 720.dp) Row { Box(Modifier.weight(1f)) { Pages(n, true) }; StudioPanel(n, Modifier.width(400.dp).fillMaxHeight().statusBarsPadding()) } else Column { Box(Modifier.weight(1f)) { Pages(n, true) }; StudioPanel(n, Modifier.fillMaxWidth().height(minOf(372.dp, this@BoxWithConstraints.maxHeight * .6f))) }
+}
+@Composable private fun Pages(n: Nexus, trying: Boolean = false) = BoxWithConstraints {
     val wide = maxWidth >= 720.dp; val l = LocalLook.current; val place = n.path.lastOrNull()
-    BackHandler(place != null || n.tab != Tab.Today) { if (place != null) n.back() else n.tab = Tab.Today }
+    BackHandler(!trying && (place != null || n.tab != Tab.Today)) { if (place != null) n.back() else n.tab = Tab.Today }
     Row(Modifier.fillMaxSize()) {
-        if (wide) NavigationRail(containerColor = l.panel.copy(alpha = .92f), header = { FloatingActionButton({ n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent, elevation = FloatingActionButtonDefaults.elevation(0.dp)) { Ico(Ic.Plus, "New task", tint = l.onAccent) } }) {
+        if (wide && !trying) NavigationRail(containerColor = l.panel.copy(alpha = .92f), header = { FloatingActionButton({ n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent, elevation = FloatingActionButtonDefaults.elevation(0.dp)) { Ico(Ic.Plus, "New task", tint = l.onAccent) } }) {
             Spacer(Modifier.height(12.dp)); for (t in Tab.entries) NavigationRailItem(n.tab == t && place == null, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) })
         }
         Scaffold(Modifier.weight(1f), containerColor = Color.Transparent, contentColor = l.ink, contentWindowInsets = WindowInsets(0),
-            bottomBar = { if (!wide && place == null) NavigationBar(containerColor = l.panel.copy(alpha = .96f), tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}")) } },
-            floatingActionButton = { if (!wide && place == null) FloatingActionButton({ if (n.tab == Tab.Calendar) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent) { Ico(Ic.Plus, if (n.tab == Tab.Calendar) "New event" else "New task", tint = l.onAccent) } },
+            bottomBar = { if (!wide && !trying && place == null) NavigationBar(containerColor = l.panel.copy(alpha = .96f), tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(n.tab == t, { n.go(t) }, { Mark(t, n) }, label = { Text(t.label) }, modifier = Modifier.testTag("tab-${t.name}")) } },
+            floatingActionButton = { if (!wide && !trying && place == null) FloatingActionButton({ if (n.tab == Tab.Calendar) n.sheet = Sheet.Event(null, "", n.today) else n.sheet = Sheet.Add() }, containerColor = l.accent, contentColor = l.onAccent) { Ico(Ic.Plus, if (n.tab == Tab.Calendar) "New event" else "New task", tint = l.onAccent) } },
             snackbarHost = { Notices(n, if (wide || place != null) Modifier.navigationBarsPadding() else Modifier) }) { p ->
             Box(Modifier.padding(p).consumeWindowInsets(p)) {
                 AnimatedContent(place to n.tab, transitionSpec = { if (targetState.first != null && initialState.first == null) (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120)) else fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "place") { (p, t) ->

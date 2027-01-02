@@ -13,7 +13,7 @@ static partial class Pages
     public static readonly Page Today = new("today", TodayPage), Tasks = new("tasks", TasksPage), Calendar = new("calendar", CalendarPage, true), Courses = new("courses", CoursesPage), Settings = new("settings", SettingsPage), Appearance = new("appearance", AppearancePage), Devices = new("devices", DevicesPage);
     public static Page Course(string id) => new("course " + id, () => CoursePage(id));
     static Control Title(string s, string? sub = null, params Control?[] tools) => Cols("*,Auto", Down(2, Text(L.Title(s), 28, head: true).Role(), string.IsNullOrEmpty(sub) ? null : Text(sub, 14, L.Quiet)), Across(6, tools)).At(4, 4, 0, 14);
-    static double Room => Shell.Here!.Bounds.Width - (Shell.Here.Bounds.Width < 900 ? 66 : 212) - (Shell.Shown != null ? 410 : 0) - 44;
+    static double Room => Shell.Here!.Bounds.Width - (Shell.Here.Bounds.Width < 900 ? 66 : 212) - (Shell.Shown != null || Shell.Studio != null ? 410 : 0) - 44;
     /// <summary>Lists side by side where the window has room, each kept short enough to read.</summary>
     static Control Beside(IReadOnlyList<Control> left, IReadOnlyList<Control> right) { if (Room < 640 || left.Count == 0 || right.Count == 0) return Down(0, [.. left, .. right]); var g = Cols("*,20,*", Down(0, [.. left]), null, Down(0, [.. right])); return g; }
 
@@ -26,14 +26,15 @@ static partial class Pages
     {
         var t = await Shell.Ask("today"); var line = t.Obj("line"); var stops = line?.List("stops") ?? []; var lists = t.List("lists");
         var near = lists.Where(x => x.Text("kind") != "soon" && x.Text("title") is not ("Tomorrow" or "Coming up")).ToArray(); var later = lists.Except(near).ToArray();
-        var all = Down(0, Title(t.Text("title"), t.Text("facts")));
+        var all = Down(0, Cols("*,Auto", Down(3, Text(t.Text("date"), 14, L.Accent, FontWeight.SemiBold), Text(L.Title(t.Text("sentence")), 32, head: true, wrap: true).Role()), Shell.Studio != null ? null : Centred(Button("Customize", () => _ = Shell.OpenStudio(), icon: Ic.Look))).At(4, 4, 0, 18)); var left = new List<Control>();
         foreach (var d in line?.List("allDay") ?? []) all.Children.Add(Across(8, new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Look.Brush(d.Text("color")), VerticalAlignment = VerticalAlignment.Center }, Text(d.Text("title"))).At(4, 0, 0, 8));
         if (await BreakQuestion() is { } ask) all.Children.Add(ask);
-        if (stops.Length > 0) all.Children.Add(DayBand(stops));
-        if (t.Has("nothing")) all.Children.Add(Nothing(t.Text("nothing"), t.Flag("empty") ? "Add a task, or connect another device in Settings." : null));
+        if (stops.Length > 0) left.Add(DayBand(stops, Room < 760 ? Room : Room * .58));
+        if (t.Has("nothing")) all.Children.Add(Nothing(t.Flag("empty") ? "" : t.Text("nothing"), t.Flag("empty") ? "Add a task, or connect Chrome or another device in Settings." : null));
         var right = Sections(later).ToList(); if (t.List("grades") is { Length: > 0 } g) right.Add(Down(0, Head("New grades"), Panel(Down(0, g.Select(Grade).ToArray()))));
-        if (t.Obj("progress") is { } p) right.Insert(0, Down(0, Head("This week"), Panel(Cols("Auto,*", new Rings(p), Down(0, p.List("rings").Take(7).Select(Ring).ToArray()).At(18, 0, 0, 0)), new Thickness(16, 14))));
-        all.Children.Add(Beside(Sections(near).ToList(), right)); return all;
+        if (t.Obj("progress") is { } p) right.Add(Down(0, Head("This week"), Panel(Cols("Auto,*", new Rings(p), Down(0, p.List("rings").Take(7).Select(Ring).ToArray()).At(18, 0, 0, 0)), new Thickness(16, 14))));
+        if (t.List("courses") is { Length: > 0 } cs) left.Add(Down(0, Head("Courses"), Wall(cs, Room < 760 ? Room : Room * .58))); right.InsertRange(0, Sections(near));
+        if (Room < 760) { left.AddRange(right); all.Children.Add(Down(0, [.. left])); } else all.Children.Add(Cols("1.38*,24,*", Down(0, [.. left]), null, Down(0, [.. right]).At(0, -20))); return all;
     }
     static IBrush RingInk(J r) => r.Has("color") ? Look.Brush(r.Text("color")) : L.Accent;
     static Control Ring(J r) => new Tap(L, Cols("Auto,*,Auto", new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = RingInk(r), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, Text(r.Text("name"), 13), Small($"{r.Int("done")}/{r.Int("total")}")), () => { if (r.Maybe("course") is { } c) Shell.Into(Course(c)); else Shell.Go(Tasks); }, $"{r.Text("name")}, {r.Int("done")} of {r.Int("total")} done") { Padding = new Thickness(6, 4) };
@@ -56,15 +57,17 @@ static partial class Pages
         }
     }
     /// <summary>What is on now, large over its picture, and under it the whole day to scale: a lesson twice as long is twice as wide, and a free hour is a gap.</summary>
-    static Control DayBand(J[] stops)
+    static Control DayBand(J[] stops, double room)
     {
-        var s = stops.FirstOrDefault(x => x.Flag("now")) ?? stops.FirstOrDefault(x => !x.Flag("past")); var strip = new Strip(stops) { Height = 52 };
+        var s = stops.FirstOrDefault(x => x.Flag("now")) ?? stops.FirstOrDefault(x => !x.Flag("past")); Control strip = room >= 640 ? new Strip(stops) { Height = 52 } : Down(0, stops.Where(x => !x.Flag("past") && x != s).Select(Stop).ToArray());
         if (s == null) return Panel(strip, new Thickness(12, 10));
         var now = s.Flag("now"); var w = Brushes.White; var over = Cols("*,Auto", Down(1, Text(now ? "Now · until " + s.Text("until") : "Next · " + s.Text("time"), 13, w), Text(s.Text("title"), 30, w, head: true), s.Has("place") ? Text(s.Text("place"), 14, w) : null), now ? Down(-4, Text($"{s.Int("left")}", 44, w, FontWeight.Light).Centre(), Text("min left", 12, w).Centre()) : Text(s.Text("soon"), 18, w)); over.VerticalAlignment = VerticalAlignment.Bottom; ((Control)over.Children[1]).VerticalAlignment = VerticalAlignment.Bottom;
         var picture = new Grid { Height = 176 }; picture.Children.Add(s.Obj("cover") is { } c ? new Art(c, moves: true) : new Border { Background = Look.Brush(s.Text("color")) }); picture.Children.Add(new Border { Background = Down_(.05, .72) }); picture.Children.Add(new Border { Padding = new Thickness(22, 16), Child = over });
         if (now) picture.Children.Add(new Border { VerticalAlignment = VerticalAlignment.Bottom, Height = 3, Background = Look.Fade(w, .3), Child = new Border { HorizontalAlignment = HorizontalAlignment.Left, Background = w, RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative), Child = new Share(s.Num("part")) } });
         var band = Panel(new Border { CornerRadius = L.Panels == "rule" ? default : L.Corner, ClipToBounds = true, Child = Down(0, picture, new Border { Padding = new Thickness(12, 10, 12, 12), Child = strip }) }, new Thickness(0)); if (s.Maybe("course") is { } id) { picture.Cursor = new Cursor(StandardCursorType.Hand); picture.PointerPressed += (_, e) => { if (e.GetCurrentPoint(picture).Properties.IsLeftButtonPressed) Shell.Into(Course(id)); }; } return band;
     }
+    /// <summary>One thing of the day on a line of its own, where the day to scale would have no room for words.</summary>
+    static Control Stop(J x) => new Tap(L, Cols("70,Auto,*,Auto", Small(x.Text("time")), new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Look.Brush(x.Text("color")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) }, Text(x.Text("title"), 14), Small(x.Maybe("soon") ?? x.Text("place"))), () => { if (x.Maybe("course") is { } id) Shell.Into(Course(id)); else Shell.Go(Calendar); }, $"{x.Text("title")}, {x.Text("time")}") { Padding = new Thickness(8, 6) };
     static IBrush Down_(double a, double b) => new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.FromArgb((byte)(a * 255), 0, 0, 0), .2), new GradientStop(Color.FromArgb((byte)(b * 255), 0, 0, 0), 1) } };
     /// <summary>Takes a part of the width its place has.</summary>
     sealed class Share(double part) : Control { protected override Size MeasureOverride(Size s) => new(double.IsInfinity(s.Width) ? 0 : s.Width * Math.Clamp(part, 0, 1), 3); }
@@ -112,14 +115,22 @@ static partial class Pages
     static async Task<Control> CoursesPage()
     {
         var a = await Shell.Ask("courses"); var all = a.List("courses"); var hidden = a.List("hidden"); if (all.Length == 0 && hidden.Length == 0) return Down(0, Title("Courses"), Nothing("No courses yet", "They come from Schoology, through Nexus in your browser or on another device."));
-        var n = Math.Max(1, (int)((Room + 16) / 256)); var g = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", n))), RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (all.Length + n - 1) / n + 1))), ColumnSpacing = 16, RowSpacing = 16 };
+        return Down(0, Title("Courses", null, Button("GPA", () => Shell.Into(GPA)), Shell.Studio != null ? null : Button("Customize", () => _ = Shell.OpenStudio(), icon: Ic.Look)), Wall(all, Room), hidden.Length == 0 ? null : Down(0, Head("Hidden"), Panel(Down(0, hidden.Select(h => Row(h.Text("name"), end: Button("Show", () => _ = Shell.Act("course.save", ("id", h.Text("id")), ("hidden", false))))).ToArray()))));
+    }
+    static Tap Centred(Tap t) { t.VerticalAlignment = VerticalAlignment.Center; return t; }
+    static Control Wall(J[] all, double room)
+    {
+        var n = Math.Max(1, (int)((room + 16) / 232)); var g = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", n))), RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", (all.Length + n - 1) / n + 1))), ColumnSpacing = 16, RowSpacing = 16 };
         for (var i = 0; i < all.Length; i++) { var c = Tile(all[i]); Grid.SetColumn(c, i % n); Grid.SetRow(c, i / n); g.Children.Add(c); }
-        return Down(0, Title("Courses", null, Button("GPA", () => Shell.Into(GPA)), Icon(Ic.Look, "Artwork", () => { part = "art"; Shell.Go(Appearance); })), g, hidden.Length == 0 ? null : Down(0, Head("Hidden"), Panel(Down(0, hidden.Select(h => Row(h.Text("name"), end: Button("Show", () => _ = Shell.Act("course.save", ("id", h.Text("id")), ("hidden", false))))).ToArray()))));
+        return g;
     }
     static Control Tile(J c)
     {
-        var next = c.Obj("next"); var id = c.Text("id"); var under = Down(1, Text(c.Text("name"), 15, head: true), c.Has("percent") || c.Has("letter") ? Across(8, Text(c.Maybe("percent") ?? c.Text("letter"), 24, null, FontWeight.Light), c.Has("percent") ? Small(c.Text("letter")).At(0, 8) : null) : null, next == null ? Small("No open work").At(0, 6) : Cols("*,Auto", Small(next.Text("title"), L.Ink), Small(next.Text("due"), next.Flag("late") ? L.Danger : null).At(8)).At(0, 6));
-        var t = new Tap(L, new Border { CornerRadius = L.Panels == "rule" ? default : L.Corner, ClipToBounds = true, Child = Down(0, new Border { Height = 104, Child = new Art(c.Obj("cover") ?? c) }, new Border { Height = 3, Background = Look.Brush(c.Text("color")) }, new Border { Padding = new Thickness(14, 10, 14, 12), MinHeight = 98, Child = under }) }, () => Shell.Into(Course(id)), $"{c.Text("name")}, {c.Text("percent")} {c.Text("letter")}").With(Brushes.Transparent, Look.Fade(L.Ink, .05)); t.CornerRadius = L.Corner;
+        var next = c.Obj("next"); var id = c.Text("id"); var said = string.Join(" · ", new[] { c.Maybe("percent"), c.Maybe("letter") }.Where(x => !string.IsNullOrEmpty(x))); var top = new Grid { Height = 112 }; top.Children.Add(new Art(c.Obj("cover") ?? c, moves: true, width: 640));
+        if (said != "") top.Children.Add(new Border { Background = Look.Fade(Brushes.White, .9), CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 3), Margin = new Thickness(9), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Child = Text(said, 12, Look.Brush(c.Text("pill")), FontWeight.SemiBold) });
+        var under = Down(2, Text(c.Text("name"), 16, Look.Brush(c.Text("text")), head: true), Text(next?.Text("title") ?? "Nothing due", 13, next == null ? L.Quiet : null), Small(next?.Text("due") ?? " ", next?.Flag("late") == true ? L.Danger : null));
+        var box = Panel(new Border { CornerRadius = L.Panels == "rule" ? default : L.Corner, ClipToBounds = true, Child = Down(0, top, new Border { Padding = new Thickness(14, 10, 14, 12), Child = under }) }, new Thickness(0)); var t = new Tap(L, box, () => Shell.Into(Course(id)), $"{c.Text("name")}{(said == "" ? "" : ", " + said)}") { CornerRadius = L.Corner };
+        t.Hovered += () => box.RenderTransform = t.IsPointerOver && !Art.Still ? new TranslateTransform(0, -3) : null;
         var m = new ContextMenu(); foreach (var (n, go) in new (string, Action)[] { ("Name, colour and picture…", () => _ = Editors.Course(c)), (c.Flag("pinned") ? "Do not keep first" : "Keep first", () => _ = Shell.Act("course.save", ("id", id), ("pinned", !c.Flag("pinned")))), ("Hide", () => _ = Shell.Act("course.save", ("id", id), ("hidden", true))) }) { var i = new MenuItem { Header = n }; i.Click += (_, _) => go(); m.Items.Add(i); } t.ContextMenu = m; return Panel(t, new Thickness(0));
     }
     static string shows = "work";
@@ -175,7 +186,7 @@ static partial class Pages
     {
         var w = Brushes.White; var g = new Grid { Margin = new Thickness(0, -48, 0, 0) }; g.Children.Add(new Art(J.Parse("""{"kind":"art","file":"hanami","color":"#20222a"}"""), moves: false, wide: true)); g.Children.Add(new Border { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Color.Parse("#e6101218"), 0), new GradientStop(Color.Parse("#00101218"), .75) } } });
         var light = Look.Brush("#ffffff"); var dark = Look.Brush("#20222a"); Tap B(string t, Action go, IBrush back, IBrush ink) { var b = Button(t, go, ink: ink); b.MinHeight = 44; b.HorizontalAlignment = HorizontalAlignment.Stretch; return b.With(back, Look.Fade(back, .85)); }
-        var could = (await Shell.Ask("drive")).Flag("could"); var s = Down(12, Text("Nexus", 46, w, FontWeight.Bold), Text("Your school day, your way.", 18, w).At(0, 0, 0, 18), B("Connect Schoology", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Browser); }, L.Accent, L.OnAccent), B("I have Nexus on another device", () => _ = Editors.Code(), light, dark), could ? B("Get it from Google Drive", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Drive); }, light, dark) : null, B("Look around with a sample student", () => _ = Shell.Act("account.sample"), Look.Fade(w, .14), w)); s.Width = 340; s.HorizontalAlignment = HorizontalAlignment.Left; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(64, 0); g.Children.Add(s); return g;
+        var could = (await Shell.Ask("drive")).Flag("could"); var s = Down(12, Text("Nexus", 46, w, FontWeight.Bold), Text("Your school day, your way.", 18, w).At(0, 0, 0, 18), B("I use Nexus in Chrome", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Browser); }, L.Accent, L.OnAccent), B("I have Nexus on another device", () => _ = Editors.Code(), light, dark), could ? B("I have Nexus in Google Drive", async () => { if (await Shell.Act("account.local") != null) Shell.Into(Drive); }, light, dark) : null, B("See a sample", () => _ = Shell.Act("account.sample"), Look.Fade(w, .14), w)); s.Width = 340; s.HorizontalAlignment = HorizontalAlignment.Left; s.VerticalAlignment = VerticalAlignment.Center; s.Margin = new Thickness(64, 0); g.Children.Add(s); return g;
     }
 }
 

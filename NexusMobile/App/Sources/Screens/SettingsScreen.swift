@@ -21,7 +21,7 @@ struct SettingsScreen: View {
                         HStack { VStack(alignment: .leading, spacing: 2) { Text(a.name).font(.headline); Text(status(a)).font(.footnote).foregroundStyle(look.quiet) }; Spacer(); if model.school.isReading { ProgressView() } }.accessibilityElement(children: .combine).accessibilityIdentifier("account")
                         if isOut(a) { Button("Sign in again") { signingIn = true }.accessibilityIdentifier("sign-in-again") } else if model.isConnected { Button("Read Schoology now") { Task { await model.readSchoology() } }.disabled(model.school.isReading) }
                         if a.kind != .sample {
-                            if a.webSession == nil { Button(a.school == nil ? "Connect Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect"); if a.school == nil { Button("Set up from your Mac") { model.wantsSetup = true } } }
+                            if a.webSession == nil { Button(a.school == nil ? "Sign in to Schoology" : "Sign in again") { signingIn = true }.accessibilityIdentifier("connect"); if a.school == nil { Button("Set up from your Mac") { model.wantsSetup = true } } }
                             else { Toggle("Read my grades", isOn: Binding { a.readsGrades } set: { if $0 { model.setGrades(true) } else { stoppingGrades = true } }).accessibilityIdentifier("read-grades"); Button("Sign out of Schoology") { leaving = true } }
                             NavigationLink("Calendar link") { FeedScreen() }
                         }

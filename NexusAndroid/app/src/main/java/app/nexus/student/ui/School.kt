@@ -56,7 +56,7 @@ import java.util.UUID
     }
     val s = school; val w = who
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IcoButton(Ic.Back, "Back") { if (s != null && !again && w == null) { SchoolWeb.forget(c, session); session = UUID.randomUUID().toString(); school = null } else n.back() }; Text(if (again) "Sign in again" else "Connect Schoology", style = MaterialTheme.typography.titleLarge) }
+        Row(verticalAlignment = Alignment.CenterVertically) { IcoButton(Ic.Back, "Back") { if (s != null && !again && w == null) { SchoolWeb.forget(c, session); session = UUID.randomUUID().toString(); school = null } else n.back() }; Text(if (again) "Sign in again" else "Sign in to Schoology", style = MaterialTheme.typography.titleLarge) }
         when {
             s == null -> SchoolPicker(n) { school = it }
             w == null -> SignInPage(session, s, n, { school = null; if (again) n.back() }) { x ->

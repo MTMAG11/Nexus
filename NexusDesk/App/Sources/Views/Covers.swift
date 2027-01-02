@@ -60,21 +60,23 @@ struct CoverView: View {
     @Environment(\.desk) private var desk
     /// Courses without a picture of their own: the scene the extension and the phone show too, or the course's color drawn.
     @AppStorage("coverStyle") private var style = "scenes"
-    var course: Course
-    /// Whether a still frame is enough (small tiles): GIFs then do not animate.
-    var still = false
+    @AppStorage("coverMotion") private var motion = "always"
+    private let given: Course
+    /// Whether a still frame is enough (small tiles), and whether the pointer is over it.
+    private let still: Bool, pointed: Bool
+    init(course: Course, still: Bool = false, pointed: Bool = false) { given = course; self.still = still; self.pointed = pointed }
 
     var body: some View {
-        let _ = model.assetsRevision
+        let _ = model.assetsRevision, course = model.dressed(given), plays = !still && AppActivity.shared.active && (motion == "always" || motion == "hover" && pointed)
         GeometryReader { geo in
             let own = model.data.hasOwnCover(course), focus = ArtFocus(course.coverStyle)
             let scene = own || style != "scenes" ? nil : model.data.scene(for: course, in: desk.spec)
             let cover = scene ?? (own || style == "scenes" ? course.cover ?? "" : "")
             if let art = ArtLibrary.find(cover) {
-                ArtPicture(art, plays: !still && AppActivity.shared.active, focus: focus)
+                ArtPicture(art, plays: plays, focus: focus)
             } else if let image = (cover.hasPrefix("lib:px-") ? CoverCache.scene(String(cover.dropFirst(7))) : nil) ?? course.coverAssetIDs.lazy.compactMap({ CoverCache.image($0) }).first {
                 let r = focus.frame(picture: image.size, in: geo.size)
-                FilledImage(image: image, animate: !still && AppActivity.shared.active)
+                FilledImage(image: image, animate: plays)
                     .frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
             } else {
                 DrawnCover(course: course)

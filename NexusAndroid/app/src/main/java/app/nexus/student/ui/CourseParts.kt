@@ -48,7 +48,7 @@ import org.json.JSONObject
             "updates" -> feed?.let { posts(it, "feed", n, "No updates") }
             "people" -> people?.let { v -> item { LiveState(v, n) }; if (v.items.isNotEmpty()) item { Panel(Modifier.padding(top = 14.dp)) { for (p in v.items) Line(p.text("name"), if (p.flag("admin")) "Teacher" else null, Ic.Person, if (p.has("message")) ({ n.link(p.text("message"), "Message to ${p.text("name")}") }) else null) { if (p.has("message")) Ico(Ic.Mail, "Write a message", Modifier.size(20.dp), l.quiet) } } }; older(v, "members", n) }
             "grades" -> if (sheet != null) grades(sheet, trying, color, { trying = it; if (!it) tried.clear() }, { edits = it }, n)
-            else -> { val s = c.list("work"); if (s.isEmpty()) item { Nothing("No open work") }; for (x in s) { item { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item { Panel { for (w in x.list("items")) key(w.text("ref")) { WorkRow(w, n, showsCourse = false) } } } } }
+            else -> { val s = c.list("work"); if (s.isEmpty()) item { Nothing("No open work") }; for (x in s) { item { Head(x.text("title"), x.int("count"), danger = x.text("kind") == "overdue") }; item { Works(x.list("items"), n, showsCourse = false) } } }
         }
         item { Spacer(Modifier.height(48.dp).navigationBarsPadding()) }
     }

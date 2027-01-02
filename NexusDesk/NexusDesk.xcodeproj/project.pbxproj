@@ -20,7 +20,6 @@
 		2E27D272296CF7D58E13BBBA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27577A580954380F5E4C74A /* SettingsView.swift */; };
 		340B0017472377F60183496E /* NexusDeskApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51B364920C24673C0A203DF2 /* NexusDeskApp.swift */; };
 		34C157F277C4C25C510AA8AF /* TimetableEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52CE92F98936D6C6113FD356 /* TimetableEditing.swift */; };
-		3F2EA5108CE95F20FFE2259B /* DashboardCustomizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2CF1EE8E413A847FB49C9ED /* DashboardCustomizer.swift */; };
 		432D0B4833943976DE53A55D /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E7A5D4E995A07022B472B3C /* InboxView.swift */; };
 		4435B8CA838AEB0CBF84696F /* ScheduleTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1016F9DD35437F4EAE4DC1A /* ScheduleTimeline.swift */; };
 		45E08B0033D5F12F5B062F1C /* Editors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BBE3EECE1CAA064DE2A456 /* Editors.swift */; };
@@ -107,6 +106,8 @@
 		1E39B3C5A25087696D0BDA24 /* CourseWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = D387EBD42BEABD8D11CCF989 /* CourseWorkspace.swift */; };
 		5D927254EB3F380FA6F38C5F /* SchoolInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F5CD38CF29B0768D539095 /* SchoolInbox.swift */; };
 		DE3101DEBBCCAD7E12C54B15 /* SchoolCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC62719EB07F0134D9E60B1 /* SchoolCheck.swift */; };
+		85F21744D36DB285BE7BBD4A /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91656B31EFDA31E610A762C3 /* Studio.swift */; };
+		6878E3A0C3B0BDF11BE740B4 /* StudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954BEB2379EA4C620826D036 /* StudioView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -183,7 +184,6 @@
 		AC1C49614D260E0AD834FEC8 /* ScheduleControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleControls.swift; sourceTree = "<group>"; };
 		B4248B85FF78B9EE0BF44633 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		C07725A1C59BBE3A4A8DBE87 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
-		C2CF1EE8E413A847FB49C9ED /* DashboardCustomizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCustomizer.swift; sourceTree = "<group>"; };
 		C99993F68667BAE34E194DCD /* NexusDesk */ = {isa = PBXFileReference; lastKnownFileType = folder; name = NexusDesk; path = .; sourceTree = SOURCE_ROOT; };
 		CA620C8DE4F3682E72272705 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		D1016F9DD35437F4EAE4DC1A /* ScheduleTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleTimeline.swift; sourceTree = "<group>"; };
@@ -253,6 +253,8 @@
 		D387EBD42BEABD8D11CCF989 /* CourseWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseWorkspace.swift; sourceTree = "<group>"; };
 		51F5CD38CF29B0768D539095 /* SchoolInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolInbox.swift; sourceTree = "<group>"; };
 		5DC62719EB07F0134D9E60B1 /* SchoolCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolCheck.swift; sourceTree = "<group>"; };
+		91656B31EFDA31E610A762C3 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		954BEB2379EA4C620826D036 /* StudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -289,6 +291,7 @@
 		1029797E9A932B677F896C13 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				91656B31EFDA31E610A762C3 /* Studio.swift */,
 				5DC62719EB07F0134D9E60B1 /* SchoolCheck.swift */,
 				B42CFE851FAD36F7EC35A427 /* SchoolDesk.swift */,
 				7E5CD7A49546964C1535F0C7 /* DockIcon.swift */,
@@ -356,6 +359,7 @@
 		C49919BCB3EC4F95F5170381 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				954BEB2379EA4C620826D036 /* StudioView.swift */,
 				51F5CD38CF29B0768D539095 /* SchoolInbox.swift */,
 				D387EBD42BEABD8D11CCF989 /* CourseWorkspace.swift */,
 				B65641B70EBA30D2F6C510EF /* SchoolPageWindow.swift */,
@@ -382,7 +386,6 @@
 				95B333E5B56189EEAB19062D /* DeskTheme.swift */,
 				85D1CF1F80A943215A0EB029 /* AcademicPeriods.swift */,
 				2F56C0E693DE477C6F8D5027 /* CalendarView.swift */,
-				C2CF1EE8E413A847FB49C9ED /* DashboardCustomizer.swift */,
 				A232F839D3C482E3845FAD77 /* DashboardView.swift */,
 				E869990A3914E03D953A933E /* DayEditor.swift */,
 				47BBE3EECE1CAA064DE2A456 /* Editors.swift */,
@@ -628,7 +631,6 @@
 				5D8B0652F604A3C7E825D9FE /* AppModel.swift in Sources */,
 				EDB216D21D26E65E8F084E4A /* CalendarService.swift in Sources */,
 				5A01DD90A2400AB473606396 /* CalendarView.swift in Sources */,
-				3F2EA5108CE95F20FFE2259B /* DashboardCustomizer.swift in Sources */,
 				9B07391FDC2C3B3AA5F7D962 /* DashboardView.swift in Sources */,
 				D08B843F97AC5A9650BD3D25 /* DayEditor.swift in Sources */,
 				45E08B0033D5F12F5B062F1C /* Editors.swift in Sources */,
@@ -674,6 +676,8 @@
 				1E39B3C5A25087696D0BDA24 /* CourseWorkspace.swift in Sources */,
 				5D927254EB3F380FA6F38C5F /* SchoolInbox.swift in Sources */,
 				DE3101DEBBCCAD7E12C54B15 /* SchoolCheck.swift in Sources */,
+				85F21744D36DB285BE7BBD4A /* Studio.swift in Sources */,
+				6878E3A0C3B0BDF11BE740B4 /* StudioView.swift in Sources */,
 				340B0017472377F60183496E /* NexusDeskApp.swift in Sources */,
 				EFC9476AB7E2666D5B2F292A /* NotificationService.swift in Sources */,
 				A730C0F40FFAC0D227A06F8D /* OnboardingView.swift in Sources */,

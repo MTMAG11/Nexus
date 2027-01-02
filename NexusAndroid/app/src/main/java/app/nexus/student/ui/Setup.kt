@@ -36,11 +36,11 @@ import java.io.File
         Art(art, Modifier.fillMaxSize(), wide = true, width = 1100); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.2f to Color.Transparent, .75f to Color.Black.copy(alpha = .85f))))
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().widthIn(max = 520.dp).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Nexus", color = Color.White, style = MaterialTheme.typography.displayMedium); Text("Your school day, your way.", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
-            Button({ n.open(Place.SignIn(false)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White, Color(0xff20222a))) { Text("Connect Schoology") }
+            Button({ n.open(Place.SignIn(false)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White, Color(0xff20222a))) { Text("Sign in to Schoology") }
             FilledTonalButton({ code = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("I have Nexus on another device") }
-            if (n.answer("drive")?.flag("could") == true) FilledTonalButton({ n.act("account.local") { n.open(Place.Drive) } }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("Get it from Google Drive") }
+            if (n.answer("drive")?.flag("could") == true) FilledTonalButton({ n.act("account.local") { n.open(Place.Drive) } }, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = l.controlShape, colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = .22f), Color.White)) { Text("I have Nexus in Google Drive") }
             TextButton({ n.act("account.local") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Start without Schoology", color = Color.White) }
-            TextButton({ n.act("account.sample") }, Modifier.align(Alignment.CenterHorizontally)) { Text("Look around with a sample student", color = Color.White) }
+            TextButton({ n.act("account.sample") }, Modifier.align(Alignment.CenterHorizontally)) { Text("See a sample", color = Color.White) }
         }
     }
     if (code) CodeDialog(n) { code = false }
@@ -97,10 +97,10 @@ import java.io.File
     val newer = n.answer("updates", "build" to BuildConfig.VERSION_CODE)
     LazyColumn(Modifier.statusBarsPadding()) {
         item { Title("Settings") { IcoButton(Ic.Close, "Close") { n.back() } } }
-        item { Panel { Line("Appearance", l.name, Ic.Look, { n.open(Place.Appearance) }); Line("App icon", icon = Ic.Star, onClick = { icon = true }); if (widgets.isRequestPinAppWidgetSupported) Line("Home screen widget", icon = Ic.Today, onClick = { widgets.requestPinAppWidget(android.content.ComponentName(c, app.nexus.student.system.TodayWidget::class.java), null, null) }); Line("Devices", icon = Ic.Devices, onClick = { n.open(Place.Sharing) }) } }
+        item { Panel { Line("Customize", l.name, Ic.Look, { n.openStudio() }); Line("All themes and artwork", icon = Ic.File, onClick = { n.open(Place.Appearance) }); Line("App icon", icon = Ic.Star, onClick = { icon = true }); if (widgets.isRequestPinAppWidgetSupported) Line("Home screen widget", icon = Ic.Today, onClick = { widgets.requestPinAppWidget(android.content.ComponentName(c, app.nexus.student.system.TodayWidget::class.java), null, null) }); Line("Devices", icon = Ic.Devices, onClick = { n.open(Place.Sharing) }) } }
         item { Head("Schoology") }
         item { Panel { val x = n.school; if (x?.flag("signedIn") == true) { Line(x.text("host"), x.maybe("last") ?: "Not read yet", Ic.School) { if (x.flag("reading")) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else TextButton({ n.readSchool() }) { Text("Read now") } }; SwitchLine("Read my grades", x.flag("grades")) { if (it) n.act("school.grades", "on" to true) { n.readSchool() } else noGrades = true }; Line("Sign out", icon = Ic.Close, onClick = { signOut = true }) }
-            else if (x?.flag("canSignIn") == true) Line(if (x.has("host")) "Sign in again" else "Connect Schoology", x.maybe("host"), Ic.School, { n.open(Place.SignIn(x.has("host"))) })
+            else if (x?.flag("canSignIn") == true) Line(if (x.has("host")) "Sign in again" else "Sign in to Schoology", x.maybe("host"), Ic.School, { n.open(Place.SignIn(x.has("host"))) })
             Line("Calendar link", if (x?.flag("feed") == true) "In use" else "Due dates without signing in", Ic.Link, { feed = true }) } }
         item { Head("Reminders") }
         item { Panel { val on = s.flag("notifications"); SwitchLine("Remind me", on) { if (it && android.os.Build.VERSION.SDK_INT >= 33) may.launch(Manifest.permission.POST_NOTIFICATIONS) else set("notifications", it) }

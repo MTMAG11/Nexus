@@ -31,24 +31,25 @@ import java.time.temporal.TemporalAdjusters
 @Composable fun CoursesScreen(n: Nexus) {
     val a = n.answer("courses") ?: return; val all = a.list("courses"); val hidden = a.list("hidden"); val l = LocalLook.current
     LazyVerticalGrid(GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 720) 230.dp else 160.dp), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", modifier = Modifier.layout { m, k -> val p = m.measure(k.copy(minWidth = 0, maxWidth = k.maxWidth + 24.dp.roundToPx())); layout(k.maxWidth, p.height) { p.place(-12.dp.roundToPx(), 0) } }) { TextButton({ n.open(Place.Grades) }) { Text("GPA") }; IcoButton(Ic.Look, "Appearance") { n.open(Place.Appearance) } } }
-        if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Nothing("No courses yet", if (n.school?.flag("reading") == true) "Schoology is being read." else "They come from Schoology.") { if (n.school?.flag("reading") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Connect Schoology") } } }
+        item(span = { GridItemSpan(maxLineSpan) }) { Title("Courses", modifier = Modifier.layout { m, k -> val p = m.measure(k.copy(minWidth = 0, maxWidth = k.maxWidth + 24.dp.roundToPx())); layout(k.maxWidth, p.height) { p.place(-12.dp.roundToPx(), 0) } }) { TextButton({ n.open(Place.Grades) }) { Text("GPA") }; IcoButton(Ic.Look, "Customize") { n.openStudio() } } }
+        if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Nothing("No courses yet", if (n.school?.flag("reading") == true) "Schoology is being read." else "They come from Schoology.") { if (n.school?.flag("reading") != true) Button({ n.open(Place.SignIn(false)) }) { Text("Sign in to Schoology") } } }
         items(all, { it.text("id") }) { c -> CourseCard(c, n) }
         if (hidden.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Column { Head("Hidden", hidden.size, Modifier.padding(horizontal = 0.dp)); for (h in hidden) Line(h.text("name"), end = { TextButton({ n.act("course.save", "id" to h.text("id"), "hidden" to false) }) { Text("Show") } }) } }
     }
 }
+/** A course as its cover: the picture moves, the grade lies on it, and what comes next stands under the name. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun CourseCard(c: J, n: Nexus) {
-    val l = LocalLook.current
-    Column(Modifier.panel(l).clip(l.shape).combinedClickable(onLongClick = { n.sheet = Sheet.Course(c) }, onLongClickLabel = "Change") { n.open(Place.Course(c.text("id"))) }.semantics(mergeDescendants = true) {}) {
-        Art(c.obj("cover"), Modifier.fillMaxWidth().height(96.dp), width = 500)
-        Box(Modifier.fillMaxWidth().height(3.dp).background(hex(c.text("color"))))
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).heightIn(min = 92.dp)) {
-            Text(c.text("name"), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (c.has("percent") || c.has("letter")) Row(verticalAlignment = Alignment.Bottom) { Text(c.maybe("percent") ?: c.text("letter"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light); if (c.has("percent") && c.has("letter")) Text(c.text("letter"), Modifier.padding(start = 6.dp, bottom = 3.dp), color = l.quiet, style = MaterialTheme.typography.bodyMedium) }
-            Spacer(Modifier.weight(1f, false).height(4.dp))
-            val x = c.obj("next"); Text(if (x == null) "Nothing due" else x.text("title"), color = if (x == null) l.quiet else l.ink, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (x != null) Small(x.text("due"), if (x.flag("late")) l.danger else l.quiet)
+@Composable fun CourseCard(c: J, n: Nexus, modifier: Modifier = Modifier, height: Dp = 104.dp) {
+    val l = LocalLook.current; val x = c.obj("next"); val said = listOfNotNull(c.maybe("percent"), c.maybe("letter")?.ifEmpty { null }).joinToString(" · ")
+    Column(modifier.panel(l).clip(l.shape).combinedClickable(onLongClick = { n.sheet = Sheet.Course(c) }, onLongClickLabel = "Change") { n.open(Place.Course(c.text("id"))) }.semantics(mergeDescendants = true) {}) {
+        Box(Modifier.fillMaxWidth().height(height)) {
+            Art(c.obj("cover"), Modifier.fillMaxSize(), moves = true, width = 500)
+            if (said.isNotEmpty()) Text(said, Modifier.padding(9.dp).background(Color.White.copy(alpha = .9f), CircleShape).padding(horizontal = 9.dp, vertical = 3.dp), color = hex(c.text("pill")), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Column(Modifier.padding(start = 13.dp, end = 13.dp, top = 10.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(c.text("name"), color = hex(c.text("text")), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (x == null) "Nothing due" else x.text("title"), color = if (x == null) l.quiet else l.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Small(x?.maybe("due") ?: " ", if (x?.flag("late") == true) l.danger else l.quiet)
         }
     }
 }

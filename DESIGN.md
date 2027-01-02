@@ -66,7 +66,7 @@ Borrow single strengths from the others (restraint, keyboard work, course art an
 layouts.
 
 ## The approved design, since Extension 1.5.0 (2026-12-30; this wins over everything below)
-Approved by the owner as a preview (`design/next/`) and then carried to every page of the extension. The native apps keep their design until real students have used it.
+Approved by the owner as a preview (`design/next/`) and then carried to every page of the extension. Since 2027-01-02 it is the identity of the native apps too (owner): "The native apps", next.
 
 - **Calm page, vivid pictures.** Text weights 400 and 500, few boxes, course names under their covers, a quiet side bar. The pictures carry the character.
 - **Home names its parts.** "Today's schedule" stands above the thin line of the school day; "To do" is a list with round ticks, stars, Overdue, own tasks and a week of days. A cleaner page never costs a function.
@@ -87,6 +87,29 @@ Approved by the owner as a preview (`design/next/`) and then carried to every pa
 - One movement for one act. No movement with reduced motion or paused artwork. It may not raise what an idle page costs.
 - Class colors follow the theme only where the student picked none, and that can be switched off.
 - One way in: where the side bar stands, no other Nexus button floats over Schoology.
+
+## The native apps, first pass (2027-01-02; built, waiting for the owner's review)
+The owner ordered the overhaul: the extension is the identity, each app is made for its own platform, and not a reskin. What every app shares:
+
+- **Today speaks first.** The date, small and in the accent; under it one sentence, large (`DayVoice`, the same words as the extension's `voice.js`). It counts, it never praises or scolds.
+- **Now, then the day.** The lesson that is on, over its moving picture, with the minutes left. Beside or under it what comes after.
+- **A course is its cover.** The picture moves, the grade lies on it in a light pill, the name stands in the course's color (made readable), and what comes next is under it. The same card on Today and under Courses.
+- **Work is a card with the edge of its course.** Round tick at the left, one line of facts, the date at the right. A tick throws a little paper from where it was pressed, once, in under a second. Switch in Customize, Motion; never with reduced motion.
+- **Customize is Studio, on the real page.** Themes, Colors, Covers, Today and Motion (Desk adds Background and Text). Everything tried is worn at once, Undo and Redo, Cancel gives it all back, only Done keeps and shares it (`StudioDraft`, `StudioRun`; Windows and Android ask the engine for `studio.*`).
+- **Same words everywhere:** Sign in to Schoology, I have Nexus on another device, See a sample, Customize.
+- **Pictures cost something.** They rest out of sight, in the background, in power saving and with reduced motion. Windows and Android play four films at most at a time.
+
+And what is each platform's own:
+
+| | Getting around | Studio | Today |
+|---|---|---|---|
+| Mac | Side bar with courses, menus, keys | Beside a scaled-down window | Line of the day, covers, to-do column |
+| Windows | Side bar, thin in a small window, Ctrl keys | Panel at the right | Now, rest of the day, covers, work at the right |
+| iPhone | Tabs, sheets | Low sheet, page live above it | Day line, covers that slide, work |
+| iPad | Tabs or side bar | Panel at the right | Two columns by the page's own width, not the device's |
+| Android | Bottom bar, rail on a tablet | Low panel, or at the right on a tablet | As the iPhone, two columns on a tablet |
+
+Still uneven: course, grade, calendar and settings pages wear the new colors, cards and words but not a new layout; Windows and Android cannot drag the parts of Today, only show and hide them; the larger first screen with pictures is Desk's only.
 
 ## Worlds: the direction of 2026-12-29 (the approved design above wins where they differ)
 The owner: Nexus had function and no personality, felt generic, and seemed made for people who like settings. Simple is not the same as having character, and easy is not the

@@ -19,7 +19,7 @@ sealed class Art : Control
     }
     public static bool Still => !Prefs.Flag("moving", true) || (OperatingSystem.IsWindows() && !Motion.Wanted);
 
-    readonly J j; readonly bool moves, wide; readonly int width; readonly IBrush under; Bitmap? image; CancellationTokenSource? playing;
+    readonly J j; readonly bool moves, wide; readonly int width; readonly IBrush under; Bitmap? image; CancellationTokenSource? playing; static int films;
     public Art(J j, bool moves = false, bool wide = false, int width = 0)
     {
         this.j = j; this.moves = moves; this.wide = wide; this.width = width; under = Look.Brush(j.Text("color"), "#30323a"); ClipToBounds = true; var pixel = j.Flag("pixel");
@@ -40,7 +40,7 @@ sealed class Art : Control
     void Turn()
     {
         if (!Shell.IsAwake || Still) { Stop(); return; }
-        if (playing != null) return; playing = new(); var t = playing.Token; var f = j.Text("file");
+        if (playing != null) return; if (j.Text("kind") == "art" && films >= 4) return; playing = new(); var t = playing.Token; var f = j.Text("file");
         if (j.Text("kind") == "scene") _ = Scene(Place(f + ".gif"), t); else if (j.Text("kind") == "art" && OperatingSystem.IsWindows() && File.Exists(Place(f + ".mp4"))) new Thread(() => Play(Place(f + ".mp4"), t)) { IsBackground = true, Name = "film", Priority = ThreadPriority.BelowNormal }.Start();
     }
     void Show(Bitmap b, CancellationToken t) { if (t.IsCancellationRequested) return; image = b; InvalidateVisual(); }
@@ -63,6 +63,7 @@ sealed class Art : Control
     /// <summary>Three pictures take turns, so the one being written is never the one being drawn.</summary>
     unsafe void Play(string path, CancellationToken t)
     {
+        Interlocked.Increment(ref films);          // each film is decoded on a thread of its own: at most four at a time, the others stand still
         try
         {
             using var f = new Film(path); var ring = Enumerable.Range(0, 3).Select(_ => new WriteableBitmap(new PixelSize(f.Width, f.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque)).ToArray(); var i = 0; var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -75,6 +76,7 @@ sealed class Art : Control
             }
         }
         catch (Exception e) { System.Diagnostics.Trace.WriteLine("film: " + e.Message); if (Prefs.Text("log") is { } at) try { File.AppendAllText(at, $"film {e.Message}\n"); } catch (IOException) { } }        // an edition of Windows without its media parts: the still picture stays
+        finally { Interlocked.Decrement(ref films); }
     }
 }
 /// <summary>Windows' own setting "Animation effects".</summary>

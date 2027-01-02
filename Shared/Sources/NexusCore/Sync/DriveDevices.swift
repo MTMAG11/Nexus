@@ -153,12 +153,18 @@ import Foundation
     /// A new device wants in: its name, and the digits it shows too. There is one question at a time.
     public struct Prompt: Equatable, Identifiable, Sendable { public var id: String, name: String, digits: String; public var saidYes = false }
     public private(set) var prompt: Prompt?
-    private var settled: Set<String> = [], tending = false, refusals = 0
+    private var settled: Set<String> = [], tending = false, refusals = 0, looked = Date.distantPast, woke = Date.distantPast
     /// How long to wait before the next `tend`.
-    public var wait: Double { host.isBusy ? 2 : 8 }
+    /// Often while somebody stands at the door, and in the first minutes after the app was opened, which is what a new device asks for. An app that is merely left open
+    /// asks Google less: every question wakes a phone's radio.
+    public var wait: Double { Self.pause(busy: host.isBusy, awake: Date().timeIntervalSince(woke)) }
+    public nonisolated static func pause(busy: Bool, awake: TimeInterval) -> Double { busy ? 2 : awake < 180 ? 8 : 24 }
+    /// How long without a look means that the app was away.
+    static let away = 45.0
     /// Called again and again while the app is in front of the student: sees who asks, and has the digits ready, so that one press is all it takes. Nothing but a one-time key is given before
     /// that press. True when a device has just been let in, which is the time for an exchange.
     public func tend() async -> Bool {
+        let now = Date(); if now.timeIntervalSince(looked) > Self.away { woke = now }; looked = now
         guard isIn, trouble == nil, !tending, let t = try? folder() else { return false }; tending = true; defer { tending = false }; let was = refusals
         guard let names = try? await t.names() else { return false }; var h = host; await h.look(t, names); if h.isBusy, h.isOutdated { await h.stop(t); prompt = nil }; guard was == refusals else { return false }; host = h
         if !host.isBusy {

@@ -22,6 +22,8 @@ import NexusCore
     var refusals: [String: Int] = [:]
     /// The system's appearance, as the program last said.
     var dark = false
+    /// What is being tried in Studio, while it is open.
+    var studio: StudioRun?
     var locale: Locale
     private let fixedNow: Date?
     var now: Date { fixedNow ?? Date() }
@@ -66,7 +68,7 @@ import NexusCore
         let s = try Store(url: h.appendingPathComponent("nexus.sqlite"))
         try FullRestore.recover(s, home: h)                  // a restore that was broken off is finished or undone before anything is shown
         try? DeviceExchange.settle(s, home: h)
-        store = s; home = h; undoes = nil; notice = nil; report = nil; sharingProblem = nil; partner = nil; foundDays = []; foundLink = nil
+        store = s; home = h; studio = nil; undoes = nil; notice = nil; report = nil; sharingProblem = nil; partner = nil; foundDays = []; foundLink = nil
         introductions.clear(); introductions.ask(secret(.join, a.id).flatMap(JoinRequest.init(text:)))
         reload()
     }

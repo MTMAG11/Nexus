@@ -56,7 +56,7 @@ static partial class Editors
     static async Task Scope(string what, Action<string> set) { var s = "this"; await Shell.Question(what == "delete" ? "Delete which?" : "Change which?", Down(4, new (string, string)[] { ("this", "This event"), ("following", "This and following events"), ("all", "All events") }.Select(x => { var r = new RadioButton { Content = Text(x.Item2), GroupName = "scope", IsChecked = x.Item1 == s, MinHeight = 32 }.Named(x.Item2); r.IsCheckedChanged += (_, _) => { if (r.IsChecked == true) s = x.Item1; }; return (Control)r; }).ToArray()), what == "delete" ? "Delete" : "Change", () => { set(s); return System.Threading.Tasks.Task.FromResult(true); }, danger: what == "delete"); }
 
     static readonly string[] colours = ["#3E8EDE", "#D9547A", "#E8912D", "#8A6BD1", "#5FA05A", "#2AA39A", "#C74440", "#B58A1B", "#5B6FD6", "#A65FA8", "#4C7A89", "#7A6A5B"];
-    static Control Swatches(string[] all, string now, Action<string> set)
+    public static Control Swatches(string[] all, string now, Action<string> set)
     {
         var w = new WrapPanel(); void Draw() { w.Children.Clear(); foreach (var h in all) { var on = h.Equals(now, StringComparison.OrdinalIgnoreCase); var c = h == "" ? L.Raised : Look.Brush(h); w.Children.Add(new Tap(L, new Border { Width = 32, Height = 32, Child = on ? new Border { Child = Ic.Check.Draw(18, h == "" ? L.Ink : Brushes.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null }, () => { now = h; set(h); Draw(); }, h == "" ? "The theme’s own" : "Colour " + h) { CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 8, 8) }.With(c, c)); } } Draw(); return w;
     }

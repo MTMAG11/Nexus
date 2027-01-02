@@ -24,7 +24,7 @@ enum DemoData {
             _ = try? store.mutate(stamping: false) { $0.preferences.schoolTimeZone = zone.identifier }
         }
         func day(_ offset: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
-            cal.date(byAdding: .minute, value: hour * 60 + minute, to: cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: Date()))!)!
+            cal.date(byAdding: .minute, value: hour * 60 + minute, to: cal.date(byAdding: .day, value: offset, to: cal.startOfDay(for: MainActor.assumeIsolated { AppModel.clock() }))!)!
         }
         let covers = makeCovers()
         seedGrades()
@@ -238,6 +238,13 @@ enum DemoData {
                     }
                 }
                 NSApp.terminate(nil); return
+            }
+            if env["NEXUSDESK_STUDIO"] != nil {                        // every subject of Studio over Home, and the first screen
+                func keep(_ n: String, _ w: NSWindow?) { if let v = w?.contentView?.superview ?? w?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/\(n).png")) } }
+                let w = NSApp.windows.first { $0.canBecomeMain && $0.isVisible }; w?.setContentSize(sizes[0]); model.section = .dashboard
+                for x in Studio.Subject.allCases { model.openStudio(x); try? await Task.sleep(for: .seconds(x == .themes ? 5 : 2)); keep("studio-\(x.rawValue)", w) }
+                model.adjust { $0.look.theme = "hanami" }; model.studio?.subject = .themes; try? await Task.sleep(for: .seconds(2)); keep("studio-tried", w); model.closeStudio(keep: false); try? await Task.sleep(for: .seconds(1)); keep("studio-left", w)
+                model.edit { $0.preferences.onboardingDone = false }; try? await Task.sleep(for: .seconds(4)); keep("first", NSApp.windows.first { $0.sheetParent != nil }); NSApp.terminate(nil); return
             }
             if let rounds = env["NEXUSDESK_ROUNDS"].flatMap(Int.init) {    // every screen, calendar view and course again and again, to see whether memory keeps growing
                 for n in 1...rounds {

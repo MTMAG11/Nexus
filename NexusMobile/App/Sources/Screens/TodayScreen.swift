@@ -5,7 +5,8 @@ import NexusArt
 struct TodayScreen: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    @Environment(\.horizontalSizeClass) private var width
+    /// The page's own width, which Studio beside it takes from: the kind of device says nothing about that.
+    @State private var width: CGFloat = 0
     @State private var adding = false
 
     var body: some View {
@@ -13,27 +14,35 @@ struct TodayScreen: View {
         let soon = (groups[.week] ?? []) + (groups[.later] ?? [])
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(subtitle(groups)).font(.subheadline).foregroundStyle(look.quiet).padding(.horizontal, 4)
-                            // VoiceOver is not told of a title drawn in a typeface of our own (iOS 27.3), so the day is said with its date.
-                            .accessibilityLabel(model.clock.text(model.today, .dateTime.weekday(.wide)) + ", " + subtitle(groups)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("today-facts")
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(subtitle()).font(.subheadline.weight(.medium)).foregroundStyle(look.accent)
+                            .accessibilityLabel(subtitle()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("today-facts")
+                        Text(DayVoice.headline(DayVoice.Facts(model.work, today: model.today))).font(look.title(.largeTitle)).fontDesign(nil).foregroundStyle(look.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader).accessibilityIdentifier("headline")
                         ConnectionLine()
-                    }
+                    }.padding(.horizontal, 4)
                     ZoneQuestion()
                     if !model.asksForZone { BreakQuestion() }
-                    if width == .regular {
-                        HStack(alignment: .top, spacing: 22) { VStack(alignment: .leading, spacing: 22) { DayLineView(); WeekProgress() }.frame(maxWidth: 400); VStack(alignment: .leading, spacing: 22) { lists(sections, groups, soon) }.frame(maxWidth: .infinity) }
-                    } else { DayLineView(); lists(sections, groups, soon); WeekProgress() }
+                    if width >= 720 {
+                        // A tablet has room for both: where the day is and the courses at the left, what there is to do at the right.
+                        HStack(alignment: .top, spacing: 28) {
+                            VStack(alignment: .leading, spacing: 24) { day; if shows(.courses) { CourseWall() } }.frame(maxWidth: .infinity)
+                            VStack(alignment: .leading, spacing: 24) { WeekProgress(); lists(sections, groups, soon) }.frame(width: 340)
+                        }
+                    } else { day; if shows(.courses) { CourseRail() }; lists(sections, groups, soon); WeekProgress() }
                 }
-                .padding(.horizontal, 16).padding(.bottom, 12).frame(maxWidth: 1100).frame(maxWidth: .infinity)
+                .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, model.studio == nil ? 12 : 380).frame(maxWidth: 1180).frame(maxWidth: .infinity)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .refreshable { await Task { await model.readSchoology() }.value }      // its own: leaving the page does not stop it
             .screen(look).workDestinations()
-            .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide))).toolbarTitleDisplayMode(.inlineLarge)       // beside the buttons, not a row below them
-            .modifier(WorldTitle(text: model.clock.text(model.today, .dateTime.weekday(.wide))))
-            .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
-            .safeAreaInset(edge: .bottom) { AddBar { adding = true } }
+            .navigationTitle(model.clock.text(model.today, .dateTime.weekday(.wide))).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // The page names the day itself, larger; the bar keeps the name for the way back.
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                ToolbarItem(placement: .topBarLeading) { Button { model.openStudio() } label: { Label("Customize", systemImage: "paintbrush.pointed") }.accessibilityIdentifier("customize") }
+                ToolbarItemGroup(placement: .topBarTrailing) { InboxButton(); Button { model.openSettings() } label: { Image(systemName: "person.crop.circle") }.accessibilityLabel("Account and settings").accessibilityIdentifier("settings") } }
+            .safeAreaInset(edge: .bottom) { if model.studio == nil { AddBar { adding = true } } }
         }
         .sheet(isPresented: Bindable(model).showsSettings) { SettingsScreen().asksAboutDevices(model, isActive: true).onAppear { model.settingsAreUp = true }.onDisappear { model.settingsAreUp = false }.presentationSizing(.page) }      // an iPad has room for the galleries; a phone looks the same
         .sheet(isPresented: $adding) { AddTaskSheet() }
@@ -44,18 +53,53 @@ struct TodayScreen: View {
         if let v = groups[.today] { WorkPanel(title: "Due today", entries: v) }
         if let v = groups[.tomorrow] { WorkPanel(title: "Tomorrow", entries: v, saysDay: false) }
         if model.work.isEmpty {
-            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or connect Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.openSettings() })) }
+            Panel { EmptyNote(symbol: "tray", title: "Nothing here yet", text: "Add a task below, or sign in to Schoology in Settings to see your schoolwork.", action: ("Open Settings", { model.openSettings() })) }
         } else if groups[.starred] == nil, groups[.overdue] == nil, groups[.today] == nil, groups[.tomorrow] == nil {
             Panel { EmptyNote(symbol: "checkmark", title: soon.isEmpty ? "No open work" : "Nothing due today or tomorrow", text: "") }
         }
-        if !soon.isEmpty { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
+        if !soon.isEmpty, shows(.comingUp) { WorkPanel(title: "Coming up", entries: Array(soon.prefix(3))) }
         let new = model.newGrades; if !new.isEmpty { NewGrades(all: new) }
     }
-    private func subtitle(_ g: [WorkSection.Kind: [WorkEntry]]) -> String {
-        let due = (g[.today] ?? []).count + (g[.starred] ?? []).filter { $0.day == model.today }.count
-        return [model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, due > 0 ? "\(due) due today" : nil, model.travelling && !model.showsLocalTime ? "school time" : nil].compactMap { $0 }.joined(separator: " · ")
+    private func subtitle() -> String {
+        [model.clock.text(model.today, .dateTime.weekday(.wide)) + ", " + model.clock.text(model.today, .dateTime.month(.wide).day()), model.day.day.label, model.travelling && !model.showsLocalTime ? "school time" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+    private func shows(_ p: DashboardSection) -> Bool { !DashboardLayout.hidden(model.homePreferences).contains(p) }
+    @ViewBuilder private var day: some View { if shows(.classes) { DayLineView() } }
+}
+
+extension MobileModel {
+    /// What comes next in a course.
+    func next(in c: Course) -> WorkEntry? { WorkList.groups(work, courseID: c.id, now: now, calendar: calendar).first { [.starred, .overdue, .today, .tomorrow, .week, .later].contains($0.kind) }?.items.first }
+}
+/// The courses side by side under the thumb, each as its picture.
+private struct CourseRail: View {
+    @Environment(MobileModel.self) private var model
+    var body: some View {
+        if !model.courses.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle(text: "Courses").padding(.horizontal, 4)
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 12) { ForEach(model.courses) { c in CourseDoor(course: c, height: 112).frame(width: 236) } }.scrollTargetLayout()
+                }
+                .scrollIndicators(.hidden).scrollTargetBehavior(.viewAligned).contentMargins(.horizontal, 16, for: .scrollContent).padding(.horizontal, -16).scrollClipDisabled()
+            }
+        }
     }
 }
+private struct CourseWall: View {
+    @Environment(MobileModel.self) private var model
+    var body: some View { if !model.courses.isEmpty { LazyVGrid(columns: [GridItem(.adaptive(minimum: 186, maximum: 420), spacing: 18)], spacing: 18) { ForEach(model.courses) { CourseDoor(course: $0, height: 124) } } } }
+}
+private struct CourseDoor: View {
+    @Environment(MobileModel.self) private var model
+    var course: Course, height: CGFloat
+    var body: some View {
+        Button { model.tab = .courses; model.courseToOpen = course.id } label: { CourseCard(course: course, next: model.next(in: course), height: height) }
+            .buttonStyle(Press()).accessibilityIdentifier("today-course-\(course.name)").contextMenu { Button("Hide Courses from Today", systemImage: "eye.slash") { model.hide(.courses) } }
+    }
+}
+/// A card gives a little under the finger.
+struct Press: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.975 : 1).animation(.snappy(duration: 0.18), value: c.isPressed) } }
 
 /// The week's work as rings. Held, it can be put away; Settings brings it back.
 private struct WeekProgress: View {
@@ -64,7 +108,7 @@ private struct WeekProgress: View {
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let p = WorkProgress.week(model.data, today: model.today, now: model.now, calendar: model.calendar, firstWeekday: Calendar.current.firstWeekday)
-        if p.total > 0, !DashboardLayout.hidden(model.data.preferences).contains(.progress) {
+        if p.total > 0, !DashboardLayout.hidden(model.homePreferences).contains(.progress) {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "This week").padding(.horizontal, 4)
                 Panel {
@@ -81,7 +125,7 @@ private struct WeekProgress: View {
                         }
                     }
                 }
-                .contextMenu { Button("Hide from Today", systemImage: "eye.slash") { model.change { DashboardLayout.setHidden(&$0.preferences, .progress, true) } } }
+                .contextMenu { Button("Hide from Today", systemImage: "eye.slash") { model.hide(.progress) } }
             }
             .accessibilityIdentifier("week-progress")
         }
@@ -180,6 +224,7 @@ struct DayLineView: View {
             }
             .accessibilityElement(children: .contain).accessibilityIdentifier("day-line")
             }
+            .fixedSize(horizontal: false, vertical: true)      // the line through the rows would take all the height of the column beside it
         }
     }
     @ViewBuilder private func cancel(_ s: Stop) -> some View {
@@ -224,7 +269,7 @@ private struct NowStop: View {
         let left = max(1, Int(ceil(end.timeIntervalSince(model.now) / 60))), part = min(1, max(0, model.now.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
         Button { if let course { model.tab = .courses; model.courseToOpen = course.id } } label: {
             VStack(spacing: 0) {
-                if let course { CourseArt(course: course, mayMove: true).frame(height: 78).clipped() }
+                if let course { CourseArt(course: course, mayMove: true).frame(height: 112).clipped() }
                 let words = VStack(alignment: .leading, spacing: 2) { Text(title).font(look.title(.title3)).fontDesign(nil); Text([place, "until " + model.clock.time(end)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(look.quiet) }
                 let number = HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(left)").font(look.title(.largeTitle, weight: 300)).fontDesign(nil).monospacedDigit().contentTransition(.numericText(countsDown: true)); Text("min left").font(.footnote).foregroundStyle(look.quiet) }
                 Group { if type.isAccessibilitySize { VStack(alignment: .leading) { words; number }.frame(maxWidth: .infinity, alignment: .leading) } else { HStack { words; Spacer(minLength: 8); number.fixedSize() } } }.padding(.horizontal, 14).padding(.vertical, 8)

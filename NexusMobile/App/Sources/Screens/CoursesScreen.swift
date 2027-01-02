@@ -15,7 +15,7 @@ struct CoursesScreen: View {
         NavigationStack(path: $path) {
             ScrollView {
                 let isBusy = model.courses.contains { next($0) != nil }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 158), spacing: 14, alignment: .top)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 300 : 158), spacing: 14, alignment: .top)], spacing: 16) {
                     ForEach(model.courses) { c in
                         NavigationLink(value: c.id) { CourseCard(course: c, next: next(c), isBusy: isBusy) }.buttonStyle(.plain).accessibilityIdentifier("course-\(c.name)")
                             .contextMenu {
@@ -50,31 +50,43 @@ struct CoursesScreen: View {
     private func next(_ c: Course) -> WorkEntry? { WorkList.groups(model.work, courseID: c.id, now: model.now, calendar: model.calendar).first { [.starred, .overdue, .today, .tomorrow, .week, .later].contains($0.kind) }?.items.first }
 }
 
-private struct CourseCard: View {
+/// A course as its picture with the grade on it, its name in its own colour, and what comes next.
+struct CourseCard: View {
     @Environment(MobileModel.self) private var model
     @Environment(\.look) private var look
-    /// `isBusy`: some course has work to show, so all keep room for two lines of it.
-    var course: Course, next: WorkEntry?, isBusy = true
+    /// `isBusy`: some course has work to show, so all keep room for it.
+    var course: Course, next: WorkEntry?, isBusy = true, height: CGFloat = 104
     var body: some View {
-        Panel(padding: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                CourseArt(course: course).frame(height: 74).clipped().overlay(alignment: .topTrailing) { if course.pinned == true { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.white).padding(5).background(.black.opacity(0.45), in: Circle()).padding(6).accessibilityLabel("Pinned") } }
-                Rectangle().fill(look.course(course.colorHex)).frame(height: 3)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text([course.icon, course.nickname ?? course.name].compactMap { $0 }.joined(separator: " ")).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-                        Spacer(minLength: 2)
-                        if let g = model.grade(course) { Text(model.gradesHidden ? "•••" : g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).accessibilityLabel(model.gradesHidden ? "grade hidden" : g.letter.isEmpty ? g.pct.map { String(format: "%.0f%%", $0) } ?? "" : g.letter).font(.subheadline.weight(.semibold)).monospacedDigit() }
-                    }
-                    if isBusy { Text(next.map { [$0.title, Due.text($0, today: model.today, clock: model.clock).lowercasedFirst].filter { !$0.isEmpty }.joined(separator: ", ") } ?? "Nothing due").font(.footnote).foregroundStyle(look.quiet).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading) }
+        let shape = RoundedRectangle(cornerRadius: look.corner, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            CourseArt(course: course, mayMove: true).frame(height: height).clipped()
+                .overlay(alignment: .topLeading) { if let g = model.grade(course) { GradePill(grade: g, color: course.colorHex).padding(9) } }
+                .overlay(alignment: .topTrailing) { if course.pinned == true { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.white).shadow(radius: 2).padding(12).accessibilityLabel("Pinned") } }
+            VStack(alignment: .leading, spacing: 3) {
+                Text([course.icon, course.nickname ?? course.name].compactMap { $0 }.joined(separator: " ")).font(look.title(.headline)).fontDesign(nil).foregroundStyle(look.text(course.colorHex)).lineLimit(1)
+                if isBusy {
+                    Text(next?.title ?? "Nothing due").font(.subheadline).foregroundStyle(next == nil ? look.quiet : look.ink).lineLimit(1)
+                    Text(next.map { Due.text($0, today: model.today, clock: model.clock) } ?? " ").font(.footnote).foregroundStyle(next?.isOverdue == true ? look.danger : look.quiet).lineLimit(1)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
             }
+            .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 11).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(look.panel).clipShape(shape).overlay { shape.strokeBorder(look.line, lineWidth: max(0.5, look.border)) }
+        .background { if look.hardShadow > 0 { shape.fill(look.ink).offset(x: look.hardShadow, y: look.hardShadow) } }
+        .shadow(color: .black.opacity(look.hardShadow > 0 ? 0 : 0.07), radius: 7, y: 3)
         .contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 }
-private extension String { var lowercasedFirst: String { ["Today", "Tonight", "Tomorrow", "Yesterday"].contains { hasPrefix($0) } ? prefix(1).lowercased() + dropFirst() : self } }
+/// A grade on a picture, light enough to read on any of them.
+struct GradePill: View {
+    @Environment(MobileModel.self) private var model
+    var grade: CourseGrade, color: String
+    var body: some View {
+        let hides = model.gradesHidden, said = [grade.pct.map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }, grade.letter.isEmpty ? nil : grade.letter].compactMap { $0 }.joined(separator: " · ")
+        Text(hides ? "•••" : said).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Color(hex: ThemeInk.readable(color, on: ["#f4f4f6"], ratio: 5))).padding(.horizontal, 9).frame(minHeight: 24)
+            .background(.white.opacity(0.9), in: Capsule()).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityLabel(hides ? "grade hidden" : "grade \(said)")
+    }
+}
 
 struct CourseEditor: View {
     @Environment(MobileModel.self) private var model

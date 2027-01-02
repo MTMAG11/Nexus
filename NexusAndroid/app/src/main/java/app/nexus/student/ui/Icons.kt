@@ -23,6 +23,7 @@ enum class Ic(val d: String, val filled: Boolean = false) {
     Plus("M12 5v14M5 12h14"),
     Close("M6 6l12 12M18 6L6 18"),
     Back("M15 5l-7 7l7 7"),
+    Undo("M5 9h9.5a4.75 4.75 0 0 1 0 9.5H9M5 9l4-4M5 9l4 4"), Redo("M19 9H9.500a4.750 4.750 0 0 0 0 9.500H15M19 9l-4-4M19 9l-4 4"),
     Next("M9 5l7 7l-7 7"),
     More("M12 5.500h.01M12 12h.01M12 18.500h.01"),
     Check("M5 12.500l4.500 4.500L19 7.500"),

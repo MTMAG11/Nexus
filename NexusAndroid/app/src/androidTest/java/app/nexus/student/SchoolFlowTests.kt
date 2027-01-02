@@ -37,7 +37,7 @@ class SchoolFlowTests {
     private fun js(s: ActivityScenario<MainActivity>, code: String): String? { var out: String? = null; val l = CountDownLatch(1); s.onActivity { a: Activity -> val w = webs(a.window.decorView).lastOrNull(); if (w == null) l.countDown() else w.evaluateJavascript(code) { out = it; l.countDown() } }; l.await(5, TimeUnit.SECONDS); return out }
     /** Types into the school's own form as a person does, and sends it. */
     private fun fill(s: ActivityScenario<MainActivity>, user: String) { until("No form came", 20_000) { js(s, "!!document.querySelector('input[name=user]')") == "true" }; js(s, "document.querySelector('input[name=user]').value='$user';document.querySelector('input[name=pass]').value='x';document.querySelector('form').submit();0") }
-    private fun pick() { wait("Connect Schoology"); rule.waitUntilAtLeastOneExists(hasSetTextAction(), 8000); rule.onNode(hasSetTextAction()).performTextInput("Alder"); wait("Alder High School"); rule.onNodeWithText("Alder High School").performClick() }
+    private fun pick() { wait("Sign in to Schoology"); rule.waitUntilAtLeastOneExists(hasSetTextAction(), 8000); rule.onNode(hasSetTextAction()).performTextInput("Alder"); wait("Alder High School"); rule.onNodeWithText("Alder High School").performClick() }
     private fun signIn(user: String, form: Boolean = true) = open().also { s -> pick(); if (form) fill(s, user); wait("You’re signed in"); rule.onNodeWithText("Continue").performClick(); until("It never read") { school().let { it.flag("signedIn") && !it.flag("reading") && it.has("last") } } }
 
     @Before fun clean() { SchoolWeb.testing = true; lab("reset"); for (a in core("settings").list("accounts")) core("account.remove", "id" to a.text("id")) }

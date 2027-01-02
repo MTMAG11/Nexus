@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
@@ -22,55 +23,29 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView {
-            SidebarView(compact: $compactSidebar)
-                .navigationSplitViewColumnWidth(min: compactSidebar ? 60 : 204, ideal: compactSidebar ? 60 : CGFloat(desk.style.navWidth) + 24, max: compactSidebar ? 60 : 300)
-        } detail: {
-            Group {
-                switch model.section {
-                case .dashboard: DashboardView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .schedule: ScheduleView()
-                case .calendar: CalendarView()
-                case .tasks: TasksView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .school: SchoolView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .grades: GradesView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .letters: SchoolInboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
-                case .settings: EmptyView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(DeskBackdrop(veil: veil))
-            .navigationTitle(model.section.rawValue)
-            .toolbar { toolbarContent }
-            .modifier(HideTitle())
-            .safeAreaInset(edge: .bottom) {
-                if let status = model.statusMessage {
-                    HStack(spacing: 10) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(desk.accent)
-                        Text(status).font(desk.font(13)).lineLimit(2)
-                        Spacer()
-                        if model.statusOffersUndo { Button("Undo") { undoManager?.undo() } }
-                        Button { model.statusMessage = nil } label: { Image(systemName: "xmark") }
-                            .buttonStyle(.borderless).accessibilityLabel("Dismiss")
+        Group {
+            if model.studio != nil {
+                // The student's own page stays what it is, beside what changes it.
+                HStack(spacing: 0) {
+                    StudioPanel().frame(width: 420)
+                    Rectangle().fill(desk.border).frame(width: 1)
+                    GeometryReader { g in
+                        // All of it, as wide as a window usually is, made small enough to fit: what is tried is seen on a page and not on a strip of one.
+                        let small = min(1, g.size.width / 1180), size = CGSize(width: g.size.width / small, height: g.size.height / small)
+                        HStack(spacing: 0) {
+                            SidebarView(compact: .constant(false)).frame(width: 212).background { if desk.native { Rectangle().fill(.regularMaterial) } }
+                            page
+                        }.frame(width: size.width, height: size.height).scaleEffect(small, anchor: .topLeading).frame(width: g.size.width, height: g.size.height, alignment: .topLeading).clipped()
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .deskGlass(Capsule(), interactive: false)
-                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                    .padding(.horizontal, 24).padding(.bottom, 14)
-                    .frame(maxWidth: 640)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .animation(.easeInOut(duration: 0.2), value: model.statusMessage)
-            // Messages clear themselves so the bar doesn't linger.
-            .task(id: model.statusMessage) {
-                guard model.statusMessage != nil else { return }
-                try? await Task.sleep(nanoseconds: 8_000_000_000)
-                if !Task.isCancelled { model.statusMessage = nil }
+                }.transition(.opacity)
+            } else {
+                NavigationSplitView {
+                    SidebarView(compact: $compactSidebar)
+                        .navigationSplitViewColumnWidth(min: compactSidebar ? 60 : 204, ideal: compactSidebar ? 60 : CGFloat(desk.style.navWidth) + 24, max: compactSidebar ? 60 : 300)
+                } detail: { page }
             }
         }
+        .celebrates()
         .asksAboutDevices(model)
         .onChange(of: model.settingsRequests) { openSettings() }
         .onChange(of: model.focusRequests) { openWindow(id: "focus") }
@@ -117,6 +92,53 @@ struct RootView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+
+    private var page: some View {
+            Group {
+                switch model.section {
+                case .dashboard: DashboardView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .schedule: ScheduleView()
+                case .calendar: CalendarView()
+                case .tasks: TasksView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .school: SchoolView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .grades: GradesView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .projects: ProjectsView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .inbox: InboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .letters: SchoolInboxView().frame(maxWidth: CGFloat(desk.style.contentWidth) * DeskFonts.boost)
+                case .settings: EmptyView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(DeskBackdrop(veil: veil))
+            .navigationTitle(model.section.rawValue)
+            .toolbar { if model.studio == nil { toolbarContent } }
+            .modifier(HideTitle()).toolbarBackground(.hidden, for: .windowToolbar)
+            .safeAreaInset(edge: .bottom) {
+                if let status = model.statusMessage {
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(desk.accent)
+                        Text(status).font(desk.font(13)).lineLimit(2)
+                        Spacer()
+                        if model.statusOffersUndo { Button("Undo") { undoManager?.undo() } }
+                        Button { model.statusMessage = nil } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.borderless).accessibilityLabel("Dismiss")
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .deskGlass(Capsule(), interactive: false)
+                    .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                    .padding(.horizontal, 24).padding(.bottom, 14)
+                    .frame(maxWidth: 640)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: model.statusMessage)
+            // Messages clear themselves so the bar doesn't linger.
+            .task(id: model.statusMessage) {
+                guard model.statusMessage != nil else { return }
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if !Task.isCancelled { model.statusMessage = nil }
+            }
     }
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {

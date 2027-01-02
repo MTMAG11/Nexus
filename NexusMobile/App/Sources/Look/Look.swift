@@ -41,7 +41,7 @@ struct Look: Equatable {
         face = t.headingFont; faceWeight = t.headingWeight; spec = t
         heading = t.headingWeight >= 700 ? .bold : t.headingWeight >= 550 ? .semibold : .medium
     }
-    static func make(_ data: AppData, systemIsDark: Bool) -> Look { Look(Themes.resolve(look: data.preferences.look, presets: data.presets, systemIsDark: systemIsDark), art: data.preferences.look?.backgroundArt) }
+    static func make(_ data: AppData, look l: LookState? = nil, systemIsDark: Bool) -> Look { let l = l ?? data.preferences.look; return Look(Themes.resolve(look: l, presets: data.presets, systemIsDark: systemIsDark), art: l?.backgroundArt) }
     /// A title in the theme's typeface, as large as the text size setting asks. Without one of its own, the system's.
     func title(_ style: UIFont.TextStyle, weight: Double? = nil) -> Font { ui(style, weight: weight).map { Font($0) } ?? .system(Self.styles[style] ?? .body, design: design).weight(weight == 300 ? .light : heading) }
     private static let styles: [UIFont.TextStyle: Font.TextStyle] = [.largeTitle: .largeTitle, .title1: .title, .title2: .title2, .title3: .title3, .headline: .headline]
@@ -62,6 +62,8 @@ struct Look: Equatable {
     func pick(_ hex: String) -> Color { Color(hex: hex) }
     /// A course's colour, moved only as far as small text or a thin line needs to be seen on this theme.
     func course(_ hex: String) -> Color { Color(hex: ThemeInk.readable(hex, on: [groundHex], ratio: 2.2)) }
+    /// The same where it is small text.
+    func text(_ hex: String) -> Color { Color(hex: ThemeInk.readable(hex, on: [groundHex, spec.color("surface")], ratio: 4.5)) }
 }
 
 /// The theme's ground, and what it puts behind the pages. Always a still: the pages are for reading.
@@ -152,14 +154,5 @@ extension View {
     /// A screen on the theme's ground, with bars that match.
     func screen(_ look: Look) -> some View {
         scrollContentBackground(.hidden).background(Ground(look: look)).foregroundStyle(look.ink).toolbarBackground(look.ground, for: .navigationBar).environment(\.onAccent, look.onAccent)
-    }
-}
-
-/// A large title beside the buttons, in the theme's typeface: that kind takes no typeface from the bar. Before iOS 26 it stays the system's.
-struct WorldTitle: ViewModifier {
-    @Environment(\.look) private var look
-    var text: String
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.toolbar { ToolbarItem(placement: .largeTitle) { Text(text).font(look.title(.largeTitle)).fontDesign(nil).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader) } } } else { content }
     }
 }

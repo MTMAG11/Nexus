@@ -66,9 +66,11 @@ struct CourseArt: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("movingCovers") private var moving = true
     @AppStorage("coverStyle") private var style = "scenes"
-    var course: Course
-    /// Moves only where one picture leads the screen.
-    var mayMove = false
+    private let given: Course
+    /// Moves where pictures lead the screen, and only while it is in sight.
+    private let mayMove: Bool
+    init(course: Course, mayMove: Bool = false) { given = course; self.mayMove = mayMove }
+    private var course: Course { model.dressed(given) }
 
     var body: some View {
         let _ = model.picturesVersion

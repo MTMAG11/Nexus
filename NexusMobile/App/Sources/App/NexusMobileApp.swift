@@ -47,7 +47,7 @@ struct RootView: View {
     @State private var systemIsDark = UITraitCollection.current.userInterfaceStyle == .dark
 
     var body: some View {
-        let look = Look.make(model.data, systemIsDark: systemIsDark), follows = (model.data.preferences.look?.theme ?? "system") == "system"
+        let look = Look.make(model.data, look: model.wornLook, systemIsDark: systemIsDark), follows = (model.wornLook?.theme ?? "system") == "system"
         Group {
             if let p = model.problem { ProblemScreen(text: p) }
             else if model.book.current == nil { WelcomeScreen() }
@@ -62,7 +62,11 @@ struct RootView: View {
                     SchoolTab(room: room).tabItem { Label("Schoology", systemImage: "graduationcap") }.tag(AppTab.school)
                     #endif
                 }
+                .tabViewStyle(.sidebarAdaptable)
                 .id(model.book.currentID)
+                .celebrates()
+                // Beside the page on an iPad; on an iPhone under it, with the page still live above.
+                .inspector(isPresented: Binding { model.studio != nil } set: { if !$0, model.studio != nil { model.closeStudio(keep: false) } }) { StudioPanel().environment(\.look, look).environment(\.systemIsDark, systemIsDark).fontDesign(look.design).tint(look.accent) }
                 .overlay(alignment: .bottom) { if let n = model.notice { NoticeBar(notice: n).padding(.bottom, model.focus == nil ? 62 : 118).transition(.move(edge: .bottom).combined(with: .opacity)) } }
                 .animation(.snappy(duration: 0.22), value: model.notice?.id)
                 .asksAboutDevices(model, isActive: phase == .active)
@@ -152,15 +156,15 @@ struct WelcomeScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) { ForEach(["event-horizon", "hanami", "neon-alley"], id: \.self) { n in CourseArt(course: { var c = Course(name: n, colorHex: "#5550d6"); c.cover = "lib:art-\(n)"; return c }(), mayMove: !signingIn && !model.wantsSetup).frame(height: 250).clipped() } }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
-                Text("Nexus").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                Text("Your classes, your work and your own plans, in one place.").foregroundStyle(look.quiet)
+                Text("Welcome to Nexus").font(look.title(.largeTitle)).fontDesign(nil).accessibilityAddTraits(.isHeader)
+                Text("All your school stuff in one place, and it looks the way you want.").foregroundStyle(look.quiet)
             }
             .padding(24)
             Spacer()
             VStack(spacing: 10) {
-                Button { signingIn = true } label: { Text("Connect Schoology").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent)
-                Button { model.wantsSetup = true } label: { Text("Set up from your Mac").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-mac")
-                if SyncWay.offered.contains(.drive) { Button { model.startLocal(); model.wantsDrive = true } label: { Text("Get it from Google Drive").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-drive") }
+                Button { signingIn = true } label: { Text("Sign in to Schoology").frame(maxWidth: .infinity, minHeight: 38).foregroundStyle(look.onAccent) }.buttonStyle(.borderedProminent)
+                Button { model.wantsSetup = true } label: { Text("I have Nexus on my Mac").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-mac")
+                if SyncWay.offered.contains(.drive) { Button { model.startLocal(); model.wantsDrive = true } label: { Text("I have Nexus in Google Drive").frame(maxWidth: .infinity, minHeight: 38) }.buttonStyle(.bordered).accessibilityIdentifier("from-drive") }
                 HStack { Button("Start without Schoology") { model.startLocal() }.accessibilityIdentifier("start-local"); Spacer(); Button("See a sample") { model.startSample() }.accessibilityIdentifier("start-sample") }.font(.subheadline).frame(minHeight: 44)
             }
             .padding(24)

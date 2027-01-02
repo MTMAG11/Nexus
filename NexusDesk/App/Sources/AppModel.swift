@@ -385,6 +385,11 @@ final class AppModel {
     /// Changes the app makes by itself (syncing, imports) go through here and are not undoable.
     /// A theme worn by every window while it is being looked at. Nothing is saved until it is applied.
     var tryingTheme: String?
+    /// Open while the student is customizing (Studio.swift).
+    var studio: Studio?
+    /// All work that can be listed, Schoology’s and the student’s own.
+    var workItems: [WorkEntry] { WorkList.items(data, now: now, calendar: schoolCalendar) }
+    var gradeCount: Int { _ = gradesRevision; return sidebarCourses.filter { grade(for: $0) != nil }.count }
 
     func edit(_ change: (inout AppData) -> Void) {
         do { try save(change) }

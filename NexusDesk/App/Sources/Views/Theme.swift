@@ -1,5 +1,6 @@
 import SwiftUI
 import NexusCore
+import NexusArt
 
 enum Theme {
     /// A deep teal that brightens in dark mode. The one colour the app owns; the rest are plain system colours.
@@ -157,18 +158,21 @@ struct CheckButton: View {
     var color: Color
     var label: String
     var action: () -> Void
+    @State private var hover = false
+    @State private var place = CGPoint.zero
     var body: some View {
         Button {
-            if !done { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+            if !done { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now); if NSApp.keyWindow?.identifier?.rawValue.contains("main") == true { Celebration.shared.finished(at: place, color: color) } }
             withAnimation(.spring(duration: 0.28, bounce: 0.3)) { action() }
         } label: {
             ZStack {
-                Circle().strokeBorder(done ? desk.accent : color.opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18)
-                if done { Circle().fill(desk.accent).frame(width: 18, height: 18).overlay(Image(systemName: "checkmark").deskFont(size: 9, weight: .bold).foregroundStyle(.white).symbolEffect(.bounce, value: done)).transition(.scale.combined(with: .opacity)) }
+                Circle().fill(color.opacity(done ? 1 : hover ? 0.22 : 0.10)).overlay(Circle().strokeBorder(color, lineWidth: 1.6)).frame(width: 19, height: 19)
+                if done || hover { Image(systemName: "checkmark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(done ? .white : color).symbolEffect(.bounce, value: done) }
             }
-            .frame(width: 22, height: 22).contentShape(Circle())
+            .frame(width: 24, height: 24).contentShape(Circle())
+            .background { GeometryReader { g in Color.clear.onChange(of: hover) { let f = g.frame(in: .global); place = CGPoint(x: f.midX, y: f.midY) } } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).onHover { hover = $0 }
         .accessibilityLabel(done ? "Mark \(label) not done" : "Complete \(label)")
     }
 }
