@@ -1,4 +1,4 @@
-# Chrome Web Store listing (ready to paste; nothing has been submitted)
+# Chrome Web Store listing (1.5.0 is public since 2027-01-02)
 
 Checked against the store's live rules on 2026-12-31 (`release-checklist.md`). Read them again in the week of submission.
 

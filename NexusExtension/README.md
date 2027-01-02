@@ -4,7 +4,7 @@ This is the Chrome extension. It changes how Schoology looks and puts your class
 
 It doesn't read anything until you agree to it, and what it reads stays in your browser. You can link it to the [Nexus Desk](../NexusDesk/README.md) Mac app if you want, and then it shares with that app and the devices you pair with it.
 
-It's not on the Chrome Web Store yet. The version number is in [../version.json](../version.json) ([how versions work](../docs/versioning.md)). It's not made by Schoology or PowerSchool.
+It's on the [Chrome Web Store](https://chromewebstore.google.com/detail/nexus-for-school/cphfmoobaampjomiiijookdnjihgghif). What's in this folder is the next version, so it can be ahead of the one in the store. The version number is in [../version.json](../version.json) ([how versions work](../docs/versioning.md)). It's not made by Schoology or PowerSchool.
 
 ## What it does
 

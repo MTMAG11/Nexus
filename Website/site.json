@@ -3,7 +3,7 @@
   "address": "https://nexus-for-school.pages.dev",
   "feedback": "https://nexus-api.nexusdesk-dev.workers.dev",
   "service": "",
-  "store": "",
+  "store": "https://chromewebstore.google.com/detail/nexus-for-school/cphfmoobaampjomiiijookdnjihgghif",
   "turnstile": "0x4AAAAAAHLF_vQWp-sIm6Py",
   "count": "628bc48e45e84161a150c6bdd280f94b"
 }

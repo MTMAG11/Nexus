@@ -4,17 +4,19 @@ Nexus makes Schoology nicer to use. It's a Chrome extension that puts your class
 
 There's a website with a demo you can click around in without installing anything: **https://nexus-for-school.pages.dev**
 
-It's free. It's not on the Chrome Web Store yet but it's going to be.
+It's free, and it's on the Chrome Web Store: **[Nexus for School](https://chromewebstore.google.com/detail/nexus-for-school/cphfmoobaampjomiiijookdnjihgghif)**
+
+The extension is the only part that's out. The Mac, iPhone, iPad, Windows and Android apps are in here too, but I'm still working on them and you can't download them yet.
 
 ## What's in here
 
 | | What it is | How far along |
 |---|---|---|
-| [**Extension**](NexusExtension/README.md) | The Chrome extension. This is the main thing | Works, not on the store yet |
-| [**Nexus Desk**](NexusDesk/README.md) | A Mac app for your schedule, homework, tasks and notes. It can get your work from the extension | Works, you have to build it yourself |
-| [iPhone app](docs/mobile.md) | Today, tasks, calendar, courses and grades | Early, not released |
-| [Windows app](docs/windows.md) | Same idea as the Mac app | Early. Only tested on GitHub's computers, not a real PC |
-| [Android app](docs/android.md) | For phones and tablets | Early. Only tested in an emulator |
+| [**Extension**](NexusExtension/README.md) | The Chrome extension. This is the main thing | [On the Chrome Web Store](https://chromewebstore.google.com/detail/nexus-for-school/cphfmoobaampjomiiijookdnjihgghif). New stuff gets built here first |
+| [**Nexus Desk**](NexusDesk/README.md) | A Mac app for your schedule, homework, tasks and notes. It can get your work from the extension | Not out yet. It works, but you have to build it yourself |
+| [iPhone app](docs/mobile.md) | Today, tasks, calendar, courses and grades | Not out yet, still testing it |
+| [Windows app](docs/windows.md) | Same idea as the Mac app | Not out yet. Early, mostly tested on GitHub's computers |
+| [Android app](docs/android.md) | For phones and tablets | Not out yet. Early, only tested in an emulator |
 | [Website](Website/) | The site linked above | Online |
 | [Cloud](Cloud/README.md) | Gets the feedback people send, and the dashboard I read it on | Online, only for feedback |
 
@@ -30,7 +32,9 @@ There's more about this in [docs/security.md](docs/security.md). If you find a s
 
 ## Trying it out
 
-For the extension you just need Chrome:
+For the normal version, [get it from the Chrome Web Store](https://chromewebstore.google.com/detail/nexus-for-school/cphfmoobaampjomiiijookdnjihgghif) and open Schoology. That one updates by itself.
+
+If you want the code in this repo instead (it's newer and might be broken), you just need Chrome:
 
 1. Download this repo.
 2. Go to `chrome://extensions` and turn on **Developer mode**.
