@@ -71,15 +71,14 @@ static partial class Pages
 
     // MARK: Feedback
 
-    static string about = "bug", reach = ""; static readonly List<string> shots = [];
+    static string about = "bug", reach = ""; static bool setUp = false;
     static async Task<Control> FeedbackPage()
     {
         var all = new List<Control> { Title("Send feedback") }; (string, object?)[] facts = [("version", App.Version), ("system", Trouble.Words_())]; if (await Reach("feedback", all, facts) is not { } a) return Short(Down(0, [.. all]), 720);
         await Notices(all); var t = Field(said, "What happened, or what would you like?", true); t.MinHeight = 120; t.TextChanged += (_, _) => said = t.Text ?? ""; var r = Field(reach, "How to reach you (optional)"); r.TextChanged += (_, _) => reach = r.Text ?? "";
-        var pictures = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; void Draw() { pictures.Children.Clear(); foreach (var x in shots.ToArray()) pictures.Children.Add(Down(4, new Image { Source = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(Convert.FromBase64String(x))), Height = 110 }.Named("The picture that is sent"), Button("Remove", () => { shots.Remove(x); Draw(); }))); if (shots.Count < 3) pictures.Children.Add(Button("Add a picture", async () => { if (await Picture() is { } d) { shots.Add(d.Data); Draw(); } }, icon: Ic.Plus)); }
-        Draw(); var shown = new SelectableTextBlock { Text = string.Join("\n", a.Texts("facts")), TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 13 * L.Scale, Foreground = L.Quiet, IsVisible = along }.At(12, 0, 12, 12);
-        all.AddRange([Pick("About", a.List("kinds").Select(k => (k.Text("id"), k.Text("name"))).ToList(), about, x => about = x).At(0, 0, 0, 12), t, r.At(0, 12), pictures, Small(a.Text("warning"), wrap: true).At(4, 8), Panel(Down(0, Switch("Add this", along, v => { along = v; shown.IsVisible = v; }), shown)), Small(a.Text("promise"), wrap: true).At(4, 8),
-            Button("Send", async () => { if (await Shell.Act("feedback.send", [.. facts, ("kind", about), ("text", said), ("contact", reach), ("pictures", shots.ToArray()), ("facts", along)]) == null) return; said = ""; shots.Clear(); await Shell.Refresh(); Shell.Say("Sent. Thank you."); }, true).At(0, 4, 0, 8)]);
+        var shown = new SelectableTextBlock { Text = string.Join("\n", a.Texts("facts")), TextWrapping = TextWrapping.Wrap, FontFamily = L.Font, FontSize = 13 * L.Scale, Foreground = L.Quiet, IsVisible = setUp }.At(12, 0, 12, 12);
+        all.AddRange([Pick("About", a.List("kinds").Select(k => (k.Text("id"), k.Text("name"))).ToList(), about, x => about = x).At(0, 0, 0, 12), t, r.At(0, 12), Panel(Down(0, Switch("Send how Nexus is set up", setUp, v => { setUp = v; shown.IsVisible = v; }), shown)), Small(a.Text("always") + " " + a.Text("promise"), wrap: true).At(4, 8),
+            Button("Send", async () => { if (await Shell.Act("feedback.send", [.. facts, ("kind", about), ("text", said), ("contact", reach), ("facts", setUp)]) == null) return; said = ""; await Shell.Refresh(); Shell.Say("Sent. Thank you."); }, true).At(0, 4, 0, 8)]);
         if (a.List("sent") is { Length: > 0 } sent) all.AddRange([Head("What you sent"), Panel(Down(0, [.. sent.Select(x => Row(x.Text("text"), string.Join(". ", new[] { x.Text("state"), x.Text("reply") }.Where(y => y != "")), Ic.File, end: x.Flag("gone") ? null : Button("Take back", () => _ = Shell.Act("feedback.back", ("id", x.Text("id")))))) ]))]);
         all.Add(await Tested()); return Short(Down(0, [.. all]), 720);
     }

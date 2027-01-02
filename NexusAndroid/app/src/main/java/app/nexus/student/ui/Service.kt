@@ -1,8 +1,6 @@
 package app.nexus.student.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -24,9 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.nexus.student.BuildConfig
 import app.nexus.student.core.J
 import app.nexus.student.core.Refused
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // The optional Nexus service: the account, feedback, and what others made. Nothing of it shows before there is a service to ask.
 
@@ -78,18 +74,15 @@ internal fun copy(c: android.content.Context, t: String) = c.getSystemService(an
 
 @Composable fun FeedbackScreen(n: Nexus) {
     val facts = arrayOf<Pair<String, Any?>>("version" to BuildConfig.VERSION_NAME, "system" to "Android ${android.os.Build.VERSION.RELEASE}"); var again by remember { mutableIntStateOf(0) }; val (a, wrong) = n.reach("feedback", *facts, again = again); val l = LocalLook.current; val c = LocalContext.current; val scope = rememberCoroutineScope()
-    var kind by rememberSaveable { mutableStateOf("bug") }; var said by rememberSaveable { mutableStateOf("") }; var reach by rememberSaveable { mutableStateOf("") }; var along by rememberSaveable { mutableStateOf(true) }; val shots = remember { mutableStateListOf<String>() }; var busy by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) scope.launch { val d = withContext(Dispatchers.IO) { runCatching { small(c, u) }.getOrNull() }; if (d == null) n.say("That picture cannot be used.", bad = true) else shots.add(d) } }
+    var kind by rememberSaveable { mutableStateOf("bug") }; var said by rememberSaveable { mutableStateOf("") }; var reach by rememberSaveable { mutableStateOf("") }; var along by rememberSaveable { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     LazyColumn(Modifier.statusBarsPadding().imePadding()) {
         item { Title("Send feedback") { Leave(n) } }; item { Notices(n) }; if (wrong != null) item { Trouble(wrong) { again++ } }; if (a == null) return@LazyColumn
         item { Chips(a.list("kinds").map { it.text("id") to it.text("name") }, kind, Modifier.padding(bottom = 10.dp)) { kind = it } }
         item { Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(said, { said = it }, Modifier.fillMaxWidth().testTag("said"), label = { Text("What happened, or what would you like?") }, minLines = 5, shape = l.controlShape); OutlinedTextField(reach, { reach = it }, Modifier.fillMaxWidth(), label = { Text("How to reach you (optional)") }, singleLine = true, shape = l.controlShape)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (x in shots.toList()) Column { val b = remember(x) { android.util.Base64.decode(x, 0).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } }; Image(b.asImageBitmap(), "The picture that is sent", Modifier.height(130.dp).clip(l.shape)); TextButton({ shots.remove(x) }) { Text("Remove") } } }
-            if (shots.size < 3) OutlinedButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, shape = l.pill) { Text("Add a picture") }
         } }
-        item { Quiet(a.text("warning")) }; item { Panel { SwitchLine("Add this", along) { along = it }; if (along) Text(a.texts("facts").joinToString("\n"), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).testTag("facts"), color = l.quiet, style = MaterialTheme.typography.bodySmall) } }; item { Quiet(a.text("promise")) }
-        item { Button({ busy = true; scope.launch { try { n.ask("feedback.send", *facts, "kind" to kind, "text" to said, "contact" to reach, "pictures" to shots.toList(), "facts" to along); said = ""; shots.clear(); again++; n.say("Sent. Thank you.") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp), enabled = said.isNotBlank() && !busy, shape = l.pill) { Text("Send") } }
+        item { Panel { SwitchLine("Send how Nexus is set up", along) { along = it }; if (along) Text(a.texts("facts").joinToString("\n"), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).testTag("facts"), color = l.quiet, style = MaterialTheme.typography.bodySmall) } }; item { Quiet(a.text("always") + " " + a.text("promise")) }
+        item { Button({ busy = true; scope.launch { try { n.ask("feedback.send", *facts, "kind" to kind, "text" to said, "contact" to reach, "facts" to along); said = ""; again++; n.say("Sent. Thank you.") } catch (e: Refused) { n.say(e.message ?: "", bad = true) } finally { busy = false } } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp), enabled = said.isNotBlank() && !busy, shape = l.pill) { Text("Send") } }
         if (a.list("sent").isNotEmpty()) { item { Head("What you sent") }; item { Panel { for (x in a.list("sent")) Line(x.text("text"), listOf(x.text("state"), x.text("reply")).filter { it.isNotEmpty() }.joinToString(". "), Ic.File) { if (!x.flag("gone")) TextButton({ n.act("feedback.back", "id" to x.text("id")) { again++ } }) { Text("Take back") } } } } }
         item { TestService(n) }; item { Spacer(Modifier.navigationBarsPadding().height(32.dp)) }
     }

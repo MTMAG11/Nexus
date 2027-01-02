@@ -1,6 +1,4 @@
 import SwiftUI
-import PhotosUI
-import UniformTypeIdentifiers
 import NexusCore
 #if canImport(UIKit)
 import UIKit
@@ -259,8 +257,7 @@ public struct ServiceAddressSection: View {
 
 public struct FeedbackForm: View {
     @State private var note: Feedback
-    @State private var facts = true
-    @State private var picked: [PhotosPickerItem] = []
+    @State private var facts = false
     @State private var problem: String?
     @State private var busy = false
     @State private var sent: [Feedback.Sent] = []
@@ -277,12 +274,8 @@ public struct FeedbackForm: View {
                 TextField("How to reach you (optional)", text: $note.contact).focused($writing).accessibilityIdentifier("feedback-contact")
             }
             Section {
-                if !note.pictures.isEmpty { ScrollView(.horizontal) { HStack { ForEach(note.pictures.indices, id: \.self) { i in if let c = Self.image(note.pictures[i]) { Image(decorative: c, scale: 1).resizable().scaledToFit().frame(height: 120).clipShape(RoundedRectangle(cornerRadius: 8)).overlay(alignment: .topTrailing) { Button { note.pictures.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").imageScale(.large).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6)) }.buttonStyle(.plain).frame(minWidth: 44, minHeight: 44, alignment: .topTrailing).accessibilityLabel("Remove picture \(i + 1)") } } } } } }
-                if note.pictures.count < 3 { PhotosPicker("Add a picture", selection: $picked, maxSelectionCount: 3 - note.pictures.count, matching: .images).accessibilityIdentifier("feedback-picture") }
-            } footer: { if !note.pictures.isEmpty { Text(Feedback.warning) } }
-            Section {
-                DisclosureGroup("Sent with it") { ForEach(["Nexus \(note.version)"] + note.facts, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }; Toggle("Send these too", isOn: $facts) }
-            } footer: { Text(Feedback.promise) }
+                Toggle("Send how Nexus is set up", isOn: $facts).accessibilityIdentifier("feedback-facts"); if facts { ForEach(note.facts, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) } }
+            } footer: { Text(note.always + " " + Feedback.promise) }
             Section {
                 Button { send() } label: { if busy { ProgressView() } else { Text("Send") } }.disabled(busy || note.text.trimmingCharacters(in: .whitespacesAndNewlines).count < 5).accessibilityIdentifier("feedback-send")
                 if thanks { Text("Sent. Thank you.").accessibilityIdentifier("feedback-thanks") }
@@ -290,7 +283,6 @@ public struct FeedbackForm: View {
             }
             if !sent.isEmpty { Section("What you sent") { ForEach(sent) { x in VStack(alignment: .leading, spacing: 4) { HStack(alignment: .firstTextBaseline) { Text(x.text).lineLimit(2); Spacer(); Text(x.state).font(.footnote).foregroundStyle(.secondary) }; if !x.reply.isEmpty { Text(x.reply).font(.callout) }; if x.status != "gone" { Button("Take back") { takeBack(x) }.font(.footnote).buttonStyle(.borderless) } } } } }
         }
-        .onChange(of: picked) { _, l in guard !l.isEmpty else { return }; picked = []; Task { for p in l { if let d = try? await p.loadTransferable(type: Data.self), let j = Self.smaller(d) { note.pictures.append(j) } else { problem = "That picture could not be opened." } } } }
         .task { sent = Feedback.sent(home); if !sent.isEmpty, let s = ServicePlace.service, let l = try? await Feedback.check(at: s, home: home) { sent = l } }
     }
     private func send() {
@@ -298,12 +290,6 @@ public struct FeedbackForm: View {
         Task { do { try await n.send(to: s, facts: facts, home: home); var f = Feedback(product: n.product, version: n.version); f.platform = n.platform; f.about = n.about; note = f; thanks = true; sent = Feedback.sent(home) } catch { problem = ServicePlace.say(error) }; busy = false }
     }
     private func takeBack(_ x: Feedback.Sent) { guard let s = ServicePlace.service else { return }; Task { do { try await Feedback.takeBack(x, at: s, home: home); sent = Feedback.sent(home) } catch { problem = ServicePlace.say(error) } } }
-    static func image(_ d: Data) -> CGImage? { CGImageSourceCreateWithData(d as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } }
-    /// Made smaller and drawn anew: a photo's place, time and camera stay behind.
-    static func smaller(_ d: Data) -> Data? {
-        guard d.count < 40_000_000, let s = CGImageSourceCreateWithData(d as CFData, nil), let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary) else { return nil }
-        for q in [0.82, 0.6, 0.4] { let o = NSMutableData(); guard let t = CGImageDestinationCreateWithData(o, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }; CGImageDestinationAddImage(t, i, [kCGImageDestinationLossyCompressionQuality: q] as CFDictionary); if CGImageDestinationFinalize(t), o.length < 1_400_000 { return o as Data } }; return nil
-    }
 }
 
 // MARK: - From others

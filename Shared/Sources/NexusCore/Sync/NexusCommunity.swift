@@ -8,20 +8,19 @@ public struct Feedback: Sendable {
     public struct Sent: Codable, Equatable, Identifiable, Sendable { public var id: String, receipt: String, kind: String, text: String, at: Date, status = "new", reply = ""
         public var state: String { ["seen": "Read", "planned": "Planned", "doing": "Being worked on", "done": "Done", "declined": "Not planned", "gone": "No longer kept"][status] ?? "Sent" } }
     public var kind = Kind.bug, text = "", contact = "", product: String, version: String, platform = "", about: [String: String] = [:]
-    /// JPEGs, drawn anew, so nothing but what is seen goes along.
-    public var pictures: [Data] = []
     private let id = NexusAccount.hex(PairingKey().bytes.prefix(16)), receipt = NexusAccount.b64(PairingKey().bytes)
     public init(product: String, version: String) { self.product = product; self.version = version }
-    public static let promise = "No courses, grades, schoolwork, messages or account numbers are sent.", warning = "Look closely: grades, names or messages in a picture go along with it."
+    public static let promise = "No courses, grades, schoolwork, messages or account numbers are sent."
     static let names = ["screen": "Window", "page": "Screen", "theme": "Theme", "language": "Language", "motion": "Animation", "zoom": "Scale", "system": "System", "browser": "Browser"]
-    /// What goes along, a line each, for the student to see first.
-    public var facts: [String] { ([platform.isEmpty ? nil : "System: \(platform)"] + about.sorted { $0.key < $1.key }.map { $0.value.isEmpty ? nil : "\(Self.names[$0.key] ?? $0.key): \($0.value)" }).compactMap { $0 } }
+    /// What goes along every time. Words only: the service takes no pictures, since a screen shows names and grades.
+    public var always: String { "Sent with it: " + (["Nexus \(version)", platform].filter { !$0.isEmpty }).joined(separator: ", ") + "." }
+    /// How Nexus is set up, a line each: only if the student ticks it, as in the browser.
+    public var facts: [String] { (about.sorted { $0.key < $1.key }.map { $0.value.isEmpty ? nil : "\(Self.names[$0.key] ?? $0.key): \($0.value)" }).compactMap { $0 } }
     /// Sent twice, after an answer that got lost, it is still one: the number is made here.
     public func send(to s: NexusService, facts: Bool, home: URL) async throws {
         let t = Scrub.clean(text).trimmingCharacters(in: .whitespacesAndNewlines); guard t.count >= 5 else { throw StoreError("Write a few words first.") }
-        var o: [String: JSONValue] = ["id": .string(id), "receipt": .string(receipt), "kind": .string(kind.rawValue), "product": .string(product), "version": .string(version), "text": .string(String(t.prefix(4000))), "contact": .string(String(Scrub.clean(contact).prefix(120))),
-            "pictures": .array(pictures.prefix(3).map { .string("data:image/jpeg;base64," + $0.base64EncodedString()) })]
-        if facts { o["platform"] = .string(platform); o["about"] = .object(about.mapValues { .string($0) }) }
+        var o: [String: JSONValue] = ["id": .string(id), "receipt": .string(receipt), "kind": .string(kind.rawValue), "product": .string(product), "version": .string(version), "text": .string(String(t.prefix(4000))), "contact": .string(String(Scrub.clean(contact).prefix(120))), "platform": .string(platform)]
+        if facts { o["about"] = .object(about.mapValues { .string($0) }) }
         _ = try await s.ask("POST", "/v1/feedback", body: .object(o)); var l = Self.sent(home); l.removeAll { $0.id == id }; l.insert(Sent(id: id, receipt: receipt, kind: kind.rawValue, text: String(t.prefix(90)), at: Date()), at: 0); try Self.keep(l, home)
     }
     private static func file(_ h: URL) -> URL { h.appendingPathComponent("feedback.json") }

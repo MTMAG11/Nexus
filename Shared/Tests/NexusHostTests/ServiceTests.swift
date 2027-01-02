@@ -15,7 +15,7 @@ import Foundation
         try await ask(e, "service.try", ["address": "http://elsewhere.example"], fails: true)
         try await ask(e, "service.try", ["address": ""]); try await ask(e, "service.nothing", fails: true)
         // The form can be read, and shows what would go along, before anything is sent.
-        let f = try await ask(e, "feedback", ["version": "0.6.0"]); XCTAssertEqual((f["kinds"] as? [Any])?.count, Feedback.Kind.allCases.count); XCTAssertFalse("\(f["facts"] ?? "")".contains("Laptop"))
+        let f = try await ask(e, "feedback", ["version": "0.6.0", "system": "Test 1"]); XCTAssertEqual(f["always"] as? String, "Sent with it: Nexus 0.6.0, Test 1."); XCTAssertFalse("\(f["facts"] ?? "")".contains("Test 1")); XCTAssertEqual((f["kinds"] as? [Any])?.count, Feedback.Kind.allCases.count); XCTAssertFalse("\(f["facts"] ?? "")".contains("Laptop"))
     }
     func testAnAccountOnTwoDevices() async throws {
         guard ProcessInfo.processInfo.environment["NEXUS_SERVICE"] != nil else { throw XCTSkip("Needs a service on this computer.") }

@@ -316,7 +316,7 @@ public struct DeviceRing: Codable, Equatable, Sendable {
         for n in names where n.hasPrefix(head) {
             let short = String(n.dropFirst(head.count)), isPicture = short.hasPrefix("p-")
             guard case .ok(let plain) = x.open(try await t.read(n), isPicture ? short : "device") else { continue }        // not whole: its device writes it again
-            let now = isPicture ? y.pictureName(AssetStore.id(of: String(decoding: plain, as: UTF8.self)) ?? "") : short; if isPicture, there.contains(to + now) { continue }
+            let now = isPicture ? y.pictureName(AssetStore.id(of: String(decoding: plain, as: UTF8.self))) : short; if isPicture, there.contains(to + now) { continue }
             try await t.write(to + now, y.seal(plain, isPicture ? now : "device"))
         }
     }

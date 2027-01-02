@@ -46,12 +46,12 @@ extension Engine {
         // Feedback
         case "feedback":
             var l = Feedback.sent(place()); if !l.isEmpty, let s = service, let fresh = try? await Feedback.check(at: s, home: place()) { l = fresh }
-            return ["kinds": Feedback.Kind.allCases.map { ["id": $0.rawValue, "name": $0.title] }, "facts": note(q).facts, "promise": Feedback.promise, "warning": Feedback.warning, "sent": l.map { answer(["id": $0.id, "text": $0.text, "state": $0.state, "reply": $0.reply.isEmpty ? nil : $0.reply, "gone": $0.status == "gone"]) }]
+            return ["kinds": Feedback.Kind.allCases.map { ["id": $0.rawValue, "name": $0.title] }, "facts": note(q).facts, "always": note(q).always, "promise": Feedback.promise, "sent": l.map { answer(["id": $0.id, "text": $0.text, "state": $0.state, "reply": $0.reply.isEmpty ? nil : $0.reply, "gone": $0.status == "gone"]) }]
         case "feedback.send":
             // The same draft, sent again because the answer got lost, stays one.
             var f = draft ?? note(q); let n = note(q); f.platform = n.platform; f.about = n.about; f.version = n.version
-            f.kind = q.text("kind").flatMap(Feedback.Kind.init) ?? .bug; f.text = q.text("text") ?? ""; f.contact = q.text("contact") ?? ""; f.pictures = q.texts("pictures").prefix(3).compactMap { Data(base64Encoded: $0) }; draft = f
-            try await f.send(to: open(), facts: q.flag("facts") ?? true, home: place()); draft = nil
+            f.kind = q.text("kind").flatMap(Feedback.Kind.init) ?? .bug; f.text = q.text("text") ?? ""; f.contact = q.text("contact") ?? ""; draft = f
+            try await f.send(to: open(), facts: q.flag("facts") ?? false, home: place()); draft = nil
         case "feedback.back": if let x = Feedback.sent(place()).first(where: { $0.id == q.text("id") }) { try await Feedback.takeBack(x, at: open(), home: place()) }
 
         // Newer versions. The program says which build it is and what it runs on; that stays here, the service is only asked for the list.

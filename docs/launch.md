@@ -115,9 +115,32 @@ It needs you: signing up for Zero Trust means accepting Cloudflare's terms, choo
 - An email address is deleted within 90 days. Do not copy one into a note or label: those stay longer.
 - A network that blocks the service, or the service being away: Nexus says so, keeps the message for 30 days and sends it when the student presses Send again.
 - Cleaning runs by itself every day at 09:17 UTC. The dashboard says when it did not.
-- Going back: `npx wrangler rollback -c api/wrangler.jsonc --env production`.
+- Going back: see "When something goes wrong".
 
-Read 2026-12-31: [Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 free limits](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/).
+## When something goes wrong
+In this order. The extension never needs the service for schoolwork, so nothing here is urgent enough to skip a step.
+1. **Stop it.** Dashboard › Switches. Without the dashboard, feedback is closed from the command line; installed copies say so and keep what was written:
+```bash
+npx wrangler d1 execute nexus --remote -c api/wrangler.jsonc --env production --command "UPDATE flags SET value = 0 WHERE name = 'feedback'"
+```
+2. **The program is at fault:** go back to the one before. The database stays as it is, and every table change so far only adds, so the older program works with it.
+```bash
+npx wrangler rollback -c api/wrangler.jsonc --env production
+```
+3. **The data is at fault:** Cloudflare keeps every minute of the last 7 days on the free plan (30 on the paid one), without being asked. Going back replaces the whole database: reports that came in since are lost, and what somebody deleted since is there again and has to be deleted again. So first look at which minute, and write down the bookmark it prints.
+```bash
+npx wrangler d1 time-travel info nexus -c api/wrangler.jsonc --env production --timestamp "2027-01-01T12:00:00Z"
+```
+```bash
+npx wrangler d1 time-travel restore nexus -c api/wrangler.jsonc --env production --timestamp "2027-01-01T12:00:00Z"
+```
+**Before every new table** (`migrations apply`): run the `info` line without a time and keep its bookmark. New tables go in first, then the program. `test/published.test.mjs` checks that the version students have works with the service before and after, and that no row changes.
+
+A copy on this Mac is not made by habit: it would hold students' words and email addresses past the day they are deleted.
+
+None of this was tried on the real service yet, only on this computer.
+
+Read 2027-01-02: [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/). Read 2026-12-31: [Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 free limits](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/).
 
 ## Betas on the website
 

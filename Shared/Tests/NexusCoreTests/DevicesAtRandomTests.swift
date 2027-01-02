@@ -10,8 +10,14 @@ import XCTest
     private struct Cut: Error {}
 
     private func state(_ d: AppData) -> [String] {
-        (d.tasks.filter { $0.deletedAt == nil }.map { "task \($0.id) \($0.title)|\($0.notes)|\($0.isCompleted)|\($0.priority)" } + d.events.filter { $0.deletedAt == nil }.map { "event \($0.id) \($0.title)|\($0.location)" }
-            + d.projects.map { "project \($0.id) \($0.name)|\($0.notes)|\($0.archived)" } + d.notes.map { "note \($0.id) \($0.title)|\($0.body)" } + d.assignments.map { "work \($0.title)|\($0.isCompleted)" } + d.courses.map { "course \($0.nickname ?? "")|\($0.colorHex)" }).sorted()
+        var l: [String] = []
+        for x in d.tasks where x.deletedAt == nil { l.append("task \(x.id) \(x.title)|\(x.notes)|\(x.isCompleted)|\(x.priority)") }
+        for x in d.events where x.deletedAt == nil { l.append("event \(x.id) \(x.title)|\(x.location)") }
+        for x in d.projects { l.append("project \(x.id) \(x.name)|\(x.notes)|\(x.archived)") }
+        for x in d.notes { l.append("note \(x.id) \(x.title)|\(x.body)") }
+        for x in d.assignments { l.append("work \(x.title)|\(x.isCompleted)") }
+        for x in d.courses { l.append("course \(x.nickname ?? "")|\(x.colorHex)") }
+        return l.sorted()
     }
     private func play(_ seed: UInt64, steps: Int) async throws {
         var dice = Dice(seed); let t = DeviceExchangeTests.Memory(), all = [try kit.device(), try kit.device(), try kit.device()]; var kept = Set<UUID>(), n = 0, older: [String: Data] = [:]

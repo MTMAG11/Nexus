@@ -18,6 +18,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -74,14 +76,16 @@ fun prefs(c: android.content.Context): android.content.SharedPreferences = c.get
 
 /** Every film holds a decoder of the device. At most four play at a time, whichever came on the screen first; the others stand still until one leaves. */
 object Films { var looked by mutableIntStateOf(0); var playing by mutableIntStateOf(0); const val MOST = 4 }
-/** Plays a loop from the package with the device's own decoder, only while the screen is in front. */
+/** Plays a loop from the package with the device's own decoder, only while the screen is in front and the picture can be seen on it. */
 @Composable private fun Film(name: String) {
     var front by remember { mutableStateOf(false) }
     LifecycleResumeEffect(name) { front = true; onPauseOrDispose { front = false } }
+    // A page that is not a lazy list keeps what was scrolled away. It gives its place to one that is seen.
+    var seen by remember { mutableStateOf(false) }; Box(Modifier.fillMaxSize().onGloballyPositioned { val b = it.boundsInWindow(); val now = b.width > 0f && b.height > 0f; if (now != seen) seen = now }); val plays = front && seen
     var has by remember { mutableStateOf(false) }; val free = Films.playing < Films.MOST
-    DisposableEffect(front, free || has) { if (front && !has && Films.playing < Films.MOST) { Films.playing++; has = true } else if (!front && has) { Films.playing--; has = false }; onDispose {} }
+    DisposableEffect(plays, free || has) { if (plays && !has && Films.playing < Films.MOST) { Films.playing++; has = true } else if (!plays && has) { Films.playing--; has = false }; onDispose {} }
     DisposableEffect(Unit) { onDispose { if (has) { Films.playing--; has = false } } }
-    if (front && has) AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+    if (plays && has) AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         TextureView(c).apply {
             isOpaque = false; alpha = 0f
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {

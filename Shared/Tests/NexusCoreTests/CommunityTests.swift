@@ -63,7 +63,8 @@ final class CommunityTests: XCTestCase {
     func testTheWholeWay() async throws {
         guard let s = NexusService(ProcessInfo.processInfo.environment["NEXUS_SERVICE"]) else { throw XCTSkip("no service here") }
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("nx-\(UUID().uuidString)", isDirectory: true); try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: home) }
-        var f = Feedback(product: "desk", version: "1.5.0"); f.text = "The clock is wrong."; f.about = ["screen": "900 x 600"]; f.platform = "macOS 14"; XCTAssertEqual(f.facts, ["System: macOS 14", "Window: 900 x 600"])
+        var f = Feedback(product: "desk", version: "1.5.0"); f.text = "The clock is wrong."; f.about = ["screen": "900 x 600"]; f.platform = "macOS 14"; XCTAssertEqual(f.facts, ["Window: 900 x 600"])
+        XCTAssertTrue(f.always.contains("macOS 14"))
         try await f.send(to: s, facts: true, home: home); try await f.send(to: s, facts: true, home: home); XCTAssertEqual(Feedback.sent(home).count, 1); let l = try await Feedback.check(at: s, home: home); XCTAssertEqual(l.first?.state, "Sent")
         try await Feedback.takeBack(l[0], at: s, home: home); XCTAssertTrue(Feedback.sent(home).isEmpty)
         let before = try await Community.schools(at: s, "invented").count + Community.themes(at: s, "harbor & more?").items.count
